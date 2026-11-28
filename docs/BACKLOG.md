@@ -1198,3 +1198,8 @@ chosen.
   now opened only to be asked (`osbelow`) and must be a regular
   file. `tests/cli_index_path.aiw` has such a directory first in
   `PATH`.
+- [x] `tests/lib_config.aiw` asks as Linux for its paths of Linux (a
+  second review, of `a1c8309`, user, 2026-11-28): compiled for
+  Windows the test refused them and printed another count, before it
+  reached the paths of Windows. It prints the same on Linux and,
+  compiled for Windows, on Windows 11.

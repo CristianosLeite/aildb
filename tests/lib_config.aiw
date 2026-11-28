@@ -154,7 +154,10 @@ call bad "aildb\t1\nprovider\tx\nmodel\tm\ndimension\t2\nset\tk\tv\nset\tk\tw\n"
 call bad "aildb\t1\nprovider\tx\nmodel\tm\ndimension\t2\n"
 # the least that is one
 call bad "aildb\t1\nprovider\tx\nmodel\tm\ndimension\t2\narg\tp\n"
+# asked as Linux, whatever this test was compiled for: the paths are
+# those of Linux
 call print "--- the files a command depends on\n"
+call osas 1
 load b as p
 load b+8 as n
 call confparse d p n
