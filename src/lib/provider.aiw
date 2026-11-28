@@ -81,7 +81,10 @@ buf provsseen 24
 # on and whose path is the provn bytes at provp, as a program that this
 # process starts reaches it: a provider that must give a program bytes
 # by a path writes them there. The directory is one that holds nothing
-# but such files. The file is made by this process, empty and the
+# but such files, and one that nobody but the user can change, which
+# the caller has found out (0x1000000 of rt openat): what a request
+# removes there by a name is then what a request made under that name.
+# The file is made by this process, empty and the
 # user's alone, and is this process's to remove: when the provider has
 # ended or was killed, and what a process that was killed itself left,
 # by the next request of any process. With a provfd that is negative,
@@ -152,18 +155,34 @@ fn provsname provp provn
 	ret 1
 end
 
+# The record of a request into the 48 bytes at provb: the line
+# "aildb-request 1", a blank, and the 24 bytes at provp, the name of the
+# file of its texts. Its length, 41.
+fn provsrec provb provp
+	call bycopy provb "aildb-request 1 "
+	call bycopy provb+16 provp 24
+	storeb provb+40 10
+	ret 41
+end
+
 # Remove from the directory of provplace what requests left whose
 # process is gone. A request has two files there, both made by the
 # process that asks: "request.", sixteen digits and ".lock", made
-# first, locked, and held open until the request is over, and the same
-# name without ".lock", the file of the texts. The lock is the record
-# that a file is one of a request: only a name that is such a lock,
-# whole, is looked at, and only a lock that can be taken, which is one
-# of a process that ended, has its file removed, and then itself, if
-# the file is gone. Everything else in the directory is left as it is,
-# a file with the name of a request and no lock too: nothing says that
-# a request made it.
+# first, locked, written with the record of the request (provsrec) and
+# held open until the request is over, and the same name without
+# ".lock", the file of the texts, made after the record is written.
+# The lock with its record is what says that a file is one of a
+# request: only a name that is such a lock, whole, is looked at, and
+# only a lock that can be taken, which is one of a process that ended,
+# and that holds the record of its own name and nothing else, has its
+# file removed, and then itself, if the file is gone. Everything else
+# in the directory is left as it is: a file with the name of a request
+# and no lock, and two files with the names of a request whose lock is
+# empty or holds other bytes, which no request made or which a process
+# left that ended before it made the file of the texts.
 fn provsweep
+	local provrec 48
+	local provgot 48
 	call bycut provsseen 0
 	load provsbase as provd
 	load provsbase+8 as provdn
@@ -183,11 +202,19 @@ fn provsweep
 			ifsge provfd 0
 				rt lockfd provfd as provr
 				ifz provr
-					call provsin provsfile provb 24 as provp provn
-					call fileunlink provp provn as provu
-					if (provu==0)|(provu==-2)
-						call provsin provsfile provb provl as provp provn
-						call fileunlink provp provn
+					call provsrec provrec provb
+					rt read provfd provgot 48 as provr
+					provok=0
+					if provr==41
+						call texteq provgot 41 provrec 41 as provok
+					end
+					if provok
+						call provsin provsfile provb 24 as provp provn
+						call fileunlink provp provn as provu
+						if (provu==0)|(provu==-2)
+							call provsin provsfile provb provl as provp provn
+							call fileunlink provp provn
+						end
 					end
 				end
 				rt close provfd
@@ -201,9 +228,12 @@ end
 
 # Give the request that is asked next a file in the directory of
 # provplace: provsheld is then its lock, made new by this call
-# (O_EXCL), locked, and with its name kept while it is open where the
-# system can hold one (0x800000), and provsfile the path of its file,
-# made new and empty after the lock. Both are made the user's alone
+# (O_EXCL), locked, written with the record of the request (provsrec),
+# which is given to the disk before anything else is done, and with
+# its name kept while it is open where the system can hold one
+# (0x800000), and provsfile the path of its file, made new and empty
+# after that: a file of texts is there only beside a lock that says
+# whose it is. Both are made the user's alone
 # (0x1000000 of rt openat, and the mode 0600): on Windows the rights
 # of the directory are not handed down to them. 1, or 0 if there is no
 # directory or one of the two could not be made, and the request then
@@ -211,6 +241,7 @@ end
 fn provhold
 	local provrnd 8
 	local provname 32
+	local provrec 48
 	local provpath 4096
 	provsheld=0
 	ifz provsdir
@@ -257,6 +288,16 @@ fn provhold
 		# the descriptor then leads to it no more.
 		rt fdpath provfd provpath 4096 as provr
 		if provr!=-2
+			call provsrec provrec provname
+			rt write provfd provrec 41 as provr
+			if provr!=41
+				rt close provfd
+				call fileunlink provp provn
+				ret 0
+			end
+			# what a disk that does not sync says is not asked: the
+			# record is then as safe as the file is
+			rt sync provfd
 			# the file of the texts: to be written, made, refused if
 			# something has the name
 			rt openat provsdir-1 provname 24 0x10800c1 384 as provr

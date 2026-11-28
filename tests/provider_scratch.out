@@ -13,11 +13,19 @@ names 0
 vectors 0
 names 0
 --- what a process that is gone left, one that is there, and what is no request's
-0
+0 41
 0
 vectors 1
 request.0123456789abcdef gone
 request.0123456789abcdef.lock gone
+request.a1b2c3d4e5f6a7b8 there
+request.a1b2c3d4e5f6a7b8.lock there
+request.1111111111111111 there
+request.1111111111111111.lock there
+request.2222222222222222 there
+request.2222222222222222.lock there
+request.3333333333333333 there
+request.3333333333333333.lock there
 request.fedcba9876543210 there
 request.fedcba9876543210.lock there
 request.00000000000000aa there
@@ -32,7 +40,7 @@ notes.txt there
 vectors 1
 request.fedcba9876543210 gone
 request.fedcba9876543210.lock gone
-names 7
+names 15
 --- a file that cannot be removed
 15 the file that the provider was given for its texts could not be removed and is left, d/request.xxxxxxxxxxxxxxxx
 vectors 0

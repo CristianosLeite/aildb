@@ -410,9 +410,12 @@ was killed:
   refused like any other.
 - **aildb makes the file and removes it.** Each request has two files
   there: `request.` with sixteen digits and `.lock`, made first,
-  locked, and held open with its name kept, and the same name without
-  `.lock`, the file of the texts, made empty; both new (`O_EXCL`),
-  with a name from the random numbers of the system. The request
+  locked, written with the record of the request, one line,
+  `aildb-request 1` and the name of the file of the texts, which is
+  given to the disk, and held open with its name kept; and the same
+  name without `.lock`, the file of the texts, made empty after
+  that. Both are new (`O_EXCL`), with a name from the random numbers
+  of the system. The request
   names the second, its member `scratch`. The provider opens it and
   writes, and leaves it: aildb removes it when the provider has ended
   or was killed, asking again for a second while Windows refuses, as
@@ -443,11 +446,18 @@ was killed:
   next request to the provider of that directory, of any process,
   looks at the names in `scratch` that are a lock of a request, whole:
   `request.`, sixteen digits of `0` to `9` and `a` to `f`, `.lock`. One
-  that can be locked is of a process that is gone, and its file and
-  then the lock are removed; one that is held is of a request that is
-  still asked. Nothing else is removed, a file named like the file of
-  a request without its lock neither: the lock is what says that a
-  request made it.
+  that can be locked is of a process that is gone, and if it holds
+  the record of its own name and nothing else, its file and then the
+  lock are removed; one that is held is of a request that is still
+  asked. Nothing else is removed: not a file named like the file of a
+  request without its lock, and not two files with the names of a
+  request whose lock is empty, holds other bytes or the record of
+  another name. The lock with its record is what says that a request
+  made the file, and that in a directory in which nobody but the user
+  makes a file. A run that was killed after it made its lock and
+  before it wrote the record leaves an empty lock that nothing
+  removes; no file of texts is beside it, since that is made after
+  the record.
 - **A file that cannot be removed** is a failure of the request, status
   7, with its path, also when the provider answered well; its lock is
   left with it, so the next request tries again. One that cannot be
@@ -464,7 +474,8 @@ was killed:
 
 `tests/provider_scratch.aiw` shows each of these with a provider that
 leaves its file, one that is killed when its time is over, the files
-of a process that is gone beside those of one that is there and
+of a process that is gone beside those of one that is there, beside
+files with the names of a request whose lock has no record of it, and
 beside files that are nearly named like them, a directory at the name
 of the file for good and for a while, and no directory to make the
 file in.

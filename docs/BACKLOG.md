@@ -1387,3 +1387,29 @@ chosen.
   there; with a provider that needs no file, status 0 and nothing
   made in it; and once the entry of everybody was taken away, status
   0.
+- [x] What a request left is removed only by the record in its lock
+  (the same review, its second finding). `provsweep` took every file
+  with the whole name of a lock that it could lock for the lock of a
+  request that was left, and removed it and the file beside it: two
+  ordinary files with those names, put into a `scratch` that was
+  there, were removed by a search. A request now writes into its
+  lock, before it makes the file of the texts, one line: `aildb-request
+  1` and the name of that file (`provsrec`), and gives it to the
+  disk. Only a lock that holds that line for its own name, and
+  nothing else, has its file and itself removed. A lock that is
+  empty, as a process leaves it that was killed between the two
+  steps, is left, and no file of texts is beside such a one. With
+  the item above, what is removed is in a directory that nobody but
+  the user can change. `tests/provider_scratch.aiw`: beside the files
+  of a process that is gone, which have the record and are removed,
+  and those of one that is there, four pairs with the names of a
+  request that are left, the lock empty, with other bytes, with the
+  record of another name, and with a record and a line more. On
+  2026-11-28, Windows 11 Pro build 26300, NTFS, aildb at this commit
+  and AIL at `99c2a6a` compiled for Windows: `provider_scratch` and
+  `adapter_llama_file` print what they are to print; in a `scratch`
+  that the user alone may change, two pairs put there with an empty
+  lock and with other bytes were still there after a search that
+  answered, a run killed with `taskkill /F` while its program waited
+  left its two files beside them, and the search after it removed
+  those two and left the four.
