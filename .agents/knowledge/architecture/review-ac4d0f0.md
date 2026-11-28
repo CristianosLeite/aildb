@@ -62,7 +62,11 @@ and one in AIL, `969e21f`.
 ## What is left for the user
 
 - A directory `scratch` that somebody else made before, with other rights, keeps
-  them: the files in it get their own, the directory is not changed.
+  them: the files in it get their own, the directory is not changed. The review
+  after this one found what that leaves open, and such a directory is now used
+  only if nobody but the user can change it
+  ([review-0e91ee8.md](review-0e91ee8.md)); a lock also holds a record since
+  then, without which nothing is removed.
 - `provider_scratch` shows a file that cannot be removed, for good and for a
   while, with a directory at its name, which both systems refuse; a second handle
   on Windows that does not share the file to be removed was shown for the adapter
