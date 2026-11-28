@@ -175,12 +175,15 @@ Here, on that version of AIL, one commit each:
   of the tests that run `/bin/sh` written in AIL, a process ended by
   the runtime, and the list of the tests that only Linux has (named
   pipes, limits of a process, links a test makes, `/dev/full`).
-- [ ] `aildb-llama` on Windows with `llama-embedding` itself: the
-  adapter gives its program the texts in a file there (`BACKLOG.md`),
-  which was run with `build/llama-fake` alone. To be run with a
-  build of llama.cpp for Windows before a version says it supports
-  the adapter there, and to be asked then whether that program can
-  be given its texts without a file that has a name.
+- [ ] `llama-embedding` given its texts on Windows without a file
+  that has a name: it opens the path after `-f` and has no other way
+  in (`BACKLOG.md`, the run of 2026-11-28), so that needs a path
+  that is no file on a disk, a named pipe, which the runtime of AIL
+  has no service for. Not asked for by anybody yet.
+- [ ] What `aildb-llama` says of a program that Windows could not
+  load: `llama-embedding` built with MinGW and started without the
+  libraries of MinGW beside it was "ended by the signal 6", which
+  names nothing a user can act on.
 - [ ] The archive for Windows (`tools/dist.sh`), its check under Wine,
   and the tests of the target for Windows on GitHub.
 - [ ] The documents: what a build assumes of NTFS in

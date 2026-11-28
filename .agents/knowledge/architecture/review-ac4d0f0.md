@@ -68,7 +68,9 @@ and one in AIL, `969e21f`.
   on Windows that does not share the file to be removed was shown for the adapter
   before this change and is not a test now, since the adapter removes no file of a
   request.
-- `llama-embedding` of llama.cpp for Windows was not run (`docs/TODO.md`).
+- `llama-embedding` of llama.cpp for Windows was run the same day, after the
+  user's word (below, the last of the runs). What it needs to be given its texts
+  without a file that has a name, a named pipe, is an item of `docs/TODO.md`.
 
 ## Runs
 
@@ -88,5 +90,13 @@ and one in AIL, `969e21f`.
 - The same day there, a `timeout` of 600 with the program kept waiting: 7 twice,
   nothing left; a run killed with `taskkill /F` left its two files in `scratch`,
   and the search after it removed them and answered.
+- The same day there, `llama-embedding` itself (user: "Pode executar"), llama.cpp
+  `b12676` built with gcc 16.1.0 of MSYS2, and the model file Ollama keeps for
+  `nomic-embed-text`: `aildb index` published three records in 5759 ms, three
+  searches by text each ranked first the file that answers them, a run with a
+  file more asked for one vector, a `timeout` of 300 ended a search with 7, and
+  no file was in `scratch` or in the temporary files after any of them; the
+  adapter by hand answered too. `docs/BACKLOG.md` has the figures and how the
+  program was built.
 - AIL at `969e21f`: `make test` status 0, 3191 lines of ok; `tests/win.sh all` on
   NTFS, status 0, 618 tests and nineteen named checks, `win_private` among them.

@@ -1318,3 +1318,34 @@ chosen.
   answered. A `timeout` of 600 with the program kept waiting: 7
   twice, nothing left; a run killed with `taskkill /F` left its two
   files in `scratch`, and the search after it removed them.
+- [x] `aildb-llama` on Windows with `llama-embedding` itself (user,
+  2026-11-28: "Pode executar"; it was an item of `TODO.md` and a
+  condition of the reviews for a version that supports the adapter
+  there). On 2026-11-28, Windows 11 Pro build 26300, NTFS, with
+  aildb at `0e91ee8` and AIL at `969e21f`, both compiled for Windows:
+  llama.cpp at its tag `b12676` (`d35dc4d`), the target
+  `llama-embedding` alone, built with CMake 4.4.0-rc2 and gcc 16.1.0
+  of MSYS2 (MinGW Makefiles, Release, static libraries, no curl, and
+  `-D_WIN32_WINNT=0x0A00`, without which its `cpp-httplib` does not
+  compile there), for the processor alone; the model file is the one
+  Ollama keeps for `nomic-embed-text`, 274290656 bytes, sha256
+  `970aa74c...f0e6`. `aildb index` of a directory of three files with
+  `-x` the program and `-f` the model, 768 dimensions and the two
+  prefixes of the model: three records, published, 5759 ms. `check`
+  took the snapshot. Three searches by text each ranked first the
+  file that answers them (0.785625 for the question about the angle
+  between vectors against 0.515746 and 0.423943 for the two others),
+  the first in 2042 ms. A run with nothing changed asked for no
+  vector, and one with a fourth file for one. With a `timeout` of
+  300 the search ended with 7; after it and after every other
+  command `.aildb/scratch` and the temporary files had no file. The
+  adapter by hand, with a request that has no member `scratch`,
+  answered with a vector of 768 numbers and left no file. Seen on
+  the way: the program opens the path after `-f` with an `ifstream`,
+  reads all of it and closes it before it loads the model
+  (`read_file` of `common/arg.cpp`), and has no way to read the
+  prompt of its standard input, so on Windows it needs a path; and
+  the program as built needs four libraries of MinGW beside it,
+  without which the adapter said it "was ended by the signal 6".
+  Not run: a build with the compiler of Microsoft, a graphics card,
+  the archive of a release of aildb.

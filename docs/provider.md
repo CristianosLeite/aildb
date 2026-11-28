@@ -628,6 +628,16 @@ aildb index DIRECTORY -i MODEL -d DIMENSION -x /path/of/build-cuda/bin/llama-emb
   where it runs. Without a card it can use, llama.cpp says so and runs
   the model on the processor.
 
+**On Windows** the adapter was run with `llama-embedding` of llama.cpp
+`b12676` built with gcc 16.1.0 of MSYS2 for the processor, and the
+model file of `nomic-embed-text`, on 2026-11-28 on Windows 11 Pro build
+26300: an index of three files was published in 5759 ms, each of
+three searches by text ranked first the file that answers it, and no
+file of a request was left, after a search that took longer than its
+`timeout` neither. A program built so needs the libraries of MinGW
+beside it (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libgomp-1.dll`,
+`libwinpthread-1.dll`); without them Windows does not load it.
+
 ## `aildb-ollama`: a model that Ollama serves
 
 ```
