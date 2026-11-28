@@ -123,6 +123,22 @@ it is for the user to review.
 - **`treestat` passes on the four numbers of `rt fstat` and `rt stat`**: the
   kinds of `src/lib/tree.aiw` are the kinds of the runtime, 1 to 4.
 
+- **`rt access` of AIL 0.2.5 says whether a file may be run or read** (user,
+  2026-11-28). The manifests ask for 0.2.5 with the source that calls it,
+  so the tests on GitHub pass only once that version is released.
+- **A file of the allowed commands is opened to be read**, its name asked of
+  the descriptor and its bytes read through it (agent, 2026-11-28), where it
+  was opened with `O_PATH`: the runtime has that for `openat` alone, and a
+  path is followed with its links here. A program that may be run and not
+  read cannot be allowed any more; it could not be summed before either
+  unless `/proc` let it be read.
+- **Where a program is looked for on Windows** (agent, as the user asked):
+  the directory of the program that starts, the directory of the process,
+  `System32`, `System` and the directory of Windows from `SystemRoot`, then
+  `PATH`; `.exe` after a name with no dot. It is the order `CreateProcess`
+  documents, and the path that is found is the one that is allowed and run.
+  A file to run on Windows is one that starts with `MZ` (`rt access`).
+
 ## What is not known
 
 - Wine: this machine has none. A program of Windows is started by Windows
@@ -135,6 +151,14 @@ it is for the user to review.
   a directory of NTFS.
 
 ## Runs
+
+- 2026-11-28, the allowed commands on the runtime, Ubuntu under WSL 2 with
+  the command of AIL at its branch `access-service`: `ail test` and the
+  tests of `example/consumer` and `mcp` as the commit says. On Windows 11
+  in a directory of NTFS, `aildb.exe` and `tests/lib/provfake.aiw` compiled
+  for Windows: `aildb index p -i m1 -d 8 -- prov spread` published one
+  record, a second run after a file was added two with one embedded, and
+  `aildb search p --text alpha -k 1` gave the record of the first file.
 
 - 2026-11-28, the snapshot read into memory on Windows: `tests/snap_open.aiw`
   compiled for Windows passes on Windows 11 in a directory of NTFS, and

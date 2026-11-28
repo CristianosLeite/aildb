@@ -169,15 +169,6 @@ In the AIL repository:
 
 Here, on that version of AIL, one commit each:
 
-- [ ] No link on the way, without `/proc`, in `src/lib/trust.aiw`: the
-  name the system has for a descriptor (`rt fdpath`), and whether a
-  file may be run or read, which the runtime has no service for.
-  `src/lib/below.aiw` and `src/index.aiw` are done, a commit each
-  (`BACKLOG.md`).
-- [ ] A program found as Windows finds one (`trustprog` of
-  `src/lib/trust.aiw`, and the program of `aildb-llama`): the ending
-  `.exe`, the directories Windows looks in before those of `PATH`.
-  The files of a child have no name since 2026-11-28 (`BACKLOG.md`).
 - [ ] A line that ends with CR and LF in a configuration and in the
   metadata of `build`.
 - [ ] The tests without a shell: the steps of `tests/lib/dir.aiw` and

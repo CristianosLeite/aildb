@@ -1105,3 +1105,27 @@ chosen.
   size of the snapshot. `tests/snap_open.aiw` passes compiled for
   Windows on Windows 11, and on Linux unchanged. The mapping on the
   file systems where it is shown to be safe is in `TODO.md`.
+- [x] The file of the allowed commands on the runtime, and a program
+  found as each system finds it (user, 2026-11-28: a service of AIL
+  for the right to run and to read, the search of Linux kept, that of
+  Windows by the endings and the forms the runtime can start, the
+  approval still of the path that was found, and a test with a file
+  that may not be run before one that may). `src/lib/trust.aiw` has
+  no `sys`, and with it no source of `src/`, `adapters/` and
+  `mcp/src/` has one: `aildb` is compiled for Windows. The name the
+  system has for a descriptor is `rt fdpath`; a file is opened to be
+  read, its name asked of that descriptor and its bytes read through
+  it, where it was opened with `O_PATH` and read by a path of
+  `/proc`, so a program that may be run and not read cannot be
+  allowed any more. Whether a file may be run or read is `rt access`
+  of AIL 0.2.5, which `Ailfile` and `mcp/Ailfile` ask for. A name
+  without a directory is looked for on Windows where Windows looks:
+  the directory of the program that starts, this directory, three of
+  the system, then those of `PATH`, parted by `;`, with `.exe` after
+  a name that has no dot. `tests/cli_index_path.aiw` puts a file that
+  may not be run before the provider in `PATH` and has the second
+  chosen, asked and written into the configuration; `tests/lib_trust.aiw`
+  and `tests/cli_index_trust.aiw` pass with the output they had. On
+  Windows 11, `aildb.exe` indexed a directory with a provider that is
+  a program of Windows, named without a directory and without `.exe`,
+  indexed it again after a file was added, and searched it by text.
