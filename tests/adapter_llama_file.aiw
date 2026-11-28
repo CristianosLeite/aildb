@@ -1,0 +1,102 @@
+# aildb-llama with a request that names a file for the texts, its member
+# "scratch", as aildb gives one where the system has no path for the
+# standard input: build/llama-fake reads the texts by that path, and the
+# file is gone when the program has ended, with vectors or with a
+# status. A name that something has is refused and what is there is
+# left as it is, and a request without texts makes no file.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "lib/std/json.aiw"
+use "src/lib/os.aiw"
+use "tests/lib/cmd.aiw"
+buf f 24
+buf so 24
+buf se 24
+buf req 24
+buf fake 4200
+var faken
+fn log
+	call bycut f 0
+	call fileread "llama.log" f
+	call print "--- llama.log\n"
+	load f as q
+	load f+8 as l
+	call print q l
+	call fileunlink "llama.log"
+end
+# write to the file p n a request for the texts of the array of JSON q m
+# that names the fake among its files and "texts.tmp" for the texts
+fn request p n q m
+	call bycut req 0
+	call byadd req "{\"aildb\":1,\"op\":\"documents\",\"model\":\"m\",\"revision\":\"\",\"dimension\":3,\"settings\":{},\"files\":["
+	call jsonadds req fake faken
+	call byadd req "],\"scratch\":\"texts.tmp\",\"texts\":"
+	call byadd req q m
+	call byadd req "}\n"
+	load req as a
+	load req+8 as l
+	call filewrite p n a l
+end
+# say whether the file of the texts is there, and what it holds
+fn left
+	call bycut f 0
+	call fileread "texts.tmp" f as r
+	ifslt r 0
+		call print "the file of the texts is gone\n"
+		ret 0
+	end
+	call print "the file of the texts holds: "
+	load f as q
+	load f+8 as l
+	call print q l
+	call print "\n"
+end
+# run the adapter on the request of the file p n with the model q m and
+# the fake as the program: how it ended and what it printed, with what
+# it said if said is 1, which has no path of the machine in it then
+fn run p n q m said
+	call cmdbegin
+	call cmdadd "aildb-llama"
+	call cmdadd "-m"
+	call cmdadd q m
+	call cmdadd "-x"
+	call cmdadd fake faken
+	call cmdprog as av
+	call fileopen p n 0 0 as fd
+	call cmdrun av fd so se as st
+	rt close fd
+	call print "$ aildb-llama -m "
+	call print q m
+	call print " < "
+	call print p n
+	call print "\nstatus "
+	call putn st
+	call print "\n"
+	load so as a
+	load so+8 as l
+	call print a l
+	if said
+		load se as a
+		load se+8 as l
+		call print a l
+	end
+	call left
+end
+call bycopy fake cmdhome cmdhomen
+call bycopy fake+cmdhomen "/build/llama-fake"
+faken=cmdhomen+17
+call request "docs.json" "[\"a\",\"two\\nlines\",\"c\"]"
+call request "none.json" "[]"
+call run "docs.json" "model.gguf" 1
+call log
+call print "--- a program that fails\n"
+call run "docs.json" "missing.gguf" 0
+call log
+call print "--- a name that something has\n"
+call filewrite "texts.tmp" "mine"
+call run "docs.json" "model.gguf" 1
+call fileunlink "texts.tmp"
+call print "--- no texts\n"
+call run "none.json" "model.gguf" 1

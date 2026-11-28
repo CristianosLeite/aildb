@@ -1221,3 +1221,31 @@ chosen.
   that is not there, and no file was left in the directory of the
   temporary files. Not run: `llama-embedding` of llama.cpp for
   Windows itself (`TODO.md`).
+- [x] The file of the texts of a request is aildb's to remove (a
+  third review, of `6a9f207`, user, 2026-11-28): the adapter made the
+  file in the directory of the user's temporary files and removed it
+  itself, so a request that took longer than it may, whose provider
+  is killed, left the texts of the directory there, each time. Where
+  the system has no path for the standard input (`osstdin`: Windows),
+  a request now names a file to the provider, the member `scratch`:
+  `.aildb/request.` with sixteen random digits, which the provider
+  makes new and `provask` removes when the provider has ended or was
+  killed (`provplace`, `provhold`, `provdrop` of
+  `src/lib/provider.aiw`). Beside it the process that asks holds a
+  lock, `request.<digits>.lock`, open and with its name kept: the
+  next request takes the locks that can be taken, those of processes
+  that are gone, and removes their files (`provsweep`), so a run that
+  was killed itself leaves nothing for longer than until the next
+  request, and nothing is looked for outside `.aildb`. A file that
+  cannot be removed is the new reason `provleft`, status 7, said
+  before every other. `aildb-llama` writes the texts to the file the
+  request names, on Linux too if one is named, and refuses a name
+  that something has; a request of Windows without the member still
+  gets a file of `rt temp`. `tests/provider_scratch.aiw` and
+  `tests/adapter_llama_file.aiw`, which print the same on Linux and,
+  compiled for Windows, on Windows 11. There too, with
+  `build/llama-fake` kept waiting: `aildb.exe index` with a `timeout`
+  of 600 ended with 7 twice and left no file in `.aildb` and none in
+  the temporary files; a run that was killed with `taskkill /F` left
+  the two files of its request, and the search after it removed them
+  and answered.

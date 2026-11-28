@@ -29,6 +29,7 @@ command makes:
 | `config` | the configuration of the provider ([provider.md](provider.md#the-configuration-of-an-index)) |
 | `config.new` | there only while a change of the configuration is not ended: the configuration that the snapshot being published is of ([below](#runs-that-fail-overlap-or-are-killed)) |
 | `manifest` | of which files the snapshot was made, and the chunks of each ([below](#the-manifest)) |
+| `request.` with sixteen digits, and that name with `.lock` | on Windows only, and only while the provider is asked: the texts of one request, for a provider that gives them to a program by a path, and the lock of the process that asks. aildb removes both when the request is over, and the next request removes those of a run that was killed ([provider.md](provider.md#the-file-of-a-request)) |
 | `cache/` | the vectors that are kept, in one file named by the identity of the configuration ([below](#the-vectors-that-are-kept)) |
 | `.gitignore` | one line, `*`, so that git ignores the directory and everything in it: an index does not make a work tree dirty, and is not committed by `git add .` |
 

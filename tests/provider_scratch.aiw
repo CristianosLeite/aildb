@@ -1,0 +1,187 @@
+# provplace of src/lib/provider.aiw: a request then names a file of its
+# own in a directory, the member "scratch", and the file is gone when
+# the request is over, whether the provider left it, as
+# build/provider-fake does here, or was killed when its time was over.
+# What a process that was killed left there, a file with a lock that
+# can be taken and a file with no lock, is removed by the next request,
+# and the file of a lock that is held is not. What cannot be removed is
+# a reason of its own, and the next request removes it once it can be.
+# Without provplace a request names no file.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "src/lib/os.aiw"
+use "src/lib/config.aiw"
+use "src/lib/provider.aiw"
+use "tests/lib/cmd.aiw"
+buf c confsize
+buf v 24
+buf e 24
+buf m 24
+buf f 24
+buf exe 4200
+buf last 64
+var exen lastn
+# a configuration whose command is build/provider-fake with the argument
+# p n and, if it has a byte, the argument q l
+fn conf p n q l
+	call conffree c
+	call confinit c
+	call confput c confname "fake"
+	call confput c confmodel "m1"
+	store c+confdim 3
+	store c+confbatch 2
+	call confarg c exe exen
+	if n
+		call confarg c p n
+	end
+	if l
+		call confarg c q l
+	end
+end
+# print the n bytes at p with an "x" for each of the sixteen digits of a
+# name of a request
+fn masked p n
+	i=0
+	while i<n
+		call textprefix p+i n-i "request." as is
+		if is&(n-i>=24)
+			call print "request.xxxxxxxxxxxxxxxx"
+			i+=24
+		else
+			call print p+i 1
+			i+=1
+		end
+	end
+end
+# print the reason w in words, with the status st unless the reason is a
+# file that was left, whose error is the system's, and how many binary32
+# the buffer of the vectors holds
+fn told w st
+	call putn w
+	if w!=provleft
+		call print " "
+		call putn st
+	end
+	call bycut m 0
+	load e as q
+	load e+8 as l
+	call provtell m w st q l
+	load m as q
+	load m+8 as l
+	if l
+		call print " "
+	end
+	call masked q l
+	call print "\n"
+	load v+8 as l
+	call print "vectors "
+	call putn l/12
+	call print "\n"
+	call bycut v 0
+end
+# print how many names the directory d has that are the file of a
+# request, how many that are its lock, and how many others; last is then
+# the name of a file of a request
+fn names
+	call bycut f 0
+	call filenames "d" f as k
+	files=0
+	locks=0
+	others=0
+	o=0
+	while k
+		load f as b
+		b+=o
+		call strlen b as l
+		call textprefix b l "request." as is
+		if is&(l==24)
+			files+=1
+			call bycopy last b l
+			lastn=l
+		else
+			if is&(l==29)
+				locks+=1
+			else
+				others+=1
+			end
+		end
+		o+=l+1
+		k-=1
+	end
+	call print "files "
+	call putn files
+	call print " locks "
+	call putn locks
+	call print " others "
+	call putn others
+	call print "\n"
+end
+call bycopy exe cmdhome cmdhomen
+call bycopy exe+cmdhomen "/build/provider-fake"
+exen=cmdhomen+20
+call osprog as p n
+call bycopy exe+exen p n
+exen+=n
+rt mkdir "d" 493
+call fileopen "d" 0x10000 0 as dfd
+call print "--- no directory: a request names no file\n"
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call print "--- a file that the provider leaves\n"
+call provplace dfd "d"
+call provquerytext c "a" v e as w st
+call told w st
+call names
+call provdocs c "\"a\"\n\"bc\"\n\"d\"\n" 3 v e as w st
+call told w st
+call names
+call print "--- a provider that is killed when its time is over\n"
+call conf "scratch" "linger"
+store c+conftime 300
+call provquerytext c "a" v e as w st
+call told w st
+call names
+call print "--- what processes that are gone left, and one that is there\n"
+call filewrite "d/request.0123456789abcdef" "old"
+call filewrite "d/request.0123456789abcdef.lock" ""
+call filewrite "d/request.00000000000000aa" "no lock"
+call filewrite "d/request.fedcba9876543210" "live"
+# as provhold makes a lock
+rt openat dfd "request.fedcba9876543210.lock" 0x8800c2 384 as lf
+rt lockfd lf as r
+call putn r
+call print "\n"
+call names
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call names
+rt close lf
+call provquerytext c "a" v e as w st
+call told w st
+call names
+call print "--- a file that cannot be removed\n"
+call conf "scratchdir" ""
+call provquerytext c "a" v e as w st
+call told w st
+call names
+call bycut f 0
+call byadd f "d/"
+call byadd f last lastn
+load f as p
+load f+8 as n
+rt rmdir p n as r
+call putn r
+call print "\n"
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call names
+call print "--- no directory again\n"
+call provplace 0 ""
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st

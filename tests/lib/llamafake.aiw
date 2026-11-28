@@ -12,7 +12,12 @@
 # arguments are added to the file llama.log of the current directory,
 # one line a run, with spaces between. A MODEL whose name starts with
 # "missing" is what llama-embedding does with a file that is not there:
-# nothing printed, lines on stderr and the status 1.
+# nothing printed, lines on stderr and the status 1. One whose name
+# in its directory starts with "waits" has the program wait, before it reads FILE, until
+# the current directory has a file llama.go, five seconds at most: a
+# program that is slow, for as long as a test wants. One whose name
+# starts with "swaps" has it put a directory where FILE was once it has
+# read it, which is what cannot be removed as a file.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -79,11 +84,48 @@ if n>=7
 		rt exit 1
 	end
 end
+swaps=0
+call after "-m" as p n
+# the name of the model, without its directory
+i=n
+label name
+if i
+	loadb p+i-1 as ch
+	if (ch!=47)&(ch!=92)
+		i-=1
+		jmp name
+	end
+end
+p+=i
+n-=i
+if n>=5
+	call same p 5 "waits" as r
+	if r
+		i=0
+		label wait
+		call fileopen "llama.go" 0 0 as fd
+		ifslt fd 0
+			if i<5000
+				rt sleep 1000000
+				i+=1
+				jmp wait
+			end
+		else
+			rt close fd
+		end
+	end
+	call same p 5 "swaps" as swaps
+end
 call after "-f" as p n
 call fileread p n in as r
 ifslt r 0
 	call eprint "llama-fake: cannot read the file of the texts\n"
 	rt exit 1
+end
+if swaps
+	call after "-f" as p n
+	rt unlink p n
+	rt mkdir p n 493
 end
 call after "--embd-separator" as sp sl
 load in as p

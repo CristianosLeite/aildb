@@ -179,8 +179,8 @@ Here, on that version of AIL, one commit each:
   adapter gives its program the texts in a file there (`BACKLOG.md`),
   which was run with `build/llama-fake` alone. To be run with a
   build of llama.cpp for Windows before a version says it supports
-  the adapter there; and the file of the texts is left when the
-  adapter is killed, which nothing removes yet.
+  the adapter there, and to be asked then whether that program can
+  be given its texts without a file that has a name.
 - [ ] The archive for Windows (`tools/dist.sh`), its check under Wine,
   and the tests of the target for Windows on GitHub.
 - [ ] The documents: what a build assumes of NTFS in

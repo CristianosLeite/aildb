@@ -299,6 +299,7 @@ A request is one object of JSON on one line:
 | `model`, `revision`, `dimension` | those of the configuration |
 | `settings` | an object with a string for each setting, in the order of the names |
 | `files` | the paths of the lines `file` of the configuration, in their order: the files the user named with `-f` and `-x` as what the command depends on, which aildb has checked before it started the command ([above](#which-commands-are-run)). A provider that starts a program of its own can refuse one that is not among them, as `aildb-llama` does; another need not look at it |
+| `scratch` | only where the system has no path for the standard input of a program, which is Windows: the path from the root of a file that is not there, in `.aildb`, where a provider that must give a program of its own bytes by a path may make one file, new (`O_EXCL`). The file is aildb's to remove ([below](#the-file-of-a-request)) |
 | `texts` | the texts, strings of well-formed UTF-8: up to `batch` of them for `documents`, exactly one for `query` |
 
 The answer is one object of JSON:
@@ -386,7 +387,49 @@ aildb.
 | the provider ended with the status N | N is not 0 |
 | the provider was ended by the signal N | |
 | the provider took longer than it may | it was killed after `timeout` |
+| the file that the provider was given for its texts could not be removed and is left | with its path: the file of the request ([below](#the-file-of-a-request)) is still there a second after the provider ended. It is said before every other reason, and for a provider that answered well too |
 | a text that is not well-formed UTF-8 | the query, before anything is asked |
+
+## The file of a request
+
+A provider reads its request on stdin and may give it on to a program
+of its own the same way. Where that program takes a path alone, as
+`llama-embedding` does, Linux has `/dev/stdin` for it and nothing is
+written to a disk. Windows has no such path, and the texts must be in
+a file with a name for as long as the program reads them. They are
+texts of the indexed directory, so the file is not left to the
+provider, which is killed when it takes longer than `timeout` and
+then removes nothing:
+
+- **aildb names the file and removes it.** On Windows each request has
+  a member `scratch`: `.aildb/request.` and sixteen digits from the
+  random numbers of the system, a name that nothing has. The provider
+  makes the file, and aildb removes it when the provider has ended or
+  was killed, asking again for a second while Windows refuses, as it
+  does while a program that was killed still has the file open. The
+  texts stay in the directory they are of, on its volume and under
+  its rights, and in no directory that other programs write to.
+- **A run of aildb that is killed itself** leaves the file, and beside
+  it `request.` with the same digits and `.lock`, which aildb makes
+  before it asks, locks, and holds open with its name kept. The next
+  request to the provider of that directory, of any process, takes
+  every such lock that can be taken, which is one whose process is
+  gone, and removes the two files; a lock that is held is of a request
+  that is still asked, and is left. A file without a lock is removed
+  too. So nothing is looked for outside `.aildb`, and no file of an
+  earlier request is used again: the name is new each time, and a
+  provider that finds something at it is to refuse.
+- **A file that cannot be removed** is a failure of the request, status
+  7, with its path, also when the provider answered well; its lock is
+  left with it, so the next request tries again.
+- **On Linux** a request has no such member and nothing of this is
+  done. A directory `.aildb` that cannot be written to on Windows
+  gives a request without the member.
+
+`tests/provider_scratch.aiw` shows each of these with a provider that
+leaves its file, one that is killed when its time is over, files that
+processes left that are gone, a lock that is held, and a directory at
+the name of the file.
 
 ## `aildb-llama`: a model file, run by llama.cpp
 
@@ -427,12 +470,17 @@ PROGRAM -m MODEL -f /dev/stdin --embd-separator SEPARATOR --embd-output-format j
 ```
 
 On Windows, which has no path for the standard input of a program,
-the texts are written to a file that is made for the request in the
-directory of the user's temporary files, and the path of that file is
-what follows `-f`; the file is removed when the program has ended or
-could not be started, and is left if the adapter itself is killed
-meanwhile, as it is when a request takes longer than `timeout`. On
-Linux nothing is written to a disk. The texts are those of the request, each after the value of the
+the texts are written to the file that the request names, its member
+`scratch` ([above](#the-file-of-a-request)), which the adapter makes
+new and for the user alone, and the path of that file is what follows
+`-f`; the adapter removes it when the program has ended or could not
+be started, and aildb when the adapter itself was killed, as it is
+when a request takes longer than `timeout`. A request that names a
+file has its texts written there on Linux too. A request of Windows
+without the member, one that is given to the adapter by hand, has the
+file made in the directory of the user's temporary files, where it is
+left if the adapter is killed. On Linux nothing is written to a disk
+otherwise. The texts are those of the request, each after the value of the
 setting `document_prefix` for `documents` or `query_prefix` for `query`,
 if the configuration has that setting, with `SEPARATOR` between two of
 them, a text that none of them has. The vectors go into the answer as

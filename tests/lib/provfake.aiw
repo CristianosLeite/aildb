@@ -34,7 +34,12 @@
 # feed between them, count as arguments too, so that a test changes
 # what the provider does without changing its command. "slow" makes the
 # first request that finds no file provider.started make that file and
-# wait a second before it goes on.
+# wait a second before it goes on. "scratch" makes the file that the
+# request names for its texts, its member "scratch", new and with five
+# bytes in it, and leaves it there, as a provider does that is killed;
+# "scratchdir" makes a directory of that name, which is what cannot be
+# removed as a file; and "linger" then never ends. A request that names
+# no file is refused with either.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -178,6 +183,38 @@ end
 call jsonget a an "texts" as t tn tk
 if tk!=6
 	call bad "the request has no texts"
+end
+call is "scratch" as r
+call is "scratchdir" as rd
+if r|rd
+	call jsonget a an "scratch" as v vn vk
+	if vk!=5
+		call bad "the request names no file"
+	end
+	call bycut txt 0
+	call jsonstr txt v vn
+	load txt as x
+	load txt+8 as xn
+	if rd
+		rt mkdir x xn 493 as fd
+	else
+		# to be written, made, and refused if something has the name
+		call fileopen x xn 0xc1 384 as fd
+		ifsge fd 0
+			call fdwrite fd "texts"
+			rt close fd
+			fd=0
+		end
+	end
+	ifslt fd 0
+		call bad "cannot make the file of the request"
+	end
+end
+call is "linger" as r
+if r
+	label linger
+	rt sleep 3600000000000
+	jmp linger
 end
 call is "garbage" as r
 if r

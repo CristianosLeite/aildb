@@ -1621,9 +1621,29 @@ fn ixbegin
 	call ixmanifest
 end
 
+# Where the system has no path for the standard input of a program
+# (osstdin of src/lib/os.aiw: Windows), a request to the provider names
+# a file in .aildb for the texts, which a provider that runs a program
+# of its own needs there, as aildb-llama does. The file is this
+# process's to remove (provplace of src/lib/provider.aiw), so one is
+# gone too when the provider took longer than it may and was killed.
+fn ixscratch
+	call osstdin as p n
+	if (n!=0)|(ixroot==0)
+		ret 0
+	end
+	load ixbase as p
+	load ixbase+8 as n
+	call provplace ixroot-1 p n as ok
+	ifz ok
+		call nomem
+	end
+end
+
 # one request for the k texts of ixpend: their vectors are kept
 fn ixsend k
 	call bycut ixvec 0
+	call ixscratch
 	load ixpend as p
 	load ixpend+8 as n
 	call provdocs ixconf p n k ixvec ixerr as w st
@@ -2126,6 +2146,7 @@ fn textsearch
 	call hookmark 2
 	# snap is the snapshot now; the query
 	call bycut ixvec 0
+	call ixscratch
 	call provquerytext ixconf tp tn ixvec ixerr as w st
 	if w==provtext
 		call about ixdp ixdn

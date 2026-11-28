@@ -19,12 +19,16 @@
 #       --embd-output-format json --embd-normalize -1 ARGUMENT...
 #
 # with the texts of the request as its stdin, on Linux. Windows has no
-# path for the standard input: there the texts are written to a file
-# that is made for the request in the directory of the user's temporary
-# files (rt temp), the program gets the path of it after -f, and the
-# file is removed when the program has ended or could not be started.
-# It is left if this program is killed meanwhile, as it is when the
-# request takes longer than aildb allows. Each text comes after the value of the
+# path for the standard input: there the texts are written to a file,
+# the program gets the path of it after -f, and the file is removed
+# when the program has ended or could not be started. The file is the
+# one the request names, its member "scratch", which aildb gives a
+# request there and removes itself when this program was killed, as it
+# is when the request takes longer than aildb allows; a request that
+# names one has the texts written to it on Linux too. For a request of
+# Windows that names none, one that is written by hand, the file is
+# made in the directory of the user's temporary files (rt temp), and is
+# left if this program is killed. Each text comes after the value of the
 # setting "document_prefix" for the operation documents or of
 # "query_prefix" for the operation query, if the request has that
 # setting, and SEPARATOR between two of them, a text that is in none of
@@ -307,13 +311,32 @@ end
 # name, written and closed before the program is started and removed
 # after it.
 call osstdin as ip il
+call jsonget a an "scratch" as cp cn ck
 tn=0
-ifz il
-	rt temp as tf
-	ifslt tf 0
-		call fail "cannot make a file for the texts" ""
+if (il==0)|(ck==5)
+	if ck==5
+		# The file the request names: it is made here and only if nothing
+		# has the name (O_EXCL), to be read and written by the user alone,
+		# so no file that is there is taken for it.
+		call bycut line 0
+		call jsonstr line cp cn
+		load line as x
+		load line+8 as r
+		if (r==0)|(r>4095)
+			call fail "the request names no file for the texts that can be made" ""
+		end
+		call bycopy tpath x r
+		call fileopen tpath r 0xc2 384 as tf
+		ifslt tf 0
+			call fail "cannot make the file that the request names for the texts: " tpath r
+		end
+	else
+		rt temp as tf
+		ifslt tf 0
+			call fail "cannot make a file for the texts" ""
+		end
+		rt fdpath tf tpath 4096 as r
 	end
-	rt fdpath tf tpath 4096 as r
 	load texts as p
 	load texts+8 as n
 	ok=0
