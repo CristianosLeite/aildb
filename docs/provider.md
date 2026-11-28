@@ -415,9 +415,9 @@ was killed:
   are new (`O_EXCL`), with a name from the random numbers of the
   system. Once both are there the lock is written with the record of
   the request, one line, `aildb-request 1` and the name of the file
-  of the texts, which is given to the disk; only then does the
-  request name the file. So a record is never beside a file that its
-  request did not make. The request
+  of the texts; only then does the request name the file. So a
+  record is never beside a file that its request did not make. The
+  request
   names the second, its member `scratch`. The provider opens it and
   writes, and leaves it: aildb removes it when the provider has ended
   or was killed, asking again for a second while Windows refuses, as
@@ -461,6 +461,16 @@ was killed:
   file, an empty file, or a file that had the name before; nothing
   removes them, and none holds a text of the request, since a
   provider is given the path only after the record is written.
+- **A loss of power** is not what the record is for. The order above
+  holds for a process that ends, whose written bytes the system
+  keeps. The system is asked to give the record to the disk before
+  the request names the file, and what it answers is not asked; the
+  directory is not given to the disk, and neither is what a provider
+  writes. After a loss of power a lock may be empty or hold a part
+  of its record beside a file with texts of the directory, and the
+  two are then left, like every two files without a record, for the
+  user to remove; a lock that has its record has its file removed by
+  the next request.
 - **A file that cannot be removed** is a failure of the request, status
   7, with its path, also when the provider answered well; its lock is
   left with it, so the next request tries again. One that cannot be

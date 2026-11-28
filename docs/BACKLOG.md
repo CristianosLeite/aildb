@@ -1481,3 +1481,13 @@ chosen.
   has no file and `provnofile` says the lock, with an error, and
   after a request that had a file, and with no directory, it says
   nothing. The other three are not made to happen in a test.
+- [x] The documents say what the flush of a record is for (the same
+  review). `provhold` asks the system to give the record to the disk
+  and goes on whatever it answers, and `docs/provider.md` and the
+  comment of the function said that the record is given to the disk
+  before a text is written. They now say that the order of the lock,
+  the file and the record is for a process that ends, that the flush
+  is asked and its answer is not, that the directory is not flushed,
+  and what a loss of power may leave: a file with texts beside a
+  lock without its record, left for the user to remove. Nothing that
+  runs changed, and no loss of power was made to happen.

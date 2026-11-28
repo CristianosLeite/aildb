@@ -261,10 +261,14 @@ end
 # (O_EXCL), locked, and with its name kept while it is open where the
 # system can hold one (0x800000), and provsfile the path of its file,
 # made new and empty after the lock (O_EXCL too). Only then is the
-# record of the request written to the lock (provsrec) and given to
-# the disk, and only after that does a request name the file: a record
-# is never beside a file that its request did not make, and a text is
-# written only to a file that has its record. Both are made the
+# record of the request written to the lock (provsrec), and only
+# after that does a request name the file: a record is never beside a
+# file that its request did not make, and a text is written only to a
+# file whose record was written. That is for a process that ends. The
+# system is asked to give the record to the disk and what it answers
+# is not asked, and the directory is not given to the disk: after a
+# loss of power a file may be beside a lock without its record, and
+# is left like any other such file. Both are made the
 # user's alone
 # (0x1000000 of rt openat, and the mode 0600): on Windows the rights
 # of the directory are not handed down to them. 1, or 0 if there is no
@@ -332,8 +336,8 @@ fn provhold
 				call provsrec provrec provname
 				rt write provfd provrec 41 as provr
 				if provr==41
-					# what a disk that does not sync says is not asked:
-					# the record is then as safe as the file is
+					# asked, and what is answered is not: the order above is
+					# for a process that ends, not for a loss of power
 					rt sync provfd
 					provsheld=provfd+1
 					ret 1
