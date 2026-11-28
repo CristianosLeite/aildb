@@ -125,7 +125,14 @@ it is for the user to review.
 
 - **`rt access` of AIL 0.2.5 says whether a file may be run or read** (user,
   2026-11-28). The manifests ask for 0.2.5 with the source that calls it,
-  so the tests on GitHub pass only once that version is released.
+  so the tests on GitHub pass only once that version is released. It is
+  released since 2026-11-28 (user: "O PR #40 pode ser mergeado e a release
+  v0.2.5 publicada"; the pull request that was open and has that version is
+  44, and the agent merged it and published the release at that word): the
+  tag `v0.2.5` of AIL names the merge `7a37295`. The tests of the pull
+  request 33 passed on GitHub for the first time that day, at `44f1591`,
+  with the archive of that release: 55 tests and 0 failed, the test of
+  `example/consumer` and the three of `mcp`.
 - **A file of the allowed commands is opened to be read**, its name asked of
   the descriptor and its bytes read through it (agent, 2026-11-28), where it
   was opened with `O_PATH`: the runtime has that for `openat` alone, and a
