@@ -59,12 +59,35 @@ fn trustfdname trustfd trustb
 end
 
 # Open what is at the path trustp trustn to be asked for its name, a
-# link followed: a directory as one, and anything else to be read. A
+# link followed: a directory as one, and anything else to be read,
+# with no wait for whoever would write to a named pipe (osnowait). A
 # descriptor, or the error of the system.
 fn trustopen trustp trustn
 	call fileopen trustp trustn 0x10000 0 as trustfd
 	if trustfd==-20
-		call fileopen trustp trustn 0 0 as trustfd
+		call osnowait as trustx
+		call fileopen trustp trustn trustx 0 as trustfd
+	end
+	ret trustfd
+end
+
+# Open the regular file at the path trustp trustn to be read, a link
+# followed: a descriptor, or the error of the system, and -22 for what
+# is no regular file. A named pipe is opened with no wait for whoever
+# would write to it (osnowait) and is none, as the descriptor says
+# (rt fstat): nothing is read before that.
+fn trustread trustp trustn
+	local trustst 32
+	call osnowait as trustx
+	call fileopen trustp trustn trustx 0 as trustfd
+	ifslt trustfd 0
+		ret trustfd
+	end
+	rt fstat trustfd trustst as trustr
+	load trustst as trustk
+	if (trustr!=0)|(trustk!=1)
+		rt close trustfd
+		ret -22
 	end
 	ret trustfd
 end
@@ -189,12 +212,20 @@ end
 # 1 if what is at the path of trustn bytes at trustp, a link followed,
 # is a regular file that this process may do trusthow with, 1 to run it
 # or 4 to read it (rt access): on Windows a file to run is a program
-# of Windows. A file that may be run and not read is taken for a
-# regular file if it is no directory.
+# of Windows. A file that may be run and not read (-13) is taken for a
+# regular file if it is no directory. A named pipe is not waited for
+# (trustread) and is no file.
 fn trustmay trustp trustn trusthow
-	local trustst 32
 	rt access trustp trustn trusthow as trustr
 	if trustr
+		ret 0
+	end
+	call trustread trustp trustn as trustfd
+	ifsge trustfd 0
+		rt close trustfd
+		ret 1
+	end
+	if (trustfd!=-13)|(trusthow!=1)
 		ret 0
 	end
 	call fileopen trustp trustn 0x10000 0 as trustfd
@@ -202,14 +233,7 @@ fn trustmay trustp trustn trusthow
 		rt close trustfd
 		ret 0
 	end
-	call fileopen trustp trustn 0 0 as trustfd
-	ifslt trustfd 0
-		ret trusthow==1
-	end
-	rt fstat trustfd trustst as trustr
-	rt close trustfd
-	load trustst as trustk
-	ret (trustr==0)&(trustk==1)
+	ret 1
 end
 
 # 1 if the path at trustz, with a NUL byte after it, is a regular file
@@ -273,7 +297,8 @@ end
 # with every link resolved, and then "file" and the digits of the
 # SHA-256 of its bytes if that file lies below the directory trustroot,
 # or "-" if it does not. 1, or 0 if the path is none from the root, if
-# the file cannot be opened or read, or without memory.
+# the file is no regular file that can be opened and read, or without
+# memory.
 fn trustof trustz
 	local trustsum 32
 	call strlen trustz as trustn
@@ -283,7 +308,7 @@ fn trustof trustz
 	end
 	# to be read: its name is asked of the descriptor, and its bytes
 	# are read through it
-	call fileopen trustz trustn 0 0 as trustfd
+	call trustread trustz trustn as trustfd
 	ifslt trustfd 0
 		ret 0
 	end
@@ -472,7 +497,7 @@ fn trustprint trustc trustout
 	while trustfk
 		call strlen trustfp as trustfn
 		# to be read: the bytes are read through the descriptor
-		call fileopen trustfp trustfn 0 0 as trustfd
+		call trustread trustfp trustfn as trustfd
 		ifslt trustfd 0
 			ret 0
 		end

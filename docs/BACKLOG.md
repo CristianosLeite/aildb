@@ -1145,3 +1145,19 @@ chosen.
   `aildb-llama.exe` the fake of `llama-embedding` was started by its
   path with the drive and the model by its own, and then found no
   `/dev/stdin`, which is an item of `TODO.md`.
+- [x] A named pipe where a file of a provider is expected is not
+  waited for (a review of `16fcbcc`, user, 2026-11-28): since the
+  files of a command are opened to be read, where they were opened
+  with `O_PATH`, `aildb index -f` of a named pipe that the process may
+  read waited for a writer of it, and so did a run and a search of a
+  configuration one of whose files had become one. `trustread` of
+  `src/lib/trust.aiw` opens with `osnowait`, asks the descriptor
+  what it is and gives -22 for what is no regular file, before
+  anything is read; `trustmay`, `trustof` and `trustprint` open
+  through it, and `trustopen`, which only asks a name, opens with
+  `osnowait` too. `tests/cli_index_fifo.aiw`, each command under
+  five seconds: `-f` of a pipe is the status 2 with nothing made,
+  and with a pipe in the place of a file of an allowed command a
+  run and a search end with 2 as for a command that was not
+  allowed, the provider not asked. With the source of before the
+  test printed nothing and failed.
