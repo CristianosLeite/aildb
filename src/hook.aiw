@@ -8,8 +8,6 @@
 # Every name of this file starts with "hook"; a program has no var of
 # such a name.
 
-const hookfsync 74
-
 # the stop point hookn of build: 1 with the temporary file begun, 2 with
 # it complete, synced and validated, before the rename, 3 after the
 # rename, before the directory is synced; and of index, which publishes
@@ -18,11 +16,11 @@ const hookfsync 74
 fn hookstop hookn
 end
 
-# flush the file hookfd to its device: 0, or the error of the kernel.
+# flush the file hookfd to its device: 0, or the error of the system.
 # hookn says which sync of build it is: 1 that of the temporary file, 2
 # that of the directory.
 fn hooksync hookfd hookn
-	sys hookfsync hookfd as hookr
+	rt sync hookfd as hookr
 	ret hookr
 end
 

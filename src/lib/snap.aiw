@@ -1,8 +1,10 @@
 # src/lib/snap.aiw -- a snapshot opened for reading: the file mapped
 # read-only and validated as docs/format.md says, before any of its
 # records, strings or vectors is used. It uses lib/std/bytes.aiw,
-# lib/std/file.aiw, src/lib/crc.aiw and src/lib/text.aiw, with the use
-# lines below, so a program names this file alone.
+# lib/std/file.aiw, src/lib/crc.aiw, src/lib/text.aiw and src/lib/os.aiw,
+# with the use lines below, so a program names this file alone. The
+# file is opened, asked and mapped by the runtime of AIL, and so on
+# every platform it has.
 #
 # An open snapshot is 104 bytes that the caller owns, in a buf or a
 # local, which snapopen fills:
@@ -39,6 +41,7 @@ use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
 use "src/lib/crc.aiw"
 use "src/lib/text.aiw"
+use "src/lib/os.aiw"
 
 const snapshort 1       # shorter than a header
 const snapmagic 2       # not the magic of a snapshot
@@ -196,7 +199,7 @@ fn snapclose snaps
 	load snaps as snapb
 	load snaps+8 as snapz
 	if snapb
-		sys munmap snapb snapz
+		rt unmap snapb snapz
 	end
 	snapi=0
 	while snapi<96
@@ -208,47 +211,47 @@ end
 # Open the file at the path of the snapn bytes at snapp as the snapshot
 # snaps: 0 when it is mapped and valid, the vectors' checksum apart,
 # which snapcheck verifies. Otherwise nothing stays open, and the result
-# is the error of the kernel, negated, for a file that cannot be opened
+# is the error of the system, negated, for a file that cannot be opened
 # or mapped, or the reason why it is no valid snapshot.
 fn snapopen snaps snapp snapn
-	local snapst 144
+	local snapst 32
 	snapi=0
 	while snapi<104
 		store snaps+snapi 0
 		snapi+=8
 	end
-	# O_NONBLOCK: the open of a named pipe that has no writer returns at
-	# once, where it would wait for one, and the kind of the file is then
-	# asked of the descriptor. It changes nothing for a regular file.
-	call fileopen snapp snapn 0x800 0 as snapfd
+	# The open of a named pipe that has no writer returns at once, where
+	# it would wait for one, and the kind of the file is then asked of
+	# the descriptor. It changes nothing for a regular file.
+	call osnowait as snapz
+	call fileopen snapp snapn snapz 0 as snapfd
 	ifslt snapfd 0
 		ret snapfd
 	end
-	sys fstat snapfd snapst as snapr
+	rt fstat snapfd snapst as snapr
 	ifslt snapr 0
 		rt close snapfd
 		ret snapr
 	end
-	# A regular file only: the size the kernel gives for a directory or a
+	# A regular file only: the size the system gives for a directory or a
 	# device differs from one filesystem to the next, and with it what
-	# would be said of one. The kind is the four highest bits of the mode.
-	load4 snapst+24 as snapz
-	snapz=snapz&0xf000
-	if snapz!=0x8000
+	# would be said of one. The kind is the first of the four numbers.
+	load snapst as snapz
+	if snapz!=1
 		rt close snapfd
-		if snapz==0x4000
+		if snapz==2
 			ret -21
 		end
 		ret -19
 	end
 	# the size of the file, which the header must repeat
-	load snapst+48 as snapz
+	load snapst+8 as snapz
 	if snapz<128
 		rt close snapfd
 		ret snapshort
 	end
-	# readable, private: PROT_READ and MAP_PRIVATE
-	sys mmap 0 snapz 1 2 snapfd 0 as snapb
+	# to be read, and not written
+	rt map snapfd snapz as snapb
 	rt close snapfd
 	if snapb>-4096
 		ret snapb

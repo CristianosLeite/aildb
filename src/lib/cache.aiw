@@ -28,8 +28,6 @@ const cachesize 136
 # byte; at 112 the number of records that the file has; at 120 the bytes
 # of the file that are good, 0 for a file that is to be begun; at 128
 # the number of records
-const cachepwrite 18
-const cacheftruncate 77
 buf cachework 24        # a file as it is read, and records as they go out
 data cachemagic "AILDBVEC"
 
@@ -210,7 +208,7 @@ end
 # cacheo: 0, or the error of the kernel
 fn cachewrite cachefd cachep cachen cacheo
 	while cachen
-		sys cachepwrite cachefd cachep cachen cacheo as cacher
+		rt pwrite cachefd cachep cachen cacheo as cacher
 		ifz cacher
 			cacher=-5
 		end
@@ -257,7 +255,7 @@ fn cacheflush cachec
 		ret cachefd
 	end
 	# what stands after the good bytes is no record
-	sys cacheftruncate cachefd cacheo as cacher
+	rt truncate cachefd cacheo as cacher
 	ifz cacher
 		load cachework as cachep
 		load cachework+8 as cachen

@@ -1488,8 +1488,8 @@ fn ixlock ms soft
 		call fail stio
 	end
 	label again
-	# LOCK_EX and LOCK_NB
-	sys flock fd 6 as r
+	# not waited for by the runtime: the wait is the loop here
+	rt lockfd fd as r
 	if r==-11
 		if ms
 			rt sleep 50000000

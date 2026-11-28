@@ -55,6 +55,25 @@ it is for the user to review.
   the file system names no pipe. The runtime documents no such flag; on
   Linux it passes the flags of `open` to the kernel.
 
+- **The lock of a build and of an index is `rt lockfd`** of the descriptor
+  that was opened (agent, 2026-11-28), in the place of `flock` with
+  `LOCK_NB`: not waited for, -11 while a process has it. The wait of an index
+  stays the loop it was.
+- **The directory of a path is `osdir`** (agent, 2026-11-28): the bytes up to
+  the last separator, without it, but with it where the directory is a root
+  (`/`, `\`, `C:\`), since `C:` alone is the directory of the process on that
+  drive. `build` flushes that directory after the rename.
+- **A reader maps the snapshot on every platform for now** (agent,
+  2026-11-28). Windows 11 on NTFS replaces a mapped file
+  (`runtime-and-windows.md`); to read into memory where it is refused, a
+  reader would have to ask which file system the file is on, and the runtime
+  has no service for that. Until it has, a `build` on such a file system
+  fails at the rename while a reader has the snapshot open, with the
+  snapshot as it was, and the documents of a version for Windows are to say
+  so. This is for the user to decide.
+- **`rt fstat` gives the kind and the size of a snapshot**, 1 for a file and
+  2 for a directory; what is neither is the error -19, as it was.
+
 ## What is not known
 
 - Wine: this machine has none. A program of Windows is started by Windows
@@ -67,6 +86,13 @@ it is for the user to review.
   a directory of NTFS.
 
 ## Runs
+
+- 2026-11-28, the snapshot on the runtime, Ubuntu under WSL 2 with the
+  command of AIL at `b2448f6`: `ail test` 50 tests and 0 failed,
+  `ail fmt --check`, the test of `example/consumer` and the three of `mcp`.
+  `tests/snap_open.aiw`, `tests/lib_cache.aiw` and `tests/lib_os.aiw` compiled
+  by the compiler for Windows of that revision and started on Windows 11 in
+  a directory of NTFS: each printed what it is to print and ended with 0.
 
 - 2026-11-28, `tests/lib_os.aiw` on Ubuntu under WSL 2 with the command of
   AIL at `b2448f6`: passes. The same source compiled by

@@ -16,6 +16,11 @@ fn abs p n
 	call num r
 end
 
+fn dir p n
+	call osdir p n as r
+	call num r
+end
+
 fn both k
 	call osas k
 	call print "platform "
@@ -42,6 +47,18 @@ fn both k
 	call abs "\\\\host\\share"
 	call abs "//host/share"
 	call abs "1:\\a"
+	call print "\ndir"
+	call dir "a"
+	call dir "a/b"
+	call dir "a/b/c"
+	call dir "/a"
+	call dir "/a/b"
+	call dir "a\\b"
+	call dir "C:\\a"
+	call dir "C:\\a\\b"
+	call dir "c:/a"
+	call dir "\\a"
+	call dir "\\\\h\\s\\a"
 	call print "\nslash "
 	call bycut b 0
 	call byadd b "a\\b/c\\"

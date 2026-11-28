@@ -174,8 +174,6 @@ In the AIL repository:
 
 Here, on that version of AIL, one commit each:
 
-- [ ] The snapshot on the runtime: `src/lib/snap.aiw`, `src/main.aiw`,
-  `src/lib/cache.aiw` and `src/hook.aiw` with no `sys`.
 - [ ] No link on the way, without `/proc`: `src/lib/below.aiw`,
   `src/index.aiw` and `src/lib/trust.aiw` on the services for it,
   `openat` and `fdpath`, and `lockfd` for the lock.

@@ -6,10 +6,12 @@
 # that is empty, and the flag for a named pipe that is not waited for.
 # The platform is the one the program was compiled for, which the
 # runtime says (rt platform): 1 for x86-64 Linux, 2 for x86-64 Windows.
-# A program that uses it uses lib/std/io.aiw first.
+# It names the files it needs with the use lines below, so a program
+# names this file alone.
 #
 # The functions return what they found and print nothing. Every name of
 # this file starts with "os"; a program has no var of such a name.
+use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/proc.aiw"
 
@@ -70,6 +72,34 @@ fn osabs osp osn
 	loadb osp+2 as ose
 	call ossep ose as osb
 	ret ((osc|32)-97<26)&(osd==58)&osb
+end
+
+# How many of the osn bytes at osp, the path of a file, are the path of
+# the directory it is in: 0 if the path is a name alone, and the file
+# so in the directory of the process. What parts the name from the
+# directory is not counted, unless the directory is a root, which is
+# named with it: 1 for "/a", and 3 for "C:\a" on Windows.
+fn osdir osp osn
+	osi=osn
+	while osi
+		loadb osp+osi-1 as osc
+		call ossep osc as osr
+		if osr
+			jmp cut
+		end
+		osi-=1
+	end
+	ret 0
+	label cut
+	if osi==1
+		ret 1
+	end
+	call osabs osp osi-1 as osa
+	call osabs osp osi as osb
+	if (osa==0)&osb
+		ret osi
+	end
+	ret osi-1
 end
 
 # Make every "\" in the osn bytes at osp a "/" on Windows, where both

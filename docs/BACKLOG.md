@@ -1006,3 +1006,24 @@ chosen.
   items after it do. `tests/lib_os.aiw` sets the platform (`osas`)
   and prints what each is given, the same lines on both; it passes
   on Linux, and compiled for Windows and started there.
+- [x] The snapshot on the runtime (agent, 2026-11-28): `src/lib/snap.aiw`,
+  `src/main.aiw`, `src/lib/cache.aiw` and `src/hook.aiw` have no `sys`.
+  A snapshot is asked what it is by `rt fstat`, whose first number is
+  the kind (1 a file, 2 a directory, the errors -21 and -19 as
+  before), mapped by `rt map` and given back by `rt unmap`; `build`
+  writes at a place with `rt pwrite`, names its temporary file with
+  `rt random`, flushes with `rt sync`, and takes its lock with
+  `rt lockfd` of the file it opened, which is not waited for, as the
+  lock was; the vectors an index keeps are written with `rt pwrite`
+  and cut with `rt truncate`. The lock of an index is `rt lockfd`
+  too, on the descriptor it had (its open is the item of the links).
+  The directory that `build` flushes is found by `osdir` of
+  `src/lib/os.aiw`, new with this item, which keeps the separator of
+  a root (`/`, `C:\`), and a named pipe is not waited for by the
+  flag of `osnowait`. A reader maps the snapshot on every platform;
+  where Windows refuses to replace a mapped file is the item of AIL
+  above, which this one does not answer. `make test` passes as
+  before, and `tests/snap_open.aiw`, `tests/lib_cache.aiw` and
+  `tests/lib_os.aiw`, compiled for Windows, pass on Windows 11 in a
+  directory of NTFS. The commands are not built for Windows yet:
+  `src/index.aiw` and the files it uses still have `sys`.
