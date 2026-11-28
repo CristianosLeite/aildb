@@ -201,6 +201,3 @@ Here, on that version of AIL, one commit each:
   bytes, names that are not UTF-8) and the installation on Windows.
 - [ ] A run of the archive on Windows itself, noted with its day and
   machine, before a version says it supports Windows.
-- [ ] The version 0.2.0 of aildb, once it has an executable for
-  Windows (user, 2026-11-27): `Ailfile` and `mcp/Ailfile` say it, and
-  the tag `v0.2.0` is the first whose release has that archive.

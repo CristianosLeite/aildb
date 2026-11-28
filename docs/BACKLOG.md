@@ -1525,3 +1525,11 @@ chosen.
   twice gave the same two archives, by their sums. `make dist-check`
   is for the archive for Linux alone and was not run: Docker does
   not run on that machine.
+- [x] The version 0.2.0 of aildb (user, 2026-11-27: once it has an
+  executable for Windows; user, 2026-11-28: "Pode fazer o merge do PR
+  #33 e a release da v0.2.0 do aildb"). `Ailfile` and `mcp/Ailfile`
+  say it, `aildb-mcp` names it to a client, which its two expected
+  outputs show, and the README names its archive. `example/consumer`
+  stays at 0.1.1, the tag whose library it builds. The tag `v0.2.0`
+  is to name the merge of this, and its release is the first with
+  the archive for Windows beside the one for Linux.

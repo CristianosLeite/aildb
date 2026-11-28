@@ -3,7 +3,7 @@
 #   use "aildb:src/lib/search.aiw"
 # (docs/library.md).
 name aildb
-version 0.1.2
+version 0.2.0
 ail 0.2.5
 
 # what is shipped: the commands build, search and check

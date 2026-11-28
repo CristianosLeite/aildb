@@ -100,3 +100,15 @@ cloned AIL and the two test scripts are gone.
 - `Ailfile`, `mcp/Ailfile` and the name `aildb-mcp` gives a client say 0.1.2.
   `example/consumer` stays at 0.1.1: its test is of a released library, and nothing of
   `src/lib/search.aiw` changed for it.
+
+## 0.2.0 (user, 2026-11-27 and 2026-11-28)
+- The number is the user's: aildb is 0.2.0 once it has an executable for Windows
+  (2026-11-27). On 2026-11-28 the user had the pull request 33 merged, which the agent
+  did at that word (`d03a1f1`), and asked for the release of 0.2.0 in the same message.
+- What the release needed and `main` had not is on the branch `version-0.2.0`, the
+  agent's to write: the archive for Windows of `make dist`, and the number in `Ailfile`,
+  in `mcp/Ailfile` and in the name `aildb-mcp` gives a client.
+- `example/consumer` stays at 0.1.1, as at 0.1.2.
+- The release says of Windows what was run there and no more (agent): step 19 of
+  `docs/TODO.md` still has items, among them the tests without a shell, the documents
+  of Windows and a check of its archive.
