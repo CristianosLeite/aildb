@@ -15,6 +15,15 @@
 # the network the first time. The archive of an older revision has
 # aildb alone, as it had.
 #
+# A revision that has src/lib/os.aiw is one whose sources are compiled
+# for x86-64 Windows too (docs/TODO.md, step 19), and has a second
+# archive, build/dist/aildb-<version>-x86_64-windows.tar.gz with its
+# .sha256: the same four programs as executables of Windows, each with
+# ".exe" after its name, built here by "AIL build --target
+# windows-x86_64", which needs an AIL with the compiler for Windows
+# (0.2.5 or later), and the same three files. It is a tar.gz, which
+# the tar of Windows 10 and later unpacks.
+#
 # The revision of AIL is the one of the checkout the command is in; for
 # an AIL that is installed, which has none, name it: AILREV=<revision>.
 set -eu
@@ -52,24 +61,37 @@ if [ -d "$d/src/adapters" ]; then
 else
 	(cd "$d/src" && "$ail" build aildb)
 fi
-name=aildb-$version-x86_64-linux
-mkdir "$d/$name"
-cp "$d/src/LICENSE" "$d/src/NOTICE" "$d/$name/"
-for p in $programs; do
-	cp "$d/src/build/$p" "$d/$name/"
-done
-{
-	echo "aildb $version for x86-64 Linux"
-	echo "aildb: $commit ($rev)"
-	echo "AIL: $ailrev ($("$ail" version))"
-} > "$d/$name/BUILD"
-# the same bytes whoever makes it: the modes, the owner and the times
-chmod 755 "$d/$name"
-for p in $programs; do
-	chmod 755 "$d/$name/$p"
-done
-chmod 644 "$d/$name/LICENSE" "$d/$name/NOTICE" "$d/$name/BUILD"
-tar -C "$d" --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -czf "$d/$name.tar.gz" "$name"
-rm -rf "$d/$name"
-(cd "$d" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
-cat "$d/$name.tar.gz.sha256"
+# pack SYSTEM TITLE BUILT ENDING: the archive aildb-<version>-x86_64-SYSTEM
+# of the programs in the directory BUILT, each with ENDING after its
+# name, whose file BUILD says TITLE
+pack() {
+	name=aildb-$version-x86_64-$1
+	mkdir "$d/$name"
+	cp "$d/src/LICENSE" "$d/src/NOTICE" "$d/$name/"
+	for p in $programs; do
+		cp "$3/$p$4" "$d/$name/"
+	done
+	{
+		echo "aildb $version for x86-64 $2"
+		echo "aildb: $commit ($rev)"
+		echo "AIL: $ailrev ($("$ail" version))"
+	} > "$d/$name/BUILD"
+	# the same bytes whoever makes it: the modes, the owner and the times
+	chmod 755 "$d/$name"
+	for p in $programs; do
+		chmod 755 "$d/$name/$p$4"
+	done
+	chmod 644 "$d/$name/LICENSE" "$d/$name/NOTICE" "$d/$name/BUILD"
+	tar -C "$d" --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -czf "$d/$name.tar.gz" "$name"
+	rm -rf "$d/$name"
+	(cd "$d" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+	cat "$d/$name.tar.gz.sha256"
+}
+pack linux Linux "$d/src/build" ""
+if [ -f "$d/src/src/lib/os.aiw" ]; then
+	w=windows-x86_64
+	(cd "$d/src" && "$ail" build --target $w)
+	(cd "$d/src/mcp" && "$ail" build --target $w aildb-mcp)
+	cp "$d/src/mcp/build/$w/aildb-mcp.exe" "$d/src/build/$w/"
+	pack windows Windows "$d/src/build/$w" .exe
+fi

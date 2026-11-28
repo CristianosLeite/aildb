@@ -20,10 +20,12 @@ A search looks at the files first and indexes what changed, committed or not. [d
 It needs x86-64 Linux and nothing else. Take the archive of a [release](https://github.com/CristianosLeite/aildb/releases):
 
 ```
-sha256sum -c aildb-0.1.2-x86_64-linux.tar.gz.sha256
-tar -xzf aildb-0.1.2-x86_64-linux.tar.gz
-aildb-0.1.2-x86_64-linux/aildb check an.idx
+sha256sum -c aildb-0.2.0-x86_64-linux.tar.gz.sha256
+tar -xzf aildb-0.2.0-x86_64-linux.tar.gz
+aildb-0.2.0-x86_64-linux/aildb check an.idx
 ```
+
+Since the version 0.2.0 a release has the same programs for x86-64 Windows, `aildb-<version>-x86_64-windows.tar.gz`, which the `tar` of Windows unpacks; [docs/install.md](docs/install.md#on-windows) says what was run there and what was not.
 
 Or build it from the sources, with [AIL](https://github.com/CristianosLeite/ail) 0.2.5 or later installed:
 

@@ -2,8 +2,9 @@
 
 This page is the way from a machine that has nothing of aildb to a
 directory that is searched in words, with the index following the files by
-itself and a model that runs on the machine with no service. It needs
-x86-64 Linux. The commands are those of [usage.md](usage.md); what each
+itself and a model that runs on the machine with no service. It is
+written for x86-64 Linux; [the last part](#on-windows) is what is
+another thing on x86-64 Windows. The commands are those of [usage.md](usage.md); what each
 part is and why is in [index.md](index.md) and [provider.md](provider.md).
 
 ## 1. aildb
@@ -183,3 +184,42 @@ its lines 321 to 323 and with no revision named; and `aildb index` after
 it printed `"embedded":0,"published":false`. Steps 1 and 2 as they are
 written, with an archive of a release and a model file that is
 downloaded, were not run: no release has the archive yet.
+
+## On Windows
+
+Since the version 0.2.0 a release has a second archive,
+`aildb-<version>-x86_64-windows.tar.gz`, with `aildb.exe`,
+`aildb-llama.exe`, `aildb-ollama.exe` and `aildb-mcp.exe` for x86-64
+Windows. The `tar` of Windows 10 and later unpacks it:
+
+```
+tar -xzf aildb-<version>-x86_64-windows.tar.gz
+aildb-<version>-x86_64-windows\aildb check an.idx
+```
+
+The commands and their options are the same. What is another thing
+there:
+
+- The file of the allowed commands is `%APPDATA%\aildb\trusted`.
+- `aildb-llama` gives `llama-embedding` its texts in a file of
+  `.aildb\scratch`, which aildb makes and removes
+  ([provider.md](provider.md#the-file-of-a-request)); `aildb-ollama`
+  needs none.
+- A reader reads a snapshot into memory where on Linux it maps it.
+
+The archive was run once on Windows itself (2026-11-28, Windows 11
+Pro build 26300, NTFS, the archive of `3b907aa` built by AIL 0.2.5):
+unpacked by that `tar`, `build`, `check` and `search` of a snapshot
+of two records printed what they print on Linux, the two providers
+and `aildb-mcp` said their usage, and with an Ollama on that machine
+a directory of two files was indexed with `aildb-ollama` and searched
+in words twice, the second time with a third file that the search
+found with no command between.
+
+Not run from the archive: `aildb-llama` with a real `llama-embedding`
+of Windows, and `aildb-mcp` in a session. Not written yet: what a
+build assumes of NTFS for a loss of power, the limits of a path
+there, and names that are not UTF-8 (`TODO.md`, step 19). The
+executables are not signed. `make test` runs on Linux; some of its
+tests were run on Windows one by one while the port was written, and
+those that need a shell were not.

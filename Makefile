@@ -119,7 +119,9 @@ mcp-test:
 # Ailfile, built by this command of AIL from the sources that git has at
 # that revision, with LICENSE, NOTICE and a file BUILD that names the
 # two revisions: build/dist/aildb-<version>-x86_64-linux.tar.gz and its
-# .sha256. dist-check unpacks it in a container that has no AIL, of the
+# .sha256, and for a revision that is compiled for Windows too the
+# same with "windows" in the name, the executables of Windows.
+# dist-check unpacks the first in a container that has no AIL, of the
 # image IMAGE, and runs build, check and search there; it needs Docker.
 REV ?= v$(shell sed -n 's/^version //p' Ailfile)
 IMAGE ?= debian:stable-slim
