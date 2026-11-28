@@ -1,22 +1,19 @@
 # aildb-llama with a request that names a file for the texts, its member
 # "scratch", as aildb gives one where the system has no path for the
-# standard input: build/llama-fake reads the texts by that path, and the
-# file is gone when the program has ended, with vectors or with a
-# status. A name that something has is refused and what is there is
-# left as it is, and a request without texts makes no file. A file that
-# cannot be removed, here a directory that the fake puts in its place,
-# is a status and a line with its path, and no answer. And on Windows,
-# where a file that another process has open may be one that is not
-# removed, the same is shown with the file itself: the test opens it so
-# while the program waits. On Linux such a file is removed, and nothing
-# is tried.
+# standard input. The file is there, made by who asks:
+# build/llama-fake reads the texts by that path, and the adapter leaves
+# the file where it is, with vectors or with a status, since only the
+# one that made it removes it. A name that has nothing is refused and
+# nothing is made there, and a request without texts writes nothing. A
+# request that says it has no file (null) is refused on Windows, where
+# the program needs one, before the program is run or a text written,
+# and answered on Linux, where the texts are the standard input.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "lib/std/json.aiw"
 use "src/lib/os.aiw"
-use "src/lib/text.aiw"
 use "tests/lib/cmd.aiw"
 buf f 24
 buf so 24
@@ -34,12 +31,15 @@ fn log
 	call fileunlink "llama.log"
 end
 # write to the file p n a request for the texts of the array of JSON q m
-# that names the fake among its files and "texts.tmp" for the texts
-fn request p n q m
+# that names the fake among its files and has the value s sn as its
+# member "scratch"
+fn request p n q m s sn
 	call bycut req 0
 	call byadd req "{\"aildb\":1,\"op\":\"documents\",\"model\":\"m\",\"revision\":\"\",\"dimension\":3,\"settings\":{},\"files\":["
 	call jsonadds req fake faken
-	call byadd req "],\"scratch\":\"texts.tmp\",\"texts\":"
+	call byadd req "],\"scratch\":"
+	call byadd req s sn
+	call byadd req ",\"texts\":"
 	call byadd req q m
 	call byadd req "}\n"
 	load req as a
@@ -51,7 +51,7 @@ fn left
 	call bycut f 0
 	call fileread "texts.tmp" f as r
 	ifslt r 0
-		call print "the file of the texts is gone\n"
+		call print "no file of the texts\n"
 		ret 0
 	end
 	call print "the file of the texts holds: "
@@ -61,9 +61,8 @@ fn left
 	call print "\n"
 end
 # run the adapter on the request of the file p n with the model q m and
-# the fake as the program: how it ended and what it printed, with what
-# it said if said is 1, which has no path of the machine in it then
-fn run p n q m said
+# the fake as the program: its status
+fn start p n q m
 	call cmdbegin
 	call cmdadd "aildb-llama"
 	call cmdadd "-m"
@@ -74,6 +73,12 @@ fn run p n q m said
 	call fileopen p n 0 0 as fd
 	call cmdrun av fd so se as st
 	rt close fd
+	ret st
+end
+# the same, with how it ended and what it printed, and what it said if
+# said is 1, which has no path of the machine in it then
+fn run p n q m said
+	call start p n q m as st
 	call print "$ aildb-llama -m "
 	call print q m
 	call print " < "
@@ -94,63 +99,48 @@ end
 call bycopy fake cmdhome cmdhomen
 call bycopy fake+cmdhomen "/build/llama-fake"
 faken=cmdhomen+17
-call request "docs.json" "[\"a\",\"two\\nlines\",\"c\"]"
-call request "none.json" "[]"
+call request "docs.json" "[\"a\",\"two\\nlines\",\"c\"]" "\"texts.tmp\""
+call request "none.json" "[]" "\"texts.tmp\""
+call request "null.json" "[\"a\"]" "null"
+call request "odd.json" "[\"a\"]" "7"
+call filewrite "texts.tmp" ""
 call run "docs.json" "model.gguf" 1
 call log
 call print "--- a program that fails\n"
+call filewrite "texts.tmp" ""
 call run "docs.json" "missing.gguf" 0
 call log
-call print "--- a name that something has\n"
-call filewrite "texts.tmp" "mine"
-call run "docs.json" "model.gguf" 1
-call fileunlink "texts.tmp"
 call print "--- no texts\n"
+call filewrite "texts.tmp" "as it was"
 call run "none.json" "model.gguf" 1
-call print "--- a file that cannot be removed\n"
-call run "docs.json" "swaps.gguf" 1
-rt rmdir "texts.tmp" as r
-call print "removed as a directory "
-call putn r
-call print "\n"
-call fileunlink "llama.log"
-# The file held open by another process, without the right of others to
-# remove it (0x800000 of rt openat), while the adapter removes it: it
-# is to say so and to end with 1. The fake waits for llama.go, and has
-# written llama.log before it waits, so the file is there by then.
-told=1
-call osis as r
-if r==2
-	call bycut req 0
-	call byadd req "aildb-llama -m waits.gguf -x "
-	call byadd req fake faken
-	load req as a
-	load req+8 as l
-	call fileopen "docs.json" 0 0 as fd
-	call cmdspawnin a l fd "held.out" as pid
-	rt close fd
-	call cmdawait "llama.log" 5000 as r
-	call fileopen "." 0x10000 0 as d
-	rt openat d "texts.tmp" 0x800000 0 as h
-	call filewrite "llama.go" ""
-	call procwait pid 0 as st
-	call bycut f 0
-	call fileread "held.out" f
-	load f+8 as l
-	call bycut f 0
-	call fileread "bg.err" f
-	load f as a
-	load f+8 as m
-	call texteq a m "aildb-llama: the file of the texts could not be removed and is left: texts.tmp\n" as is
-	rt close h
-	rt close d
-	rt unlink "texts.tmp" as x
-	# refused, said, nothing printed, and the file still there afterwards
-	told=(st==1)&is&(l==0)&(x==0)
-	ifslt h 0
-		told=0
-	end
+call print "--- a name that has nothing\n"
+call fileunlink "texts.tmp"
+call run "docs.json" "model.gguf" 1
+call log
+call print "--- a member that is no path and not null\n"
+call run "odd.json" "model.gguf" 1
+call log
+# Null: refused where a file is needed, with the line that says so, the
+# program not run and no file made; answered where none is needed.
+call start "null.json" "model.gguf" as st
+call fileopen "llama.log" 0 0 as ran
+ifsge ran 0
+	rt close ran
+	ran=1
+else
+	ran=0
 end
-call print "a file that is held open and not removed is said "
-call putn told
+call fileopen "texts.tmp" 0 0 as fd
+call osstdin as p n
+load se+8 as l
+if n
+	ok=(st==0)&(ran==1)&(l==0)
+else
+	ok=(st==1)&(ran==0)&(l>0)
+end
+ifsge fd 0
+	ok=0
+end
+call print "a request that has no file is refused where one is needed, and answered elsewhere "
+call putn ok
 call print "\n"

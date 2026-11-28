@@ -1,34 +1,56 @@
---- no directory: a request names no file
+--- no directory: a request has no such member
 11 1 the provider ended with the status 1: provider-fake: the request names no file
 vectors 0
---- a file that the provider leaves
-0 0
-vectors 1
-files 0 locks 0 others 0
-0 0
-vectors 3
-files 0 locks 0 others 0
---- a provider that is killed when its time is over
-13 18446744073709550616 the provider took longer than it may
-vectors 0
-files 0 locks 0 others 0
---- what processes that are gone left, and one that is there
+--- a file for each request, gone after it
 0
-files 3 locks 2 others 0
-0 0
 vectors 1
-files 1 locks 1 others 0
-0 0
+names 0
+0
+vectors 3
+names 0
+--- a provider that is killed when its time is over
+13 the provider took longer than it may
+vectors 0
+names 0
+--- what a process that is gone left, one that is there, and what is no request's
+0
+0
 vectors 1
-files 0 locks 0 others 0
+request.0123456789abcdef gone
+request.0123456789abcdef.lock gone
+request.fedcba9876543210 there
+request.fedcba9876543210.lock there
+request.00000000000000aa there
+request.notes-backup-001 there
+request.0123456789abcdeg there
+request.0123456789abcdeg.lock there
+request.AAAAAAAAAAAAAAAA there
+request.AAAAAAAAAAAAAAAA.lock there
+notes.txt there
+--- and once the one that was there is gone
+0
+vectors 1
+request.fedcba9876543210 gone
+request.fedcba9876543210.lock gone
+names 7
 --- a file that cannot be removed
 15 the file that the provider was given for its texts could not be removed and is left, d/request.xxxxxxxxxxxxxxxx
 vectors 0
-files 1 locks 1 others 0
+names 2
 0
-0 0
+0
 vectors 1
-files 0 locks 0 others 0
---- no directory again
+names 0
+--- a file that cannot be removed for a while
+0
+vectors 1
+0
+names 0
+--- no directory to make the file in: the request says that it has none
+11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
+vectors 0
+0
+vectors 1
+--- no such member again
 11 1 the provider ended with the status 1: provider-fake: the request names no file
 vectors 0

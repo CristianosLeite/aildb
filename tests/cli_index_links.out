@@ -58,6 +58,18 @@ status 4
 mine
 0
 ls: No such file or directory
+# the directory of the files of requests is a link
+aildb: d/.aildb/scratch: not a file of an index: a symbolic link, or something else that an index does not make, is at this name, and nothing was written; remove it
+status 4
+mine
+0
+ls: No such file or directory
+# what is in that directory is not looked at: its owner does, and it changes while others look
+{"records":1,"dimension":3,"model":"m1","source_revision":null,"files":1,"embedded":1,"published":true}
+status 0
+mine
+0
+provider.log
 # a directory where a file is written
 aildb: d/.aildb/config.new: not a file of an index: a symbolic link, or something else that an index does not make, is at this name, and nothing was written; remove it
 status 4

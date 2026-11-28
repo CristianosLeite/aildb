@@ -62,12 +62,15 @@ buf provwide 24
 buf provreq 24
 buf provresp 24
 buf provav 24
-# The directory in which a request has a file (provplace): its
-# descriptor plus 1, or 0 for none, and its path; the path of the file
-# of the request that is asked and that of its lock, a NUL byte after
-# each; the descriptor of that lock plus 1, or 0 while no request has a
-# file; and the names of the directory.
-var provsdir provsheld
+# Whether a request names a file for its texts (provplace): provsown is
+# 1 for a process that gives its requests one, and provsdir then the
+# descriptor of the directory of those files plus 1, or 0 if there is
+# no such directory; provsbase is its path. provsfile is the path of
+# the file of the request that is asked and provslock that of its
+# lock, a NUL byte after each; provsheld the descriptor of that lock
+# plus 1, or 0 while no request has a file; provsseen the names of the
+# directory.
+var provsown provsdir provsheld
 buf provsbase 24
 buf provsfile 24
 buf provslock 24
@@ -77,13 +80,23 @@ buf provsseen 24
 # member "scratch", in the directory that the descriptor provfd is open
 # on and whose path is the provn bytes at provp, as a program that this
 # process starts reaches it: a provider that must give a program bytes
-# by a path writes them there. The file is this process's to remove:
-# when the provider has ended or was killed, and what a process that
-# was killed itself left, by the next request of any process. With
-# provn 0 a request names none again. 1, or 0 without memory.
+# by a path writes them there. The directory is one that holds nothing
+# but such files. The file is made by this process, empty and the
+# user's alone, and is this process's to remove: when the provider has
+# ended or was killed, and what a process that was killed itself left,
+# by the next request of any process. With a provfd that is negative,
+# a directory that could not be made or opened, and for a request
+# whose file cannot be made, the member is null: the provider is told
+# that it has no file, and is not to make one elsewhere. With provn 0
+# a request has no such member again. 1, or 0 without memory.
 fn provplace provfd provp provn
 	provsdir=0
+	provsown=0
 	ifz provn
+		ret 1
+	end
+	provsown=1
+	ifslt provfd 0
 		ret 1
 	end
 	call bycut provsbase 0
@@ -96,17 +109,15 @@ fn provplace provfd provp provn
 end
 
 # make the bytes buffer provb the path of the provn bytes at provp, a
-# name, in the directory of provplace, with the provm bytes at provq
-# behind the name and a NUL byte: its address and its length without
-# that byte, or two zeros without memory
-fn provsin provb provp provn provq provm
+# name, in the directory of provplace, with a NUL byte: its address and
+# its length without that byte, or two zeros without memory
+fn provsin provb provp provn
 	call bycut provb 0
 	load provsbase as provd
 	load provsbase+8 as provdn
 	call byadd provb provd provdn
 	call byaddb provb 47
 	call byadd provb provp provn
-	call byadd provb provq provm
 	call byaddb provb 0 as provok
 	ifz provok
 		ret 0 0
@@ -116,14 +127,42 @@ fn provsin provb provp provn provq provm
 	ret provd provdn-1
 end
 
+# 1 if the provn bytes at provp are the name of the lock of a request,
+# whole: "request.", sixteen digits of 0 to 9 and a to f, and ".lock"
+fn provsname provp provn
+	if provn!=29
+		ret 0
+	end
+	call textprefix provp provn "request." as provok
+	ifz provok
+		ret 0
+	end
+	call texteq provp+24 5 ".lock" as provok
+	ifz provok
+		ret 0
+	end
+	provi=8
+	while provi<24
+		loadb provp+provi as provc
+		if (provc-48>9)&(provc-97>5)
+			ret 0
+		end
+		provi+=1
+	end
+	ret 1
+end
+
 # Remove from the directory of provplace what requests left whose
-# process is gone. A request has two files there: "request." with
-# sixteen digits, which the provider makes, and that name with ".lock",
-# which the process that asks makes first, locks, and holds open until
-# it has removed the other. A lock that can be taken is so of a process
-# that ended: its two files are removed, the lock last and only if the
-# other is gone. A file without a lock is one that a provider made
-# after the process that asked it was gone, and is removed too.
+# process is gone. A request has two files there, both made by the
+# process that asks: "request.", sixteen digits and ".lock", made
+# first, locked, and held open until the request is over, and the same
+# name without ".lock", the file of the texts. The lock is the record
+# that a file is one of a request: only a name that is such a lock,
+# whole, is looked at, and only a lock that can be taken, which is one
+# of a process that ended, has its file removed, and then itself, if
+# the file is gone. Everything else in the directory is left as it is,
+# a file with the name of a request and no lock too: nothing says that
+# a request made it.
 fn provsweep
 	call bycut provsseen 0
 	load provsbase as provd
@@ -137,34 +176,20 @@ fn provsweep
 		load provsseen as provb
 		provb+=provo
 		call strlen provb as provl
-		call textprefix provb provl "request." as provis
-		if provis&(provl==29)
-			call texteq provb+24 5 ".lock" as provok
-			if provok
-				# to read and to write, and not made
-				rt openat provsdir-1 provb provl 0x80002 0 as provfd
-				ifsge provfd 0
-					rt lockfd provfd as provr
-					ifz provr
-						call provsin provsfile provb 24 "" as provp provn
-						call fileunlink provp provn as provu
-						if (provu==0)|(provu==-2)
-							call provsin provsfile provb provl "" as provp provn
-							call fileunlink provp provn
-						end
-					end
-					rt close provfd
-				end
-			end
-		end
-		if provis&(provl==24)
-			call provsin provsfile provb provl ".lock" as provp provn
-			call fileopen provp provn 0 0 as provfd
-			if provfd==-2
-				call provsin provsfile provb provl "" as provp provn
-				call fileunlink provp provn
-			end
+		call provsname provb provl as provis
+		if provis
+			# to read and to write, not made, and no link followed
+			rt openat provsdir-1 provb provl 0x80002 0 as provfd
 			ifsge provfd 0
+				rt lockfd provfd as provr
+				ifz provr
+					call provsin provsfile provb 24 as provp provn
+					call fileunlink provp provn as provu
+					if (provu==0)|(provu==-2)
+						call provsin provsfile provb provl as provp provn
+						call fileunlink provp provn
+					end
+				end
 				rt close provfd
 			end
 		end
@@ -175,11 +200,14 @@ fn provsweep
 end
 
 # Give the request that is asked next a file in the directory of
-# provplace: provsfile is then its path, which nothing has, and
-# provsheld the lock of it, made new by this call (O_EXCL), locked, and
-# with its name kept while it is open where the system can hold one
-# (0x800000). 1, or 0 if there is no directory or none could be made,
-# and the request then names no file.
+# provplace: provsheld is then its lock, made new by this call
+# (O_EXCL), locked, and with its name kept while it is open where the
+# system can hold one (0x800000), and provsfile the path of its file,
+# made new and empty after the lock. Both are made the user's alone
+# (0x1000000 of rt openat, and the mode 0600): on Windows the rights
+# of the directory are not handed down to them. 1, or 0 if there is no
+# directory or one of the two could not be made, and the request then
+# has no file.
 fn provhold
 	local provrnd 8
 	local provname 32
@@ -209,13 +237,13 @@ fn provhold
 	end
 	load provsseen as provb
 	call bycopy provname provb 29
-	call provsin provslock provname 29 "" as provp provn
-	call provsin provsfile provname 24 "" as provq provm
+	call provsin provslock provname 29 as provp provn
+	call provsin provsfile provname 24 as provq provm
 	if (provn==0)|(provm==0)
 		ret 0
 	end
 	# to read and to write, made, and refused if something has the name
-	rt openat provsdir-1 provname 29 0x8800c2 384 as provfd
+	rt openat provsdir-1 provname 29 0x18800c2 384 as provfd
 	if provfd==-17
 		jmp again
 	end
@@ -229,8 +257,20 @@ fn provhold
 		# the descriptor then leads to it no more.
 		rt fdpath provfd provpath 4096 as provr
 		if provr!=-2
-			provsheld=provfd+1
-			ret 1
+			# the file of the texts: to be written, made, refused if
+			# something has the name
+			rt openat provsdir-1 provname 24 0x10800c1 384 as provr
+			ifsge provr 0
+				rt close provr
+				provsheld=provfd+1
+				ret 1
+			end
+			rt close provfd
+			call fileunlink provp provn
+			if provr==-17
+				jmp again
+			end
+			ret 0
 		end
 	end
 	# and on Windows that process still has the lock: another name
@@ -242,6 +282,7 @@ end
 # The request is over, its provider ended or killed: remove its file,
 # asked again for a second while the system refuses, as Windows does
 # while a program that was killed still has it open, and then the lock.
+# Nothing else removes the file of a request: a provider leaves it.
 # 0, or the error of the system, after which the file is left and the
 # lock with it, for the next request to try (provsweep).
 fn provdrop
@@ -328,12 +369,16 @@ fn provrequest provb provc provop provp provn
 		provi+=1
 	end
 	call byaddb provb 93
-	# the file of this request, if it has one (provhold)
-	if provsheld
+	# the file of this request (provhold), or that it has none
+	if provsown
 		call byadd provb ",\"scratch\":"
-		load provsfile as provq
-		load provsfile+8 as provm
-		call jsonadds provb provq provm-1
+		if provsheld
+			load provsfile as provq
+			load provsfile+8 as provm
+			call jsonadds provb provq provm-1
+		else
+			call byadd provb "null"
+		end
 	end
 	call byadd provb ",\"texts\":["
 	if provop==provquery

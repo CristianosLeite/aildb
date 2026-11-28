@@ -1270,3 +1270,51 @@ chosen.
   adapter alone, with a request that names no file, answered, gave 1
   for a program that fails and for one that is not there, and left
   no file in the temporary files.
+- [x] The files of requests in a directory of their own, with one
+  owner (a fourth review, of `ac4d0f0`, user, 2026-11-28, with five
+  findings and the user's word on the way: the files on the volume of
+  the index in a reserved directory with restricted rights and a
+  single process that cleans up, a request that says so when it has
+  no file, so that Ollama goes on and the adapter of llama refuses
+  before a text is written outside that place). One change of the
+  layout answers the five:
+  - *What was removed that no request made.* The files were in
+    `.aildb` itself, and a name of 24 bytes that began with
+    `request.` and had no lock was taken for one that was left: a
+    search removed `request.notes-backup-001`. They are now in
+    `.aildb/scratch`, which holds nothing else, and only the name of
+    a lock, whole, with its sixteen digits, is looked at
+    (`provsname`); a lock that can be taken has its file removed and
+    then itself, and nothing without a lock is removed.
+  - *A search that failed beside a request.* `ixnames` asked each
+    name of `.aildb` what it is, and a file of a request that was
+    removed meanwhile was "no file of an index", status 4. The
+    directory `scratch` is asked what it is and not looked into, and
+    a name of `.aildb` that is gone when it is asked is no error.
+  - *Rights on Windows.* The adapter made the file with the mode
+    0600, which Windows does not look at: it got what `.aildb` hands
+    down. aildb now makes the directory, the lock and the file
+    itself, with 0x1000000 of `rt openat`, new in AIL 0.2.5: the
+    user's alone, nothing taken over.
+  - *A file in the temporary files after all.* A request whose file
+    could not be made had no member, and `aildb-llama` then made one
+    of `rt temp`, which a timeout left. Such a request now says
+    `"scratch": null`, and the adapter refuses it before it writes;
+    the file of `rt temp` is only for a request without the member.
+  - *Two that removed the file.* The adapter removed the file and
+    said so when it could not, though aildb removed it a moment
+    later. The adapter now leaves the file of a request alone, and
+    `provdrop` alone removes it and says what is left.
+  `tests/provider_scratch.aiw`, `tests/adapter_llama_file.aiw` and
+  two cases more in `tests/cli_index_links.aiw`. On Windows 11 on
+  NTFS, compiled for Windows: the two tests print what they are to
+  print. With `.aildb` handing down a right to read to everybody,
+  `icacls` said of `scratch`, of the file of a request and of its
+  lock one entry each, for the user, protected. With `aildb-llama`,
+  a `scratch` in which no file may be made, and a `.aildb` in which
+  no directory may be made, ended the search with 7 and the line of
+  the adapter, and left no file in `scratch` and none in the
+  temporary files; with a provider that needs no file the search
+  answered. A `timeout` of 600 with the program kept waiting: 7
+  twice, nothing left; a run killed with `taskkill /F` left its two
+  files in `scratch`, and the search after it removed them.

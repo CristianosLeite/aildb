@@ -54,6 +54,7 @@ buf ixgiven 24          # the files of -f and -x as they were written, a NUL byt
 buf ixbase 24           # a path that stays on the open directory .aildb (ospin)
 buf ixseen 24           # the names in .aildb, and in its directory cache
 buf ixcbase 24          # the same of the open directory .aildb/cache
+buf ixsbase 24          # and of the open directory .aildb/scratch
 # the directory that is indexed, and what a run did: the chunks, the
 # texts the provider was asked for, the files that were cut, and 1 if a
 # snapshot was published
@@ -72,6 +73,8 @@ var ixstaged
 var ixroot
 # the same of its directory cache, the kept vectors
 var ixcroot
+# 1 once the directory scratch, the files of requests, was asked for
+var ixsroot
 # 1 once this process holds the lock of the index
 var ixlocked ixlockfd
 # 1 while a run of index publishes its snapshot, and 1 once the manifest
@@ -172,8 +175,13 @@ end
 
 # Look at every name in the directory of the descriptor fd, whose path
 # is p n: each is to be a regular file, or, if deep is 0, the directory
-# "cache". Anything else ends the program. 1 if there is a directory
-# cache.
+# "cache" or the directory "scratch". Anything else ends the program. 1
+# if there is a directory cache. What is in "scratch" is not looked at
+# here: it is the files of requests to the provider, which are made
+# and removed while other processes look, and the process that asks
+# looks at them itself (provsweep of src/lib/provider.aiw). A name of
+# .aildb that is gone when it is asked is a file of a run that ended
+# meanwhile, and no error.
 fn ixnames fd p n deep
 	local st 32
 	call bycut ixseen 0
@@ -200,10 +208,11 @@ fn ixnames fd p n deep
 			rt close h
 		end
 		call texteq b+o l "cache" as is
+		call texteq b+o l "scratch" as own
 		if (r==0)&(kind==2)&is&(deep==0)
 			cache=1
 		else
-			if (r!=0)|(kind!=1)
+			if ((r!=0)|(kind!=1))&(r!=-2)&((r!=0)|(kind!=2)|(own==0)|(deep!=0))
 				call ixalien b+o l deep
 			end
 		end
@@ -1623,18 +1632,42 @@ end
 
 # Where the system has no path for the standard input of a program
 # (osstdin of src/lib/os.aiw: Windows), a request to the provider names
-# a file in .aildb for the texts, which a provider that runs a program
-# of its own needs there, as aildb-llama does. The file is this
-# process's to remove (provplace of src/lib/provider.aiw), so one is
-# gone too when the provider took longer than it may and was killed.
+# a file for the texts in the directory scratch of .aildb, which a
+# provider that runs a program of its own needs there, as aildb-llama
+# does. The file is this process's to make and to remove (provplace of
+# src/lib/provider.aiw), so one is gone too when the provider took
+# longer than it may and was killed.
 fn ixscratch
 	call osstdin as p n
-	if (n!=0)|(ixroot==0)
+	if (n!=0)|(ixroot==0)|(ixsroot!=0)
 		ret 0
 	end
-	load ixbase as p
-	load ixbase+8 as n
-	call provplace ixroot-1 p n as ok
+	# As the directory cache is opened: from .aildb, no link followed at
+	# its name, made if it is not there, and kept open. It is made the
+	# user's alone (0x1000000 of rt openat, and the mode 0700): on
+	# Windows the rights of .aildb are not handed down to it. One that
+	# cannot be made or opened is no error of the run: the request then
+	# says that it has no file (the descriptor -1).
+	rt openat ixroot-1 "scratch" 0x1290040 448 as c
+	ixsroot=1
+	call bycut ixsbase 0
+	ifsge c 0
+		call ospin ixsbase c as ok
+		ifz ok
+			rt close c
+			c=-1
+		end
+	end
+	ifslt c 0
+		c=-1
+	end
+	load ixsbase as p
+	load ixsbase+8 as n
+	ifslt c 0
+		set "-" as p
+		n=1
+	end
+	call provplace c p n as ok
 	ifz ok
 		call nomem
 	end

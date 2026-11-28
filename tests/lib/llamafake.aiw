@@ -15,9 +15,7 @@
 # nothing printed, lines on stderr and the status 1. One whose name
 # in its directory starts with "waits" has the program wait, before it reads FILE, until
 # the current directory has a file llama.go, five seconds at most: a
-# program that is slow, for as long as a test wants. One whose name
-# starts with "swaps" has it put a directory where FILE was once it has
-# read it, which is what cannot be removed as a file.
+# program that is slow, for as long as a test wants.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -84,7 +82,6 @@ if n>=7
 		rt exit 1
 	end
 end
-swaps=0
 call after "-m" as p n
 # the name of the model, without its directory
 i=n
@@ -114,18 +111,12 @@ if n>=5
 			rt close fd
 		end
 	end
-	call same p 5 "swaps" as swaps
 end
 call after "-f" as p n
 call fileread p n in as r
 ifslt r 0
 	call eprint "llama-fake: cannot read the file of the texts\n"
 	rt exit 1
-end
-if swaps
-	call after "-f" as p n
-	rt unlink p n
-	rt mkdir p n 493
 end
 call after "--embd-separator" as sp sl
 load in as p

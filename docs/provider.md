@@ -299,7 +299,7 @@ A request is one object of JSON on one line:
 | `model`, `revision`, `dimension` | those of the configuration |
 | `settings` | an object with a string for each setting, in the order of the names |
 | `files` | the paths of the lines `file` of the configuration, in their order: the files the user named with `-f` and `-x` as what the command depends on, which aildb has checked before it started the command ([above](#which-commands-are-run)). A provider that starts a program of its own can refuse one that is not among them, as `aildb-llama` does; another need not look at it |
-| `scratch` | only where the system has no path for the standard input of a program, which is Windows: the path from the root of a file that is not there, in `.aildb`, where a provider that must give a program of its own bytes by a path may make one file, new (`O_EXCL`). The file is aildb's to remove ([below](#the-file-of-a-request)) |
+| `scratch` | only where the system has no path for the standard input of a program, which is Windows: the path from the root of a file in `.aildb/scratch`, empty and the user's alone, which aildb made for this request and removes after it, for a provider that must give a program of its own bytes by a path; or `null` if aildb could not make the file, and the provider is then to write its texts to no other file ([below](#the-file-of-a-request)). A request that has no such member is not one of aildb on such a system |
 | `texts` | the texts, strings of well-formed UTF-8: up to `batch` of them for `documents`, exactly one for `query` |
 
 The answer is one object of JSON:
@@ -397,39 +397,64 @@ of its own the same way. Where that program takes a path alone, as
 `llama-embedding` does, Linux has `/dev/stdin` for it and nothing is
 written to a disk. Windows has no such path, and the texts must be in
 a file with a name for as long as the program reads them. They are
-texts of the indexed directory, so the file is not left to the
-provider, which is killed when it takes longer than `timeout` and
-then removes nothing:
+texts of the indexed directory, so the file has one owner, aildb,
+which is still there when a provider that took longer than `timeout`
+was killed:
 
-- **aildb names the file and removes it.** On Windows each request has
-  a member `scratch`: `.aildb/request.` and sixteen digits from the
-  random numbers of the system, a name that nothing has. The provider
-  makes the file, and aildb removes it when the provider has ended or
-  was killed, asking again for a second while Windows refuses, as it
-  does while a program that was killed still has the file open. The
-  texts stay in the directory they are of, on its volume and under
-  its rights, and in no directory that other programs write to.
-- **A run of aildb that is killed itself** leaves the file, and beside
-  it `request.` with the same digits and `.lock`, which aildb makes
-  before it asks, locks, and holds open with its name kept. The next
-  request to the provider of that directory, of any process, takes
-  every such lock that can be taken, which is one whose process is
-  gone, and removes the two files; a lock that is held is of a request
-  that is still asked, and is left. A file without a lock is removed
-  too. So nothing is looked for outside `.aildb`, and no file of an
-  earlier request is used again: the name is new each time, and a
-  provider that finds something at it is to refuse.
+- **The files are in `.aildb/scratch`**, a directory that holds nothing
+  else. It is on the volume of the index, is made by the first request
+  that needs it, and is opened as `.aildb` and `cache` are: from the
+  directory above it, with no link followed, and kept open. What is in
+  it is not looked at when an index is opened, since it changes while
+  other commands run; a link or a file at the name `scratch` is
+  refused like any other.
+- **aildb makes the file and removes it.** Each request has two files
+  there: `request.` with sixteen digits and `.lock`, made first,
+  locked, and held open with its name kept, and the same name without
+  `.lock`, the file of the texts, made empty; both new (`O_EXCL`),
+  with a name from the random numbers of the system. The request
+  names the second, its member `scratch`. The provider opens it and
+  writes, and leaves it: aildb removes it when the provider has ended
+  or was killed, asking again for a second while Windows refuses, as
+  it does while a program that was killed still has the file open.
+  Only aildb removes it, so only aildb says whether it is gone.
+- **Whose they are.** The directory and both files are made the
+  user's alone: on Windows with rights of their own, everything for
+  the user who runs aildb and no entry for anybody else, and nothing
+  taken over from `.aildb`, whose rights may let others read (0x1000000
+  of `rt openat` of AIL; on Linux the modes 0700 and 0600). The
+  provider and its program run as that user and open the file by its
+  path. A directory `scratch` that was there before, made by somebody
+  else, keeps its rights; the files in it still get their own.
+- **A run of aildb that is killed itself** leaves the two files. The
+  next request to the provider of that directory, of any process,
+  looks at the names in `scratch` that are a lock of a request, whole:
+  `request.`, sixteen digits of `0` to `9` and `a` to `f`, `.lock`. One
+  that can be locked is of a process that is gone, and its file and
+  then the lock are removed; one that is held is of a request that is
+  still asked. Nothing else is removed, a file named like the file of
+  a request without its lock neither: the lock is what says that a
+  request made it.
 - **A file that cannot be removed** is a failure of the request, status
   7, with its path, also when the provider answered well; its lock is
-  left with it, so the next request tries again.
+  left with it, so the next request tries again. One that cannot be
+  removed for less than the second is no failure.
+- **A file that cannot be made**, because `scratch` cannot be made or
+  written to, does not end the command: the request says `"scratch":
+  null`. A provider that needs no file, `aildb-ollama`, answers as
+  ever. `aildb-llama` refuses such a request before it writes a text
+  anywhere, with status 1, which is status 7 of the command. No
+  provider of aildb writes texts of a request of aildb outside
+  `scratch`.
 - **On Linux** a request has no such member and nothing of this is
-  done. A directory `.aildb` that cannot be written to on Windows
-  gives a request without the member.
+  done.
 
 `tests/provider_scratch.aiw` shows each of these with a provider that
-leaves its file, one that is killed when its time is over, files that
-processes left that are gone, a lock that is held, and a directory at
-the name of the file.
+leaves its file, one that is killed when its time is over, the files
+of a process that is gone beside those of one that is there and
+beside files that are nearly named like them, a directory at the name
+of the file for good and for a while, and no directory to make the
+file in.
 
 ## `aildb-llama`: a model file, run by llama.cpp
 
@@ -471,28 +496,31 @@ PROGRAM -m MODEL -f /dev/stdin --embd-separator SEPARATOR --embd-output-format j
 
 On Windows, which has no path for the standard input of a program,
 the texts are written to the file that the request names, its member
-`scratch` ([above](#the-file-of-a-request)), which the adapter makes
-new and for the user alone, and the path of that file is what follows
-`-f`; the adapter removes it when the program has ended or could not
-be started, and aildb when the adapter itself was killed, as it is
-when a request takes longer than `timeout`. A request that names a
-file has its texts written there on Linux too. A request of Windows
-without the member, one that is given to the adapter by hand, has the
-file made in the directory of the user's temporary files, where it is
-left if the adapter is killed. The file is made empty and the texts
-are written to it last, when the arguments and the three files the
-program is started with are there, and every way out of the adapter
-after that removes it. A file that cannot be removed, which Windows
-refuses while another process has it open and does not share it to be
-removed, is asked for again for a second and is then a failure: the
-adapter ends with status 1 and no answer, whatever the program
-printed, and says the path:
+`scratch` ([above](#the-file-of-a-request)), and the path of that file
+is what follows `-f`. The adapter opens the file, which aildb made,
+and makes none; it writes the texts last, when the arguments and the
+three files the program is started with are there, and leaves the
+file to aildb, which removes it. A request that names a file has its
+texts written there on Linux too. A request that says it has none,
+`"scratch": null`, is refused on Windows before a text is written:
 
 ```
-aildb-llama: the file of the texts could not be removed and is left: C:\Users\me\project\.aildb/request.89803b245773ce78
+aildb-llama: the request has no file for the texts, which this system needs one for, and none is made elsewhere: aildb could not make it in the directory scratch of the index
 ```
 
-On Linux nothing is written to a disk otherwise. The texts are those of the request, each after the value of the
+Only a request of Windows without the member, one that is given to
+the adapter by hand, has the file made in the directory of the user's
+temporary files (`rt temp` of AIL). The adapter removes that one
+itself on every way out, asks again for a second while Windows
+refuses, and ends with status 1 and no answer, whatever the program
+printed, if the file is still there:
+
+```
+aildb-llama: the file of the texts could not be removed and is left: C:\Users\me\AppData\Local\Temp\ail84cc419f06aa6771.tmp
+```
+
+It is left if the adapter is killed, which by hand nothing does after
+a time. On Linux nothing is written to a disk otherwise. The texts are those of the request, each after the value of the
 setting `document_prefix` for `documents` or `query_prefix` for `query`,
 if the configuration has that setting, with `SEPARATOR` between two of
 them, a text that none of them has. The vectors go into the answer as

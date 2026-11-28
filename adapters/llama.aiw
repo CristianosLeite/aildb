@@ -19,16 +19,26 @@
 #       --embd-output-format json --embd-normalize -1 ARGUMENT...
 #
 # with the texts of the request as its stdin, on Linux. Windows has no
-# path for the standard input: there the texts are written to a file,
-# the program gets the path of it after -f, and the file is removed
-# when the program has ended or could not be started. The file is the
-# one the request names, its member "scratch", which aildb gives a
-# request there and removes itself when this program was killed, as it
-# is when the request takes longer than aildb allows; a request that
-# names one has the texts written to it on Linux too. For a request of
-# Windows that names none, one that is written by hand, the file is
-# made in the directory of the user's temporary files (rt temp), and is
-# left if this program is killed. Each text comes after the value of the
+# path for the standard input: there the texts are written to a file
+# and the program gets the path of it after -f. Which file, the request
+# says with its member "scratch":
+#
+# - a path: the file that aildb made for this request, empty and the
+#   user's alone, and that aildb removes when this program has ended or
+#   was killed, as it is when the request takes longer than aildb
+#   allows. The texts are written to it, on Linux too, and it is left
+#   where it is: only aildb removes it, so only aildb says whether it
+#   could be removed.
+# - null: aildb asks and has no file for this request. Where the
+#   program needs one the request is refused, with the status 1, before
+#   a text is written anywhere; on Linux the texts are the stdin.
+# - no such member: a request that is written by hand. On Windows the
+#   file is then made in the directory of the user's temporary files
+#   (rt temp) and removed by this program when the other has ended or
+#   could not be started; one that cannot be removed is the status 1
+#   and a line with its path. It is left if this program is killed.
+#
+# Each text comes after the value of the
 # setting "document_prefix" for the operation documents or of
 # "query_prefix" for the operation query, if the request has that
 # setting, and SEPARATOR between two of them, a text that is in none of
@@ -65,11 +75,12 @@ buf sep 24
 buf zs 24       # its arguments, a NUL byte after each
 buf av 24       # and their addresses
 buf tpath 4096  # the path of the file of the texts, where there is one
-# the length of that path, or 0 while this program has made no file;
-# the descriptor of the file, and 1 while it is open
-var args tn tf topen
+# the length of that path, or 0 while there is no file; the descriptor
+# of the file, and 1 while it is open; and 1 if this program made the
+# file and so removes it, which it does not with the file of a request
+var args tn tf topen mine
 
-# Every way out of this program after the file of the texts is made
+# Every way out of this program after the file of the texts is there
 # comes by drop: fail, and the end of the program that was run.
 fn fail p n q m
 	call eprint "aildb-llama: "
@@ -80,12 +91,13 @@ fn fail p n q m
 	rt exit 1
 end
 
-# Remove the file of the texts, if this program made one: 0, or the
-# error of the system, with a line on stderr that has the path, since
-# texts of the request are then left on the disk. The system is asked
-# again for a second while it refuses, as Windows does while another
-# process has the file open and does not share it to be removed. A file
-# that is gone already is removed.
+# Close the file of the texts and, if this program made it, remove it:
+# 0, or the error of the system, with a line on stderr that has the
+# path, since texts of the request are then left on the disk. The
+# system is asked again for a second while it refuses, as Windows does
+# while another process has the file open and does not share it to be
+# removed. A file that is gone already is removed. The file of a
+# request is not removed here: aildb, which made it, does that.
 fn drop
 	ifz tn
 		ret 0
@@ -93,6 +105,10 @@ fn drop
 	if topen
 		rt close tf
 		topen=0
+	end
+	ifz mine
+		tn=0
+		ret 0
 	end
 	k=0
 	label again
@@ -347,46 +363,57 @@ ifz count
 end
 
 # Where the program reads the texts: its standard input by the path the
-# system has for it, and where it has none, a file of their own with a
-# name, made here, empty, and removed after the program (drop). The
-# texts are written to it last, when everything else the program is
-# started with is there, so that nothing that can fail stands between
-# the texts on the disk and the program that reads them.
+# system has for it, or a file with a name, which is there, empty,
+# before anything else is made ready. The texts are written to it last,
+# when everything else the program is started with is there, so that
+# nothing that can fail stands between the texts on the disk and the
+# program that reads them.
 call osstdin as ip il
 call jsonget a an "scratch" as cp cn ck
 tn=0
 topen=0
-if (il==0)|(ck==5)
-	if ck==5
-		# The file the request names: it is made here and only if nothing
-		# has the name (O_EXCL), to be read and written by the user alone,
-		# so no file that is there is taken for it.
-		call bycut line 0
-		call jsonstr line cp cn
-		load line as x
-		load line+8 as r
-		if (r==0)|(r>4095)
-			call fail "the request names no file for the texts that can be made" ""
-		end
-		call bycopy tpath x r
-		call fileopen tpath r 0xc2 384 as tf
-		ifslt tf 0
-			call fail "cannot make the file that the request names for the texts: " tpath r
-		end
-	else
-		rt temp as tf
-		ifslt tf 0
-			call fail "cannot make a file for the texts" ""
-		end
-		rt fdpath tf tpath 4096 as r
-		ifsle r 0
-			# nothing is in it, and nothing is written to it
-			rt close tf
-			call fail "the system has no path for the file of the texts" ""
-		end
+mine=0
+if ck==5
+	# The file of the request, which aildb made: it is opened to be
+	# written and cut, and not made, so a name that has nothing is no
+	# place for the texts.
+	call bycut line 0
+	call jsonstr line cp cn
+	load line as x
+	load line+8 as r
+	if (r==0)|(r>4095)
+		call fail "the request names no file for the texts that can be opened" ""
+	end
+	call bycopy tpath x r
+	call fileopen tpath r 0x201 0 as tf
+	ifslt tf 0
+		call fail "cannot open the file that the request names for the texts: " tpath r
 	end
 	tn=r
 	topen=1
+end
+if (ck==1)&(il==0)
+	call fail "the request has no file for the texts, which this system needs one for, and none is made elsewhere: aildb could not make it in the directory scratch of the index" ""
+end
+if (ck==0)&(il==0)
+	rt temp as tf
+	ifslt tf 0
+		call fail "cannot make a file for the texts" ""
+	end
+	rt fdpath tf tpath 4096 as r
+	ifsle r 0
+		# nothing is in it, and nothing is written to it
+		rt close tf
+		call fail "the system has no path for the file of the texts" ""
+	end
+	tn=r
+	topen=1
+	mine=1
+end
+if (ck!=0)&(ck!=1)&(ck!=5)
+	call fail "the member scratch of the request is no path and not null" ""
+end
+if tn
 	set tpath as ip
 	il=tn
 end
@@ -499,8 +526,8 @@ if st
 	call fail q m ""
 end
 
-# A file of the texts that is left is a failure, whatever the program
-# printed: drop has said it.
+# A file of the texts that this program made and could not remove is a
+# failure, whatever the program printed: drop has said it.
 if left
 	rt exit 1
 end

@@ -1,29 +1,32 @@
 $ aildb-llama -m model.gguf < docs.json
 status 0
 {"aildb":1,"embeddings":[{"index":0,"vector":[1.0000000,97.0000000,0.1000000]},{"index":1,"vector":[9.0000000,895.0000000,0.1000000]},{"index":2,"vector":[1.0000000,99.0000000,0.1000000]}]}
-the file of the texts is gone
+the file of the texts holds: a<#aildb-0#>two
+lines<#aildb-0#>c
 --- llama.log
 -m model.gguf -f texts.tmp --embd-separator <#aildb-0#> --embd-output-format json --embd-normalize -1
 --- a program that fails
 $ aildb-llama -m missing.gguf < docs.json
 status 1
-the file of the texts is gone
+the file of the texts holds: a<#aildb-0#>two
+lines<#aildb-0#>c
 --- llama.log
 -m missing.gguf -f texts.tmp --embd-separator <#aildb-0#> --embd-output-format json --embd-normalize -1
---- a name that something has
-$ aildb-llama -m model.gguf < docs.json
-status 1
-aildb-llama: cannot make the file that the request names for the texts: texts.tmp
-the file of the texts holds: mine
 --- no texts
 $ aildb-llama -m model.gguf < none.json
 status 0
 {"aildb":1,"embeddings":[]}
-the file of the texts is gone
---- a file that cannot be removed
-$ aildb-llama -m swaps.gguf < docs.json
+the file of the texts holds: as it was
+--- a name that has nothing
+$ aildb-llama -m model.gguf < docs.json
 status 1
-aildb-llama: the file of the texts could not be removed and is left: texts.tmp
-the file of the texts is gone
-removed as a directory 0
-a file that is held open and not removed is said 1
+aildb-llama: cannot open the file that the request names for the texts: texts.tmp
+no file of the texts
+--- llama.log
+--- a member that is no path and not null
+$ aildb-llama -m model.gguf < odd.json
+status 1
+aildb-llama: the member scratch of the request is no path and not null
+no file of the texts
+--- llama.log
+a request that has no file is refused where one is needed, and answered elsewhere 1
