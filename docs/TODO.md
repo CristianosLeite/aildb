@@ -197,7 +197,6 @@ Here, on that version of AIL, one commit each:
   Linux alone. Under Wine, or on a machine with Windows; and the
   tests of the target for Windows on GitHub.
 - [ ] The documents: what a build assumes of NTFS in
-  `docs/durability.md`, and the paths, the limits (a path of 260
-  bytes, names that are not UTF-8) and the installation on Windows.
-- [ ] A run of the archive on Windows itself, noted with its day and
-  machine, before a version says it supports Windows.
+  `docs/durability.md`, and the paths and the limits (a path of 260
+  bytes, names that are not UTF-8) on Windows. The installation there
+  has a part of `docs/install.md` (`BACKLOG.md`).

@@ -1533,3 +1533,22 @@ chosen.
   stays at 0.1.1, the tag whose library it builds. The tag `v0.2.0`
   is to name the merge of this, and its release is the first with
   the archive for Windows beside the one for Linux.
+- [x] A run of the archive on Windows itself, noted with its day and
+  machine, before a version says it supports Windows. On 2026-11-28,
+  Windows 11 Pro build 26300, NTFS: the archive for Windows that
+  `tools/dist.sh HEAD` made at `3b907aa` with the command of AIL at
+  `7a37295` (0.2.5), its sum checked, unpacked by the `tar` of
+  Windows. `aildb.exe build`, `check` and `search` with the inputs of
+  `tools/dist-check.sh` printed the five lines that script expects
+  of the archive for Linux. `aildb-llama.exe -x` and
+  `aildb-ollama.exe -x` ended with 2, as there, and `aildb-mcp.exe`
+  without options with 2 and its usage. With the Ollama of that
+  machine and nomic-embed-text: `aildb index` of a directory of two
+  files with `aildb-ollama.exe`, status 0 and two records; a search
+  in words, status 0; a third file written and the same search,
+  which had it first of three, status 0. Not run: the steps of
+  `dist-check` that need a shell (its provider is a script, and the
+  session of `aildb-mcp`), and `aildb-llama.exe` with a
+  `llama-embedding` of Windows. `docs/install.md` has a part for
+  Windows with this run and with what is not known, and the README
+  names the archive.

@@ -112,3 +112,8 @@ cloned AIL and the two test scripts are gone.
 - The release says of Windows what was run there and no more (agent): step 19 of
   `docs/TODO.md` still has items, among them the tests without a shell, the documents
   of Windows and a check of its archive.
+- The archive for Windows was run on Windows itself before the release (agent,
+  2026-11-28; `docs/BACKLOG.md` has the run): what `make dist-check` runs of the
+  archive for Linux, as far as it needs no shell, and an index and two searches in
+  words with the Ollama of the machine. `make dist-check` itself was not run: Docker
+  does not run there.
