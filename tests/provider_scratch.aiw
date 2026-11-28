@@ -6,7 +6,9 @@
 # taken and holds the record of its request, and its file, is removed
 # by the next request; the files of a lock that is held are not, and
 # neither is anything that no lock of a request says was made by one:
-# two files with the names of a request whose lock is empty, holds
+# two files with the names of a request whose lock is empty, as a
+# request leaves it that ended before it wrote its record, with its
+# file empty or with one that had the name before, or holds
 # other bytes or the record of another request, a file with the name
 # of a request and no lock, a name that is nearly one, another file.
 # What cannot be
@@ -166,6 +168,8 @@ call put "request.0123456789abcdef" "old"
 call put "request.0123456789abcdef.lock" "aildb-request 1 request.0123456789abcdef\n"
 call put "request.a1b2c3d4e5f6a7b8" "foreign"
 call put "request.a1b2c3d4e5f6a7b8.lock" ""
+call put "request.4444444444444444" ""
+call put "request.4444444444444444.lock" ""
 call put "request.1111111111111111" "foreign"
 call put "request.1111111111111111.lock" "notes\n"
 call put "request.2222222222222222" "foreign"
@@ -195,6 +199,8 @@ call there "request.0123456789abcdef"
 call there "request.0123456789abcdef.lock"
 call there "request.a1b2c3d4e5f6a7b8"
 call there "request.a1b2c3d4e5f6a7b8.lock"
+call there "request.4444444444444444"
+call there "request.4444444444444444.lock"
 call there "request.1111111111111111"
 call there "request.1111111111111111.lock"
 call there "request.2222222222222222"
@@ -219,6 +225,8 @@ call there "request.fedcba9876543210.lock"
 call names
 rt unlink "d/request.a1b2c3d4e5f6a7b8"
 rt unlink "d/request.a1b2c3d4e5f6a7b8.lock"
+rt unlink "d/request.4444444444444444"
+rt unlink "d/request.4444444444444444.lock"
 rt unlink "d/request.1111111111111111"
 rt unlink "d/request.1111111111111111.lock"
 rt unlink "d/request.2222222222222222"

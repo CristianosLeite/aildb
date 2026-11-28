@@ -1413,3 +1413,21 @@ chosen.
   answered, a run killed with `taskkill /F` while its program waited
   left its two files beside them, and the search after it removed
   those two and left the four.
+- [x] The record of a request is written after its file is made (a
+  sixth review of the pull request 33, at `ba25d63`, and of the pull
+  request 44 of AIL, at `99c2a6a`, user, 2026-11-28, `REVIEW.md`).
+  `provhold` wrote the record into the lock and then made the file of
+  the texts, refused if the name was taken. A process that ended
+  between the record and that refusal left a record beside a file
+  that it did not make, and the next request removed that file; the
+  review made that state with files and saw a search remove it. The
+  file is now made first, new and empty, under the lock, and the
+  record is written and synced after it, before the request names the
+  path. A process that ends before the record leaves an empty lock
+  with no file, with its own empty file, or with the file that had
+  the name, and all of them are left. A record that cannot be written
+  has the two files removed, which this call made. `tests/provider_scratch.aiw`
+  has a pair more that is left, the lock and the file both empty,
+  beside the one with an empty lock and a file of other bytes; the
+  two names meeting is not made to happen in a test, since the name
+  is sixteen random digits.

@@ -410,12 +410,14 @@ was killed:
   refused like any other.
 - **aildb makes the file and removes it.** Each request has two files
   there: `request.` with sixteen digits and `.lock`, made first,
-  locked, written with the record of the request, one line,
-  `aildb-request 1` and the name of the file of the texts, which is
-  given to the disk, and held open with its name kept; and the same
-  name without `.lock`, the file of the texts, made empty after
-  that. Both are new (`O_EXCL`), with a name from the random numbers
-  of the system. The request
+  locked, and held open with its name kept; and the same name
+  without `.lock`, the file of the texts, made empty after it. Both
+  are new (`O_EXCL`), with a name from the random numbers of the
+  system. Once both are there the lock is written with the record of
+  the request, one line, `aildb-request 1` and the name of the file
+  of the texts, which is given to the disk; only then does the
+  request name the file. So a record is never beside a file that its
+  request did not make. The request
   names the second, its member `scratch`. The provider opens it and
   writes, and leaves it: aildb removes it when the provider has ended
   or was killed, asking again for a second while Windows refuses, as
@@ -455,9 +457,10 @@ was killed:
   another name. The lock with its record is what says that a request
   made the file, and that in a directory in which nobody but the user
   makes a file. A run that was killed after it made its lock and
-  before it wrote the record leaves an empty lock that nothing
-  removes; no file of texts is beside it, since that is made after
-  the record.
+  before it wrote the record leaves an empty lock, and beside it no
+  file, an empty file, or a file that had the name before; nothing
+  removes them, and none holds a text of the request, since a
+  provider is given the path only after the record is written.
 - **A file that cannot be removed** is a failure of the request, status
   7, with its path, also when the provider answered well; its lock is
   left with it, so the next request tries again. One that cannot be
