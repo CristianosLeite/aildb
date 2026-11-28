@@ -44,8 +44,9 @@
 # The status is 0, or 2 for wrong usage and 1 for a request that is none
 # or does not name the program among its files, or a program that
 # cannot be started, fails or prints no vectors, with a
-# line on stderr that has the last line the program said. The program
-# ends when this one is killed.
+# line on stderr that has the last line the program said, and for a
+# file of the texts that could not be removed, with a line that has its
+# path and no answer. The program ends when this one is killed.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -64,14 +65,53 @@ buf sep 24
 buf zs 24       # its arguments, a NUL byte after each
 buf av 24       # and their addresses
 buf tpath 4096  # the path of the file of the texts, where there is one
-var args tn
+# the length of that path, or 0 while this program has made no file;
+# the descriptor of the file, and 1 while it is open
+var args tn tf topen
 
+# Every way out of this program after the file of the texts is made
+# comes by drop: fail, and the end of the program that was run.
 fn fail p n q m
 	call eprint "aildb-llama: "
 	call eprint p n
 	call eprint q m
 	call eprint "\n"
+	call drop
 	rt exit 1
+end
+
+# Remove the file of the texts, if this program made one: 0, or the
+# error of the system, with a line on stderr that has the path, since
+# texts of the request are then left on the disk. The system is asked
+# again for a second while it refuses, as Windows does while another
+# process has the file open and does not share it to be removed. A file
+# that is gone already is removed.
+fn drop
+	ifz tn
+		ret 0
+	end
+	if topen
+		rt close tf
+		topen=0
+	end
+	k=0
+	label again
+	rt unlink tpath tn as r
+	if r==-2
+		r=0
+	end
+	if (r!=0)&(k<20)
+		rt sleep 50000000
+		k+=1
+		jmp again
+	end
+	if r
+		call eprint "aildb-llama: the file of the texts could not be removed and is left: "
+		call eprint tpath tn
+		call eprint "\n"
+	end
+	tn=0
+	ret r
 end
 
 fn usage
@@ -308,11 +348,14 @@ end
 
 # Where the program reads the texts: its standard input by the path the
 # system has for it, and where it has none, a file of their own with a
-# name, written and closed before the program is started and removed
-# after it.
+# name, made here, empty, and removed after the program (drop). The
+# texts are written to it last, when everything else the program is
+# started with is there, so that nothing that can fail stands between
+# the texts on the disk and the program that reads them.
 call osstdin as ip il
 call jsonget a an "scratch" as cp cn ck
 tn=0
+topen=0
 if (il==0)|(ck==5)
 	if ck==5
 		# The file the request names: it is made here and only if nothing
@@ -336,21 +379,14 @@ if (il==0)|(ck==5)
 			call fail "cannot make a file for the texts" ""
 		end
 		rt fdpath tf tpath 4096 as r
-	end
-	load texts as p
-	load texts+8 as n
-	ok=0
-	ifsgt r 0
-		tn=r
-		call fdwrite tf p n as ok
-	end
-	rt close tf
-	ifz ok
-		if tn
-			rt unlink tpath tn
+		ifsle r 0
+			# nothing is in it, and nothing is written to it
+			rt close tf
+			call fail "the system has no path for the file of the texts" ""
 		end
-		call fail "cannot write a file for the texts" ""
 	end
+	tn=r
+	topen=1
 	set tpath as ip
 	il=tn
 end
@@ -399,17 +435,23 @@ call memfile 0 0 as ferr
 # held: the program is to end when this one is killed, as it is when it
 # takes longer than aildb allows; procheld starts none that the kernel
 # would not hold
+if tn
+	load texts as p
+	load texts+8 as n
+	call fdwrite tf p n as ok
+	rt close tf as r
+	topen=0
+	if (ok==0)|(r!=0)
+		call fail "cannot write the file of the texts" ""
+	end
+end
 call procheld vec fin fout ferr as pid
 ifslt pid 0
-	if tn
-		rt unlink tpath tn
-	end
 	call fail "cannot start a process" ""
 end
 call procwait pid 0 as st
-if tn
-	rt unlink tpath tn
-end
+# the program has ended: its texts go before anything is said of it
+call drop as left
 rt seek fout 0 0
 rt seek ferr 0 0
 call filereadfd fout so
@@ -455,6 +497,12 @@ if st
 	load line as q
 	load line+8 as m
 	call fail q m ""
+end
+
+# A file of the texts that is left is a failure, whatever the program
+# printed: drop has said it.
+if left
+	rt exit 1
 end
 
 # what it printed: {"data":[{"index":0,"embedding":[...]},...]}

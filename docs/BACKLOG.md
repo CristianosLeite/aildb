@@ -1249,3 +1249,24 @@ chosen.
   the temporary files; a run that was killed with `taskkill /F` left
   the two files of its request, and the search after it removed them
   and answered.
+- [x] `aildb-llama` says a file of the texts that it could not remove
+  (a third review, of `6a9f207`, user, 2026-11-28): it did not look
+  at what the system answered when it removed the file, so with the
+  file open in another process that does not share it to be removed,
+  which Windows then refuses, it ended with 0 and vectors and left
+  the texts; and a failure after the file was written, no memory for
+  the arguments or no file for what the program prints, ended it
+  before the file was removed. The file is now made empty, and the
+  texts are written last, after the arguments and the three files of
+  the program. Every way out after that goes by one function, `drop`,
+  which `fail` calls too: it asks again for a second while the system
+  refuses, and a file that is still there is a line with its path,
+  the status 1 and no answer. `tests/adapter_llama_file.aiw`: a
+  directory that `build/llama-fake` puts where the file was, on both
+  systems, and on Windows the file itself, which the test opens with
+  0x800000 of `rt openat` while the program waits, so that it is not
+  shared to be removed. Compiled for Windows and run on Windows 11
+  on NTFS three times, it printed what it is to print; and the
+  adapter alone, with a request that names no file, answered, gave 1
+  for a program that fails and for one that is not there, and left
+  no file in the temporary files.

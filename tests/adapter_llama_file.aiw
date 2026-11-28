@@ -3,13 +3,20 @@
 # standard input: build/llama-fake reads the texts by that path, and the
 # file is gone when the program has ended, with vectors or with a
 # status. A name that something has is refused and what is there is
-# left as it is, and a request without texts makes no file.
+# left as it is, and a request without texts makes no file. A file that
+# cannot be removed, here a directory that the fake puts in its place,
+# is a status and a line with its path, and no answer. And on Windows,
+# where a file that another process has open may be one that is not
+# removed, the same is shown with the file itself: the test opens it so
+# while the program waits. On Linux such a file is removed, and nothing
+# is tried.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "lib/std/json.aiw"
 use "src/lib/os.aiw"
+use "src/lib/text.aiw"
 use "tests/lib/cmd.aiw"
 buf f 24
 buf so 24
@@ -100,3 +107,50 @@ call run "docs.json" "model.gguf" 1
 call fileunlink "texts.tmp"
 call print "--- no texts\n"
 call run "none.json" "model.gguf" 1
+call print "--- a file that cannot be removed\n"
+call run "docs.json" "swaps.gguf" 1
+rt rmdir "texts.tmp" as r
+call print "removed as a directory "
+call putn r
+call print "\n"
+call fileunlink "llama.log"
+# The file held open by another process, without the right of others to
+# remove it (0x800000 of rt openat), while the adapter removes it: it
+# is to say so and to end with 1. The fake waits for llama.go, and has
+# written llama.log before it waits, so the file is there by then.
+told=1
+call osis as r
+if r==2
+	call bycut req 0
+	call byadd req "aildb-llama -m waits.gguf -x "
+	call byadd req fake faken
+	load req as a
+	load req+8 as l
+	call fileopen "docs.json" 0 0 as fd
+	call cmdspawnin a l fd "held.out" as pid
+	rt close fd
+	call cmdawait "llama.log" 5000 as r
+	call fileopen "." 0x10000 0 as d
+	rt openat d "texts.tmp" 0x800000 0 as h
+	call filewrite "llama.go" ""
+	call procwait pid 0 as st
+	call bycut f 0
+	call fileread "held.out" f
+	load f+8 as l
+	call bycut f 0
+	call fileread "bg.err" f
+	load f as a
+	load f+8 as m
+	call texteq a m "aildb-llama: the file of the texts could not be removed and is left: texts.tmp\n" as is
+	rt close h
+	rt close d
+	rt unlink "texts.tmp" as x
+	# refused, said, nothing printed, and the file still there afterwards
+	told=(st==1)&is&(l==0)&(x==0)
+	ifslt h 0
+		told=0
+	end
+end
+call print "a file that is held open and not removed is said "
+call putn told
+call print "\n"

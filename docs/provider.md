@@ -479,8 +479,20 @@ when a request takes longer than `timeout`. A request that names a
 file has its texts written there on Linux too. A request of Windows
 without the member, one that is given to the adapter by hand, has the
 file made in the directory of the user's temporary files, where it is
-left if the adapter is killed. On Linux nothing is written to a disk
-otherwise. The texts are those of the request, each after the value of the
+left if the adapter is killed. The file is made empty and the texts
+are written to it last, when the arguments and the three files the
+program is started with are there, and every way out of the adapter
+after that removes it. A file that cannot be removed, which Windows
+refuses while another process has it open and does not share it to be
+removed, is asked for again for a second and is then a failure: the
+adapter ends with status 1 and no answer, whatever the program
+printed, and says the path:
+
+```
+aildb-llama: the file of the texts could not be removed and is left: C:\Users\me\project\.aildb/request.89803b245773ce78
+```
+
+On Linux nothing is written to a disk otherwise. The texts are those of the request, each after the value of the
 setting `document_prefix` for `documents` or `query_prefix` for `query`,
 if the configuration has that setting, with `SEPARATOR` between two of
 them, a text that none of them has. The vectors go into the answer as
