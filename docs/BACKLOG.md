@@ -979,3 +979,16 @@ chosen.
   tests and thirteen named checks and failed one, whose program
   Microsoft Defender took for malware and Windows did not start.
   They are in no version of AIL yet.
+- [x] AIL 0.2.4 has the five services of its pull request 42 (user,
+  2026-11-28: the pull request may be merged, AIL to 0.2.4, the
+  release published): `anon`, `kill`, `openat`, `fdpath` and `lockfd`,
+  and `sync` of a directory that Windows is asked for. Its tag
+  `v0.2.4` names the merge, `cb778af`, and its release has the
+  archive for Linux. With it the runtime has every service that step
+  19 named: `seek`, `pwrite`, `truncate`, `sync`, `stat` and `fstat`
+  since 0.2.2, `time`, `random`, `platform`, `trylock`, `map` and
+  `unmap` since 0.2.3. `Ailfile` and `mcp/Ailfile` ask for 0.2.4
+  (agent, 2026-11-28): every item that is left of step 19 is written
+  on that version, so the line moves once, before the first of them,
+  and not with each service. `make test` passes with it as it did,
+  no source changed.

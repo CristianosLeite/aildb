@@ -125,43 +125,15 @@ first part is done: `Ailfile` asks for 0.2.1 and what the runtime has
 is asked of it (`BACKLOG.md`). The decisions are in
 `.agents/knowledge/architecture/runtime-and-windows.md`.
 
-What is left needs services that AIL 0.2.3 has not, and so a later
-version of AIL (the user's to give): they are written and wait in the
-pull request 42 of AIL (2026-11-28). The tests of AIL for Windows
-run on Windows itself since 2026-11-27, from WSL 2 (`BACKLOG.md`).
-The 74 statements `sys` that are
-left, 40 of them in `src/`, `adapters/` and `mcp/src/`, are the ones
-that wait for them.
+The runtime has every service that was missing since AIL 0.2.4 (user,
+2026-11-28), which `Ailfile` and `mcp/Ailfile` ask for (`BACKLOG.md`).
+The tests of AIL for Windows run on Windows itself since 2026-11-27,
+from WSL 2 (`BACKLOG.md`). The statements `sys` that are left in
+`src/`, `adapters/` and `mcp/src/` and in the tests are taken out by
+the items below, each with the services that are in its place.
 
 In the AIL repository:
 
-- [ ] Services of the runtime, each in both runtimes with a test that
-  runs under Wine or on Windows itself. Left: the merge of the pull
-  request 42 of AIL and the version that has it, both the user's.
-  It has the five that were left (2026-11-28; the names, flags and
-  errors are the agent's, for the user to review): `anon`, a file
-  with no name for the input and the outputs of a child; `kill`,
-  which ends a child, for which `reap` then gives -9; `openat`, one
-  name below an open directory with no link followed, the error -40
-  for a link, a directory made by 64 with 0x10000, and 0x200000 to
-  open a thing only to be asked what it is; `fdpath`, the path of
-  an open descriptor; and `lockfd`, the lock of `lock` for an open
-  file, not waited for, which the lock of an index needs (below).
-  Six are in AIL since its version 0.2.2
-  (user, 2026-11-27; the pull request 40 of AIL), which `Ailfile`
-  asks for with the first source that calls one: `seek`, `pwrite`,
-  `truncate`, `sync` of a file, and `stat` and `fstat`, whose kinds
-  and times on Linux are those `treestat` reads. Six more are in AIL
-  since its version 0.2.3 (user, 2026-11-28; the pull request 41 of
-  AIL), which `Ailfile` asks for in the same way: `time`, `random`,
-  `platform`, `trylock`, and `map` and `unmap` (`BACKLOG.md`). `map`
-  promises
-  what is written to a file afterwards of Linux alone, which a
-  snapshot never needs: it is not written once it has its name.
-  `lock` and `trylock` give -22 for what is neither a directory nor
-  a plain file, on Windows too (the review of `721ed45`); `lock` of
-  AIL 0.2.2 took a named pipe and a device, which the notes of the
-  release of 0.2.3 say.
 - [ ] What makes a published snapshot durable on Windows, decided
   before `publish` asks the runtime: `rt sync` of a directory gave 0
   there and flushed nothing, and `rt rename` is `MoveFileExA` with
