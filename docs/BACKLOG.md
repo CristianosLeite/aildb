@@ -1509,3 +1509,19 @@ chosen.
   in the directory and with a provider that needs no file answering.
   No test of `make test` shows the directory without a path, which
   is opened on Windows alone.
+- [x] The archive for Windows (user, 2026-11-28: the pull request 33
+  merged and the version 0.2.0 released, whose release is the first
+  with that archive; how it is made is the agent's). `tools/dist.sh`
+  wrote the archive for Linux alone. For a revision that has
+  `src/lib/os.aiw`, whose sources are compiled for Windows, it now
+  builds the same four programs with `ail build --target
+  windows-x86_64`, in the package and in `mcp/`, and writes
+  `aildb-<version>-x86_64-windows.tar.gz` beside the other, with
+  `LICENSE`, `NOTICE`, a file `BUILD` and its `.sha256`: `aildb.exe`,
+  `aildb-llama.exe`, `aildb-ollama.exe` and `aildb-mcp.exe`. It needs
+  an AIL with the compiler for Windows, 0.2.5 or later. On
+  2026-11-28, Ubuntu under WSL 2, with the command of AIL at
+  `7a37295` (0.2.5) and the sources of `d03a1f1`: `tools/dist.sh HEAD`
+  twice gave the same two archives, by their sums. `make dist-check`
+  is for the archive for Linux alone and was not run: Docker does
+  not run on that machine.

@@ -192,8 +192,10 @@ Here, on that version of AIL, one commit each:
   load: `llama-embedding` built with MinGW and started without the
   libraries of MinGW beside it was "ended by the signal 6", which
   names nothing a user can act on.
-- [ ] The archive for Windows (`tools/dist.sh`), its check under Wine,
-  and the tests of the target for Windows on GitHub.
+- [ ] A check of the archive for Windows (`make dist` writes it,
+  `BACKLOG.md`): `make dist-check` unpacks and runs the archive for
+  Linux alone. Under Wine, or on a machine with Windows; and the
+  tests of the target for Windows on GitHub.
 - [ ] The documents: what a build assumes of NTFS in
   `docs/durability.md`, and the paths, the limits (a path of 260
   bytes, names that are not UTF-8) and the installation on Windows.
