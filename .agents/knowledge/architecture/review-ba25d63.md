@@ -29,7 +29,9 @@ at one thing to change, a commit too (`e42c392`). It took the other decisions of
   made both new, under its lock.
 - **The sync of the record is after the file is made** (agent; it follows from
   the order). A loss of power before it leaves a lock that may be empty beside
-  an empty file. No text is in a file before its record is on the disk.
+  an empty file. This page said that no text is in a file before its record is
+  on the disk; that was more than the code does, which does not ask what the
+  flush answered ([review-dd31bd4.md](review-dd31bd4.md)).
 - **`kill_build` expects no build to end before its signal** (the review). The
   count is on stderr. That it is stderr, and that the line names both counts,
   is the agent's.
@@ -40,7 +42,8 @@ at one thing to change, a commit too (`e42c392`). It took the other decisions of
   said only then, and not as a warning of every run, is the agent's: the review
   asked for Ollama to stay quiet when it answers. It is said after every
   provider that ended with a status, also one that ended for another reason:
-  aildb does not know why a provider refused.
+  aildb does not know why a provider refused. Since the review after this one
+  it also says what could not be done in a directory that was opened.
 - **The name of the file is not held while the provider runs** (the review took
   the agent's choice as reasonable for this pull request). The test of Windows
   with a second handle that does not share the file to be removed is an item of
