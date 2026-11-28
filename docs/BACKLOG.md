@@ -1188,3 +1188,13 @@ chosen.
   `src/lib/os.aiw` now, `O_PATH` on Linux and nothing on Windows.
   `tests/cli_build_publish.aiw` builds into such a directory: the
   status 6, and `check` reads the snapshot by its name.
+- [x] A directory that may be entered and not read is no program (a
+  second review, of `a1c8309`, user, 2026-11-28): `rt access` says
+  of such a directory (the mode 0111) that it may be run, the open
+  to read it and the open of it as a directory both say -13, and
+  `trustmay` took it for a file that may be run and not read; one
+  named as the provider in a directory of `PATH` before the provider
+  was chosen, and the run ended with 4. On Linux what is there is
+  now opened only to be asked (`osbelow`) and must be a regular
+  file. `tests/cli_index_path.aiw` has such a directory first in
+  `PATH`.

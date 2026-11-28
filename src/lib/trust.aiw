@@ -213,9 +213,11 @@ end
 # is a regular file that this process may do trusthow with, 1 to run it
 # or 4 to read it (rt access): on Windows a file to run is a program
 # of Windows. A file that may be run and not read (-13) is taken for a
-# regular file if it is no directory. A named pipe is not waited for
-# (trustread) and is no file.
+# regular file if it is one: on Linux as the path says when it is
+# opened only to be asked, on Windows if it is no directory. A named
+# pipe is not waited for (trustread) and is no file.
 fn trustmay trustp trustn trusthow
+	local trustst 32
 	rt access trustp trustn trusthow as trustr
 	if trustr
 		ret 0
@@ -227,6 +229,21 @@ fn trustmay trustp trustn trusthow
 	end
 	if (trustfd!=-13)|(trusthow!=1)
 		ret 0
+	end
+	# On Linux what is there is opened only to be asked what it is
+	# (osbelow, O_PATH), which needs no right to it: a directory that
+	# may be entered and not read passes rt access to be run, and is
+	# no file.
+	call osbelow as trustx
+	if trustx
+		call fileopen trustp trustn trustx 0 as trustfd
+		ifslt trustfd 0
+			ret 0
+		end
+		rt fstat trustfd trustst as trustr
+		rt close trustfd
+		load trustst as trustk
+		ret (trustr==0)&(trustk==1)
 	end
 	call fileopen trustp trustn 0x10000 0 as trustfd
 	ifsge trustfd 0

@@ -214,10 +214,11 @@ fn osnofollow
 end
 
 # What is added to the flags of the open of a directory that is opened
-# only for a file to be opened below it (rt openat), so that the
-# process needs no right to read its names (O_PATH of Linux, where a
+# only for a file to be opened below it (rt openat), or of anything
+# that is opened only to be asked what it is (rt fstat), so that the
+# process needs no right to read it (O_PATH of Linux, where a
 # directory in which files may be made and no name read is such a one).
-# On Windows nothing: the directory is opened as every other.
+# On Windows nothing: it is opened as every other thing.
 fn osbelow
 	call osis as osk
 	if osk==2
