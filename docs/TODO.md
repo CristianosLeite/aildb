@@ -220,7 +220,9 @@ Here, on that version of AIL, one commit each:
   again for the same file while it waits, and a path is not looked
   up twice. On Windows the open of the file of the lock is to refuse
   a reparse point and to let no process remove the file while the
-  lock is held. Its tests: two runs that want the lock, and a link
+  lock is held: `openat` refuses the first, and with 0x800000 of its
+  flags the file keeps its name while it is open (the review of
+  `c5ed7fb`). Its tests: two runs that want the lock, and a link
   at `.aildb/lock`, which is refused with what it leads to left as
   it was.
 - [ ] The files of an index looked at with the runtime
