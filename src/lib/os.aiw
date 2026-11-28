@@ -213,6 +213,19 @@ fn osnofollow
 	ret 0x20000
 end
 
+# What is added to the flags of the open of a directory that is opened
+# only for a file to be opened below it (rt openat), so that the
+# process needs no right to read its names (O_PATH of Linux, where a
+# directory in which files may be made and no name read is such a one).
+# On Windows nothing: the directory is opened as every other.
+fn osbelow
+	call osis as osk
+	if osk==2
+		ret 0
+	end
+	ret 0x200000
+end
+
 # Add to the bytes buffer osb a path that leads to the directory the
 # descriptor osfd is open on for as long as it is open, whatever is put
 # at the name it was opened by meanwhile: 1, or 0 if the system gives

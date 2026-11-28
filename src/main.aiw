@@ -398,11 +398,15 @@ fn lock
 			jmp name
 		end
 	end
+	# the directory, only for the file to be opened below it: on Linux
+	# a build needs no right to read the names of the directory it
+	# writes to (osbelow)
+	call osbelow as x
 	call osdir p n as i
 	if i
-		call fileopen p i 0x10000 0 as d
+		call fileopen p i 0x10000|x 0 as d
 	else
-		call fileopen "." 0x10000 0 as d
+		call fileopen "." 0x10000|x 0 as d
 	end
 	fd=d
 	ifsge d 0

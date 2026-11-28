@@ -1178,3 +1178,13 @@ chosen.
   rename, `ren` of the file of the lock ended with 0 before and the
   second build with 0, and ends with 1 now and the second build with
   5; a build after the first was ended published.
+- [x] The lock of a build asks no right to read the names of the
+  directory (a second review, of `a1c8309`, user, 2026-11-28): since
+  the file of the lock is opened below its directory, the directory
+  was opened to be read, and on Linux a build into a directory in
+  which the user may make files and not read the names (the mode
+  0300) ended with 4 and nothing published, where it published and
+  ended with 6. The directory is opened with `osbelow` of
+  `src/lib/os.aiw` now, `O_PATH` on Linux and nothing on Windows.
+  `tests/cli_build_publish.aiw` builds into such a directory: the
+  status 6, and `check` reads the snapshot by its name.

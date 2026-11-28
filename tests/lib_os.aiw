@@ -82,6 +82,9 @@ fn both k
 	call print "\nnofollow "
 	call osnofollow as r
 	call putn r
+	call print "\nbelow "
+	call osbelow as r
+	call putn r
 	call print "\n"
 end
 

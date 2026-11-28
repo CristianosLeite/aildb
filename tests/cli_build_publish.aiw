@@ -200,3 +200,17 @@ call count "aildb.hook" as r
 call num "aildb.hook in aildb-stops " r
 call count "aildb.stopped" as r
 call num "aildb.stopped in aildb-stops " r
+# A directory in which this user may make files and may not read the
+# names, as Linux has it (the mode 0300): a build needs no more of it
+# than that. The snapshot is published, and since the directory cannot
+# be opened to be flushed the status is 6; the snapshot is read by its
+# name. The directory is held open from before, for its mode to be
+# given back.
+rt mkdir "closed" 448
+rt open "closed" 0x10000 0 as d
+rt chmod d 192 as r
+call num "a directory of the mode 0300 " r==0
+call cmdshow "aildb build -o closed/out.idx -v one.bin -m one.tsv -d 2 -i m"
+call cmdshow "aildb check closed/out.idx"
+rt chmod d 448
+rt close d
