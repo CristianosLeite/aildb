@@ -43,7 +43,9 @@ in it, and a symbolic link at that name or at the name of a file in it
 would lead what an index writes to another place, with your rights. So
 `.aildb` is opened from the indexed directory with no link followed at
 its name and kept open, and every file of the index is reached through
-that descriptor (a path in `/proc/self/fd`); before anything is written
+that descriptor (a path in `/proc/self/fd` on Linux; on Windows the
+path of the directory, which Windows does not let be removed or renamed
+while it is open); before anything is written
 or read, each name in it is looked at. The directory `cache` is opened
 the same way, from `.aildb` with no link followed, when it is looked at
 or made, and kept open until the command ends: the file of kept vectors
@@ -70,7 +72,7 @@ no other directory, and a link that it puts at the name of a file is not
 written through, because that file is made new or opened with no link
 followed. The
 indexed directory itself is opened by the name you give it, through
-whatever links that has. A system without `/proc` has no index of a
+whatever links that has. A Linux without `/proc` has no index of a
 directory.
 
 ## Which files are taken

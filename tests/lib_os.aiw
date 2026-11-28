@@ -2,6 +2,7 @@
 # this test was compiled for, and the directory of the user's
 # configuration of the platform it runs on
 use "lib/std/io.aiw"
+use "lib/std/file.aiw"
 use "src/lib/os.aiw"
 
 buf b 24
@@ -78,6 +79,9 @@ fn both k
 	call print "\nnowait "
 	call osnowait as r
 	call putn r
+	call print "\nnofollow "
+	call osnofollow as r
+	call putn r
 	call print "\n"
 end
 
@@ -94,3 +98,23 @@ call osabs p n as r
 call print "config "
 call putn (ok==0)|r
 call print "\n"
+# a path that stays on this directory while it is open: a file made
+# here is read by it
+call fileopen "." 0x10000 0 as d
+call bycut b 0
+call ospin b d as ok
+call byadd b "/pinned.txt" as ok2
+call filewrite "pinned.txt" "by its name"
+load b as p
+load b+8 as n
+buf got 24
+call fileread p n got as r
+load got as p
+load got+8 as n
+call print "pin "
+call putn ok&ok2
+call print " ["
+call print p n
+call print "]\n"
+rt close d
+call fileunlink "pinned.txt"

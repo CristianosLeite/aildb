@@ -19,6 +19,7 @@ use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
 use "lib/std/map.aiw"
 use "src/lib/crc.aiw"
+use "src/lib/os.aiw"
 
 const cachesize 136
 # what the cachesize bytes hold: the records in memory at 0, each a key
@@ -29,6 +30,9 @@ const cachesize 136
 # of the file that are good, 0 for a file that is to be begun; at 128
 # the number of records
 buf cachework 24        # a file as it is read, and records as they go out
+# 1 + the descriptor of the directory that the file of a cache is opened
+# below to be written, by its last name, or 0: it is opened by its path
+var cachedirfd
 data cachemagic "AILDBVEC"
 
 # the address of the record cachei of the cache and its length in memory
@@ -204,6 +208,39 @@ fn cachehead cachec
 	tail byadd cachework cacheh 16
 end
 
+# From now on the file of a cache is opened to be written below the
+# directory the descriptor cachefd is open on, by the last name of its
+# path: no link at that name is followed on any platform, and the file
+# is in the directory that is held open. Without this it is opened by
+# its path, and a link at its name is refused only where an open by a
+# path can refuse one, on Linux.
+fn cacheunder cachefd
+	cachedirfd=cachefd+1
+end
+
+# open the file at the path cachep cachen to be written, with the flags
+# of the runtime cacheflags and no link followed at its name: a
+# descriptor, or the error of the system
+fn cachewopen cachep cachen cacheflags
+	ifz cachedirfd
+		call osnofollow as cachex
+		tail fileopen cachep cachen cacheflags|cachex 420
+	end
+	cachei=cachen
+	while cachei
+		loadb cachep+cachei-1 as cachex
+		call ossep cachex as cacheok
+		if cacheok
+			jmp cut
+		end
+		cachei-=1
+	end
+	label cut
+	# closed in a program that is started, as fileopen has it
+	rt openat cachedirfd-1 cachep+cachei cachen-cachei cacheflags|0x80000 420 as cachefd
+	ret cachefd
+end
+
 # write the cachen bytes at cachep to the file cachefd at the offset
 # cacheo: 0, or the error of the kernel
 fn cachewrite cachefd cachep cachen cacheo
@@ -249,8 +286,9 @@ fn cacheflush cachec
 	end
 	load cachec+88 as cachep
 	load cachec+96 as cachen
-	# O_WRONLY, O_CREAT and O_NOFOLLOW: a link at the name is not written through
-	call fileopen cachep cachen-1 0x20041 420 as cachefd
+	# to be written, made if it is not there: a link at the name is not
+	# written through
+	call cachewopen cachep cachen-1 0x41 as cachefd
 	ifslt cachefd 0
 		ret cachefd
 	end
@@ -277,8 +315,8 @@ end
 # error of the kernel.
 fn cachesave cachep cachen cacheq cachem
 	call fileunlink cachep cachen
-	# O_WRONLY, O_CREAT, O_EXCL and O_NOFOLLOW
-	call fileopen cachep cachen 0x200c1 420 as cachefd
+	# to be written, made, and refused if something has the name
+	call cachewopen cachep cachen 0xc1 as cachefd
 	ifslt cachefd 0
 		ret cachefd
 	end

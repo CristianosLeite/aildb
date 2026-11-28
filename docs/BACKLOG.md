@@ -1074,3 +1074,24 @@ chosen.
   the runtime and its stop a sleep without end. For aildb-bench,
   whose hook is its own: it is to have `hooktime` before it names a
   version of aildb that has this. `make test` passes with 51 tests.
+- [x] The directory of an index opened and asked by `rt openat` (agent,
+  2026-11-28; the second file of the item of the links):
+  `src/index.aiw` has no `sys`. `.aildb` and its `cache` are opened
+  below the directory above them with no link followed, made by the
+  same call where a run makes them, and held open; each name in them
+  is opened below the descriptor to be asked what it is. A file that
+  was opened with `O_NOFOLLOW` is opened below the descriptor of its
+  directory by its name (`ixopen`, and `cacheunder` for the file of
+  the kept vectors), which follows no link on either platform, where
+  the flag was one of Linux alone. The file of the lock is opened so
+  with 0x800000, the name kept while it is open (the review of
+  `c5ed7fb` of AIL). The path that starts at the open directory, for
+  what is read, removed and renamed by a path, is `ospin` of
+  `src/lib/os.aiw`: the link of the descriptor in `/proc` on Linux,
+  as it was, and on Windows the path Windows has for the directory,
+  which it does not let be removed or renamed while it is open. The
+  indexed directory itself is opened to be read. A `.aildb` that
+  cannot be made or opened by a run that makes it is "cannot
+  create". `make test` passes with 51 tests, those of an indexed
+  directory unchanged; `tests/lib_os.aiw` reads a file by the path
+  of `ospin`, on Linux and compiled for Windows on Windows 11.

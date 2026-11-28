@@ -3,7 +3,9 @@
 # the paths of a snapshot, which are kept with "/" wherever it was
 # built, the directory of the user's configuration, how the directories
 # of PATH are parted and how the name of a program ends, the device
-# that is empty, and the flag for a named pipe that is not waited for.
+# that is empty, the flags for a named pipe that is not waited for and
+# for a link that is not followed, and a path that stays on a directory
+# that is held open.
 # The platform is the one the program was compiled for, which the
 # runtime says (rt platform): 1 for x86-64 Linux, 2 for x86-64 Windows.
 # It names the files it needs with the use lines below, so a program
@@ -196,4 +198,40 @@ fn osnowait
 		ret 0
 	end
 	ret 0x800
+end
+
+# What is added to the flags of an open by a path that is to follow no
+# link at the last name of the path (O_NOFOLLOW of Linux): the open of a
+# link is then an error. On Windows nothing: a file that must be no
+# link is opened below an open directory there (rt openat), as it may
+# be on Linux too.
+fn osnofollow
+	call osis as osk
+	if osk==2
+		ret 0
+	end
+	ret 0x20000
+end
+
+# Add to the bytes buffer osb a path that leads to the directory the
+# descriptor osfd is open on for as long as it is open, whatever is put
+# at the name it was opened by meanwhile: 1, or 0 if the system gives
+# none or without memory. On Linux it is the link of the descriptor in
+# /proc, which the kernel follows to the directory itself. On Windows
+# it is the path Windows has for the directory (rt fdpath), which a
+# directory that rt openat opened keeps while it is open, since Windows
+# then refuses to remove it and to give it another name. A file below
+# it is named by that path, a "/" and its name.
+fn ospin osb osfd
+	local osz 4096
+	call osis as osk
+	if osk==2
+		rt fdpath osfd osz 4096 as osr
+		ifsle osr 0
+			ret 0
+		end
+		tail byadd osb osz osr
+	end
+	call byadd osb "/proc/self/fd/"
+	tail byaddn osb osfd
 end

@@ -85,13 +85,24 @@ it is for the user to review.
 - **A link on the way is -40 on both platforms**, as `rt openat` says it; the
   kernel said -20 where a directory was asked for. Callers took both and
   take both still.
-- **The path that starts at an open directory of an index** is to stay the
-  one of `/proc` on Linux, which leads to the directory whatever is at its
-  name, and to be the path Windows has for the handle on Windows
-  (`rt fdpath`), where a directory that `openat` opened keeps its name while
-  it is open. `rt rename` and the removal of a file take paths, so a path is
-  needed, and `fdpath` on Linux gives one that is looked up again. This is
-  how `src/index.aiw` is to be written; it is not written yet.
+- **The path that starts at an open directory of an index is `ospin`**
+  (agent, 2026-11-28): the one of `/proc` on Linux, which leads to the
+  directory whatever is at its name, as it was; on Windows the path Windows
+  has for the handle (`rt fdpath`), where a directory that `openat` opened
+  keeps its name while it is open. `rt rename` and the removal of a file take
+  paths, so a path is needed. Rejected: `rt fdpath` on Linux too, whose path
+  is looked up again by its names, so that a directory moved meanwhile, or a
+  link put at one of its parts, would lead elsewhere. The item was called
+  "without `/proc`": what it has now is no `sys`, and `/proc` where it was.
+- **A file of an index that must be no link is opened below the descriptor
+  of its directory** (`ixopen`; `cacheunder` for the kept vectors), by
+  `rt openat`, on both platforms. The flag `O_NOFOLLOW` was one of Linux
+  that the runtime of Windows passes over. Before `.aildb` is open, and for
+  a cache that a program opens by a path alone, the open is by the path,
+  with the flag where the platform has it (`osnofollow`).
+- **One message for a `.aildb` or a `cache` that a run cannot make or
+  open**, "cannot create", since `rt openat` makes and opens in one call;
+  a run that does not make them says "cannot open" as before.
 
 - **The time of a run is asked through a hook, `hooktime`** (agent,
   2026-11-28). `rt time` may be an error, and the review of `721ed45`
@@ -118,6 +129,15 @@ it is for the user to review.
   a directory of NTFS.
 
 ## Runs
+
+- 2026-11-28, the directory of an index on `rt openat`, Ubuntu under WSL 2
+  with the command of AIL at `b2448f6`: `ail test` 51 tests and 0 failed, the
+  test of `example/consumer` and the three of `mcp`. `tests/lib_os.aiw`,
+  `tests/lib_cache.aiw`, `tests/lib_chunk.aiw` and `tests/snap_open.aiw`
+  compiled for Windows, each in an empty directory of NTFS on Windows 11:
+  as they are to print, status 0; the first reads a file by the path of
+  `ospin` there. `aildb-ollama`, `aildb-llama` and `aildb-mcp` are compiled by
+  the compiler for Windows; `aildb` is not, for `src/lib/trust.aiw`.
 
 - 2026-11-28, the tree and the time of a run on the runtime, Ubuntu under
   WSL 2 with the command of AIL at `b2448f6`: `ail test` 51 tests and 0
