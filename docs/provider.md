@@ -424,8 +424,21 @@ was killed:
   taken over from `.aildb`, whose rights may let others read (0x1000000
   of `rt openat` of AIL; on Linux the modes 0700 and 0600). The
   provider and its program run as that user and open the file by its
-  path. A directory `scratch` that was there before, made by somebody
-  else, keeps its rights; the files in it still get their own.
+  path.
+- **A directory `scratch` that was there before** keeps its rights,
+  and is taken only if nobody but the user can change it: its owner
+  is the user, the system or the administrators, and no entry of its
+  rights lets anybody else make a file in it, remove one, or change
+  the directory or its rights (the same flag of `rt openat` asks, of
+  what it opens; on Linux the owner and the mode, with no bit to
+  write for the group or the others). That others may read it is no
+  reason to refuse it. The rights of a file say who may open that
+  file; whose file a name leads to, when the provider and its program
+  open it after aildb, is said by the rights of the directory. One
+  that somebody else may change is left as it is, nothing in it is
+  looked at or removed, and the request says that it has no file
+  (below). A directory that was made where other accounts have rights
+  that are handed down, by `mkdir` and not by aildb, is such a one.
 - **A run of aildb that is killed itself** leaves the two files. The
   next request to the provider of that directory, of any process,
   looks at the names in `scratch` that are a lock of a request, whole:
@@ -440,8 +453,8 @@ was killed:
   left with it, so the next request tries again. One that cannot be
   removed for less than the second is no failure.
 - **A file that cannot be made**, because `scratch` cannot be made or
-  written to, does not end the command: the request says `"scratch":
-  null`. A provider that needs no file, `aildb-ollama`, answers as
+  written to, or is not the user's alone to change, does not end the
+  command: the request says `"scratch": null`. A provider that needs no file, `aildb-ollama`, answers as
   ever. `aildb-llama` refuses such a request before it writes a text
   anywhere, with status 1, which is status 7 of the command. No
   provider of aildb writes texts of a request of aildb outside

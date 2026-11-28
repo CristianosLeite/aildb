@@ -1646,8 +1646,12 @@ fn ixscratch
 	# its name, made if it is not there, and kept open. It is made the
 	# user's alone (0x1000000 of rt openat, and the mode 0700): on
 	# Windows the rights of .aildb are not handed down to it. One that
-	# cannot be made or opened is no error of the run: the request then
-	# says that it has no file (the descriptor -1).
+	# was there is left with the rights it has, and is taken only if
+	# nobody but the user can change it, which the same flag asks: in
+	# a directory where somebody else may make or remove a file, a
+	# name does not say whose file it is. One that cannot be made or
+	# opened, or is not the user's alone, is no error of the run: the
+	# request then says that it has no file (the descriptor -1).
 	rt openat ixroot-1 "scratch" 0x1290040 448 as c
 	ixsroot=1
 	call bycut ixsbase 0

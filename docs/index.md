@@ -29,7 +29,7 @@ command makes:
 | `config` | the configuration of the provider ([provider.md](provider.md#the-configuration-of-an-index)) |
 | `config.new` | there only while a change of the configuration is not ended: the configuration that the snapshot being published is of ([below](#runs-that-fail-overlap-or-are-killed)) |
 | `manifest` | of which files the snapshot was made, and the chunks of each ([below](#the-manifest)) |
-| `scratch/` | on Windows only: the files of the requests to the provider while they are asked, the texts of one request and the lock of the process that asks, for a provider that gives the texts to a program by a path. The directory and its files are the user's alone, whatever the rights of `.aildb`. aildb removes the files when a request is over, and the next request those of a run that was killed ([provider.md](provider.md#the-file-of-a-request)) |
+| `scratch/` | on Windows only: the files of the requests to the provider while they are asked, the texts of one request and the lock of the process that asks, for a provider that gives the texts to a program by a path. The directory and its files are the user's alone, whatever the rights of `.aildb`, and a directory that was there and that somebody else may change is not used. aildb removes the files when a request is over, and the next request those of a run that was killed ([provider.md](provider.md#the-file-of-a-request)) |
 | `cache/` | the vectors that are kept, in one file named by the identity of the configuration ([below](#the-vectors-that-are-kept)) |
 | `.gitignore` | one line, `*`, so that git ignores the directory and everything in it: an index does not make a work tree dirty, and is not committed by `git add .` |
 

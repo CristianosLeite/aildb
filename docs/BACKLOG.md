@@ -1349,3 +1349,41 @@ chosen.
   without which the adapter said it "was ended by the signal 6".
   Not run: a build with the compiler of Microsoft, a graphics card,
   the archive of a release of aildb.
+- [x] A directory `scratch` that was there is taken only if nobody
+  but the user can change it (a fifth review of the pull request 33,
+  at `0e91ee8`, and of the pull request 44 of AIL, at `969e21f`,
+  user, 2026-11-28, `REVIEW.md`). aildb opened a `scratch` that was
+  there without asking whose it is, made the file of the texts with
+  rights of its own and closed it, and the provider and its program
+  opened the path after that: whoever may remove and make files in
+  the directory can have that path lead to another file by then. The
+  rights of the file say nothing of that. `rt openat` of AIL, with
+  the flag 0x1000000 that `ixscratch` already gives, now refuses what
+  it opens unless it is the user's alone to change (its commit
+  `99c2a6a`): the owner the user, the system or the administrators,
+  and nobody else allowed to write, add, remove or change the rights.
+  The directory is then not used, its rights and what is in it left
+  as they are, and the request says `"scratch": null`, with which
+  `aildb-ollama` answers and `aildb-llama` refuses before it writes.
+  Nothing changed in the code here but what its comments say; the
+  tests of the flag are those of AIL. Not done: the review also asked
+  for the name of the file to be held by a handle of aildb until the
+  provider has ended, as a second defence. With it a provider cannot
+  put a directory at the name, which is how `provider_scratch` shows
+  on both systems a file that cannot be removed, and in a directory
+  that nobody else can change it holds the name against the user
+  alone (agent; an open item). On 2026-11-28, Windows 11 Pro build
+  26300, NTFS, aildb at this commit and AIL at `99c2a6a` compiled for
+  Windows, with `aildb-llama` and `build/llama-fake`: a `scratch`
+  made by `mkdir` below the temporary files of the user, where two
+  other accounts have a right to modify that is handed down: status 7
+  with the line of the adapter, the rights as before, no file in
+  `scratch` or in the temporary files. One with nothing handed down,
+  everything for the user and a right to read for everybody: status
+  0, the rights as before, and `icacls` said of the file of a request
+  and of its lock one entry each, for the user, protected. One that
+  everybody may modify: status 7, the rights as before, the two files
+  that were put there with the names of a request and a record still
+  there; with a provider that needs no file, status 0 and nothing
+  made in it; and once the entry of everybody was taken away, status
+  0.
