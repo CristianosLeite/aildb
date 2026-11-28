@@ -1444,3 +1444,20 @@ chosen.
   them show that a build that is left alone publishes. The stop
   points, which do not depend on time, are as they were. On
   2026-11-28: stderr said "killed 30, finished before the signal 18".
+- [x] The command says why a request had no file (the same review,
+  among the decisions it looked at). When `scratch` was refused
+  because another account may change it, `aildb-llama` said that
+  aildb could not make the file in `scratch`, which is also what it
+  says when the directory cannot be made. `ixscratch` keeps the error
+  of its open, and `ixnoprov` adds to the line of a provider that
+  ended with a status the path of the directory and which of the two
+  it was. The request still says `"scratch": null` and no more, so a
+  provider is given nothing new, and a search that a provider answers
+  without a file says nothing. The directory is opened on Windows
+  alone, so no test of `make test` shows the line. On 2026-11-28,
+  Windows 11 Pro build 26300, NTFS, compiled for Windows with AIL at
+  `99c2a6a`, with `aildb-llama` and `build/llama-fake`: for a
+  `scratch` made by `mkdir` where other accounts have a right to
+  modify, and for one that everybody may modify, the line ended
+  "; aildb gave the request no file in p/.aildb/scratch, a directory
+  that was there and that another account may change", status 7.

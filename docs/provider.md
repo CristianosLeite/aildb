@@ -471,7 +471,13 @@ was killed:
   ever. `aildb-llama` refuses such a request before it writes a text
   anywhere, with status 1, which is status 7 of the command. No
   provider of aildb writes texts of a request of aildb outside
-  `scratch`.
+  `scratch`. When a provider ended with a status and the directory
+  was the reason that its request had no file, the line of the
+  command says so after the line of the provider, with the path:
+  `; aildb gave the request no file in DIRECTORY/.aildb/scratch, a
+  directory that was there and that another account may change`, or
+  `which it could not make or open:` and the error. A provider that
+  answers without a file is told nothing and nothing is said.
 - **On Linux** a request has no such member and nothing of this is
   done.
 

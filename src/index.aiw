@@ -75,6 +75,8 @@ var ixroot
 var ixcroot
 # 1 once the directory scratch, the files of requests, was asked for
 var ixsroot
+# and why it is not used: the error of its open, or 0
+var ixswhy
 # 1 once this process holds the lock of the index
 var ixlocked ixlockfd
 # 1 while a run of index publishes its snapshot, and 1 once the manifest
@@ -1129,6 +1131,18 @@ fn ixnoprov w st
 	if w==provmem
 		call fail stio
 	end
+	# a provider that ended with a status may have refused a request
+	# without a file: say why the request had none
+	if (w==provexit)&(ixswhy!=0)
+		call byadd msg "; aildb gave the request no file in "
+		call byadd msg ixdp ixdn
+		if ixswhy==-1
+			call byadd msg "/.aildb/scratch, a directory that was there and that another account may change"
+		else
+			call byadd msg "/.aildb/scratch, which it could not make or open: "
+			call oserr ixswhy
+		end
+	end
 	call fail stprovider
 end
 
@@ -1654,6 +1668,10 @@ fn ixscratch
 	# request then says that it has no file (the descriptor -1).
 	rt openat ixroot-1 "scratch" 0x1290040 448 as c
 	ixsroot=1
+	ixswhy=0
+	ifslt c 0
+		ixswhy=c
+	end
 	call bycut ixsbase 0
 	ifsge c 0
 		call ospin ixsbase c as ok
