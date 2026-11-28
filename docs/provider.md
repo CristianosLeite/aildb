@@ -63,7 +63,7 @@ arg	/usr/local/bin/aildb-ollama
 | `fingerprint` | 64 digits for the bytes of the program of the command and of the files it depends on, as they were when `aildb index` was given the options; written for a provider that was given no name with `-n`, and left out for one that was |
 | `set` | a setting: a name, a tab and a value. The name is 1 to 255 bytes and is there once; the value is up to 4095 bytes and may be empty. Any number of lines |
 | `arg` | an argument of the command that is the provider, up to 4095 bytes; the first is the program, a path from the root. At least one line, in their order |
-| `file` | a file the command depends on, a path from the root of up to 4095 bytes, as `-f` and `-x` of `aildb index` found it. Up to 64 lines, or none |
+| `file` | a file the command depends on, a path from the root of up to 4095 bytes, as `-f` and `-x` of `aildb index` found it; on Windows a path from the root starts with a drive, as `C:\models\m.gguf`, or names a share, and a configuration that was written on the other system is refused for such a line. Up to 64 lines, or none |
 
 Every value is a string as a snapshot holds one: well-formed UTF-8
 without control bytes. The file ends with a line feed. Lines of the

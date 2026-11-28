@@ -11,6 +11,7 @@ use "lib/std/bytes.aiw"
 use "src/lib/text.aiw"
 use "lib/std/sha.aiw"
 use "src/lib/config.aiw"
+use "src/lib/os.aiw"
 buf c confsize
 buf d confsize
 buf b 24
@@ -185,3 +186,49 @@ call print "\n"
 call ident d
 call conffree d
 call bad "aildb\t1\nprovider\tx\nmodel\tm\ndimension\t2\narg\tp\nfile\tnot/from/the/root\n"
+# A path from the root is what the platform has for one: asked as
+# Windows, a path with a drive and a share are taken, written and read
+# again, and a path that starts with one slash or has a drive alone is
+# not; asked as Linux, the path with the drive is none.
+call print "--- the files of a command on Windows\n"
+call osas 2
+load b as p
+load b+8 as n
+call confparse d p n
+call conffile d "C:\\models\\a model.gguf" as w
+call putn w
+call conffile d "c:/tools/llama-embedding.exe" as w
+call putn w
+call conffile d "\\\\server\\share\\m.gguf" as w
+call putn w
+call print " for a drive, a drive with slashes and a share\n"
+call conffile d "/models/a.gguf" as w
+call putn w
+call conffile d "C:models\\a.gguf" as w
+call putn w
+call conffile d "\\models\\a.gguf" as w
+call putn w
+call conffile d "models\\a.gguf" as w
+call putn w
+call print " for one slash, a drive alone, one backslash and a name\n"
+call bycut m 0
+call confwrite m d
+load m as q
+load m+8 as k
+call print q+n k-n
+call conffree d
+call confparse d q k as w line
+call putn w
+call conffiles d as fp fk
+call print " read again as Windows, files: "
+call putn fk
+call print "\n"
+call conffree d
+call osas 1
+call confparse d q k as w line
+call putn w
+call print " at "
+call putn line
+call print " read again as Linux\n"
+call conffree d
+call osas 0

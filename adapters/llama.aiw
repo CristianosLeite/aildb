@@ -42,6 +42,7 @@ use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "lib/std/num.aiw"
 use "lib/std/json.aiw"
+use "src/lib/os.aiw"
 
 buf in 24       # the request
 buf texts 24    # what the program reads
@@ -166,8 +167,9 @@ ifz xn
 	call eprint "aildb-llama: no program: name llama-embedding of llama.cpp by its path from the root with -x; aildb index -x llama-embedding ... -- aildb-llama -x llama-embedding ... finds it once and writes that path\n"
 	rt exit 2
 end
-loadb xp as ch
-if ch!=47
+# a path from the root as the platform has one: "C:\a" on Windows
+call osabs xp xn as ch
+ifz ch
 	call eprint "aildb-llama: the program is to be named by its path from the root, and none is looked for in PATH or in the current directory: "
 	call eprint xp xn
 	call eprint "; aildb index -x PROGRAM ... -- aildb-llama -x PROGRAM ... finds it once and writes that path\n"

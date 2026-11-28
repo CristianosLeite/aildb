@@ -14,6 +14,7 @@ use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "src/lib/text.aiw"
 use "lib/std/sha.aiw"
+use "src/lib/os.aiw"
 
 const confsize 208
 # where the configuration has what: four strings, each the offset in its
@@ -169,15 +170,14 @@ fn confargs confc
 end
 
 # add a file that the command depends on, the confn bytes at confp, a
-# path from the root: 0, or confbadfile or confmem
+# path from the root as the platform has one (osabs of src/lib/os.aiw:
+# on Windows "C:\a" and a share, and no path that starts with one
+# "/"): 0, or confbadfile or confmem
 fn conffile confc confp confn
 	call textvalid confp confn as confa
 	load confc+184 as confk
-	confb=0
-	if confn
-		loadb confp as confb
-	end
-	if (confa==0)|(confn>4095)|(confb!=47)|(confk>=64)
+	call osabs confp confn as confb
+	if (confa==0)|(confn>4095)|(confb==0)|(confk>=64)
 		ret confbadfile
 	end
 	load confc+168 as confo

@@ -1129,3 +1129,19 @@ chosen.
   Windows 11, `aildb.exe` indexed a directory with a provider that is
   a program of Windows, named without a directory and without `.exe`,
   indexed it again after a file was added, and searched it by text.
+- [x] A file of a command with a path of Windows (a review of
+  `16fcbcc`, user, 2026-11-28): `conffile` of `src/lib/config.aiw`
+  and `aildb-llama` took a path for one from the root if it started
+  with `/`, so on Windows `-f` and `-x` of `aildb index`, which write
+  the path with its drive, ended with 2, and the adapter refused its
+  program. Both ask `osabs` now: on Windows a drive, as
+  `C:\models\m.gguf`, or a share. `tests/lib_config.aiw` asks as
+  each platform: the three forms are taken, written and read again
+  as Windows, a path with one slash or a drive alone is refused, and
+  the same file read as Linux is refused at its first such line. On
+  Windows 11, `aildb.exe index` with `-x` and `-f` of names of this
+  directory wrote both with the drive, indexed again from that
+  configuration and searched by text, with the test provider; with
+  `aildb-llama.exe` the fake of `llama-embedding` was started by its
+  path with the drive and the model by its own, and then found no
+  `/dev/stdin`, which is an item of `TODO.md`.
