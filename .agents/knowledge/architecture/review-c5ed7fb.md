@@ -1,7 +1,7 @@
 ---
 title: The fixes after the review of c5ed7fb of AIL
 last-verified: 2026-11-28
-sources: [conversation 2026-11-28, REVIEW.md (never part of the repository), the pull request 42 of AIL (c5ed7fb, then 2751fe7 and what stands on it), rt/linux-x86_64/rt.aiw, rt/windows-x86_64/rt.aiw and docs/runtime.md of AIL at that branch, docs/TODO.md (step 19)]
+sources: [conversation 2026-11-28, REVIEW.md (never part of the repository), the pull request 42 of AIL (c5ed7fb, then 2751fe7, b7cba19 and a5889e0 with what stands on it), rt/linux-x86_64/rt.aiw, rt/windows-x86_64/rt.aiw and docs/runtime.md of AIL at that branch, docs/TODO.md (step 19)]
 status: current
 ---
 # The fixes after the review of c5ed7fb of AIL
@@ -26,8 +26,8 @@ added to the end of `docs/BACKLOG.md`.
   whose children the kernel takes: the result is the error that kept the
   descriptor away (`366d5da`, test `rt_kill_nofd`). Rejected: no way at all
   without a descriptor, which would leave a kernel before 5.3 without `kill`.
-  Not tested: a `kill` while another thread waits in `reap`, which no test holds
-  still, and a kernel before 5.4.
+  Not tested: a kernel before 5.4. A `kill` while another thread waits in `reap`
+  has a test since the second review (below).
 - **`openat` of Linux took a number that is no descriptor (P2).** -100 was the
   directory of the process and a descriptor with 2^32 added was the descriptor.
   `openat` and `lockfd` give -9 for a negative number and one above 2^31-1
@@ -63,12 +63,34 @@ added to the end of `docs/BACKLOG.md`.
   request, and not that a renamed snapshot outlasts a loss of power: that stays
   the item of step 19 it was (review; nothing changed for it).
 
+## The second review, of b7cba19
+The user gave the agent a second review the same day (2026-11-28, `REVIEW.md`
+again), of the pull request 42 at `b7cba19`. It found the five findings answered
+and confirmed two of the choices with probes of its own: 0x800000 holds the name
+of a file from the open on, also for a descriptor that waits for the lock, which
+is what the lock of an index needs; and `kill` gives the error of `pidfd_open`
+while another thread waits in `reap`, the child ending as it would. Two things
+were left, both in AIL, one commit each, and a test it advised:
+- **A program must not change `SIGCHLD` during a `kill` that has no descriptor
+  (P2, by reading).** The documents of AIL say it now (`ad64291`); the runtime
+  is as it was. Rejected by the agent: no signal by a number at all, which the
+  review also offered. aildb changes `SIGCHLD` nowhere.
+- **A junction opened only to be asked was -5 as the directory of `openat` on
+  Windows (P3).** It is -20 now, before Windows is asked (`df10e0a`); nothing
+  behind the junction was opened before either.
+- **The test `rt_kill_nofd` has the thread in `reap`** (`a5889e0`), as the review
+  advised.
+
 ## What this changes here
 - **The file of the lock of an index is opened with 0x800000** (agent, from the
   review): the item "No link on the way" of `docs/TODO.md` says so. The services
   are in no version of AIL yet, and `Ailfile` asks for 0.2.3 as before.
 
 ## Runs
+- 2026-11-28, AIL at `a5889e0` (the answers to the second review), Ubuntu under
+  WSL 2 (kernel 6.18): `make test` of AIL status 0, 3164 lines of ok; and
+  `tests/win.sh all` of AIL with the tree on NTFS and the programs started on
+  Windows 11 (build 26300) itself: status 0, 616 tests and fifteen named checks.
 - 2026-11-28, AIL at `2751fe7` (the five fixes on its `main` with the pull
   request 43), Ubuntu under WSL 2 (kernel 6.18): `make test` of AIL status 0,
   3164 lines of ok.
