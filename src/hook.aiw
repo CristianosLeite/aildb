@@ -1,7 +1,7 @@
 # src/hook.aiw -- the places of build that the tests of interruption
 # and of failed syncs need to reach, and the moments of search that the
 # measurements tell apart, as the shipped executable has them:
-# a stop point is nothing, and a sync is the sync. The executable of the
+# a stop point is nothing, a sync is the sync and the time is the time. The executable of the
 # tests is compiled with tests/lib/hook.aiw in the place of this file,
 # and nothing of that one is in build/aildb.
 #
@@ -21,6 +21,13 @@ end
 # that of the directory.
 fn hooksync hookfd hookn
 	rt sync hookfd as hookr
+	ret hookr
+end
+
+# the time of day of the system, in nanoseconds since 1970, or its
+# error: the time a run of index begins at
+fn hooktime
+	rt time as hookr
 	ret hookr
 end
 

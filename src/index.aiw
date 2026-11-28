@@ -54,7 +54,6 @@ buf ixgiven 24          # the files of -f and -x as they were written, a NUL byt
 buf ixbase 24           # the path of the open directory .aildb, in /proc
 buf ixseen 24           # the names in .aildb, and in its directory cache
 buf ixcbase 24          # the path of the open directory .aildb/cache, in /proc
-const ixclock 228
 const ixopenat 257
 const ixmkdirat 258
 const ixfstatat 262
@@ -1554,12 +1553,21 @@ end
 # kept for it, and the manifest, which counts if it is of this identity
 # and of the snapshot that is there.
 fn ixbegin
-	local ts 16
+	# the time this run begins at, which the manifest keeps and a later
+	# run compares the times of the files with: looked at before anything
+	# of a run is done, since the system may not say it
+	call hooktime as t
+	ifsle t 0
+		ifz t
+			t=-5
+		end
+		call about ixdp ixdn
+		call byadd msg "the system does not say the time, which a run begins with: "
+		call oserr t
+		call fail stio
+	end
 	call ixtidy
-	sys clock_gettime 0 ts
-	load ts as a
-	load ts+8 as b
-	ixstarted=a*1000000000+b
+	ixstarted=t
 	call ixident
 	load ixconf+confdim as dim
 	call ixcachedir 1

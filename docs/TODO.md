@@ -202,15 +202,6 @@ Here, on that version of AIL, one commit each:
   `c5ed7fb`). Its tests: two runs that want the lock, and a link
   at `.aildb/lock`, which is refused with what it leads to left as
   it was.
-- [ ] The files of an index looked at with the runtime
-  (`src/lib/tree.aiw`), and the time a run starts. `belowopen` and
-  `treestat` keep their walk from one open directory to the next:
-  `rt stat` of a path put together leaves the links on the way
-  unlooked at, and `rt names` of Windows reads a directory by its
-  path. `rt time` may be an error: `ixbegin` looks at what it gets
-  before it is the time of the run (`ixstarted`), and a run with
-  none ends with 4 and a line that says so, the published snapshot
-  and its manifest as they were, which a test shows.
 - [ ] A program found as Windows finds one (`trustprog` of
   `src/lib/trust.aiw`, and the program of `aildb-llama`): the ending
   `.exe`, the directories Windows looks in before those of `PATH`.

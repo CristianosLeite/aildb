@@ -93,6 +93,19 @@ it is for the user to review.
   needed, and `fdpath` on Linux gives one that is looked up again. This is
   how `src/index.aiw` is to be written; it is not written yet.
 
+- **The time of a run is asked through a hook, `hooktime`** (agent,
+  2026-11-28). `rt time` may be an error, and the review of `721ed45`
+  asked for a test of a run that gets none; on Linux the service does not
+  fail, so the test needs a place to make it. The hook file is the one seam
+  the executable of the tests has. It costs aildb-bench a function in its
+  own hook, at the version of aildb that has this. Rejected: a variable of
+  the environment that makes the shipped command fail, which is a way to
+  break it that every user would have.
+- **A run with no time ends before it does anything**, `ixtidy` included,
+  with the status 4.
+- **`treestat` passes on the four numbers of `rt fstat` and `rt stat`**: the
+  kinds of `src/lib/tree.aiw` are the kinds of the runtime, 1 to 4.
+
 ## What is not known
 
 - Wine: this machine has none. A program of Windows is started by Windows
@@ -105,6 +118,12 @@ it is for the user to review.
   a directory of NTFS.
 
 ## Runs
+
+- 2026-11-28, the tree and the time of a run on the runtime, Ubuntu under
+  WSL 2 with the command of AIL at `b2448f6`: `ail test` 51 tests and 0
+  failed, `tests/cli_index_notime.aiw` among them, the test of
+  `example/consumer` and the three of `mcp`. Not run on Windows: the command
+  `index` is not built for it yet.
 
 - 2026-11-28, the files of a child made by `rt anon`, Ubuntu under WSL 2 with
   the command of AIL at `b2448f6`: `ail test` 50 tests and 0 failed, the test

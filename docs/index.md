@@ -302,6 +302,12 @@ vectors that no chunk used, when a run ends that had such.
 
 ## Runs that fail, overlap or are killed
 
+- **A system that does not say the time** ends the run with status 4
+  and a line that says so, before the run does anything: the time a
+  run begins at is in the manifest, and a later run compares the
+  times of the files with it. The snapshot, its manifest and the
+  vectors that are kept stay as they were, and the provider is not
+  asked.
 - **A provider that fails** ends the run with status 7. `index` and
   `manifest` are as they were; the vectors of the requests before the
   failing one are kept, and the next run asks for the rest.

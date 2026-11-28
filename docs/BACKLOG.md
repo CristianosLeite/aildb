@@ -1056,3 +1056,21 @@ chosen.
   ran `cmd.exe /c findstr std` with two lines as its input and gave
   back the status 0 and the line that has the word. How a program
   is found on Windows is left in `TODO.md`.
+- [x] The files of an index looked at with the runtime, and the time
+  a run starts (agent, 2026-11-28). `treestat` of `src/lib/tree.aiw`
+  asks `rt fstat` of what `belowopen` opened, the walk as it was, and
+  `rt stat` of the directory itself; the four numbers of the runtime
+  are those it gave, kind, size and the two times, so nothing is
+  put together from a `stat` of Linux. The time a run begins at is
+  `rt time`, asked through a hook, `hooktime` of `src/hook.aiw`, and
+  looked at first in `ixbegin`: a run that is not told the time ends
+  with 4 and a line that says so, with nothing done. The hook of
+  the tests gives the error when `aildb.hook` says `time 1`, and
+  `tests/cli_index_notime.aiw` shows the run: the status and the
+  line, the provider not asked, the snapshot and its manifest the
+  bytes they were (`cksum`), and the next run taking the file that
+  was written meanwhile. Its expected output is the run read against
+  that. `tests/lib/hook.aiw` has no `sys` either: its sync is that of
+  the runtime and its stop a sleep without end. For aildb-bench,
+  whose hook is its own: it is to have `hooktime` before it names a
+  version of aildb that has this. `make test` passes with 51 tests.

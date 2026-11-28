@@ -7,13 +7,12 @@
 # the program runs in: "stop " or "fail " and one digit. At the stop
 # point of that number the program makes the file aildb.stopped and
 # waits to be killed; the sync of that number is not done and returns
-# the error EIO. Without the file every hook does what the shipped one
+# the error EIO. With "time 1" the system does not say the time, the
+# same error. Without the file every hook does what the shipped one
 # does.
 #
 # Every name of this file starts with "hook".
 
-const hookfsync 74
-const hookpause 34
 # the two paths, each once in the executable, where
 # tests/cli_build_publish.aiw counts them: a string written in hookstop
 # was there six times
@@ -52,7 +51,7 @@ fn hookstop hookn
 		rt open hookmark 13 0x41 420 as hookfd
 		rt close hookfd
 		while 1
-			sys hookpause
+			rt sleep 1000000000
 		end
 	end
 end
@@ -62,7 +61,16 @@ fn hooksync hookfd hookn
 	if hooka
 		ret -5
 	end
-	sys hookfsync hookfd as hookr
+	rt sync hookfd as hookr
+	ret hookr
+end
+
+fn hooktime
+	call hookasks "time " 1 as hooka
+	if hooka
+		ret -5
+	end
+	rt time as hookr
 	ret hookr
 end
 
