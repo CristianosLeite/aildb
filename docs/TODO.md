@@ -154,23 +154,18 @@ In the AIL repository:
 - [ ] A target for `ail build` and `ail test`, the tests of a target
   for Windows run under Wine on Linux, with a list of the tests that
   are not for it; the compiler for Windows in the archive of a release.
-- [ ] Where a snapshot may be replaced while another process has it
-  mapped, by the Windows and by the file system both. Known: Windows
-  11 at build 26300 on NTFS lets it be (`BACKLOG.md`), so a reader
-  maps the snapshot there as on Linux; on the share that the file
-  system of WSL is to a program of Windows the same rename fails.
-  Not asked: Wine, a Windows older than that build, and the other
-  file systems (FAT and exFAT, ReFS, a share of another machine).
-  Where it is refused, a reader reads the file into memory, and
-  `docs/performance.md` says what that costs; the documents of a
-  version for Windows say on which of them a snapshot is mapped and
-  on which it is read. A reader on Windows so chooses by the file
-  system the snapshot is on, not by the platform alone: it maps on
-  one where a replacement with a reader open was shown, and reads
-  into memory on the share of WSL and on one that was not asked;
-  what it validates of a snapshot is the same either way. Whether a
-  published snapshot outlasts a loss of power is the item above, and
-  is not answered by this one.
+- [ ] The name of the file system a descriptor is open on, a service
+  of the runtime, for a reader on Windows (user, 2026-11-28). A
+  reader there reads the snapshot into memory (`BACKLOG.md`). It is
+  to map it, as on Linux, on the pairs of a Windows and a file system
+  where the test with two processes shows that a snapshot is
+  replaced while a reader has it mapped, and to choose them by that
+  name. Known: Windows 11 at build 26300 on NTFS lets it be, the
+  first such pair; on the share that the file system of WSL is to a
+  program of Windows the rename fails, and it stays read. Not asked:
+  Wine, an older Windows, FAT and exFAT, ReFS, a share of another
+  machine. `docs/performance.md` is to say what the reading costs,
+  from a measurement on Windows.
 
 Here, on that version of AIL, one commit each:
 

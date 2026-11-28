@@ -63,14 +63,20 @@ it is for the user to review.
   the last separator, without it, but with it where the directory is a root
   (`/`, `\`, `C:\`), since `C:` alone is the directory of the process on that
   drive. `build` flushes that directory after the rename.
-- **A reader maps the snapshot on every platform for now** (agent,
-  2026-11-28). Windows 11 on NTFS replaces a mapped file
-  (`runtime-and-windows.md`); to read into memory where it is refused, a
-  reader would have to ask which file system the file is on, and the runtime
-  has no service for that. Until it has, a `build` on such a file system
-  fails at the rename while a reader has the snapshot open, with the
-  snapshot as it was, and the documents of a version for Windows are to say
-  so. This is for the user to decide.
+- **A reader maps the snapshot on Linux and reads it into memory on
+  Windows** (user, 2026-11-28, after the agent had it mapped on every
+  platform): the bytes are read through the descriptor that was opened, the
+  descriptor is closed when the last is read, and they are validated as a
+  mapping is. It shortens the time in which a reader can keep a build from
+  publishing and costs memory of the size of the snapshot. Later (user, the
+  same day): the mapping for the pairs of a Windows and a file system on
+  which the test with two processes shows a replacement with a reader open,
+  chosen by the name of the file system asked of the descriptor; NTFS at
+  build 26300 is the first, and the share of WSL stays read. That needs a
+  service of AIL that gives the name, and is in `docs/TODO.md`. Since the
+  choice is by the platform alone, `snapclose` asks the platform too; a
+  record that says which of the two a snapshot is comes with the mapping
+  on Windows.
 - **`rt fstat` gives the kind and the size of a snapshot**, 1 for a file and
   2 for a directory; what is neither is the error -19, as it was.
 
@@ -129,6 +135,12 @@ it is for the user to review.
   a directory of NTFS.
 
 ## Runs
+
+- 2026-11-28, the snapshot read into memory on Windows: `tests/snap_open.aiw`
+  compiled for Windows passes on Windows 11 in a directory of NTFS, and
+  `aildb.exe`, compiled by the compiler for Windows of AIL at its branch
+  `access-service`, indexed a directory there twice and searched it by text,
+  which reads the snapshot each time.
 
 - 2026-11-28, the directory of an index on `rt openat`, Ubuntu under WSL 2
   with the command of AIL at `b2448f6`: `ail test` 51 tests and 0 failed, the

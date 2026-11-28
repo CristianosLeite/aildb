@@ -35,6 +35,14 @@
 # is mapped ends the program with SIGBUS, as an I/O error of the device
 # does (docs/durability.md).
 #
+# That is Linux. On Windows the file is read into memory through the
+# descriptor that was opened and the descriptor is closed when the last
+# byte is read: Windows refuses on some file systems to give the name of
+# a mapped file to another, so a reader that kept a mapping would keep
+# a build from publishing. The bytes are validated as a mapping is, and
+# a reader costs the memory of the snapshot. The address at 0 of the
+# record is then memory of the program, which snapclose gives back.
+#
 # Every name of this file starts with "snap"; a program has no var of
 # such a name.
 use "lib/std/bytes.aiw"
@@ -199,7 +207,13 @@ fn snapclose snaps
 	load snaps as snapb
 	load snaps+8 as snapz
 	if snapb
-		rt unmap snapb snapz
+		# a copy on Windows, a mapping elsewhere, as snapopen made it
+		call osis as snapk
+		if snapk==2
+			free snapb
+		else
+			rt unmap snapb snapz
+		end
 	end
 	snapi=0
 	while snapi<96
@@ -250,11 +264,36 @@ fn snapopen snaps snapp snapn
 		rt close snapfd
 		ret snapshort
 	end
-	# to be read, and not written
-	rt map snapfd snapz as snapb
-	rt close snapfd
-	if snapb>-4096
-		ret snapb
+	call osis as snapk
+	if snapk==2
+		# read whole, through the descriptor that was asked what it is
+		alloc snapz as snapb
+		ifz snapb
+			rt close snapfd
+			ret -12
+		end
+		snapi=0
+		while snapi<snapz
+			rt read snapfd snapb+snapi snapz-snapi as snapr
+			ifsle snapr 0
+				# an error, or a file that ended before the size it had
+				rt close snapfd
+				free snapb
+				ifz snapr
+					ret -5
+				end
+				ret snapr
+			end
+			snapi+=snapr
+		end
+		rt close snapfd
+	else
+		# to be read, and not written
+		rt map snapfd snapz as snapb
+		rt close snapfd
+		if snapb>-4096
+			ret snapb
+		end
 	end
 	store snaps snapb
 	store snaps+8 snapz

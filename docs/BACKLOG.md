@@ -1095,3 +1095,13 @@ chosen.
   create". `make test` passes with 51 tests, those of an indexed
   directory unchanged; `tests/lib_os.aiw` reads a file by the path
   of `ospin`, on Linux and compiled for Windows on Windows 11.
+- [x] A reader on Windows reads the snapshot into memory (user,
+  2026-11-28: the mapping stays on Linux; on Windows the snapshot is
+  read from the descriptor that was opened, which is closed when the
+  copy is done, and the bytes go to the same validation). `snapopen`
+  of `src/lib/snap.aiw` does so where the runtime says Windows, and
+  `snapclose` gives the memory back. A reader there holds no file
+  that a build would be kept from replacing, and costs memory of the
+  size of the snapshot. `tests/snap_open.aiw` passes compiled for
+  Windows on Windows 11, and on Linux unchanged. The mapping on the
+  file systems where it is shown to be safe is in `TODO.md`.
