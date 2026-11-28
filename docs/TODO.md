@@ -174,10 +174,6 @@ In the AIL repository:
 
 Here, on that version of AIL, one commit each:
 
-- [ ] `src/lib/os.aiw`: what differs by platform, in one file: the
-  separator and a path from the root, the paths of a snapshot kept with
-  `/`, the directory of the user's configuration, the directories of
-  `PATH` and the endings of a program's name, the device that is empty.
 - [ ] The snapshot on the runtime: `src/lib/snap.aiw`, `src/main.aiw`,
   `src/lib/cache.aiw` and `src/hook.aiw` with no `sys`.
 - [ ] No link on the way, without `/proc`: `src/lib/below.aiw`,

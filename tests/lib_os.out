@@ -1,0 +1,17 @@
+platform 1
+sep 1 0 0
+abs 0 1 1 0 0 0 0 0 0 0 0 1 0
+slash a\b/c\
+list 58
+prog []
+null /dev/null
+nowait 2048
+platform 2
+sep 1 1 0
+abs 0 0 0 0 0 1 1 0 0 0 1 1 0
+slash a/b/c/
+list 59
+prog [.exe]
+null NUL
+nowait 0
+config 1

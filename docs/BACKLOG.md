@@ -992,3 +992,17 @@ chosen.
   on that version, so the line moves once, before the first of them,
   and not with each service. `make test` passes with it as it did,
   no source changed.
+- [x] `src/lib/os.aiw`: what differs by platform, in one file (agent,
+  2026-11-28; every choice in it is for the user to review). It asks
+  the runtime once which platform the program was compiled for and
+  answers by it: what parts the names of a path (`/`, and `\` too on
+  Windows), which path is one from the root (on Windows a letter, a
+  colon and a separator, or two separators at the start), the `\` of
+  a path made `/` for a path that is kept, the directory of the
+  user's configuration (`APPDATA` on Windows), the byte between the
+  directories of `PATH`, the ending of a program's name (`.exe`),
+  the device that is empty (`NUL`) and the flag for a named pipe that
+  is not waited for, which only Linux has. Nothing calls it yet: the
+  items after it do. `tests/lib_os.aiw` sets the platform (`osas`)
+  and prints what each is given, the same lines on both; it passes
+  on Linux, and compiled for Windows and started there.

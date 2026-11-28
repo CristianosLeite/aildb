@@ -1,0 +1,79 @@
+# src/lib/os.aiw: what each platform is given, asked for both whatever
+# this test was compiled for, and the directory of the user's
+# configuration of the platform it runs on
+use "lib/std/io.aiw"
+use "src/lib/os.aiw"
+
+buf b 24
+
+fn num x
+	call print " "
+	call putn x
+end
+
+fn abs p n
+	call osabs p n as r
+	call num r
+end
+
+fn both k
+	call osas k
+	call print "platform "
+	call osis as r
+	call putn r
+	call print "\nsep"
+	call ossep 47 as r
+	call num r
+	call ossep 92 as r
+	call num r
+	call ossep 58 as r
+	call num r
+	call print "\nabs"
+	call abs ""
+	call abs "/"
+	call abs "/a/b"
+	call abs "a/b"
+	call abs "./a"
+	call abs "C:\\a"
+	call abs "c:/a"
+	call abs "C:a"
+	call abs "C:"
+	call abs "\\a"
+	call abs "\\\\host\\share"
+	call abs "//host/share"
+	call abs "1:\\a"
+	call print "\nslash "
+	call bycut b 0
+	call byadd b "a\\b/c\\"
+	load b as p
+	load b+8 as n
+	call osslash p n
+	call print p n
+	call print "\nlist"
+	call oslist as r
+	call num r
+	call print "\nprog ["
+	call osprog as p n
+	call print p n
+	call print "]\nnull "
+	call osnull as p n
+	call print p n
+	call print "\nnowait "
+	call osnowait as r
+	call putn r
+	call print "\n"
+end
+
+call both 1
+call both 2
+# the platform of this program: a directory that is named is a path
+# from the root
+call osas 0
+call bycut b 0
+call osconfig b as ok
+load b as p
+load b+8 as n
+call osabs p n as r
+call print "config "
+call putn (ok==0)|r
+call print "\n"

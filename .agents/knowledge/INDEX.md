@@ -39,3 +39,4 @@ The decisions about the language AIL, its compiler and its libraries are in the 
 
 ## status
 - [Open items](status/open-items.md) — pending decisions; the work, step by step, is in `docs/TODO.md`
+- [The port to Windows, item by item](architecture/windows-port.md) — what the agent chose for each item of step 19 on the branch `windows-port` (2026-11-28): AIL 0.2.4 asked for at once, `--target` of the command of AIL, `src/lib/os.aiw` and what a path from the root, the configuration and a program's name are on Windows
