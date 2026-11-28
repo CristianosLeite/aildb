@@ -376,12 +376,41 @@ end
 # Take the lock of a build for the destination, the lock of the runtime
 # for the file of the path in lck, which is made if it is not there and
 # never removed; it is held until the program ends. If another build
-# holds it the program ends here with the status of that.
+# holds it the program ends here with the status of that. The file is
+# opened below its directory by its name (rt openat), a link at that
+# name not followed, and with its name kept while it is open
+# (0x800000), as the file of the lock of an index is: on Windows no
+# process removes it or gives it another name while a build holds it,
+# so no second file is made and locked under the name; on Linux a
+# lock may lose its name, as every file may.
 fn lock
 	load lck as p
 	load lck+8 as n
 	n-=1
-	call fileopen p n 0x41 420 as fd
+	# where the name starts, after the last byte that parts names
+	j=n
+	label name
+	if j
+		loadb p+j-1 as ch
+		call ossep ch as r
+		ifz r
+			j-=1
+			jmp name
+		end
+	end
+	call osdir p n as i
+	if i
+		call fileopen p i 0x10000 0 as d
+	else
+		call fileopen "." 0x10000 0 as d
+	end
+	fd=d
+	ifsge d 0
+		# to be written, made if it is not there, closed in a program
+		# that is started
+		rt openat d p+j n-j 0x880041 420 as fd
+		rt close d
+	end
 	ifslt fd 0
 		call about p n
 		call byadd msg "cannot create: "

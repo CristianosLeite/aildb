@@ -11,6 +11,12 @@ $ aildb build -o other.idx -v two.bin -m two.tsv -d 2 -i m
 {"records":2,"dimension":2,"model":"m","source_revision":null}
 --- stderr
 --- status 0
+the lock keeps its name 1
+$ aildb build -o out.idx -v two.bin -m two.tsv -d 2 -i m
+--- stdout
+--- stderr
+aildb: out.idx: another build is in progress
+--- status 5
 killed by signal 9
 destination 0
 temporary files 1

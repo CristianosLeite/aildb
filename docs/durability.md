@@ -10,6 +10,11 @@ assumptions.
 
 1. It takes an exclusive lock (`flock`, non-blocking) on `INDEX.lock`, a
    file beside the destination that it makes if needed and never removes.
+   The file is opened below its directory by its name, and a symbolic
+   link at that name is not followed: the build ends with an I/O
+   failure. On Windows the file keeps its name while a build holds it:
+   it is neither removed nor renamed there, so no second file takes
+   the name and its own lock.
 2. It creates a temporary file in the same directory, `INDEX.`, sixteen
    random hexadecimal digits and `.tmp`, with `O_EXCL`, so that it is a
    new file and no file that was there, and writes the whole snapshot to

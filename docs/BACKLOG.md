@@ -1161,3 +1161,20 @@ chosen.
   run and a search end with 2 as for a command that was not
   allowed, the provider not asked. With the source of before the
   test printed nothing and failed.
+- [x] The lock of a build keeps its name on Windows (a review of
+  `16fcbcc`, user, 2026-11-28): `lock` of `src/main.aiw` opened the
+  file by its path, which on Windows shares it with a process that
+  renames or removes it, and the lock is of the file and not of the
+  name: with the file renamed, a second build made a file of the
+  name, locked it and published. The file is opened below its
+  directory with `rt openat` and 0x800000 now, as the file of the
+  lock of an index is, so Windows refuses to rename or to remove it
+  while a build holds it. A symbolic link at the name is not
+  followed any more, on both systems. `tests/cli_build_publish.aiw`
+  asks for the rename and the removal where the runtime says Windows
+  and has a second build end with 5 after them; it has a `sys` still
+  and runs on Linux alone until the tests are without one. On
+  Windows 11 on NTFS, by hand: with a build stopped before its
+  rename, `ren` of the file of the lock ended with 0 before and the
+  second build with 0, and ends with 1 now and the second build with
+  5; a build after the first was ended published.

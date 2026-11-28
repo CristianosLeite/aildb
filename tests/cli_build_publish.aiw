@@ -15,6 +15,7 @@ use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
+use "src/lib/os.aiw"
 const getrlimit 97
 const setrlimit 160
 buf v 81920
@@ -67,6 +68,19 @@ call num "destination " r
 call cmdstaged as r
 call num "temporary files " r
 call cmdshow "aildb build -o other.idx -v two.bin -m two.tsv -d 2 -i m"
+# On Windows the file of the lock keeps its name while a build holds
+# it: it is neither given another name nor removed, so a build after
+# that still finds the lock held. On Linux a file that is open may
+# lose its name, and nothing is tried.
+kept=1
+call osis as r
+if r==2
+	rt rename "out.idx.lock" "moved.lock" as r
+	rt unlink "out.idx.lock" as x
+	kept=(r!=0)&(x!=0)
+end
+call num "the lock keeps its name " kept
+call cmdshow "aildb build -o out.idx -v two.bin -m two.tsv -d 2 -i m"
 sys kill pid 9
 call procwait pid 0 as r
 call num "killed by signal " 0-r
