@@ -74,6 +74,25 @@ it is for the user to review.
 - **`rt fstat` gives the kind and the size of a snapshot**, 1 for a file and
   2 for a directory; what is neither is the error -19, as it was.
 
+- **The item of the links is done a file at a time** (agent, 2026-11-28):
+  `src/lib/below.aiw` first, then `src/index.aiw`, then `src/lib/trust.aiw`,
+  each a commit with its tests, since each can be read and tested alone.
+- **`belowopen` opens its directory to be read**, 0x10000 of `rt open`, where
+  it had `O_PATH`: the runtime documents 0x200000 for `openat` alone. A
+  directory that may be entered and not read is so not walked below.
+  Rejected: 0x200000 given to `rt open`, which Linux would take and which
+  the runtime of Windows does not know.
+- **A link on the way is -40 on both platforms**, as `rt openat` says it; the
+  kernel said -20 where a directory was asked for. Callers took both and
+  take both still.
+- **The path that starts at an open directory of an index** is to stay the
+  one of `/proc` on Linux, which leads to the directory whatever is at its
+  name, and to be the path Windows has for the handle on Windows
+  (`rt fdpath`), where a directory that `openat` opened keeps its name while
+  it is open. `rt rename` and the removal of a file take paths, so a path is
+  needed, and `fdpath` on Linux gives one that is looked up again. This is
+  how `src/index.aiw` is to be written; it is not written yet.
+
 ## What is not known
 
 - Wine: this machine has none. A program of Windows is started by Windows
@@ -86,6 +105,13 @@ it is for the user to review.
   a directory of NTFS.
 
 ## Runs
+
+- 2026-11-28, `belowopen` on `rt openat`, Ubuntu under WSL 2 with the command
+  of AIL at `b2448f6`: `ail test` 50 tests and 0 failed, the test of
+  `example/consumer` and the three of `mcp`. `tests/lib_chunk.aiw`,
+  `tests/lib_os.aiw`, `tests/snap_open.aiw` and `tests/lib_cache.aiw`, compiled
+  for Windows and each started in an empty directory of NTFS on Windows 11:
+  each printed what it is to print and ended with 0.
 
 - 2026-11-28, the snapshot on the runtime, Ubuntu under WSL 2 with the
   command of AIL at `b2448f6`: `ail test` 50 tests and 0 failed,

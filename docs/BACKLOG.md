@@ -1027,3 +1027,19 @@ chosen.
   `tests/lib_os.aiw`, compiled for Windows, pass on Windows 11 in a
   directory of NTFS. The commands are not built for Windows yet:
   `src/index.aiw` and the files it uses still have `sys`.
+- [x] A file below a directory is opened by `rt openat`, one name a
+  part (agent, 2026-11-28; the first part of the item of the links,
+  which is three files and is done one at a time): `belowopen` of
+  `src/lib/below.aiw` has no `sys` and is the same on both platforms,
+  a junction of Windows being a link that is not followed. A link on
+  the way is the error -40, where the kernel said -20 of it; -20 is
+  left for a part that is a file. The directory itself is opened to
+  be read, where it was opened only to be passed through (`O_PATH`):
+  one that may be entered and not read is not walked below, and no
+  such directory is indexed, since its names are read. The size
+  `chunkreadmax` asks for is that of `rt fstat`. `tests/lib_below.aiw`
+  prints the kind of the runtime for what was looked at, and it and
+  `tests/lib_tree.aiw` expect 40 for a path through a link. `make
+  test` passes; `tests/lib_chunk.aiw`, which reads files below a
+  directory, passes compiled for Windows on Windows 11 in a
+  directory of NTFS.

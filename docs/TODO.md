@@ -174,9 +174,20 @@ In the AIL repository:
 
 Here, on that version of AIL, one commit each:
 
-- [ ] No link on the way, without `/proc`: `src/lib/below.aiw`,
-  `src/index.aiw` and `src/lib/trust.aiw` on the services for it,
-  `openat` and `fdpath`, and `lockfd` for the lock.
+- [ ] No link on the way, without `/proc`: `src/index.aiw` and
+  `src/lib/trust.aiw` on the services for it, `openat` and `fdpath`,
+  and `lockfd` for the lock. `src/lib/below.aiw` is done, a commit of
+  its own (`BACKLOG.md`), and the lock is `lockfd` of the descriptor
+  since the snapshot was moved to the runtime; its open is left.
+  Left in `src/index.aiw`: `.aildb` and its `cache` opened and made
+  by `openat`, their names asked by it, the files in them opened
+  below the descriptor where they are opened with no link followed
+  now, a flag that only Linux has, and the path that starts at the
+  descriptor, which is one of `/proc` on Linux and the path Windows
+  has for a directory it holds on Windows. Left in
+  `src/lib/trust.aiw`: the name the system has for a descriptor
+  (`fdpath`), and whether a file may be run or read, which the
+  runtime has no service for.
   The lock of an index is of this item: `ixlock` opens `.aildb/lock`
   with no link followed and locks that descriptor, and `rt trylock`
   opens a path, a link at its end followed on Linux. So the lock
