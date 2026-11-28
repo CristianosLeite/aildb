@@ -6,6 +6,10 @@ status: current
 ---
 # The fixes after the review of 6a9f207
 
+**Replaced in part the same day.** The layout below, the files of a request in
+`.aildb` itself, made by the provider and removed by both, was changed after the
+next review: [review-ac4d0f0.md](review-ac4d0f0.md).
+
 **Summary.** On 2026-11-28 the user gave the agent a third review of the pull
 request 33, at `6a9f207`, and of the pull request 44 of AIL, at `a3255a2`, a file
 `REVIEW.md` that is no part of the repository. It had three findings, two P2 here,
