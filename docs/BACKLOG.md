@@ -1203,3 +1203,21 @@ chosen.
   Windows the test refused them and printed another count, before it
   reached the paths of Windows. It prints the same on Linux and,
   compiled for Windows, on Windows 11.
+- [x] `aildb-llama` gives its program the texts in a file on Windows
+  (user, 2026-11-28, who asked whether the runtime should say what
+  differs by system and took the proposal of a file with a name, in
+  AIL 0.2.5): the adapter told `llama-embedding` to read
+  `/dev/stdin`, which Windows has not. `osstdin` of `src/lib/os.aiw`
+  is that path on Linux and none on Windows, and where there is none
+  the adapter writes the texts to a file of `rt temp`, the new
+  service of AIL 0.2.5, gives the program its path after `-f` and
+  removes it when the program has ended or could not be started. On
+  Linux nothing changes and nothing is on a disk. The file is left
+  if the adapter is killed, as after the time a request may take.
+  On Windows 11 on NTFS, with `build/llama-fake` compiled for
+  Windows: `aildb.exe index` through `aildb-llama.exe` published,
+  indexed again and searched by text; the adapter alone answered a
+  request, gave the status 1 for a program that fails and for one
+  that is not there, and no file was left in the directory of the
+  temporary files. Not run: `llama-embedding` of llama.cpp for
+  Windows itself (`TODO.md`).

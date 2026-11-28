@@ -5,6 +5,7 @@ dir 0 1 3 1 2 0 0 0 2 0 0
 slash a\b/c\
 list 58
 prog []
+stdin [/dev/stdin]
 null /dev/null
 nowait 2048
 nofollow 131072
@@ -16,6 +17,7 @@ dir 0 1 3 1 2 1 3 4 3 1 5
 slash a/b/c/
 list 59
 prog [.exe]
+stdin []
 null NUL
 nowait 0
 nofollow 0

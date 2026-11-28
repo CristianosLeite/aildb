@@ -426,7 +426,13 @@ For each request the program is started once:
 PROGRAM -m MODEL -f /dev/stdin --embd-separator SEPARATOR --embd-output-format json --embd-normalize -1 ARGUMENT...
 ```
 
-Its stdin is the texts of the request, each after the value of the
+On Windows, which has no path for the standard input of a program,
+the texts are written to a file that is made for the request in the
+directory of the user's temporary files, and the path of that file is
+what follows `-f`; the file is removed when the program has ended or
+could not be started, and is left if the adapter itself is killed
+meanwhile, as it is when a request takes longer than `timeout`. On
+Linux nothing is written to a disk. The texts are those of the request, each after the value of the
 setting `document_prefix` for `documents` or `query_prefix` for `query`,
 if the configuration has that setting, with `SEPARATOR` between two of
 them, a text that none of them has. The vectors go into the answer as

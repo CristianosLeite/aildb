@@ -175,6 +175,20 @@ fn osprog
 	ret osp 0
 end
 
+# The path by which a program reads what it was started with as its
+# standard input, its address and length: "/dev/stdin" on Linux. On
+# Windows there is none, and the length is 0: a program that takes a
+# path alone is given a file there (rt temp).
+fn osstdin
+	call osis as osk
+	if osk==2
+		set "" as osp
+		ret osp 0
+	end
+	set "/dev/stdin" as osp
+	ret osp 10
+end
+
 # the path of the device that has no bytes to read and takes every byte
 # written, its address and length
 fn osnull

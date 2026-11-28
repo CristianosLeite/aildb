@@ -73,6 +73,9 @@ fn both k
 	call print "\nprog ["
 	call osprog as p n
 	call print p n
+	call print "]\nstdin ["
+	call osstdin as p n
+	call print p n
 	call print "]\nnull "
 	call osnull as p n
 	call print p n

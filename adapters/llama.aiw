@@ -18,7 +18,13 @@
 #   PROGRAM -m MODEL -f /dev/stdin --embd-separator SEPARATOR
 #       --embd-output-format json --embd-normalize -1 ARGUMENT...
 #
-# with the texts of the request as its stdin, each after the value of the
+# with the texts of the request as its stdin, on Linux. Windows has no
+# path for the standard input: there the texts are written to a file
+# that is made for the request in the directory of the user's temporary
+# files (rt temp), the program gets the path of it after -f, and the
+# file is removed when the program has ended or could not be started.
+# It is left if this program is killed meanwhile, as it is when the
+# request takes longer than aildb allows. Each text comes after the value of the
 # setting "document_prefix" for the operation documents or of
 # "query_prefix" for the operation query, if the request has that
 # setting, and SEPARATOR between two of them, a text that is in none of
@@ -53,7 +59,8 @@ buf line 24
 buf sep 24
 buf zs 24       # its arguments, a NUL byte after each
 buf av 24       # and their addresses
-var args
+buf tpath 4096  # the path of the file of the texts, where there is one
+var args tn
 
 fn fail p n q m
 	call eprint "aildb-llama: "
@@ -295,12 +302,42 @@ ifz count
 	rt exit 0
 end
 
+# Where the program reads the texts: its standard input by the path the
+# system has for it, and where it has none, a file of their own with a
+# name, written and closed before the program is started and removed
+# after it.
+call osstdin as ip il
+tn=0
+ifz il
+	rt temp as tf
+	ifslt tf 0
+		call fail "cannot make a file for the texts" ""
+	end
+	rt fdpath tf tpath 4096 as r
+	load texts as p
+	load texts+8 as n
+	ok=0
+	ifsgt r 0
+		tn=r
+		call fdwrite tf p n as ok
+	end
+	rt close tf
+	ifz ok
+		if tn
+			rt unlink tpath tn
+		end
+		call fail "cannot write a file for the texts" ""
+	end
+	set tpath as ip
+	il=tn
+end
+
 # the program, by its path
 call arg xp xn
 call arg "-m"
 call arg mp mn
 call arg "-f"
-call arg "/dev/stdin"
+call arg ip il
 call arg "--embd-separator"
 call arg sp sl
 call arg "--embd-output-format"
@@ -329,6 +366,10 @@ end
 store vec+args*8 0
 load texts as p
 load texts+8 as n
+if tn
+	# the texts are in their file
+	n=0
+end
 call memfile p n as fin
 call memfile 0 0 as fout
 call memfile 0 0 as ferr
@@ -337,9 +378,15 @@ call memfile 0 0 as ferr
 # would not hold
 call procheld vec fin fout ferr as pid
 ifslt pid 0
+	if tn
+		rt unlink tpath tn
+	end
 	call fail "cannot start a process" ""
 end
 call procwait pid 0 as st
+if tn
+	rt unlink tpath tn
+end
 rt seek fout 0 0
 rt seek ferr 0 0
 call filereadfd fout so

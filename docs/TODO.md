@@ -175,12 +175,12 @@ Here, on that version of AIL, one commit each:
   of the tests that run `/bin/sh` written in AIL, a process ended by
   the runtime, and the list of the tests that only Linux has (named
   pipes, limits of a process, links a test makes, `/dev/full`).
-- [ ] The texts that `aildb-llama` gives `llama-embedding` on
-  Windows: the program is told to read them from `/dev/stdin`, which
-  Windows has not, so the adapter starts its program there and the
-  program finds no texts (seen on Windows 11 with `build/llama-fake`,
-  2026-11-28). To be decided: a file that is made for the run and
-  removed after it, which has the texts on a disk for that time.
+- [ ] `aildb-llama` on Windows with `llama-embedding` itself: the
+  adapter gives its program the texts in a file there (`BACKLOG.md`),
+  which was run with `build/llama-fake` alone. To be run with a
+  build of llama.cpp for Windows before a version says it supports
+  the adapter there; and the file of the texts is left when the
+  adapter is killed, which nothing removes yet.
 - [ ] The archive for Windows (`tools/dist.sh`), its check under Wine,
   and the tests of the target for Windows on GitHub.
 - [ ] The documents: what a build assumes of NTFS in
