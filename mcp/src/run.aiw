@@ -1,18 +1,15 @@
 # src/run.aiw -- a command run for aildb-mcp, with what it reads and
-# writes in files in memory: the arguments are put together with arg,
+# writes in files with no name: the arguments are put together with arg,
 # run starts the command and waits for it, and so and se then hold what
 # it printed and what it said. A program that uses it uses
 # lib/std/io.aiw, lib/std/bytes.aiw, lib/std/file.aiw and
 # lib/std/proc.aiw first. It is a file of its own so that a test can
 # call run without the server around it (tests/run.aiw).
 
-const memfd 319
-const lseek 8
 buf zs 8192             # the arguments of the command, a NUL after each
 buf av 104              # their addresses
 buf so 24               # what the command printed
 buf se 24               # and what it said
-data mname "aildb\0"
 # zn: the bytes of zs that are taken; zbad: 1 if an argument of the
 # command had no room; ms: the milliseconds a command may take, 0 for no
 # limit
@@ -37,10 +34,10 @@ fn arg k p n
 	zn+=n+1
 end
 
-# A descriptor of a file in memory with the n bytes at p, placed at its
-# start, or a negative number.
+# A descriptor of a file with no name (rt anon) that has the n bytes at
+# p, placed at its start, or a negative number.
 fn memfile p n
-	sys memfd mname 1 as fd
+	rt anon as fd
 	ifslt fd 0
 		ret fd
 	end
@@ -50,7 +47,7 @@ fn memfile p n
 			rt close fd
 			ret 0-5
 		end
-		sys lseek fd 0 0
+		rt seek fd 0 0
 	end
 	ret fd
 end
@@ -88,8 +85,8 @@ fn run p n
 	ifsge pid 0
 		call procwait pid ms as st
 	end
-	sys lseek out 0 0
-	sys lseek err 0 0
+	rt seek out 0 0
+	rt seek err 0 0
 	call filereadfd out so
 	call filereadfd err se
 	rt close in

@@ -1,0 +1,93 @@
+--- no directory: a request has no such member
+11 1 the provider ended with the status 1: provider-fake: the request names no file
+vectors 0
+--- a file for each request, gone after it
+0
+vectors 1
+no file for 0
+names 0
+0
+vectors 3
+names 0
+--- a provider that is killed when its time is over
+13 the provider took longer than it may
+vectors 0
+names 0
+--- what a process that is gone left, one that is there, and what is no request's
+0 41
+0
+vectors 1
+request.0123456789abcdef gone
+request.0123456789abcdef.lock gone
+request.a1b2c3d4e5f6a7b8 there
+request.a1b2c3d4e5f6a7b8.lock there
+request.4444444444444444 there
+request.4444444444444444.lock there
+request.1111111111111111 there
+request.1111111111111111.lock there
+request.2222222222222222 there
+request.2222222222222222.lock there
+request.3333333333333333 there
+request.3333333333333333.lock there
+request.fedcba9876543210 there
+request.fedcba9876543210.lock there
+request.00000000000000aa there
+request.notes-backup-001 there
+request.0123456789abcdeg there
+request.0123456789abcdeg.lock there
+request.AAAAAAAAAAAAAAAA there
+request.AAAAAAAAAAAAAAAA.lock there
+notes.txt there
+--- and once the one that was there is gone
+0
+vectors 1
+request.fedcba9876543210 gone
+request.fedcba9876543210.lock gone
+names 17
+--- a file that cannot be removed
+15 the file that the provider was given for its texts could not be removed and is left, d/request.xxxxxxxxxxxxxxxx
+vectors 0
+names 2
+0
+0
+vectors 1
+names 0
+--- a file that cannot be removed for a while
+0
+vectors 1
+0
+names 0
+--- a directory in which the lock cannot be made: no file, and what could not be done
+11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
+vectors 0
+no file for 1, with an error
+names 0
+0
+vectors 1
+--- a lock that a process has, eight times: no file, and nothing left
+11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
+vectors 0
+no file for 4
+names 0
+0
+vectors 1
+--- a lock that cannot be taken: no file, no other name, and nothing left
+11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
+vectors 0
+no file for 6, with an error
+names 0
+0
+vectors 1
+0
+vectors 1
+no file for 0
+names 0
+--- no directory to make the file in: the request says that it has none
+11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
+vectors 0
+no file for 0
+0
+vectors 1
+--- no such member again
+11 1 the provider ended with the status 1: provider-fake: the request names no file
+vectors 0

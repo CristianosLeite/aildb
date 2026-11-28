@@ -63,7 +63,7 @@ arg	/usr/local/bin/aildb-ollama
 | `fingerprint` | 64 digits for the bytes of the program of the command and of the files it depends on, as they were when `aildb index` was given the options; written for a provider that was given no name with `-n`, and left out for one that was |
 | `set` | a setting: a name, a tab and a value. The name is 1 to 255 bytes and is there once; the value is up to 4095 bytes and may be empty. Any number of lines |
 | `arg` | an argument of the command that is the provider, up to 4095 bytes; the first is the program, a path from the root. At least one line, in their order |
-| `file` | a file the command depends on, a path from the root of up to 4095 bytes, as `-f` and `-x` of `aildb index` found it. Up to 64 lines, or none |
+| `file` | a file the command depends on, a path from the root of up to 4095 bytes, as `-f` and `-x` of `aildb index` found it; on Windows a path from the root starts with a drive, as `C:\models\m.gguf`, or names a share, and a configuration that was written on the other system is refused for such a line. Up to 64 lines, or none |
 
 Every value is a string as a snapshot holds one: well-formed UTF-8
 without control bytes. The file ends with a line feed. Lines of the
@@ -299,6 +299,7 @@ A request is one object of JSON on one line:
 | `model`, `revision`, `dimension` | those of the configuration |
 | `settings` | an object with a string for each setting, in the order of the names |
 | `files` | the paths of the lines `file` of the configuration, in their order: the files the user named with `-f` and `-x` as what the command depends on, which aildb has checked before it started the command ([above](#which-commands-are-run)). A provider that starts a program of its own can refuse one that is not among them, as `aildb-llama` does; another need not look at it |
+| `scratch` | only where the system has no path for the standard input of a program, which is Windows: the path from the root of a file in `.aildb/scratch`, empty and the user's alone, which aildb made for this request and removes after it, for a provider that must give a program of its own bytes by a path; or `null` if aildb could not make the file, and the provider is then to write its texts to no other file ([below](#the-file-of-a-request)). A request that has no such member is not one of aildb on such a system |
 | `texts` | the texts, strings of well-formed UTF-8: up to `batch` of them for `documents`, exactly one for `query` |
 
 The answer is one object of JSON:
@@ -366,9 +367,11 @@ aildb.
   call is over or by anyone, leaves no provider running. With a
   provider that holds its own program the same way, the whole chain
   ends.
-- **What it reads and writes are files in memory**, not pipes: the
+- **What it reads and writes are files with no name**, not pipes: the
   request is there whole before the provider starts, and the provider
-  never waits for aildb to read what it prints.
+  never waits for aildb to read what it prints. Such a file is in
+  memory on Linux; on Windows it is in the directory for temporary
+  files for as long as it is open.
 - **A run has failed** if the command could not be started, ended with a
   status other than 0, was ended by a signal or took too long; and if
   it ended with 0, if its answer is refused by a check above. A provider
@@ -384,7 +387,133 @@ aildb.
 | the provider ended with the status N | N is not 0 |
 | the provider was ended by the signal N | |
 | the provider took longer than it may | it was killed after `timeout` |
+| the file that the provider was given for its texts could not be removed and is left | with its path: the file of the request ([below](#the-file-of-a-request)) is still there a second after the provider ended. It is said before every other reason, and for a provider that answered well too |
 | a text that is not well-formed UTF-8 | the query, before anything is asked |
+
+## The file of a request
+
+A provider reads its request on stdin and may give it on to a program
+of its own the same way. Where that program takes a path alone, as
+`llama-embedding` does, Linux has `/dev/stdin` for it and nothing is
+written to a disk. Windows has no such path, and the texts must be in
+a file with a name for as long as the program reads them. They are
+texts of the indexed directory, so the file has one owner, aildb,
+which is still there when a provider that took longer than `timeout`
+was killed:
+
+- **The files are in `.aildb/scratch`**, a directory that holds nothing
+  else. It is on the volume of the index, is made by the first request
+  that needs it, and is opened as `.aildb` and `cache` are: from the
+  directory above it, with no link followed, and kept open. What is in
+  it is not looked at when an index is opened, since it changes while
+  other commands run; a link or a file at the name `scratch` is
+  refused like any other.
+- **aildb makes the file and removes it.** Each request has two files
+  there: `request.` with sixteen digits and `.lock`, made first,
+  locked, and held open with its name kept; and the same name
+  without `.lock`, the file of the texts, made empty after it. Both
+  are new (`O_EXCL`), with a name from the random numbers of the
+  system. Once both are there the lock is written with the record of
+  the request, one line, `aildb-request 1` and the name of the file
+  of the texts; only then does the request name the file. So a
+  record is never beside a file that its request did not make. The
+  request
+  names the second, its member `scratch`. The provider opens it and
+  writes, and leaves it: aildb removes it when the provider has ended
+  or was killed, asking again for a second while Windows refuses, as
+  it does while a program that was killed still has the file open.
+  Only aildb removes it, so only aildb says whether it is gone.
+- **Whose they are.** The directory and both files are made the
+  user's alone: on Windows with rights of their own, everything for
+  the user who runs aildb and no entry for anybody else, and nothing
+  taken over from `.aildb`, whose rights may let others read (0x1000000
+  of `rt openat` of AIL; on Linux the modes 0700 and 0600). The
+  provider and its program run as that user and open the file by its
+  path.
+- **A directory `scratch` that was there before** keeps its rights,
+  and is taken only if nobody but the user can change it: its owner
+  is the user, the system or the administrators, and no entry of its
+  rights lets anybody else make a file in it, remove one, or change
+  the directory or its rights (the same flag of `rt openat` asks, of
+  what it opens; on Linux the owner and the mode, with no bit to
+  write for the group or the others). That others may read it is no
+  reason to refuse it. The rights of a file say who may open that
+  file; whose file a name leads to, when the provider and its program
+  open it after aildb, is said by the rights of the directory. One
+  that somebody else may change is left as it is, nothing in it is
+  looked at or removed, and the request says that it has no file
+  (below). A directory that was made where other accounts have rights
+  that are handed down, by `mkdir` and not by aildb, is such a one.
+- **A run of aildb that is killed itself** leaves the two files. The
+  next request to the provider of that directory, of any process,
+  looks at the names in `scratch` that are a lock of a request, whole:
+  `request.`, sixteen digits of `0` to `9` and `a` to `f`, `.lock`. One
+  that can be locked is of a process that is gone, and if it holds
+  the record of its own name and nothing else, its file and then the
+  lock are removed; one that is held is of a request that is still
+  asked. Nothing else is removed: not a file named like the file of a
+  request without its lock, and not two files with the names of a
+  request whose lock is empty, holds other bytes or the record of
+  another name. The lock with its record is what says that a request
+  made the file, and that in a directory in which nobody but the user
+  makes a file. A run that was killed after it made its lock and
+  before it wrote the record leaves an empty lock, and beside it no
+  file, an empty file, or a file that had the name before; nothing
+  removes them, and none holds a text of the request, since a
+  provider is given the path only after the record is written.
+- **A loss of power** is not what the record is for. The order above
+  holds for a process that ends, whose written bytes the system
+  keeps. The system is asked to give the record to the disk before
+  the request names the file, and what it answers is not asked; the
+  directory is not given to the disk, and neither is what a provider
+  writes. After a loss of power a lock may be empty or hold a part
+  of its record beside a file with texts of the directory, and the
+  two are then left, like every two files without a record, for the
+  user to remove; a lock that has its record has its file removed by
+  the next request.
+- **A file that cannot be removed** is a failure of the request, status
+  7, with its path, also when the provider answered well; its lock is
+  left with it, so the next request tries again. One that cannot be
+  removed for less than the second is no failure.
+- **A file that cannot be made**, because `scratch` cannot be made or
+  written to, or is not the user's alone to change, does not end the
+  command: the request says `"scratch": null`. A provider that needs no file, `aildb-ollama`, answers as
+  ever. `aildb-llama` refuses such a request before it writes a text
+  anywhere, with status 1, which is status 7 of the command. No
+  provider of aildb writes texts of a request of aildb outside
+  `scratch`. When a provider ended with a status and its request had
+  no file, the line of the command says why after the line of the
+  provider, with the path:
+  `; aildb gave the request no file in DIRECTORY/.aildb/scratch,` and
+  then one of these. For the directory: `a directory that was there
+  and that another account may change`, or `which it could not make
+  or open:` and the error. For a directory that was opened and in
+  which the files of this request could not be made, as one whose
+  rights refuse the user a new file: `where it could not make the
+  lock of a request:`, `where it could not take the lock of a
+  request:`, `where it could not make the file of a
+  request:`, `where it could not write the record of a request:` or
+  `where it could not make a name for one:`, each with the error of
+  the system, or `where each of eight names it made for one was taken
+  or had a lock that another process held or removed`. Another name
+  is tried only for what another name may mend, which is what that
+  last line counts; a lock that cannot be taken for another reason
+  ends the request's file at once. And for a directory that was
+  opened and for which the system gave no path that stays on it:
+  `which it opened and could not have the path of`. A provider that
+  answers without a file is told nothing and nothing is said.
+- **On Linux** a request has no such member and nothing of this is
+  done.
+
+`tests/provider_scratch.aiw` shows each of these with a provider that
+leaves its file, one that is killed when its time is over, the files
+of a process that is gone beside those of one that is there, beside
+files with the names of a request whose lock has no record of it, and
+beside files that are nearly named like them, a directory at the name
+of the file for good and for a while, a directory in which the lock of a
+request cannot be made, a lock that a process has and one that cannot
+be taken (both answered by the test in the place of the system,
+`provsas`), and no directory to make the file in.
 
 ## `aildb-llama`: a model file, run by llama.cpp
 
@@ -424,7 +553,33 @@ For each request the program is started once:
 PROGRAM -m MODEL -f /dev/stdin --embd-separator SEPARATOR --embd-output-format json --embd-normalize -1 ARGUMENT...
 ```
 
-Its stdin is the texts of the request, each after the value of the
+On Windows, which has no path for the standard input of a program,
+the texts are written to the file that the request names, its member
+`scratch` ([above](#the-file-of-a-request)), and the path of that file
+is what follows `-f`. The adapter opens the file, which aildb made,
+and makes none; it writes the texts last, when the arguments and the
+three files the program is started with are there, and leaves the
+file to aildb, which removes it. A request that names a file has its
+texts written there on Linux too. A request that says it has none,
+`"scratch": null`, is refused on Windows before a text is written:
+
+```
+aildb-llama: the request has no file for the texts, which this system needs one for, and none is made elsewhere: aildb could not make it in the directory scratch of the index
+```
+
+Only a request of Windows without the member, one that is given to
+the adapter by hand, has the file made in the directory of the user's
+temporary files (`rt temp` of AIL). The adapter removes that one
+itself on every way out, asks again for a second while Windows
+refuses, and ends with status 1 and no answer, whatever the program
+printed, if the file is still there:
+
+```
+aildb-llama: the file of the texts could not be removed and is left: C:\Users\me\AppData\Local\Temp\ail84cc419f06aa6771.tmp
+```
+
+It is left if the adapter is killed, which by hand nothing does after
+a time. On Linux nothing is written to a disk otherwise. The texts are those of the request, each after the value of the
 setting `document_prefix` for `documents` or `query_prefix` for `query`,
 if the configuration has that setting, with `SEPARATOR` between two of
 them, a text that none of them has. The vectors go into the answer as
@@ -531,6 +686,16 @@ aildb index DIRECTORY -i MODEL -d DIMENSION -x /path/of/build-cuda/bin/llama-emb
 - A program built with CUDA needs the libraries of CUDA and the driver
   where it runs. Without a card it can use, llama.cpp says so and runs
   the model on the processor.
+
+**On Windows** the adapter was run with `llama-embedding` of llama.cpp
+`b12676` built with gcc 16.1.0 of MSYS2 for the processor, and the
+model file of `nomic-embed-text`, on 2026-11-28 on Windows 11 Pro build
+26300: an index of three files was published in 5759 ms, each of
+three searches by text ranked first the file that answers it, and no
+file of a request was left, after a search that took longer than its
+`timeout` neither. A program built so needs the libraries of MinGW
+beside it (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libgomp-1.dll`,
+`libwinpthread-1.dll`); without them Windows does not load it.
 
 ## `aildb-ollama`: a model that Ollama serves
 

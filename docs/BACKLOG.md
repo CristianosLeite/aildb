@@ -979,3 +979,533 @@ chosen.
   tests and thirteen named checks and failed one, whose program
   Microsoft Defender took for malware and Windows did not start.
   They are in no version of AIL yet.
+- [x] AIL 0.2.4 has the five services of its pull request 42 (user,
+  2026-11-28: the pull request may be merged, AIL to 0.2.4, the
+  release published): `anon`, `kill`, `openat`, `fdpath` and `lockfd`,
+  and `sync` of a directory that Windows is asked for. Its tag
+  `v0.2.4` names the merge, `cb778af`, and its release has the
+  archive for Linux. With it the runtime has every service that step
+  19 named: `seek`, `pwrite`, `truncate`, `sync`, `stat` and `fstat`
+  since 0.2.2, `time`, `random`, `platform`, `trylock`, `map` and
+  `unmap` since 0.2.3. `Ailfile` and `mcp/Ailfile` ask for 0.2.4
+  (agent, 2026-11-28): every item that is left of step 19 is written
+  on that version, so the line moves once, before the first of them,
+  and not with each service. `make test` passes with it as it did,
+  no source changed.
+- [x] `src/lib/os.aiw`: what differs by platform, in one file (agent,
+  2026-11-28; every choice in it is for the user to review). It asks
+  the runtime once which platform the program was compiled for and
+  answers by it: what parts the names of a path (`/`, and `\` too on
+  Windows), which path is one from the root (on Windows a letter, a
+  colon and a separator, or two separators at the start), the `\` of
+  a path made `/` for a path that is kept, the directory of the
+  user's configuration (`APPDATA` on Windows), the byte between the
+  directories of `PATH`, the ending of a program's name (`.exe`),
+  the device that is empty (`NUL`) and the flag for a named pipe that
+  is not waited for, which only Linux has. Nothing calls it yet: the
+  items after it do. `tests/lib_os.aiw` sets the platform (`osas`)
+  and prints what each is given, the same lines on both; it passes
+  on Linux, and compiled for Windows and started there.
+- [x] The snapshot on the runtime (agent, 2026-11-28): `src/lib/snap.aiw`,
+  `src/main.aiw`, `src/lib/cache.aiw` and `src/hook.aiw` have no `sys`.
+  A snapshot is asked what it is by `rt fstat`, whose first number is
+  the kind (1 a file, 2 a directory, the errors -21 and -19 as
+  before), mapped by `rt map` and given back by `rt unmap`; `build`
+  writes at a place with `rt pwrite`, names its temporary file with
+  `rt random`, flushes with `rt sync`, and takes its lock with
+  `rt lockfd` of the file it opened, which is not waited for, as the
+  lock was; the vectors an index keeps are written with `rt pwrite`
+  and cut with `rt truncate`. The lock of an index is `rt lockfd`
+  too, on the descriptor it had (its open is the item of the links).
+  The directory that `build` flushes is found by `osdir` of
+  `src/lib/os.aiw`, new with this item, which keeps the separator of
+  a root (`/`, `C:\`), and a named pipe is not waited for by the
+  flag of `osnowait`. A reader maps the snapshot on every platform;
+  where Windows refuses to replace a mapped file is the item of AIL
+  above, which this one does not answer. `make test` passes as
+  before, and `tests/snap_open.aiw`, `tests/lib_cache.aiw` and
+  `tests/lib_os.aiw`, compiled for Windows, pass on Windows 11 in a
+  directory of NTFS. The commands are not built for Windows yet:
+  `src/index.aiw` and the files it uses still have `sys`.
+- [x] A file below a directory is opened by `rt openat`, one name a
+  part (agent, 2026-11-28; the first part of the item of the links,
+  which is three files and is done one at a time): `belowopen` of
+  `src/lib/below.aiw` has no `sys` and is the same on both platforms,
+  a junction of Windows being a link that is not followed. A link on
+  the way is the error -40, where the kernel said -20 of it; -20 is
+  left for a part that is a file. The directory itself is opened to
+  be read, where it was opened only to be passed through (`O_PATH`):
+  one that may be entered and not read is not walked below, and no
+  such directory is indexed, since its names are read. The size
+  `chunkreadmax` asks for is that of `rt fstat`. `tests/lib_below.aiw`
+  prints the kind of the runtime for what was looked at, and it and
+  `tests/lib_tree.aiw` expect 40 for a path through a link. `make
+  test` passes; `tests/lib_chunk.aiw`, which reads files below a
+  directory, passes compiled for Windows on Windows 11 in a
+  directory of NTFS.
+- [x] A child reads and writes files that have no name (agent,
+  2026-11-28): `src/lib/run.aiw`, `mcp/src/run.aiw` and
+  `adapters/llama.aiw` make the input and the two outputs of a
+  program with `rt anon` and go back to their start with `rt seek`,
+  in the place of `memfd_create` and `lseek`, and have no `sys`. On
+  Linux such a file is in memory as before; on Windows it is in the
+  directory for temporary files while it is open, which
+  `docs/provider.md` says. The two messages of `aildb-llama` for a
+  file it cannot make or write speak of a file for the program.
+  `make test` passes. On Windows 11, `runcmd` compiled for Windows
+  ran `cmd.exe /c findstr std` with two lines as its input and gave
+  back the status 0 and the line that has the word. How a program
+  is found on Windows is left in `TODO.md`.
+- [x] The files of an index looked at with the runtime, and the time
+  a run starts (agent, 2026-11-28). `treestat` of `src/lib/tree.aiw`
+  asks `rt fstat` of what `belowopen` opened, the walk as it was, and
+  `rt stat` of the directory itself; the four numbers of the runtime
+  are those it gave, kind, size and the two times, so nothing is
+  put together from a `stat` of Linux. The time a run begins at is
+  `rt time`, asked through a hook, `hooktime` of `src/hook.aiw`, and
+  looked at first in `ixbegin`: a run that is not told the time ends
+  with 4 and a line that says so, with nothing done. The hook of
+  the tests gives the error when `aildb.hook` says `time 1`, and
+  `tests/cli_index_notime.aiw` shows the run: the status and the
+  line, the provider not asked, the snapshot and its manifest the
+  bytes they were (`cksum`), and the next run taking the file that
+  was written meanwhile. Its expected output is the run read against
+  that. `tests/lib/hook.aiw` has no `sys` either: its sync is that of
+  the runtime and its stop a sleep without end. For aildb-bench,
+  whose hook is its own: it is to have `hooktime` before it names a
+  version of aildb that has this. `make test` passes with 51 tests.
+- [x] The directory of an index opened and asked by `rt openat` (agent,
+  2026-11-28; the second file of the item of the links):
+  `src/index.aiw` has no `sys`. `.aildb` and its `cache` are opened
+  below the directory above them with no link followed, made by the
+  same call where a run makes them, and held open; each name in them
+  is opened below the descriptor to be asked what it is. A file that
+  was opened with `O_NOFOLLOW` is opened below the descriptor of its
+  directory by its name (`ixopen`, and `cacheunder` for the file of
+  the kept vectors), which follows no link on either platform, where
+  the flag was one of Linux alone. The file of the lock is opened so
+  with 0x800000, the name kept while it is open (the review of
+  `c5ed7fb` of AIL). The path that starts at the open directory, for
+  what is read, removed and renamed by a path, is `ospin` of
+  `src/lib/os.aiw`: the link of the descriptor in `/proc` on Linux,
+  as it was, and on Windows the path Windows has for the directory,
+  which it does not let be removed or renamed while it is open. The
+  indexed directory itself is opened to be read. A `.aildb` that
+  cannot be made or opened by a run that makes it is "cannot
+  create". `make test` passes with 51 tests, those of an indexed
+  directory unchanged; `tests/lib_os.aiw` reads a file by the path
+  of `ospin`, on Linux and compiled for Windows on Windows 11.
+- [x] A reader on Windows reads the snapshot into memory (user,
+  2026-11-28: the mapping stays on Linux; on Windows the snapshot is
+  read from the descriptor that was opened, which is closed when the
+  copy is done, and the bytes go to the same validation). `snapopen`
+  of `src/lib/snap.aiw` does so where the runtime says Windows, and
+  `snapclose` gives the memory back. A reader there holds no file
+  that a build would be kept from replacing, and costs memory of the
+  size of the snapshot. `tests/snap_open.aiw` passes compiled for
+  Windows on Windows 11, and on Linux unchanged. The mapping on the
+  file systems where it is shown to be safe is in `TODO.md`.
+- [x] The file of the allowed commands on the runtime, and a program
+  found as each system finds it (user, 2026-11-28: a service of AIL
+  for the right to run and to read, the search of Linux kept, that of
+  Windows by the endings and the forms the runtime can start, the
+  approval still of the path that was found, and a test with a file
+  that may not be run before one that may). `src/lib/trust.aiw` has
+  no `sys`, and with it no source of `src/`, `adapters/` and
+  `mcp/src/` has one: `aildb` is compiled for Windows. The name the
+  system has for a descriptor is `rt fdpath`; a file is opened to be
+  read, its name asked of that descriptor and its bytes read through
+  it, where it was opened with `O_PATH` and read by a path of
+  `/proc`, so a program that may be run and not read cannot be
+  allowed any more. Whether a file may be run or read is `rt access`
+  of AIL 0.2.5, which `Ailfile` and `mcp/Ailfile` ask for. A name
+  without a directory is looked for on Windows where Windows looks:
+  the directory of the program that starts, this directory, three of
+  the system, then those of `PATH`, parted by `;`, with `.exe` after
+  a name that has no dot. `tests/cli_index_path.aiw` puts a file that
+  may not be run before the provider in `PATH` and has the second
+  chosen, asked and written into the configuration; `tests/lib_trust.aiw`
+  and `tests/cli_index_trust.aiw` pass with the output they had. On
+  Windows 11, `aildb.exe` indexed a directory with a provider that is
+  a program of Windows, named without a directory and without `.exe`,
+  indexed it again after a file was added, and searched it by text.
+- [x] A file of a command with a path of Windows (a review of
+  `16fcbcc`, user, 2026-11-28): `conffile` of `src/lib/config.aiw`
+  and `aildb-llama` took a path for one from the root if it started
+  with `/`, so on Windows `-f` and `-x` of `aildb index`, which write
+  the path with its drive, ended with 2, and the adapter refused its
+  program. Both ask `osabs` now: on Windows a drive, as
+  `C:\models\m.gguf`, or a share. `tests/lib_config.aiw` asks as
+  each platform: the three forms are taken, written and read again
+  as Windows, a path with one slash or a drive alone is refused, and
+  the same file read as Linux is refused at its first such line. On
+  Windows 11, `aildb.exe index` with `-x` and `-f` of names of this
+  directory wrote both with the drive, indexed again from that
+  configuration and searched by text, with the test provider; with
+  `aildb-llama.exe` the fake of `llama-embedding` was started by its
+  path with the drive and the model by its own, and then found no
+  `/dev/stdin`, which is an item of `TODO.md`.
+- [x] A named pipe where a file of a provider is expected is not
+  waited for (a review of `16fcbcc`, user, 2026-11-28): since the
+  files of a command are opened to be read, where they were opened
+  with `O_PATH`, `aildb index -f` of a named pipe that the process may
+  read waited for a writer of it, and so did a run and a search of a
+  configuration one of whose files had become one. `trustread` of
+  `src/lib/trust.aiw` opens with `osnowait`, asks the descriptor
+  what it is and gives -22 for what is no regular file, before
+  anything is read; `trustmay`, `trustof` and `trustprint` open
+  through it, and `trustopen`, which only asks a name, opens with
+  `osnowait` too. `tests/cli_index_fifo.aiw`, each command under
+  five seconds: `-f` of a pipe is the status 2 with nothing made,
+  and with a pipe in the place of a file of an allowed command a
+  run and a search end with 2 as for a command that was not
+  allowed, the provider not asked. With the source of before the
+  test printed nothing and failed.
+- [x] The lock of a build keeps its name on Windows (a review of
+  `16fcbcc`, user, 2026-11-28): `lock` of `src/main.aiw` opened the
+  file by its path, which on Windows shares it with a process that
+  renames or removes it, and the lock is of the file and not of the
+  name: with the file renamed, a second build made a file of the
+  name, locked it and published. The file is opened below its
+  directory with `rt openat` and 0x800000 now, as the file of the
+  lock of an index is, so Windows refuses to rename or to remove it
+  while a build holds it. A symbolic link at the name is not
+  followed any more, on both systems. `tests/cli_build_publish.aiw`
+  asks for the rename and the removal where the runtime says Windows
+  and has a second build end with 5 after them; it has a `sys` still
+  and runs on Linux alone until the tests are without one. On
+  Windows 11 on NTFS, by hand: with a build stopped before its
+  rename, `ren` of the file of the lock ended with 0 before and the
+  second build with 0, and ends with 1 now and the second build with
+  5; a build after the first was ended published.
+- [x] The lock of a build asks no right to read the names of the
+  directory (a second review, of `a1c8309`, user, 2026-11-28): since
+  the file of the lock is opened below its directory, the directory
+  was opened to be read, and on Linux a build into a directory in
+  which the user may make files and not read the names (the mode
+  0300) ended with 4 and nothing published, where it published and
+  ended with 6. The directory is opened with `osbelow` of
+  `src/lib/os.aiw` now, `O_PATH` on Linux and nothing on Windows.
+  `tests/cli_build_publish.aiw` builds into such a directory: the
+  status 6, and `check` reads the snapshot by its name.
+- [x] A directory that may be entered and not read is no program (a
+  second review, of `a1c8309`, user, 2026-11-28): `rt access` says
+  of such a directory (the mode 0111) that it may be run, the open
+  to read it and the open of it as a directory both say -13, and
+  `trustmay` took it for a file that may be run and not read; one
+  named as the provider in a directory of `PATH` before the provider
+  was chosen, and the run ended with 4. On Linux what is there is
+  now opened only to be asked (`osbelow`) and must be a regular
+  file. `tests/cli_index_path.aiw` has such a directory first in
+  `PATH`.
+- [x] `tests/lib_config.aiw` asks as Linux for its paths of Linux (a
+  second review, of `a1c8309`, user, 2026-11-28): compiled for
+  Windows the test refused them and printed another count, before it
+  reached the paths of Windows. It prints the same on Linux and,
+  compiled for Windows, on Windows 11.
+- [x] `aildb-llama` gives its program the texts in a file on Windows
+  (user, 2026-11-28, who asked whether the runtime should say what
+  differs by system and took the proposal of a file with a name, in
+  AIL 0.2.5): the adapter told `llama-embedding` to read
+  `/dev/stdin`, which Windows has not. `osstdin` of `src/lib/os.aiw`
+  is that path on Linux and none on Windows, and where there is none
+  the adapter writes the texts to a file of `rt temp`, the new
+  service of AIL 0.2.5, gives the program its path after `-f` and
+  removes it when the program has ended or could not be started. On
+  Linux nothing changes and nothing is on a disk. The file is left
+  if the adapter is killed, as after the time a request may take.
+  On Windows 11 on NTFS, with `build/llama-fake` compiled for
+  Windows: `aildb.exe index` through `aildb-llama.exe` published,
+  indexed again and searched by text; the adapter alone answered a
+  request, gave the status 1 for a program that fails and for one
+  that is not there, and no file was left in the directory of the
+  temporary files. Not run: `llama-embedding` of llama.cpp for
+  Windows itself (`TODO.md`).
+- [x] The file of the texts of a request is aildb's to remove (a
+  third review, of `6a9f207`, user, 2026-11-28): the adapter made the
+  file in the directory of the user's temporary files and removed it
+  itself, so a request that took longer than it may, whose provider
+  is killed, left the texts of the directory there, each time. Where
+  the system has no path for the standard input (`osstdin`: Windows),
+  a request now names a file to the provider, the member `scratch`:
+  `.aildb/request.` with sixteen random digits, which the provider
+  makes new and `provask` removes when the provider has ended or was
+  killed (`provplace`, `provhold`, `provdrop` of
+  `src/lib/provider.aiw`). Beside it the process that asks holds a
+  lock, `request.<digits>.lock`, open and with its name kept: the
+  next request takes the locks that can be taken, those of processes
+  that are gone, and removes their files (`provsweep`), so a run that
+  was killed itself leaves nothing for longer than until the next
+  request, and nothing is looked for outside `.aildb`. A file that
+  cannot be removed is the new reason `provleft`, status 7, said
+  before every other. `aildb-llama` writes the texts to the file the
+  request names, on Linux too if one is named, and refuses a name
+  that something has; a request of Windows without the member still
+  gets a file of `rt temp`. `tests/provider_scratch.aiw` and
+  `tests/adapter_llama_file.aiw`, which print the same on Linux and,
+  compiled for Windows, on Windows 11. There too, with
+  `build/llama-fake` kept waiting: `aildb.exe index` with a `timeout`
+  of 600 ended with 7 twice and left no file in `.aildb` and none in
+  the temporary files; a run that was killed with `taskkill /F` left
+  the two files of its request, and the search after it removed them
+  and answered.
+- [x] `aildb-llama` says a file of the texts that it could not remove
+  (a third review, of `6a9f207`, user, 2026-11-28): it did not look
+  at what the system answered when it removed the file, so with the
+  file open in another process that does not share it to be removed,
+  which Windows then refuses, it ended with 0 and vectors and left
+  the texts; and a failure after the file was written, no memory for
+  the arguments or no file for what the program prints, ended it
+  before the file was removed. The file is now made empty, and the
+  texts are written last, after the arguments and the three files of
+  the program. Every way out after that goes by one function, `drop`,
+  which `fail` calls too: it asks again for a second while the system
+  refuses, and a file that is still there is a line with its path,
+  the status 1 and no answer. `tests/adapter_llama_file.aiw`: a
+  directory that `build/llama-fake` puts where the file was, on both
+  systems, and on Windows the file itself, which the test opens with
+  0x800000 of `rt openat` while the program waits, so that it is not
+  shared to be removed. Compiled for Windows and run on Windows 11
+  on NTFS three times, it printed what it is to print; and the
+  adapter alone, with a request that names no file, answered, gave 1
+  for a program that fails and for one that is not there, and left
+  no file in the temporary files.
+- [x] The files of requests in a directory of their own, with one
+  owner (a fourth review, of `ac4d0f0`, user, 2026-11-28, with five
+  findings and the user's word on the way: the files on the volume of
+  the index in a reserved directory with restricted rights and a
+  single process that cleans up, a request that says so when it has
+  no file, so that Ollama goes on and the adapter of llama refuses
+  before a text is written outside that place). One change of the
+  layout answers the five:
+  - *What was removed that no request made.* The files were in
+    `.aildb` itself, and a name of 24 bytes that began with
+    `request.` and had no lock was taken for one that was left: a
+    search removed `request.notes-backup-001`. They are now in
+    `.aildb/scratch`, which holds nothing else, and only the name of
+    a lock, whole, with its sixteen digits, is looked at
+    (`provsname`); a lock that can be taken has its file removed and
+    then itself, and nothing without a lock is removed.
+  - *A search that failed beside a request.* `ixnames` asked each
+    name of `.aildb` what it is, and a file of a request that was
+    removed meanwhile was "no file of an index", status 4. The
+    directory `scratch` is asked what it is and not looked into, and
+    a name of `.aildb` that is gone when it is asked is no error.
+  - *Rights on Windows.* The adapter made the file with the mode
+    0600, which Windows does not look at: it got what `.aildb` hands
+    down. aildb now makes the directory, the lock and the file
+    itself, with 0x1000000 of `rt openat`, new in AIL 0.2.5: the
+    user's alone, nothing taken over.
+  - *A file in the temporary files after all.* A request whose file
+    could not be made had no member, and `aildb-llama` then made one
+    of `rt temp`, which a timeout left. Such a request now says
+    `"scratch": null`, and the adapter refuses it before it writes;
+    the file of `rt temp` is only for a request without the member.
+  - *Two that removed the file.* The adapter removed the file and
+    said so when it could not, though aildb removed it a moment
+    later. The adapter now leaves the file of a request alone, and
+    `provdrop` alone removes it and says what is left.
+  `tests/provider_scratch.aiw`, `tests/adapter_llama_file.aiw` and
+  two cases more in `tests/cli_index_links.aiw`. On Windows 11 on
+  NTFS, compiled for Windows: the two tests print what they are to
+  print. With `.aildb` handing down a right to read to everybody,
+  `icacls` said of `scratch`, of the file of a request and of its
+  lock one entry each, for the user, protected. With `aildb-llama`,
+  a `scratch` in which no file may be made, and a `.aildb` in which
+  no directory may be made, ended the search with 7 and the line of
+  the adapter, and left no file in `scratch` and none in the
+  temporary files; with a provider that needs no file the search
+  answered. A `timeout` of 600 with the program kept waiting: 7
+  twice, nothing left; a run killed with `taskkill /F` left its two
+  files in `scratch`, and the search after it removed them.
+- [x] `aildb-llama` on Windows with `llama-embedding` itself (user,
+  2026-11-28: "Pode executar"; it was an item of `TODO.md` and a
+  condition of the reviews for a version that supports the adapter
+  there). On 2026-11-28, Windows 11 Pro build 26300, NTFS, with
+  aildb at `0e91ee8` and AIL at `969e21f`, both compiled for Windows:
+  llama.cpp at its tag `b12676` (`d35dc4d`), the target
+  `llama-embedding` alone, built with CMake 4.4.0-rc2 and gcc 16.1.0
+  of MSYS2 (MinGW Makefiles, Release, static libraries, no curl, and
+  `-D_WIN32_WINNT=0x0A00`, without which its `cpp-httplib` does not
+  compile there), for the processor alone; the model file is the one
+  Ollama keeps for `nomic-embed-text`, 274290656 bytes, sha256
+  `970aa74c...f0e6`. `aildb index` of a directory of three files with
+  `-x` the program and `-f` the model, 768 dimensions and the two
+  prefixes of the model: three records, published, 5759 ms. `check`
+  took the snapshot. Three searches by text each ranked first the
+  file that answers them (0.785625 for the question about the angle
+  between vectors against 0.515746 and 0.423943 for the two others),
+  the first in 2042 ms. A run with nothing changed asked for no
+  vector, and one with a fourth file for one. With a `timeout` of
+  300 the search ended with 7; after it and after every other
+  command `.aildb/scratch` and the temporary files had no file. The
+  adapter by hand, with a request that has no member `scratch`,
+  answered with a vector of 768 numbers and left no file. Seen on
+  the way: the program opens the path after `-f` with an `ifstream`,
+  reads all of it and closes it before it loads the model
+  (`read_file` of `common/arg.cpp`), and has no way to read the
+  prompt of its standard input, so on Windows it needs a path; and
+  the program as built needs four libraries of MinGW beside it,
+  without which the adapter said it "was ended by the signal 6".
+  Not run: a build with the compiler of Microsoft, a graphics card,
+  the archive of a release of aildb.
+- [x] A directory `scratch` that was there is taken only if nobody
+  but the user can change it (a fifth review of the pull request 33,
+  at `0e91ee8`, and of the pull request 44 of AIL, at `969e21f`,
+  user, 2026-11-28, `REVIEW.md`). aildb opened a `scratch` that was
+  there without asking whose it is, made the file of the texts with
+  rights of its own and closed it, and the provider and its program
+  opened the path after that: whoever may remove and make files in
+  the directory can have that path lead to another file by then. The
+  rights of the file say nothing of that. `rt openat` of AIL, with
+  the flag 0x1000000 that `ixscratch` already gives, now refuses what
+  it opens unless it is the user's alone to change (its commit
+  `99c2a6a`): the owner the user, the system or the administrators,
+  and nobody else allowed to write, add, remove or change the rights.
+  The directory is then not used, its rights and what is in it left
+  as they are, and the request says `"scratch": null`, with which
+  `aildb-ollama` answers and `aildb-llama` refuses before it writes.
+  Nothing changed in the code here but what its comments say; the
+  tests of the flag are those of AIL. Not done: the review also asked
+  for the name of the file to be held by a handle of aildb until the
+  provider has ended, as a second defence. With it a provider cannot
+  put a directory at the name, which is how `provider_scratch` shows
+  on both systems a file that cannot be removed, and in a directory
+  that nobody else can change it holds the name against the user
+  alone (agent; an open item). On 2026-11-28, Windows 11 Pro build
+  26300, NTFS, aildb at this commit and AIL at `99c2a6a` compiled for
+  Windows, with `aildb-llama` and `build/llama-fake`: a `scratch`
+  made by `mkdir` below the temporary files of the user, where two
+  other accounts have a right to modify that is handed down: status 7
+  with the line of the adapter, the rights as before, no file in
+  `scratch` or in the temporary files. One with nothing handed down,
+  everything for the user and a right to read for everybody: status
+  0, the rights as before, and `icacls` said of the file of a request
+  and of its lock one entry each, for the user, protected. One that
+  everybody may modify: status 7, the rights as before, the two files
+  that were put there with the names of a request and a record still
+  there; with a provider that needs no file, status 0 and nothing
+  made in it; and once the entry of everybody was taken away, status
+  0.
+- [x] What a request left is removed only by the record in its lock
+  (the same review, its second finding). `provsweep` took every file
+  with the whole name of a lock that it could lock for the lock of a
+  request that was left, and removed it and the file beside it: two
+  ordinary files with those names, put into a `scratch` that was
+  there, were removed by a search. A request now writes into its
+  lock, before it makes the file of the texts, one line: `aildb-request
+  1` and the name of that file (`provsrec`), and gives it to the
+  disk. Only a lock that holds that line for its own name, and
+  nothing else, has its file and itself removed. A lock that is
+  empty, as a process leaves it that was killed between the two
+  steps, is left, and no file of texts is beside such a one. With
+  the item above, what is removed is in a directory that nobody but
+  the user can change. `tests/provider_scratch.aiw`: beside the files
+  of a process that is gone, which have the record and are removed,
+  and those of one that is there, four pairs with the names of a
+  request that are left, the lock empty, with other bytes, with the
+  record of another name, and with a record and a line more. On
+  2026-11-28, Windows 11 Pro build 26300, NTFS, aildb at this commit
+  and AIL at `99c2a6a` compiled for Windows: `provider_scratch` and
+  `adapter_llama_file` print what they are to print; in a `scratch`
+  that the user alone may change, two pairs put there with an empty
+  lock and with other bytes were still there after a search that
+  answered, a run killed with `taskkill /F` while its program waited
+  left its two files beside them, and the search after it removed
+  those two and left the four.
+- [x] The record of a request is written after its file is made (a
+  sixth review of the pull request 33, at `ba25d63`, and of the pull
+  request 44 of AIL, at `99c2a6a`, user, 2026-11-28, `REVIEW.md`).
+  `provhold` wrote the record into the lock and then made the file of
+  the texts, refused if the name was taken. A process that ended
+  between the record and that refusal left a record beside a file
+  that it did not make, and the next request removed that file; the
+  review made that state with files and saw a search remove it. The
+  file is now made first, new and empty, under the lock, and the
+  record is written and synced after it, before the request names the
+  path. A process that ends before the record leaves an empty lock
+  with no file, with its own empty file, or with the file that had
+  the name, and all of them are left. A record that cannot be written
+  has the two files removed, which this call made. `tests/provider_scratch.aiw`
+  has a pair more that is left, the lock and the file both empty,
+  beside the one with an empty lock and a file of other bytes; the
+  two names meeting is not made to happen in a test, since the name
+  is sixteen random digits.
+- [x] `kill_build` does not expect a build to end before its signal
+  (the same review). Of the 48 builds that are killed at moments
+  spread over one and a half times the length of a build, the
+  expected output said that some ended first; the length is measured
+  once, and on a machine that was busy then none did, so the test
+  failed now and then ("some finished 0"), once in three runs of the
+  review. The expected output now has that a build was killed and
+  that no destination was anything but the old or the new snapshot;
+  how many were killed and how many ended is written to stderr, which
+  is not compared. The whole build before the 48 and the one after
+  them show that a build that is left alone publishes. The stop
+  points, which do not depend on time, are as they were. On
+  2026-11-28: stderr said "killed 30, finished before the signal 18".
+- [x] The command says why a request had no file (the same review,
+  among the decisions it looked at). When `scratch` was refused
+  because another account may change it, `aildb-llama` said that
+  aildb could not make the file in `scratch`, which is also what it
+  says when the directory cannot be made. `ixscratch` keeps the error
+  of its open, and `ixnoprov` adds to the line of a provider that
+  ended with a status the path of the directory and which of the two
+  it was. The request still says `"scratch": null` and no more, so a
+  provider is given nothing new, and a search that a provider answers
+  without a file says nothing. The directory is opened on Windows
+  alone, so no test of `make test` shows the line. On 2026-11-28,
+  Windows 11 Pro build 26300, NTFS, compiled for Windows with AIL at
+  `99c2a6a`, with `aildb-llama` and `build/llama-fake`: for a
+  `scratch` made by `mkdir` where other accounts have a right to
+  modify, and for one that everybody may modify, the line ended
+  "; aildb gave the request no file in p/.aildb/scratch, a directory
+  that was there and that another account may change", status 7.
+- [x] The command says what could not be done for the file of a
+  request in a directory that was opened (a seventh review of the
+  pull request 33, at `dd31bd4`, user, 2026-11-28, `REVIEW.md`). The
+  line that says why a request had no file was added only when
+  `scratch` itself was refused or could not be opened. In a `scratch`
+  that is the user's alone and whose rights refuse a new file,
+  `provhold` gave no file and kept no error, and the command had the
+  line of the adapter alone, status 7, with no path and no reason;
+  the review made that directory on Windows. `provhold` now keeps
+  what could not be done and the error of the system, which
+  `provnofile` gives: the lock, the file of the texts, the record,
+  eight names taken, or no name. `ixnoprov` adds it after the line of
+  a provider that ended with a status, with the path of `scratch`.
+  The request says `"scratch": null` as before, and a provider that
+  answers without a file is told nothing and nothing is said.
+  `tests/provider_scratch.aiw` gives `provplace` the descriptor of a
+  file as the directory, where no system makes a lock: the request
+  has no file and `provnofile` says the lock, with an error, and
+  after a request that had a file, and with no directory, it says
+  nothing. The other three are not made to happen in a test.
+- [x] The documents say what the flush of a record is for (the same
+  review). `provhold` asks the system to give the record to the disk
+  and goes on whatever it answers, and `docs/provider.md` and the
+  comment of the function said that the record is given to the disk
+  before a text is written. They now say that the order of the lock,
+  the file and the record is for a process that ends, that the flush
+  is asked and its answer is not, that the directory is not flushed,
+  and what a loss of power may leave: a file with texts beside a
+  lock without its record, left for the user to remove. Nothing that
+  runs changed, and no loss of power was made to happen.
+- [x] A lock that cannot be taken, and a `scratch` without a path,
+  have their cause said (an eighth review of the pull request 33, at
+  `5ebd037`, user, 2026-11-28, `REVIEW.md`, both seen in the code).
+  `provhold` tried another name after every answer of `rt lockfd` that
+  was not 0, so eight locks that could not be taken for any reason
+  were said as eight names taken. Another name is now tried for a
+  name that is taken and for a lock that another process has (-11) or
+  removed; any other answer ends the call, and `provnofile` says the
+  lock that could not be taken, with the error. The line for eight
+  names says what it counts. And `ixscratch`, when the directory
+  opened and `ospin` gave no path for it, gave the request no file
+  and kept no cause: it keeps one, and `ixnoprov` says it.
+  `provsas` has a test answer for the lock in the place of the
+  system: `tests/provider_scratch.aiw` shows -11, eight names and no
+  file, and -22, no file at the first name, each with nothing left
+  in the directory and with a provider that needs no file answering.
+  No test of `make test` shows the directory without a path, which
+  is opened on Windows alone.

@@ -68,8 +68,11 @@ nothing.
   its measured length, each build replacing the snapshot of the one before with one of
   another record count: what is at the destination must pass `check` and have the count
   of the old or of the new snapshot. The moments depend on the machine, so the expected
-  output has only that some builds were killed, some finished and none left anything
-  else; six runs in a row gave the same output.
+  output has only that some builds were killed and none left anything else. Until
+  2026-11-28 it also had that some finished before their signal, which on a machine
+  that is busy none did: a review (user, 2026-11-28) saw one run of three fail for it.
+  The count is now said on stderr, which is not compared; that a build left alone
+  publishes is shown by the whole build before the 48 and the one after.
 
 ## Unchecked
 - That `fsync` and the rename do what they promise at a loss of power: no test can show

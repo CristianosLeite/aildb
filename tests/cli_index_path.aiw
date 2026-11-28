@@ -1,0 +1,17 @@
+# The program of a provider that is named without a directory is the
+# first file of that name in the directories of PATH that may be run,
+# as the system finds it when it starts it: a file of the name that may
+# not be run, in a directory before, is passed over, and so is a
+# directory of the name that may be entered and not read (the mode
+# 0111), in a directory before that, which is no file; it gets its
+# mode back at the end, for the directory of the test to be removed.
+# The run asks the provider of the directory that has it, and the
+# command that is allowed is that one.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+call dirsh "mkdir p zero zero/prov first second xdg\nchmod 111 zero/prov\nprintf 'alpha\\n' > p/a.txt\nprintf 'not a program\\n' > first/prov\nchmod 644 first/prov\ncp $FAKE second/prov\nexport GIT_CEILING_DIRECTORIES=$PWD XDG_CONFIG_HOME=$PWD/xdg\nPATH=$PWD/zero:$PWD/first:$PWD/second:$PATH $AILDB index p -i m1 -d 8 -- prov spread\necho status $?\ngrep -c second/prov p/.aildb/config\ngrep -c first/prov p/.aildb/config || true\ngrep -c zero/prov p/.aildb/config || true\nchmod 755 zero/prov\n"
+call dirasked

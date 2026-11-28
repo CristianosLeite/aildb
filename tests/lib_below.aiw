@@ -1,7 +1,7 @@
 # belowopen of src/lib/below.aiw opens what is at a path below a
 # directory part by part and follows no symbolic link: a file and a file
 # in a directory are opened, to be looked at and to be read; a link is
-# looked at as a link and not read; a path through a link to a directory
+# looked at as a link (the kind 3 of the runtime) and not read; a path through a link to a directory
 # is an error, whether the link leads to a directory below or to one
 # outside; a directory and a pipe are looked at and not read; a part
 # "..", an empty part and an empty path are errors. The directory
@@ -13,7 +13,7 @@ use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
 use "src/lib/below.aiw"
 buf b 24
-buf st 144
+buf st 32
 fn told r
 	ifslt r 0
 		call print "error "
@@ -30,10 +30,10 @@ fn try p n q m
 	call belowopen p n q m belowlook as fd
 	call told fd
 	ifsge fd 0
-		sys fstat fd st
-		load4 st+24 as mode
-		call print ", mode "
-		call putn mode>>12
+		rt fstat fd st
+		load st as kind
+		call print ", kind "
+		call putn kind
 		rt close fd
 	end
 	call print "; read: "

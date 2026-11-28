@@ -1,0 +1,344 @@
+# provplace of src/lib/provider.aiw: a request then names a file of its
+# own in a directory, the member "scratch", which is there when the
+# provider runs and gone when the request is over, whether the provider
+# ended, as build/provider-fake does here, or was killed when its time
+# was over. What a process that is gone left there, a lock that can be
+# taken and holds the record of its request, and its file, is removed
+# by the next request; the files of a lock that is held are not, and
+# neither is anything that no lock of a request says was made by one:
+# two files with the names of a request whose lock is empty, as a
+# request leaves it that ended before it wrote its record, with its
+# file empty or with one that had the name before, or holds
+# other bytes or the record of another request, a file with the name
+# of a request and no lock, a name that is nearly one, another file.
+# What cannot be
+# removed is a reason of its own, and the next request removes it once
+# it can be; what cannot be removed for a while and then can is none.
+# Without a directory to make the file in, the request says that it has
+# none, which a provider that needs none answers, and so it does in a
+# directory where its lock cannot be made, and with a lock that is made
+# and cannot be taken, for which another name is tried only if a
+# process has it; provnofile then says what could not be done.
+# Without provplace a request has no such member.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "src/lib/os.aiw"
+use "src/lib/config.aiw"
+use "src/lib/provider.aiw"
+use "tests/lib/cmd.aiw"
+buf c confsize
+buf v 24
+buf e 24
+buf m 24
+buf f 24
+buf exe 4200
+buf last 64
+buf av 32
+var exen lastn
+# a configuration whose command is build/provider-fake with the argument
+# p n and, if it has a byte, the argument q l
+fn conf p n q l
+	call conffree c
+	call confinit c
+	call confput c confname "fake"
+	call confput c confmodel "m1"
+	store c+confdim 3
+	store c+confbatch 2
+	call confarg c exe exen
+	if n
+		call confarg c p n
+	end
+	if l
+		call confarg c q l
+	end
+end
+# print the n bytes at p with an "x" for each of the sixteen digits of a
+# name of a request
+fn masked p n
+	i=0
+	while i<n
+		call textprefix p+i n-i "request." as is
+		if is&(n-i>=24)
+			call print "request.xxxxxxxxxxxxxxxx"
+			i+=24
+		else
+			call print p+i 1
+			i+=1
+		end
+	end
+end
+# print the reason w in words, with the status st of a provider that
+# ended with one, and how many vectors the buffer of the vectors holds
+fn told w st
+	call putn w
+	if w==provexit
+		call print " "
+		call putn st
+	end
+	call bycut m 0
+	load e as q
+	load e+8 as l
+	call provtell m w st q l
+	load m as q
+	load m+8 as l
+	if l
+		call print " "
+	end
+	call masked q l
+	call print "\n"
+	load v+8 as l
+	call print "vectors "
+	call putn l/12
+	call print "\n"
+	call bycut v 0
+end
+# print how many names the directory d has, and keep the last that is
+# as long as the name of the file of a request
+fn names
+	call bycut f 0
+	call filenames "d" f as k
+	call print "names "
+	call putn k
+	call print "\n"
+	o=0
+	while k
+		load f as b
+		b+=o
+		call strlen b as l
+		if l==24
+			call bycopy last b l
+			lastn=l
+		end
+		o+=l+1
+		k-=1
+	end
+end
+# say whether d has the name p n
+fn there p n
+	call bycut m 0
+	call byadd m "d/"
+	call byadd m p n
+	load m as q
+	load m+8 as l
+	rt kind q l as r
+	call print p n
+	ifslt r 0
+		call print " gone\n"
+	else
+		call print " there\n"
+	end
+end
+# a file p n in d that holds the bytes q l
+fn put p n q l
+	call bycut m 0
+	call byadd m "d/"
+	call byadd m p n
+	load m as a
+	load m+8 as k
+	call filewrite a k q l
+end
+# print what provnofile says of the request that was asked last: what
+# could not be done, and whether the system gave an error for it
+fn nofile
+	call provnofile as s r
+	call print "no file for "
+	call putn s
+	ifslt r 0
+		call print ", with an error"
+	end
+	call print "\n"
+end
+call bycopy exe cmdhome cmdhomen
+call bycopy exe+cmdhomen "/build/provider-fake"
+exen=cmdhomen+20
+call osprog as p n
+call bycopy exe+exen p n
+exen+=n
+storeb exe+exen 0
+rt mkdir "d" 448
+call fileopen "d" 0x10000 0 as dfd
+call print "--- no directory: a request has no such member\n"
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call print "--- a file for each request, gone after it\n"
+call provplace dfd "d"
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
+call provdocs c "\"a\"\n\"bc\"\n\"d\"\n" 3 v e as w st
+call told w st
+call names
+call print "--- a provider that is killed when its time is over\n"
+call conf "scratch" "linger"
+store c+conftime 300
+call provquerytext c "a" v e as w st
+call told w st
+call names
+call print "--- what a process that is gone left, one that is there, and what is no request's\n"
+call put "request.0123456789abcdef" "old"
+call put "request.0123456789abcdef.lock" "aildb-request 1 request.0123456789abcdef\n"
+call put "request.a1b2c3d4e5f6a7b8" "foreign"
+call put "request.a1b2c3d4e5f6a7b8.lock" ""
+call put "request.4444444444444444" ""
+call put "request.4444444444444444.lock" ""
+call put "request.1111111111111111" "foreign"
+call put "request.1111111111111111.lock" "notes\n"
+call put "request.2222222222222222" "foreign"
+call put "request.2222222222222222.lock" "aildb-request 1 request.0123456789abcdef\n"
+call put "request.3333333333333333" "foreign"
+call put "request.3333333333333333.lock" "aildb-request 1 request.3333333333333333\nmore\n"
+call put "request.fedcba9876543210" "live"
+call put "request.00000000000000aa" "no lock"
+call put "request.notes-backup-001" "notes"
+call put "request.0123456789abcdeg" "no digits"
+call put "request.0123456789abcdeg.lock" ""
+call put "request.AAAAAAAAAAAAAAAA" "capitals"
+call put "request.AAAAAAAAAAAAAAAA.lock" ""
+call put "notes.txt" "notes"
+# as provhold makes a lock
+rt openat dfd "request.fedcba9876543210.lock" 0x18800c2 384 as lf
+rt lockfd lf as r
+call putn r
+rt write lf "aildb-request 1 request.fedcba9876543210\n" as r
+call print " "
+call putn r
+call print "\n"
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call there "request.0123456789abcdef"
+call there "request.0123456789abcdef.lock"
+call there "request.a1b2c3d4e5f6a7b8"
+call there "request.a1b2c3d4e5f6a7b8.lock"
+call there "request.4444444444444444"
+call there "request.4444444444444444.lock"
+call there "request.1111111111111111"
+call there "request.1111111111111111.lock"
+call there "request.2222222222222222"
+call there "request.2222222222222222.lock"
+call there "request.3333333333333333"
+call there "request.3333333333333333.lock"
+call there "request.fedcba9876543210"
+call there "request.fedcba9876543210.lock"
+call there "request.00000000000000aa"
+call there "request.notes-backup-001"
+call there "request.0123456789abcdeg"
+call there "request.0123456789abcdeg.lock"
+call there "request.AAAAAAAAAAAAAAAA"
+call there "request.AAAAAAAAAAAAAAAA.lock"
+call there "notes.txt"
+call print "--- and once the one that was there is gone\n"
+rt close lf
+call provquerytext c "a" v e as w st
+call told w st
+call there "request.fedcba9876543210"
+call there "request.fedcba9876543210.lock"
+call names
+rt unlink "d/request.a1b2c3d4e5f6a7b8"
+rt unlink "d/request.a1b2c3d4e5f6a7b8.lock"
+rt unlink "d/request.4444444444444444"
+rt unlink "d/request.4444444444444444.lock"
+rt unlink "d/request.1111111111111111"
+rt unlink "d/request.1111111111111111.lock"
+rt unlink "d/request.2222222222222222"
+rt unlink "d/request.2222222222222222.lock"
+rt unlink "d/request.3333333333333333"
+rt unlink "d/request.3333333333333333.lock"
+rt unlink "d/request.00000000000000aa"
+rt unlink "d/request.notes-backup-001"
+rt unlink "d/request.0123456789abcdeg"
+rt unlink "d/request.0123456789abcdeg.lock"
+rt unlink "d/request.AAAAAAAAAAAAAAAA"
+rt unlink "d/request.AAAAAAAAAAAAAAAA.lock"
+rt unlink "d/notes.txt"
+call print "--- a file that cannot be removed\n"
+call conf "scratchdir" ""
+call provquerytext c "a" v e as w st
+call told w st
+call names
+call bycut f 0
+call byadd f "d/"
+call byadd f last lastn
+load f as p
+load f+8 as n
+rt rmdir p n as r
+call putn r
+call print "\n"
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call names
+call print "--- a file that cannot be removed for a while\n"
+store av exe
+set "undo\0" as p
+store av+8 p
+set "d\0" as p
+store av+16 p
+store av+24 0
+call procstart av 0 1 2 as pid
+call conf "scratchdir" ""
+call provquerytext c "a" v e as w st
+call told w st
+call procwait pid 0 as r
+call putn r
+call print "\n"
+call names
+call print "--- a directory in which the lock cannot be made: no file, and what could not be done\n"
+# the descriptor is of a file, where the system makes nothing
+call filewrite "plain" "x"
+call fileopen "plain" 0 0 as pfd
+call provplace pfd "d"
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+rt close pfd
+call print "--- a lock that a process has, eight times: no file, and nothing left\n"
+call provplace dfd "d"
+call provsas 0-11
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call print "--- a lock that cannot be taken: no file, no other name, and nothing left\n"
+call provsas 0-22
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call provsas 0
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
+call print "--- no directory to make the file in: the request says that it has none\n"
+call provplace 0-1 "-"
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call print "--- no such member again\n"
+call provplace 0 ""
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st

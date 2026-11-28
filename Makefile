@@ -17,8 +17,12 @@ all:
 # program that uses aildb as a package (docs/library.md), and mcp, the
 # MCP server (docs/mcp.md), which is started with the build/aildb that
 # the first line made. Or with T the tests named there:
-# make test T="name name".
+# make test T="name name". The tests are run as a user that the kernel
+# refuses what the modes of a file refuse: two of them,
+# cli_build_publish and cli_index_path, make a directory that may not
+# be read and show nothing as root, so make test refuses to start so.
 test:
+	@[ "$$(id -u)" != 0 ] || { echo "make test: not as root: the tests of a directory that may not be read show nothing then; run it as another user" >&2; exit 1; }
 ifeq ($(T),)
 	$(AIL) test
 	$(AIL) fmt --check

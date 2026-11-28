@@ -1,6 +1,7 @@
 # src/lib/run.aiw -- a program run to its end, with what it reads and
-# writes in files in memory: the provider of an index and git are run
-# with it. The program never waits for the caller to read what it
+# writes in files that have no name (rt anon), which are in memory on
+# Linux and in the directory for temporary files on Windows while they
+# are open: the provider of an index and git are run with it. The program never waits for the caller to read what it
 # prints, and the caller reads it when the program is gone. It uses
 # lib/std/io.aiw, lib/std/bytes.aiw, lib/std/file.aiw and
 # lib/std/proc.aiw.
@@ -12,19 +13,16 @@ use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 
-const runmemfd 319
-const runlseek 8
-data runname "aildb\0"
 # the result of runcmd for a program that could not be started
 const runnone -2000
 # and for one that took longer than it might, which is what procwait
 # gives
 const runlate -1000
 
-# a descriptor of a file in memory with the runn bytes at runp, placed
-# at its start, or a negative number
+# a descriptor of a file with no name that has the runn bytes at runp,
+# placed at its start, or a negative number
 fn runfile runp runn
-	sys runmemfd runname 1 as runfd
+	rt anon as runfd
 	ifslt runfd 0
 		ret runfd
 	end
@@ -34,7 +32,7 @@ fn runfile runp runn
 			rt close runfd
 			ret 0-5
 		end
-		sys runlseek runfd 0 0
+		rt seek runfd 0 0
 	end
 	ret runfd
 end
@@ -63,8 +61,8 @@ fn runcmd runav runp runn runout runerr runms
 		ifsge runpid 0
 			call procwait runpid runms as runst
 		end
-		sys runlseek runo 0 0
-		sys runlseek rune 0 0
+		rt seek runo 0 0
+		rt seek rune 0 0
 		call filereadfd runo runout
 		call filereadfd rune runerr
 	end

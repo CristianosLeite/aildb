@@ -1,0 +1,15 @@
+# A named pipe where a file of a provider is expected, which this test
+# never writes to: a run does not wait for a writer. Named with -f it
+# is no file that can be read, the status 2. In the place of a file
+# that a configuration names, after the command was allowed with the
+# file, the command is allowed no more: a run and a search by text end
+# as for a command that was never allowed, and the provider is not
+# asked. Each command has five seconds, and one that is still there
+# then is ended with the status 124.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+call dirsh "export XDG_CONFIG_HOME=\"$PWD/xdg\" GIT_CEILING_DIRECTORIES=\"$PWD\"\nmkdir p\nprintf 'alpha\\n' > p/a.txt\nmkfifo pipe\nst=0\ntimeout 5 \"$AILDB\" index p -i m1 -d 8 -f pipe -- \"$FAKE\" spread 2> e || st=$?\necho status $st\nsed \"s|$PWD|TMP|g\" e\nls p/.aildb 2>&1 | sed 's/^ls: .*: /ls: /'\nprintf 'model\\n' > model\n\"$AILDB\" index p -i m1 -d 8 -f model -- \"$FAKE\" spread\nrm model provider.log\nmkfifo model\nprintf 'beta\\n' > p/b.txt\nst=0\ntimeout 5 \"$AILDB\" index p > o 2> e || st=$?\necho status $st\ncat o\nsed -e \"s|$PWD|TMP|g\" -e \"s|$FAKE|FAKE|\" e | cut -c1-150 | sed 's/ *$//'\nst=0\ntimeout 5 \"$AILDB\" search p --text alpha -k 1 > o 2> e || st=$?\necho status $st\ncat o\nsed -e \"s|$PWD|TMP|g\" -e \"s|$FAKE|FAKE|\" e | cut -c1-150 | sed 's/ *$//'\nls provider.log 2>&1 | sed 's/^ls: .*: /ls: /'\n"

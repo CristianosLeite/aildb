@@ -60,3 +60,11 @@ file	/usr/bin/llama-embedding
 0 read again, files: 2
 94cf35fbe6cdd28c419ea07e74c9c0227f624dd11983a56834dc900156cee9f6
 16 at 6: a file of the command that is no path from the root, of more than 4095 bytes or no valid text, or more than 64 files
+--- the files of a command on Windows
+000 for a drive, a drive with slashes and a share
+16161616 for one slash, a drive alone, one backslash and a name
+file	C:\models\a model.gguf
+file	c:/tools/llama-embedding.exe
+file	\\server\share\m.gguf
+0 read again as Windows, files: 3
+16 at 14 read again as Linux

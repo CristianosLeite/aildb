@@ -11,7 +11,7 @@
 # start it once for each request, with the request as its stdin, wait
 # for it no longer than the configuration allows, and read the answer it
 # printed, through src/lib/run.aiw: what it reads and writes are files
-# in memory, so that it never waits for aildb to read and aildb never
+# with no name, so that it never waits for aildb to read and aildb never
 # for it.
 #
 # The configuration is one of src/lib/config.aiw. The functions return
@@ -24,6 +24,7 @@ use "lib/std/proc.aiw"
 use "lib/std/num.aiw"
 use "lib/std/json.aiw"
 use "src/lib/text.aiw"
+use "src/lib/fmt.aiw"
 use "src/lib/norm.aiw"
 use "src/lib/config.aiw"
 use "src/lib/run.aiw"
@@ -52,6 +53,8 @@ const provexit 11       # it ended with a status that is not 0
 const provsignal 12     # a signal ended it
 const provtime 13       # it took longer than the configuration allows
 const provtext 14       # a text that is no string of JSON or not well-formed UTF-8
+# and after a request, with the error of the system beside it
+const provleft 15       # the file of the request could not be removed
 
 # the doubles of one vector, for the check that build makes
 buf provwide 24
@@ -59,6 +62,361 @@ buf provwide 24
 buf provreq 24
 buf provresp 24
 buf provav 24
+# Whether a request names a file for its texts (provplace): provsown is
+# 1 for a process that gives its requests one, and provsdir then the
+# descriptor of the directory of those files plus 1, or 0 if there is
+# no such directory; provsbase is its path. provsfile is the path of
+# the file of the request that is asked and provslock that of its
+# lock, a NUL byte after each; provsheld the descriptor of that lock
+# plus 1, or 0 while no request has a file; provsseen the names of the
+# directory. provsstep is what the request that was asked last could
+# not do in a directory that is there, so that it had no file, and
+# provserr the error of the system for it (provnofile). provsfault
+# is 0, or what a test has the lock of a request answered (provsas).
+var provsown provsdir provsheld provsstep provserr provsfault
+buf provsbase 24
+buf provsfile 24
+buf provslock 24
+buf provsseen 24
+
+# From now on a request names a file of its own to the provider, the
+# member "scratch", in the directory that the descriptor provfd is open
+# on and whose path is the provn bytes at provp, as a program that this
+# process starts reaches it: a provider that must give a program bytes
+# by a path writes them there. The directory is one that holds nothing
+# but such files, and one that nobody but the user can change, which
+# the caller has found out (0x1000000 of rt openat): what a request
+# removes there by a name is then what a request made under that name.
+# The file is made by this process, empty and the
+# user's alone, and is this process's to remove: when the provider has
+# ended or was killed, and what a process that was killed itself left,
+# by the next request of any process. With a provfd that is negative,
+# a directory that could not be made or opened, and for a request
+# whose file cannot be made, the member is null: the provider is told
+# that it has no file, and is not to make one elsewhere. With provn 0
+# a request has no such member again. 1, or 0 without memory.
+fn provplace provfd provp provn
+	provsdir=0
+	provsown=0
+	ifz provn
+		ret 1
+	end
+	provsown=1
+	ifslt provfd 0
+		ret 1
+	end
+	call bycut provsbase 0
+	call byadd provsbase provp provn as provok
+	ifz provok
+		ret 0
+	end
+	provsdir=provfd+1
+	ret 1
+end
+
+# make the bytes buffer provb the path of the provn bytes at provp, a
+# name, in the directory of provplace, with a NUL byte: its address and
+# its length without that byte, or two zeros without memory
+fn provsin provb provp provn
+	call bycut provb 0
+	load provsbase as provd
+	load provsbase+8 as provdn
+	call byadd provb provd provdn
+	call byaddb provb 47
+	call byadd provb provp provn
+	call byaddb provb 0 as provok
+	ifz provok
+		ret 0 0
+	end
+	load provb as provd
+	load provb+8 as provdn
+	ret provd provdn-1
+end
+
+# 1 if the provn bytes at provp are the name of the lock of a request,
+# whole: "request.", sixteen digits of 0 to 9 and a to f, and ".lock"
+fn provsname provp provn
+	if provn!=29
+		ret 0
+	end
+	call textprefix provp provn "request." as provok
+	ifz provok
+		ret 0
+	end
+	call texteq provp+24 5 ".lock" as provok
+	ifz provok
+		ret 0
+	end
+	provi=8
+	while provi<24
+		loadb provp+provi as provc
+		if (provc-48>9)&(provc-97>5)
+			ret 0
+		end
+		provi+=1
+	end
+	ret 1
+end
+
+# The record of a request into the 48 bytes at provb: the line
+# "aildb-request 1", a blank, and the 24 bytes at provp, the name of the
+# file of its texts. Its length, 41.
+fn provsrec provb provp
+	call bycopy provb "aildb-request 1 "
+	call bycopy provb+16 provp 24
+	storeb provb+40 10
+	ret 41
+end
+
+# Remove from the directory of provplace what requests left whose
+# process is gone. A request has two files there, both made by the
+# process that asks: "request.", sixteen digits and ".lock", made
+# first, locked and held open until the request is over, and the same
+# name without ".lock", the file of the texts, made new and empty
+# after it; the lock is then written with the record of the request
+# (provsrec), which so says of a file that this request made it.
+# The lock with its record is what says that a file is one of a
+# request: only a name that is such a lock, whole, is looked at, and
+# only a lock that can be taken, which is one of a process that ended,
+# and that holds the record of its own name and nothing else, has its
+# file removed, and then itself, if the file is gone. Everything else
+# in the directory is left as it is: a file with the name of a request
+# and no lock, and two files with the names of a request whose lock is
+# empty or holds other bytes, which no request made or which a process
+# left that ended before it wrote its record: the file is then empty,
+# or is one that had the name before and that the request did not make.
+fn provsweep
+	local provrec 48
+	local provgot 48
+	call bycut provsseen 0
+	load provsbase as provd
+	load provsbase+8 as provdn
+	call filenames provd provdn provsseen as provk
+	ifslt provk 0
+		ret 0
+	end
+	provo=0
+	while provk
+		load provsseen as provb
+		provb+=provo
+		call strlen provb as provl
+		call provsname provb provl as provis
+		if provis
+			# to read and to write, not made, and no link followed
+			rt openat provsdir-1 provb provl 0x80002 0 as provfd
+			ifsge provfd 0
+				rt lockfd provfd as provr
+				ifz provr
+					call provsrec provrec provb
+					rt read provfd provgot 48 as provr
+					provok=0
+					if provr==41
+						call texteq provgot 41 provrec 41 as provok
+					end
+					if provok
+						call provsin provsfile provb 24 as provp provn
+						call fileunlink provp provn as provu
+						if (provu==0)|(provu==-2)
+							call provsin provsfile provb provl as provp provn
+							call fileunlink provp provn
+						end
+					end
+				end
+				rt close provfd
+			end
+		end
+		provo+=provl+1
+		provk-=1
+	end
+	ret 0
+end
+
+# The request that was asked last had no file in a directory that is
+# there because of provk, with the error provr of the system: 0
+fn provsno provk provr
+	# what is no error of the system, as a write of a part, is one of
+	# input and output
+	if provk!=4
+		ifsge provr 0
+			provr=0-5
+		end
+	end
+	provsstep=provk
+	provserr=provr
+	ret 0
+end
+
+# Why the request that was asked last had no file though there is a
+# directory for one (provhold), and the error of the system for it: 0
+# and 0 if it had one, or if there is no directory, which the caller
+# of provplace knows; 1 the lock could not be made; 2 the file of the
+# texts could not be made; 3 the record could not be written to the
+# lock; 4 eight names in a row were each of no use, taken or with a
+# lock that another process had or removed, and no error; 5 no name
+# could be made, without random bytes or without memory; 6 the lock
+# was made and could not be taken, for another reason than that a
+# process has it.
+fn provnofile
+	ret provsstep provserr
+end
+
+# From now on the lock of a request is answered provr when it is asked
+# to be taken, whatever the system answered: for a test, which so shows
+# what a request does with a lock that a process has (-11) and with one
+# that cannot be taken. With 0 the answer is the system's again.
+fn provsas provr
+	provsfault=provr
+end
+
+# Give the request that is asked next a file in the directory of
+# provplace: provsheld is then its lock, made new by this call
+# (O_EXCL), locked, and with its name kept while it is open where the
+# system can hold one (0x800000), and provsfile the path of its file,
+# made new and empty after the lock (O_EXCL too). Only then is the
+# record of the request written to the lock (provsrec), and only
+# after that does a request name the file: a record is never beside a
+# file that its request did not make, and a text is written only to a
+# file whose record was written. That is for a process that ends. The
+# system is asked to give the record to the disk and what it answers
+# is not asked, and the directory is not given to the disk: after a
+# loss of power a file may be beside a lock without its record, and
+# is left like any other such file. Both are made the
+# user's alone
+# (0x1000000 of rt openat, and the mode 0600): on Windows the rights
+# of the directory are not handed down to them. 1, or 0 if there is no
+# directory or one of the two could not be made, and the request then
+# has no file; with a directory, provnofile then says what could not
+# be done. Another name is tried, eight in all, for what another name
+# may mend: a name that is taken, and a lock that another process has
+# or removed. A lock that cannot be taken for another reason ends the
+# call with that error.
+fn provhold
+	local provrnd 8
+	local provname 32
+	local provrec 48
+	local provpath 4096
+	provsheld=0
+	provsstep=0
+	provserr=0
+	ifz provsdir
+		ret 0
+	end
+	call provsweep
+	provtry=0
+	label again
+	if provtry>=8
+		tail provsno 4 0
+	end
+	provtry+=1
+	rt random provrnd 8 as provr
+	if provr!=8
+		tail provsno 5 provr
+	end
+	load provrnd as provx
+	call bycut provsseen 0
+	call byadd provsseen "request."
+	call fmthex provsseen provx
+	call byadd provsseen ".lock" as provok
+	ifz provok
+		tail provsno 5 0-12
+	end
+	load provsseen as provb
+	call bycopy provname provb 29
+	call provsin provslock provname 29 as provp provn
+	call provsin provsfile provname 24 as provq provm
+	if (provn==0)|(provm==0)
+		tail provsno 5 0-12
+	end
+	# to read and to write, made, and refused if something has the name
+	rt openat provsdir-1 provname 29 0x18800c2 384 as provfd
+	if provfd==-17
+		jmp again
+	end
+	ifslt provfd 0
+		tail provsno 1 provfd
+	end
+	rt lockfd provfd as provl
+	if provsfault
+		provl=provsfault
+	end
+	ifz provl
+		# On Linux a process that looked between the two calls above took
+		# the lock for one that was left and removed the file; the path of
+		# the descriptor then leads to it no more.
+		rt fdpath provfd provpath 4096 as provr
+		if provr!=-2
+			# the file of the texts: to be written, made, refused if
+			# something has the name
+			rt openat provsdir-1 provname 24 0x10800c1 384 as provr
+			ifsge provr 0
+				rt close provr
+				# and only now the record: the file is this request's
+				call provsrec provrec provname
+				rt write provfd provrec 41 as provr
+				if provr==41
+					# asked, and what is answered is not: the order above is
+					# for a process that ends, not for a loss of power
+					rt sync provfd
+					provsheld=provfd+1
+					ret 1
+				end
+				# both were made new by this call, under its lock
+				call fileunlink provq provm
+				rt close provfd
+				call fileunlink provp provn
+				tail provsno 3 provr
+			end
+			rt close provfd
+			call fileunlink provp provn
+			if provr==-17
+				jmp again
+			end
+			tail provsno 2 provr
+		end
+	end
+	# and on Windows that process still has the lock (-11): another
+	# name for both. Any other answer to the lock is not mended by a name.
+	rt close provfd
+	call fileunlink provp provn
+	if (provl!=0)&(provl!=-11)
+		tail provsno 6 provl
+	end
+	jmp again
+end
+
+# The request is over, its provider ended or killed: remove its file,
+# asked again for a second while the system refuses, as Windows does
+# while a program that was killed still has it open, and then the lock.
+# Nothing else removes the file of a request: a provider leaves it.
+# 0, or the error of the system, after which the file is left and the
+# lock with it, for the next request to try (provsweep).
+fn provdrop
+	ifz provsheld
+		ret 0
+	end
+	load provsfile as provp
+	load provsfile+8 as provn
+	provk=0
+	label again
+	call fileunlink provp provn-1 as provu
+	if provu==-2
+		provu=0
+	end
+	if (provu!=0)&(provk<20)
+		rt sleep 50000000
+		provk+=1
+		jmp again
+	end
+	# the lock keeps its name while it is open
+	rt close provsheld-1
+	provsheld=0
+	ifz provu
+		load provslock as provp
+		load provslock+8 as provn
+		call fileunlink provp provn-1
+	end
+	ret provu
+end
 
 # Add to the bytes buffer provb the request of the operation provop to
 # the provider of the configuration provc, one line of JSON. For
@@ -115,7 +473,19 @@ fn provrequest provb provc provop provp provn
 		provq+=provm+1
 		provi+=1
 	end
-	call byadd provb "],\"texts\":["
+	call byaddb provb 93
+	# the file of this request (provhold), or that it has none
+	if provsown
+		call byadd provb ",\"scratch\":"
+		if provsheld
+			load provsfile as provq
+			load provsfile+8 as provm
+			call jsonadds provb provq provm-1
+		else
+			call byadd provb "null"
+		end
+	end
+	call byadd provb ",\"texts\":["
 	if provop==provquery
 		call jsonadds provb provp provn
 	else
@@ -266,13 +636,21 @@ end
 # and the bytes buffer proverr what the command said.
 fn provask provc provop provp provn provk provout proverr
 	call bycut provreq 0
+	call provhold
 	call provrequest provreq provc provop provp provn as provok
 	ifz provok
+		call provdrop
 		ret provmem 0
 	end
 	load provreq as provq
 	load provreq+8 as provm
 	call provrun provc provq provm provresp proverr as provst
+	# before anything else is said of the request: a file of it that is
+	# left has texts of the directory in it
+	call provdrop as provu
+	if provu
+		ret provleft provu
+	end
 	if (provst==runnone)|(provst==127)
 		ret provstart provst
 	end
@@ -365,6 +743,15 @@ fn provtell provb provw provst provq proverr
 	end
 	if provw==provtime
 		call byadd provb "the provider took longer than it may" as provok
+	end
+	if provw==provleft
+		call byadd provb "the file that the provider was given for its texts could not be removed and is left, "
+		load provsfile as provp
+		load provsfile+8 as provn
+		if provn
+			call byadd provb provp provn-1
+		end
+		provok=1
 	end
 	provl=0
 	label more

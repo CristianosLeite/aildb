@@ -125,43 +125,15 @@ first part is done: `Ailfile` asks for 0.2.1 and what the runtime has
 is asked of it (`BACKLOG.md`). The decisions are in
 `.agents/knowledge/architecture/runtime-and-windows.md`.
 
-What is left needs services that AIL 0.2.3 has not, and so a later
-version of AIL (the user's to give): they are written and wait in the
-pull request 42 of AIL (2026-11-28). The tests of AIL for Windows
-run on Windows itself since 2026-11-27, from WSL 2 (`BACKLOG.md`).
-The 74 statements `sys` that are
-left, 40 of them in `src/`, `adapters/` and `mcp/src/`, are the ones
-that wait for them.
+The runtime has every service that was missing since AIL 0.2.4 (user,
+2026-11-28), which `Ailfile` and `mcp/Ailfile` ask for (`BACKLOG.md`).
+The tests of AIL for Windows run on Windows itself since 2026-11-27,
+from WSL 2 (`BACKLOG.md`). The statements `sys` that are left in
+`src/`, `adapters/` and `mcp/src/` and in the tests are taken out by
+the items below, each with the services that are in its place.
 
 In the AIL repository:
 
-- [ ] Services of the runtime, each in both runtimes with a test that
-  runs under Wine or on Windows itself. Left: the merge of the pull
-  request 42 of AIL and the version that has it, both the user's.
-  It has the five that were left (2026-11-28; the names, flags and
-  errors are the agent's, for the user to review): `anon`, a file
-  with no name for the input and the outputs of a child; `kill`,
-  which ends a child, for which `reap` then gives -9; `openat`, one
-  name below an open directory with no link followed, the error -40
-  for a link, a directory made by 64 with 0x10000, and 0x200000 to
-  open a thing only to be asked what it is; `fdpath`, the path of
-  an open descriptor; and `lockfd`, the lock of `lock` for an open
-  file, not waited for, which the lock of an index needs (below).
-  Six are in AIL since its version 0.2.2
-  (user, 2026-11-27; the pull request 40 of AIL), which `Ailfile`
-  asks for with the first source that calls one: `seek`, `pwrite`,
-  `truncate`, `sync` of a file, and `stat` and `fstat`, whose kinds
-  and times on Linux are those `treestat` reads. Six more are in AIL
-  since its version 0.2.3 (user, 2026-11-28; the pull request 41 of
-  AIL), which `Ailfile` asks for in the same way: `time`, `random`,
-  `platform`, `trylock`, and `map` and `unmap` (`BACKLOG.md`). `map`
-  promises
-  what is written to a file afterwards of Linux alone, which a
-  snapshot never needs: it is not written once it has its name.
-  `lock` and `trylock` give -22 for what is neither a directory nor
-  a plain file, on Windows too (the review of `721ed45`); `lock` of
-  AIL 0.2.2 took a named pipe and a device, which the notes of the
-  release of 0.2.3 say.
 - [ ] What makes a published snapshot durable on Windows, decided
   before `publish` asks the runtime: `rt sync` of a directory gave 0
   there and flushed nothing, and `rt rename` is `MoveFileExA` with
@@ -182,67 +154,44 @@ In the AIL repository:
 - [ ] A target for `ail build` and `ail test`, the tests of a target
   for Windows run under Wine on Linux, with a list of the tests that
   are not for it; the compiler for Windows in the archive of a release.
-- [ ] Where a snapshot may be replaced while another process has it
-  mapped, by the Windows and by the file system both. Known: Windows
-  11 at build 26300 on NTFS lets it be (`BACKLOG.md`), so a reader
-  maps the snapshot there as on Linux; on the share that the file
-  system of WSL is to a program of Windows the same rename fails.
-  Not asked: Wine, a Windows older than that build, and the other
-  file systems (FAT and exFAT, ReFS, a share of another machine).
-  Where it is refused, a reader reads the file into memory, and
-  `docs/performance.md` says what that costs; the documents of a
-  version for Windows say on which of them a snapshot is mapped and
-  on which it is read. A reader on Windows so chooses by the file
-  system the snapshot is on, not by the platform alone: it maps on
-  one where a replacement with a reader open was shown, and reads
-  into memory on the share of WSL and on one that was not asked;
-  what it validates of a snapshot is the same either way. Whether a
-  published snapshot outlasts a loss of power is the item above, and
-  is not answered by this one.
+- [ ] The name of the file system a descriptor is open on, a service
+  of the runtime, for a reader on Windows (user, 2026-11-28). A
+  reader there reads the snapshot into memory (`BACKLOG.md`). It is
+  to map it, as on Linux, on the pairs of a Windows and a file system
+  where the test with two processes shows that a snapshot is
+  replaced while a reader has it mapped, and to choose them by that
+  name. Known: Windows 11 at build 26300 on NTFS lets it be, the
+  first such pair; on the share that the file system of WSL is to a
+  program of Windows the rename fails, and it stays read. Not asked:
+  Wine, an older Windows, FAT and exFAT, ReFS, a share of another
+  machine. `docs/performance.md` is to say what the reading costs,
+  from a measurement on Windows.
 
 Here, on that version of AIL, one commit each:
 
-- [ ] `src/lib/os.aiw`: what differs by platform, in one file: the
-  separator and a path from the root, the paths of a snapshot kept with
-  `/`, the directory of the user's configuration, the directories of
-  `PATH` and the endings of a program's name, the device that is empty.
-- [ ] The snapshot on the runtime: `src/lib/snap.aiw`, `src/main.aiw`,
-  `src/lib/cache.aiw` and `src/hook.aiw` with no `sys`.
-- [ ] No link on the way, without `/proc`: `src/lib/below.aiw`,
-  `src/index.aiw` and `src/lib/trust.aiw` on the services for it,
-  `openat` and `fdpath`, and `lockfd` for the lock.
-  The lock of an index is of this item: `ixlock` opens `.aildb/lock`
-  with no link followed and locks that descriptor, and `rt trylock`
-  opens a path, a link at its end followed on Linux. So the lock
-  stays `flock` of that descriptor until the runtime locks an open
-  descriptor without waiting (the review of `721ed45`; the agent
-  took its suggestion, for the user to review): `ixlock` then asks
-  again for the same file while it waits, and a path is not looked
-  up twice. On Windows the open of the file of the lock is to refuse
-  a reparse point and to let no process remove the file while the
-  lock is held: `openat` refuses the first, and with 0x800000 of its
-  flags the file keeps its name while it is open (the review of
-  `c5ed7fb`). Its tests: two runs that want the lock, and a link
-  at `.aildb/lock`, which is refused with what it leads to left as
-  it was.
-- [ ] The files of an index looked at with the runtime
-  (`src/lib/tree.aiw`), and the time a run starts. `belowopen` and
-  `treestat` keep their walk from one open directory to the next:
-  `rt stat` of a path put together leaves the links on the way
-  unlooked at, and `rt names` of Windows reads a directory by its
-  path. `rt time` may be an error: `ixbegin` looks at what it gets
-  before it is the time of the run (`ixstarted`), and a run with
-  none ends with 4 and a line that says so, the published snapshot
-  and its manifest as they were, which a test shows.
-- [ ] A child with files that have no name in place of files in memory
-  (`src/lib/run.aiw`, `mcp/src/run.aiw`, `adapters/llama.aiw`), and a
-  program found as Windows finds one.
 - [ ] A line that ends with CR and LF in a configuration and in the
   metadata of `build`.
 - [ ] The tests without a shell: the steps of `tests/lib/dir.aiw` and
   of the tests that run `/bin/sh` written in AIL, a process ended by
   the runtime, and the list of the tests that only Linux has (named
   pipes, limits of a process, links a test makes, `/dev/full`).
+- [ ] A test of Windows alone for a file of a request that cannot be
+  removed there: a second handle that does not share the file to be
+  removed, held for less than the second that `provdrop` asks again
+  (status 0, nothing left) and for longer (status 7, the file and its
+  lock left, removed by the next request). A review ran it by hand
+  on 2026-11-28 (350 ms and 1700 ms) and asked for it to be kept
+  beside the directory at the name of `provider_scratch`, which both
+  systems run.
+- [ ] `llama-embedding` given its texts on Windows without a file
+  that has a name: it opens the path after `-f` and has no other way
+  in (`BACKLOG.md`, the run of 2026-11-28), so that needs a path
+  that is no file on a disk, a named pipe, which the runtime of AIL
+  has no service for. Not asked for by anybody yet.
+- [ ] What `aildb-llama` says of a program that Windows could not
+  load: `llama-embedding` built with MinGW and started without the
+  libraries of MinGW beside it was "ended by the signal 6", which
+  names nothing a user can act on.
 - [ ] The archive for Windows (`tools/dist.sh`), its check under Wine,
   and the tests of the target for Windows on GitHub.
 - [ ] The documents: what a build assumes of NTFS in

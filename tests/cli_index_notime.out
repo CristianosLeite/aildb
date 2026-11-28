@@ -1,0 +1,28 @@
+$ aildb index p -i m1 -d 8 -- FAKE spread
+--- stdout
+{"records":1,"dimension":8,"model":"m1","source_revision":null,"files":1,"embedded":1,"published":true}
+--- stderr
+--- status 0
+--- provider.log
+documents 1 m1
+# no time
+$ aildb-stops index p
+--- stdout
+--- stderr
+aildb: p: the system does not say the time, which a run begins with: input/output error
+--- status 4
+--- provider.log
+the snapshot and its manifest are as they were
+cache
+config
+index
+index.lock
+manifest
+# the time again
+$ aildb index p
+--- stdout
+{"records":2,"dimension":8,"model":"m1","source_revision":null,"files":2,"embedded":1,"published":true}
+--- stderr
+--- status 0
+--- provider.log
+documents 1 m1

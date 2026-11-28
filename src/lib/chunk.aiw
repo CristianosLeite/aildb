@@ -445,15 +445,15 @@ end
 # opened with no symbolic link on the way to it, and is a regular file
 # (src/lib/below.aiw).
 fn chunkreadmax chunkrp chunkrn chunkp chunkn chunkb chunkmax
-	local chunkst 144
+	local chunkst 32
 	call belowopen chunkrp chunkrn chunkp chunkn belowread as chunkfd
 	ifslt chunkfd 0
 		ret chunkfd
 	end
 	chunkwant=chunkreadstep
-	sys fstat chunkfd chunkst as chunkr
+	rt fstat chunkfd chunkst as chunkr
 	ifz chunkr
-		load chunkst+48 as chunkwant
+		load chunkst+8 as chunkwant
 		chunkwant+=1
 	end
 	if (chunkwant<1)|(chunkwant>chunkmax+1)

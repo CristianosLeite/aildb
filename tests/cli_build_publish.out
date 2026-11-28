@@ -11,6 +11,12 @@ $ aildb build -o other.idx -v two.bin -m two.tsv -d 2 -i m
 {"records":2,"dimension":2,"model":"m","source_revision":null}
 --- stderr
 --- status 0
+the lock keeps its name 1
+$ aildb build -o out.idx -v two.bin -m two.tsv -d 2 -i m
+--- stdout
+--- stderr
+aildb: out.idx: another build is in progress
+--- status 5
 killed by signal 9
 destination 0
 temporary files 1
@@ -111,3 +117,14 @@ aildb.hook in aildb 0
 aildb.stopped in aildb 0
 aildb.hook in aildb-stops 1
 aildb.stopped in aildb-stops 1
+a directory of the mode 0300 1
+$ aildb build -o closed/out.idx -v one.bin -m one.tsv -d 2 -i m
+--- stdout
+--- stderr
+aildb: closed/out.idx: published, but its directory could not be synced, so it may not survive a loss of power: permission denied
+--- status 6
+$ aildb check closed/out.idx
+--- stdout
+{"records":1,"dimension":2,"model":"m","source_revision":null}
+--- stderr
+--- status 0

@@ -5,7 +5,9 @@
 # status 4 before the provider is asked, the file or the directory
 # that the link leads to is as it was, and the same directory without
 # the link is indexed. A search by text of a directory whose .aildb is
-# a link is refused too.
+# a link is refused too. The directory scratch of .aildb, where the
+# files of requests to a provider are, may be no link either; what is
+# in it is not looked at when the index is opened.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -46,6 +48,10 @@ call print "# the directory of the kept vectors is a link\n"
 call case "mkdir .aildb\nln -s ../../out .aildb/cache"
 call print "# a file of kept vectors is a link\n"
 call case "mkdir -p .aildb/cache\nln -s ../../../victim .aildb/cache/0000"
+call print "# the directory of the files of requests is a link\n"
+call case "mkdir .aildb\nln -s ../../out .aildb/scratch"
+call print "# what is in that directory is not looked at: its owner does, and it changes while others look\n"
+call case "mkdir -p .aildb/scratch\nprintf x > .aildb/scratch/request.0123456789abcdef\nln -s ../../../victim .aildb/scratch/odd\nmkdir .aildb/scratch/dir"
 call print "# a directory where a file is written\n"
 call case "mkdir -p .aildb/config.new"
 call print "# a search of a directory whose .aildb is a link to an index\n"

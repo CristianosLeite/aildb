@@ -18,7 +18,27 @@
 #   PROGRAM -m MODEL -f /dev/stdin --embd-separator SEPARATOR
 #       --embd-output-format json --embd-normalize -1 ARGUMENT...
 #
-# with the texts of the request as its stdin, each after the value of the
+# with the texts of the request as its stdin, on Linux. Windows has no
+# path for the standard input: there the texts are written to a file
+# and the program gets the path of it after -f. Which file, the request
+# says with its member "scratch":
+#
+# - a path: the file that aildb made for this request, empty and the
+#   user's alone, and that aildb removes when this program has ended or
+#   was killed, as it is when the request takes longer than aildb
+#   allows. The texts are written to it, on Linux too, and it is left
+#   where it is: only aildb removes it, so only aildb says whether it
+#   could be removed.
+# - null: aildb asks and has no file for this request. Where the
+#   program needs one the request is refused, with the status 1, before
+#   a text is written anywhere; on Linux the texts are the stdin.
+# - no such member: a request that is written by hand. On Windows the
+#   file is then made in the directory of the user's temporary files
+#   (rt temp) and removed by this program when the other has ended or
+#   could not be started; one that cannot be removed is the status 1
+#   and a line with its path. It is left if this program is killed.
+#
+# Each text comes after the value of the
 # setting "document_prefix" for the operation documents or of
 # "query_prefix" for the operation query, if the request has that
 # setting, and SEPARATOR between two of them, a text that is in none of
@@ -34,17 +54,17 @@
 # The status is 0, or 2 for wrong usage and 1 for a request that is none
 # or does not name the program among its files, or a program that
 # cannot be started, fails or prints no vectors, with a
-# line on stderr that has the last line the program said. The program
-# ends when this one is killed.
+# line on stderr that has the last line the program said, and for a
+# file of the texts that could not be removed, with a line that has its
+# path and no answer. The program ends when this one is killed.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "lib/std/num.aiw"
 use "lib/std/json.aiw"
+use "src/lib/os.aiw"
 
-const memfd 319
-const lseek 8
 buf in 24       # the request
 buf texts 24    # what the program reads
 buf so 24       # what it printed
@@ -54,15 +74,60 @@ buf line 24
 buf sep 24
 buf zs 24       # its arguments, a NUL byte after each
 buf av 24       # and their addresses
-data mname "aildb-llama\0"
-var args
+buf tpath 4096  # the path of the file of the texts, where there is one
+# the length of that path, or 0 while there is no file; the descriptor
+# of the file, and 1 while it is open; and 1 if this program made the
+# file and so removes it, which it does not with the file of a request
+var args tn tf topen mine
 
+# Every way out of this program after the file of the texts is there
+# comes by drop: fail, and the end of the program that was run.
 fn fail p n q m
 	call eprint "aildb-llama: "
 	call eprint p n
 	call eprint q m
 	call eprint "\n"
+	call drop
 	rt exit 1
+end
+
+# Close the file of the texts and, if this program made it, remove it:
+# 0, or the error of the system, with a line on stderr that has the
+# path, since texts of the request are then left on the disk. The
+# system is asked again for a second while it refuses, as Windows does
+# while another process has the file open and does not share it to be
+# removed. A file that is gone already is removed. The file of a
+# request is not removed here: aildb, which made it, does that.
+fn drop
+	ifz tn
+		ret 0
+	end
+	if topen
+		rt close tf
+		topen=0
+	end
+	ifz mine
+		tn=0
+		ret 0
+	end
+	k=0
+	label again
+	rt unlink tpath tn as r
+	if r==-2
+		r=0
+	end
+	if (r!=0)&(k<20)
+		rt sleep 50000000
+		k+=1
+		jmp again
+	end
+	if r
+		call eprint "aildb-llama: the file of the texts could not be removed and is left: "
+		call eprint tpath tn
+		call eprint "\n"
+	end
+	tn=0
+	ret r
 end
 
 fn usage
@@ -110,19 +175,19 @@ fn arg p n
 	args+=1
 end
 
-# a descriptor of a file in memory with the n bytes at p, placed at its
-# start
+# a descriptor of a file with no name (rt anon) that has the n bytes at
+# p, placed at its start
 fn memfile p n
-	sys memfd mname 0 as fd
+	rt anon as fd
 	ifslt fd 0
-		call fail "cannot make a file in memory" ""
+		call fail "cannot make a file for the program" ""
 	end
 	if n
 		call fdwrite fd p n as ok
 		ifz ok
-			call fail "cannot write a file in memory" ""
+			call fail "cannot write a file for the program" ""
 		end
-		sys lseek fd 0 0
+		rt seek fd 0 0
 	end
 	ret fd
 end
@@ -169,8 +234,9 @@ ifz xn
 	call eprint "aildb-llama: no program: name llama-embedding of llama.cpp by its path from the root with -x; aildb index -x llama-embedding ... -- aildb-llama -x llama-embedding ... finds it once and writes that path\n"
 	rt exit 2
 end
-loadb xp as ch
-if ch!=47
+# a path from the root as the platform has one: "C:\a" on Windows
+call osabs xp xn as ch
+ifz ch
 	call eprint "aildb-llama: the program is to be named by its path from the root, and none is looked for in PATH or in the current directory: "
 	call eprint xp xn
 	call eprint "; aildb index -x PROGRAM ... -- aildb-llama -x PROGRAM ... finds it once and writes that path\n"
@@ -296,12 +362,68 @@ ifz count
 	rt exit 0
 end
 
+# Where the program reads the texts: its standard input by the path the
+# system has for it, or a file with a name, which is there, empty,
+# before anything else is made ready. The texts are written to it last,
+# when everything else the program is started with is there, so that
+# nothing that can fail stands between the texts on the disk and the
+# program that reads them.
+call osstdin as ip il
+call jsonget a an "scratch" as cp cn ck
+tn=0
+topen=0
+mine=0
+if ck==5
+	# The file of the request, which aildb made: it is opened to be
+	# written and cut, and not made, so a name that has nothing is no
+	# place for the texts.
+	call bycut line 0
+	call jsonstr line cp cn
+	load line as x
+	load line+8 as r
+	if (r==0)|(r>4095)
+		call fail "the request names no file for the texts that can be opened" ""
+	end
+	call bycopy tpath x r
+	call fileopen tpath r 0x201 0 as tf
+	ifslt tf 0
+		call fail "cannot open the file that the request names for the texts: " tpath r
+	end
+	tn=r
+	topen=1
+end
+if (ck==1)&(il==0)
+	call fail "the request has no file for the texts, which this system needs one for, and none is made elsewhere: aildb could not make it in the directory scratch of the index" ""
+end
+if (ck==0)&(il==0)
+	rt temp as tf
+	ifslt tf 0
+		call fail "cannot make a file for the texts" ""
+	end
+	rt fdpath tf tpath 4096 as r
+	ifsle r 0
+		# nothing is in it, and nothing is written to it
+		rt close tf
+		call fail "the system has no path for the file of the texts" ""
+	end
+	tn=r
+	topen=1
+	mine=1
+end
+if (ck!=0)&(ck!=1)&(ck!=5)
+	call fail "the member scratch of the request is no path and not null" ""
+end
+if tn
+	set tpath as ip
+	il=tn
+end
+
 # the program, by its path
 call arg xp xn
 call arg "-m"
 call arg mp mn
 call arg "-f"
-call arg "/dev/stdin"
+call arg ip il
 call arg "--embd-separator"
 call arg sp sl
 call arg "--embd-output-format"
@@ -330,19 +452,35 @@ end
 store vec+args*8 0
 load texts as p
 load texts+8 as n
+if tn
+	# the texts are in their file
+	n=0
+end
 call memfile p n as fin
 call memfile 0 0 as fout
 call memfile 0 0 as ferr
 # held: the program is to end when this one is killed, as it is when it
 # takes longer than aildb allows; procheld starts none that the kernel
 # would not hold
+if tn
+	load texts as p
+	load texts+8 as n
+	call fdwrite tf p n as ok
+	rt close tf as r
+	topen=0
+	if (ok==0)|(r!=0)
+		call fail "cannot write the file of the texts" ""
+	end
+end
 call procheld vec fin fout ferr as pid
 ifslt pid 0
 	call fail "cannot start a process" ""
 end
 call procwait pid 0 as st
-sys lseek fout 0 0
-sys lseek ferr 0 0
+# the program has ended: its texts go before anything is said of it
+call drop as left
+rt seek fout 0 0
+rt seek ferr 0 0
 call filereadfd fout so
 call filereadfd ferr se
 if st
@@ -386,6 +524,12 @@ if st
 	load line as q
 	load line+8 as m
 	call fail q m ""
+end
+
+# A file of the texts that this program made and could not remove is a
+# failure, whatever the program printed: drop has said it.
+if left
+	rt exit 1
 end
 
 # what it printed: {"data":[{"index":0,"embedding":[...]},...]}

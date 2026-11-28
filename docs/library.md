@@ -141,5 +141,6 @@ with ([provider.md](provider.md)).
 | `provparse p n dim k out` | reads an answer to `k` texts: `k` times `dim` binary32 added to the bytes buffer `out`, or a reason |
 | `provdocs c p n k out err` | asks the provider of the configuration for the vectors of `k` documents, in requests of as many texts as the configuration allows: 0 and 0, or a reason and what `procwait` gave, with what the command said in the bytes buffer `err` |
 | `provquerytext c p n out err` | the same for the vector of one query |
+| `provplace fd p n` | from now on a request names a file of its own to the provider, the member `scratch`, in the directory the descriptor `fd` is open on, whose path is `p n` and which holds nothing but such files; the file is made empty and the user's alone before the provider runs and removed when the request is over, and what a process that was killed left there, a lock with the record of its request and the file beside it, by the next request. The caller gives a directory that nobody but the user can change. With a negative `fd`, and for a request whose file cannot be made, the member is `null`. With `n` 0 a request has no such member again |
 | `provtell b w st q n` | adds the words of a reason, with the status and the first line of what the command said |
 | `provwhy b w` | adds the words of a reason of an answer |

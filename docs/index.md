@@ -29,6 +29,7 @@ command makes:
 | `config` | the configuration of the provider ([provider.md](provider.md#the-configuration-of-an-index)) |
 | `config.new` | there only while a change of the configuration is not ended: the configuration that the snapshot being published is of ([below](#runs-that-fail-overlap-or-are-killed)) |
 | `manifest` | of which files the snapshot was made, and the chunks of each ([below](#the-manifest)) |
+| `scratch/` | on Windows only: the files of the requests to the provider while they are asked, the texts of one request and the lock of the process that asks, for a provider that gives the texts to a program by a path. The directory and its files are the user's alone, whatever the rights of `.aildb`, and a directory that was there and that somebody else may change is not used. aildb removes the files when a request is over, and the next request those of a run that was killed ([provider.md](provider.md#the-file-of-a-request)) |
 | `cache/` | the vectors that are kept, in one file named by the identity of the configuration ([below](#the-vectors-that-are-kept)) |
 | `.gitignore` | one line, `*`, so that git ignores the directory and everything in it: an index does not make a work tree dirty, and is not committed by `git add .` |
 
@@ -43,14 +44,20 @@ in it, and a symbolic link at that name or at the name of a file in it
 would lead what an index writes to another place, with your rights. So
 `.aildb` is opened from the indexed directory with no link followed at
 its name and kept open, and every file of the index is reached through
-that descriptor (a path in `/proc/self/fd`); before anything is written
+that descriptor (a path in `/proc/self/fd` on Linux; on Windows the
+path of the directory, which Windows does not let be removed or renamed
+while it is open); before anything is written
 or read, each name in it is looked at. The directory `cache` is opened
 the same way, from `.aildb` with no link followed, when it is looked at
 or made, and kept open until the command ends: the file of kept vectors
 is read, written and removed through that descriptor, so a process that
 puts a link at the name `cache` while a run goes on changes nothing of
 where the run writes. What is there is to be regular
-files, and a directory `cache` with regular files in it. Anything else,
+files, a directory `cache` with regular files in it, and a directory
+`scratch`, whose files come and go while a provider is asked and are
+looked at by the command that asks. A name that is gone when it is
+asked what it is, a file that another command just removed or gave
+its last name, is no error. Anything else,
 a symbolic link, a directory at the name of a file, a pipe, ends `aildb
 index` and `aildb search --text` with status 4 and a line that names it,
 with nothing written and the provider not asked:
@@ -70,7 +77,7 @@ no other directory, and a link that it puts at the name of a file is not
 written through, because that file is made new or opened with no link
 followed. The
 indexed directory itself is opened by the name you give it, through
-whatever links that has. A system without `/proc` has no index of a
+whatever links that has. A Linux without `/proc` has no index of a
 directory.
 
 ## Which files are taken
@@ -302,6 +309,12 @@ vectors that no chunk used, when a run ends that had such.
 
 ## Runs that fail, overlap or are killed
 
+- **A system that does not say the time** ends the run with status 4
+  and a line that says so, before the run does anything: the time a
+  run begins at is in the manifest, and a later run compares the
+  times of the files with it. The snapshot, its manifest and the
+  vectors that are kept stay as they were, and the provider is not
+  asked.
 - **A provider that fails** ends the run with status 7. `index` and
   `manifest` are as they were; the vectors of the requests before the
   failing one are kept, and the next run asks for the rest.

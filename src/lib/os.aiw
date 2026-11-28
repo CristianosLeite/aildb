@@ -1,0 +1,265 @@
+# src/lib/os.aiw -- what is another thing on each platform, in one file:
+# what parts the names of a path and which path is one from the root,
+# the paths of a snapshot, which are kept with "/" wherever it was
+# built, the directory of the user's configuration, how the directories
+# of PATH are parted and how the name of a program ends, the device
+# that is empty, the flags for a named pipe that is not waited for and
+# for a link that is not followed, and a path that stays on a directory
+# that is held open.
+# The platform is the one the program was compiled for, which the
+# runtime says (rt platform): 1 for x86-64 Linux, 2 for x86-64 Windows.
+# It names the files it needs with the use lines below, so a program
+# names this file alone.
+#
+# The functions return what they found and print nothing. Every name of
+# this file starts with "os"; a program has no var of such a name.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/proc.aiw"
+
+var oskind              # the platform, or 0 while it was not asked
+
+# the platform: 1 for Linux, 2 for Windows
+fn osis
+	ifz oskind
+		rt platform as oskind
+	end
+	ret oskind
+end
+
+# Answer from now on as on the platform osk, whatever the program was
+# compiled for: for a test, which so shows what each platform is given.
+# With 0 the runtime is asked again.
+fn osas osk
+	oskind=osk
+end
+
+# 1 if the byte osc parts the names of a path: "/", and on Windows "\"
+# too
+fn ossep osc
+	if osc==47
+		ret 1
+	end
+	call osis as osk
+	ret (osk==2)&(osc==92)
+end
+
+# 1 if the osn bytes at osp are a path from the root, which names the
+# same thing whatever directory the process is in: on Linux one that
+# starts with "/"; on Windows a letter, a colon and "\" or "/", as in
+# "C:\a", or two of those at the start, as a share and a path that
+# starts with "\\?\" have. "\a" and "C:a" of Windows are none: what
+# they name depends on the drive and on the directory of the process.
+fn osabs osp osn
+	ifz osn
+		ret 0
+	end
+	loadb osp as osc
+	call osis as osk
+	if osk!=2
+		ret osc==47
+	end
+	if osn<2
+		ret 0
+	end
+	loadb osp+1 as osd
+	call ossep osc as osa
+	call ossep osd as osb
+	if osa&osb
+		ret 1
+	end
+	if osn<3
+		ret 0
+	end
+	loadb osp+2 as ose
+	call ossep ose as osb
+	ret ((osc|32)-97<26)&(osd==58)&osb
+end
+
+# How many of the osn bytes at osp, the path of a file, are the path of
+# the directory it is in: 0 if the path is a name alone, and the file
+# so in the directory of the process. What parts the name from the
+# directory is not counted, unless the directory is a root, which is
+# named with it: 1 for "/a", and 3 for "C:\a" on Windows.
+fn osdir osp osn
+	osi=osn
+	while osi
+		loadb osp+osi-1 as osc
+		call ossep osc as osr
+		if osr
+			jmp cut
+		end
+		osi-=1
+	end
+	ret 0
+	label cut
+	if osi==1
+		ret 1
+	end
+	call osabs osp osi-1 as osa
+	call osabs osp osi as osb
+	if (osa==0)&osb
+		ret osi
+	end
+	ret osi-1
+end
+
+# Make every "\" in the osn bytes at osp a "/" on Windows, where both
+# part the names of a path; on Linux nothing, since "\" is a byte of a
+# name there. A path that is kept in a snapshot, in a manifest or in
+# the answer to a search is so the same bytes wherever it was made.
+fn osslash osp osn
+	call osis as osk
+	if osk!=2
+		ret 0
+	end
+	osi=0
+	while osi<osn
+		loadb osp+osi as osc
+		if osc==92
+			storeb osp+osi 47
+		end
+		osi+=1
+	end
+	ret 0
+end
+
+# Add to the bytes buffer osb the directory of the user's
+# configuration, with nothing after it: 1, or 0 if the environment
+# names none or there is no memory. On Linux it is XDG_CONFIG_HOME if
+# the environment has it as a path from the root, else ".config" in
+# HOME, which must be one; on Windows APPDATA, the same.
+fn osconfig osb
+	call osis as osk
+	if osk==2
+		call procvar "APPDATA" as osp osn
+		call osabs osp osn as osr
+		ifz osr
+			ret 0
+		end
+		tail byadd osb osp osn
+	end
+	call procvar "XDG_CONFIG_HOME" as osp osn
+	call osabs osp osn as osr
+	if osr
+		tail byadd osb osp osn
+	end
+	call procvar "HOME" as osp osn
+	call osabs osp osn as osr
+	ifz osr
+		ret 0
+	end
+	call byadd osb osp osn
+	tail byadd osb "/.config"
+end
+
+# the byte between two directories of PATH: ":", and on Windows ";"
+fn oslist
+	call osis as osk
+	if osk==2
+		ret 59
+	end
+	ret 58
+end
+
+# what the name of a program ends with, its address and length: nothing
+# on Linux, and ".exe" on Windows, which looks for a name with that
+# after it when the name has no dot
+fn osprog
+	call osis as osk
+	if osk==2
+		set ".exe" as osp
+		ret osp 4
+	end
+	set "" as osp
+	ret osp 0
+end
+
+# The path by which a program reads what it was started with as its
+# standard input, its address and length: "/dev/stdin" on Linux. On
+# Windows there is none, and the length is 0: a program that takes a
+# path alone is given a file there (rt temp).
+fn osstdin
+	call osis as osk
+	if osk==2
+		set "" as osp
+		ret osp 0
+	end
+	set "/dev/stdin" as osp
+	ret osp 10
+end
+
+# the path of the device that has no bytes to read and takes every byte
+# written, its address and length
+fn osnull
+	call osis as osk
+	if osk==2
+		set "NUL" as osp
+		ret osp 3
+	end
+	set "/dev/null" as osp
+	ret osp 9
+end
+
+# What is added to the flags of an open that is not to wait for the
+# other end of a named pipe (O_NONBLOCK of Linux), so that the kind of
+# the file can be asked of the descriptor; a plain file is opened as
+# without it. On Windows nothing: a path of the file system names no
+# pipe there.
+fn osnowait
+	call osis as osk
+	if osk==2
+		ret 0
+	end
+	ret 0x800
+end
+
+# What is added to the flags of an open by a path that is to follow no
+# link at the last name of the path (O_NOFOLLOW of Linux): the open of a
+# link is then an error. On Windows nothing: a file that must be no
+# link is opened below an open directory there (rt openat), as it may
+# be on Linux too.
+fn osnofollow
+	call osis as osk
+	if osk==2
+		ret 0
+	end
+	ret 0x20000
+end
+
+# What is added to the flags of the open of a directory that is opened
+# only for a file to be opened below it (rt openat), or of anything
+# that is opened only to be asked what it is (rt fstat), so that the
+# process needs no right to read it (O_PATH of Linux, where a
+# directory in which files may be made and no name read is such a one).
+# On Windows nothing: it is opened as every other thing.
+fn osbelow
+	call osis as osk
+	if osk==2
+		ret 0
+	end
+	ret 0x200000
+end
+
+# Add to the bytes buffer osb a path that leads to the directory the
+# descriptor osfd is open on for as long as it is open, whatever is put
+# at the name it was opened by meanwhile: 1, or 0 if the system gives
+# none or without memory. On Linux it is the link of the descriptor in
+# /proc, which the kernel follows to the directory itself. On Windows
+# it is the path Windows has for the directory (rt fdpath), which a
+# directory that rt openat opened keeps while it is open, since Windows
+# then refuses to remove it and to give it another name. A file below
+# it is named by that path, a "/" and its name.
+fn ospin osb osfd
+	local osz 4096
+	call osis as osk
+	if osk==2
+		rt fdpath osfd osz 4096 as osr
+		ifsle osr 0
+			ret 0
+		end
+		tail byadd osb osz osr
+	end
+	call byadd osb "/proc/self/fd/"
+	tail byaddn osb osfd
+end

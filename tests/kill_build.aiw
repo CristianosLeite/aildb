@@ -6,7 +6,11 @@
 # what is there. Then the shipped build/aildb is killed at 48 moments
 # spread over the time a build takes and beyond, each build replacing
 # the snapshot of the one before: whatever is at the destination must
-# pass check and have the records of the old or of the new snapshot.
+# pass check and have the records of the old or of the new snapshot,
+# and a build must have been killed. How many of the 48 ended before
+# their signal depends on the machine at that moment, so it is said on
+# stderr, which is not compared: that a build that is left alone
+# publishes is what the whole build before and the one after show.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -187,9 +191,16 @@ while i<48
 end
 call print "48 builds killed at spread moments: some killed "
 call putn killed!=0
-call print ", some finished "
-call putn done!=0
 call print ", destinations that were neither the old nor the new snapshot "
 call putn wrong
 call print "\n"
+call bycut line 0
+call byadd line "kill_build: of the 48 builds, killed "
+call byaddn line killed
+call byadd line ", finished before the signal "
+call byaddn line done
+call byadd line "\n"
+load line as p
+load line+8 as n
+rt write 2 p n
 call cmdshow "aildb build -o k.idx -v a.bin -m a.tsv -d 256 -i m"
