@@ -75,7 +75,9 @@ stands on one commit in AIL, `99c2a6a`.
   removed by the next search) and asked to be kept as a test of Windows, is not a
   test: the tests of this repository print the same on both systems, and those
   that are of Windows alone wait for the item of step 19 on tests there.
-- **A directory that is refused is not said.** The search of a provider that
+- **A directory that is refused is not said** (it is since the review after this
+  one, [review-ba25d63.md](review-ba25d63.md), which also put the file of the
+  texts before the record). The search of a provider that
   needs no file goes on without a word; `aildb-llama` says that aildb could not
   make the file in `scratch`, and not that the directory is somebody else's to
   change.
