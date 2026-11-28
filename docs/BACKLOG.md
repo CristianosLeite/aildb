@@ -1431,3 +1431,16 @@ chosen.
   beside the one with an empty lock and a file of other bytes; the
   two names meeting is not made to happen in a test, since the name
   is sixteen random digits.
+- [x] `kill_build` does not expect a build to end before its signal
+  (the same review). Of the 48 builds that are killed at moments
+  spread over one and a half times the length of a build, the
+  expected output said that some ended first; the length is measured
+  once, and on a machine that was busy then none did, so the test
+  failed now and then ("some finished 0"), once in three runs of the
+  review. The expected output now has that a build was killed and
+  that no destination was anything but the old or the new snapshot;
+  how many were killed and how many ended is written to stderr, which
+  is not compared. The whole build before the 48 and the one after
+  them show that a build that is left alone publishes. The stop
+  points, which do not depend on time, are as they were. On
+  2026-11-28: stderr said "killed 30, finished before the signal 18".
