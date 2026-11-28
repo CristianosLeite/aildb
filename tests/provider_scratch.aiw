@@ -15,8 +15,10 @@
 # removed is a reason of its own, and the next request removes it once
 # it can be; what cannot be removed for a while and then can is none.
 # Without a directory to make the file in, the request says that it has
-# none, which a provider that needs none answers. Without provplace a
-# request has no such member.
+# none, which a provider that needs none answers, and so it does in a
+# directory where its lock cannot be made, of which provnofile then
+# says what could not be done. Without provplace a request has no
+# such member.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -136,6 +138,17 @@ fn put p n q l
 	load m+8 as k
 	call filewrite a k q l
 end
+# print what provnofile says of the request that was asked last: what
+# could not be done, and whether the system gave an error for it
+fn nofile
+	call provnofile as s r
+	call print "no file for "
+	call putn s
+	ifslt r 0
+		call print ", with an error"
+	end
+	call print "\n"
+end
 call bycopy exe cmdhome cmdhomen
 call bycopy exe+cmdhomen "/build/provider-fake"
 exen=cmdhomen+20
@@ -153,6 +166,7 @@ call print "--- a file for each request, gone after it\n"
 call provplace dfd "d"
 call provquerytext c "a" v e as w st
 call told w st
+call nofile
 call names
 call provdocs c "\"a\"\n\"bc\"\n\"d\"\n" 3 v e as w st
 call told w st
@@ -272,11 +286,26 @@ call procwait pid 0 as r
 call putn r
 call print "\n"
 call names
+call print "--- a directory in which the lock cannot be made: no file, and what could not be done\n"
+# the descriptor is of a file, where the system makes nothing
+call filewrite "plain" "x"
+call fileopen "plain" 0 0 as pfd
+call provplace pfd "d"
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+rt close pfd
 call print "--- no directory to make the file in: the request says that it has none\n"
 call provplace 0-1 "-"
 call conf "scratch" ""
 call provquerytext c "a" v e as w st
 call told w st
+call nofile
 call conf "" ""
 call provquerytext c "a" v e as w st
 call told w st

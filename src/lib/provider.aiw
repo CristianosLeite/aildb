@@ -69,8 +69,10 @@ buf provav 24
 # the file of the request that is asked and provslock that of its
 # lock, a NUL byte after each; provsheld the descriptor of that lock
 # plus 1, or 0 while no request has a file; provsseen the names of the
-# directory.
-var provsown provsdir provsheld
+# directory. provsstep is what the request that was asked last could
+# not do in a directory that is there, so that it had no file, and
+# provserr the error of the system for it (provnofile).
+var provsown provsdir provsheld provsstep provserr
 buf provsbase 24
 buf provsfile 24
 buf provslock 24
@@ -228,6 +230,32 @@ fn provsweep
 	ret 0
 end
 
+# The request that was asked last had no file in a directory that is
+# there because of provk, with the error provr of the system: 0
+fn provsno provk provr
+	# what is no error of the system, as a write of a part, is one of
+	# input and output
+	if provk!=4
+		ifsge provr 0
+			provr=0-5
+		end
+	end
+	provsstep=provk
+	provserr=provr
+	ret 0
+end
+
+# Why the request that was asked last had no file though there is a
+# directory for one (provhold), and the error of the system for it: 0
+# and 0 if it had one, or if there is no directory, which the caller
+# of provplace knows; 1 the lock could not be made; 2 the file of the
+# texts could not be made; 3 the record could not be written to the
+# lock; 4 eight names in a row were taken, and no error; 5 no name
+# could be made, without random bytes or without memory.
+fn provnofile
+	ret provsstep provserr
+end
+
 # Give the request that is asked next a file in the directory of
 # provplace: provsheld is then its lock, made new by this call
 # (O_EXCL), locked, and with its name kept while it is open where the
@@ -241,13 +269,16 @@ end
 # (0x1000000 of rt openat, and the mode 0600): on Windows the rights
 # of the directory are not handed down to them. 1, or 0 if there is no
 # directory or one of the two could not be made, and the request then
-# has no file.
+# has no file; with a directory, provnofile then says what could not
+# be done.
 fn provhold
 	local provrnd 8
 	local provname 32
 	local provrec 48
 	local provpath 4096
 	provsheld=0
+	provsstep=0
+	provserr=0
 	ifz provsdir
 		ret 0
 	end
@@ -255,12 +286,12 @@ fn provhold
 	provtry=0
 	label again
 	if provtry>=8
-		ret 0
+		tail provsno 4 0
 	end
 	provtry+=1
 	rt random provrnd 8 as provr
 	if provr!=8
-		ret 0
+		tail provsno 5 provr
 	end
 	load provrnd as provx
 	call bycut provsseen 0
@@ -268,14 +299,14 @@ fn provhold
 	call fmthex provsseen provx
 	call byadd provsseen ".lock" as provok
 	ifz provok
-		ret 0
+		tail provsno 5 0-12
 	end
 	load provsseen as provb
 	call bycopy provname provb 29
 	call provsin provslock provname 29 as provp provn
 	call provsin provsfile provname 24 as provq provm
 	if (provn==0)|(provm==0)
-		ret 0
+		tail provsno 5 0-12
 	end
 	# to read and to write, made, and refused if something has the name
 	rt openat provsdir-1 provname 29 0x18800c2 384 as provfd
@@ -283,7 +314,7 @@ fn provhold
 		jmp again
 	end
 	ifslt provfd 0
-		ret 0
+		tail provsno 1 provfd
 	end
 	rt lockfd provfd as provr
 	ifz provr
@@ -311,14 +342,14 @@ fn provhold
 				call fileunlink provq provm
 				rt close provfd
 				call fileunlink provp provn
-				ret 0
+				tail provsno 3 provr
 			end
 			rt close provfd
 			call fileunlink provp provn
 			if provr==-17
 				jmp again
 			end
-			ret 0
+			tail provsno 2 provr
 		end
 	end
 	# and on Windows that process still has the lock: another name

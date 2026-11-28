@@ -1132,15 +1132,45 @@ fn ixnoprov w st
 		call fail stio
 	end
 	# a provider that ended with a status may have refused a request
-	# without a file: say why the request had none
-	if (w==provexit)&(ixswhy!=0)
-		call byadd msg "; aildb gave the request no file in "
-		call byadd msg ixdp ixdn
-		if ixswhy==-1
-			call byadd msg "/.aildb/scratch, a directory that was there and that another account may change"
-		else
-			call byadd msg "/.aildb/scratch, which it could not make or open: "
+	# without a file: say why the request had none, the directory
+	# (ixscratch) or what could not be done in it (provnofile)
+	if w==provexit
+		call provnofile as hs he
+		if ixswhy!=0
+			hs=6
+			if ixswhy==-1
+				hs=7
+			end
+		end
+		if hs
+			call byadd msg "; aildb gave the request no file in "
+			call byadd msg ixdp ixdn
+			call byadd msg "/.aildb/scratch, "
+		end
+		if hs==7
+			call byadd msg "a directory that was there and that another account may change"
+		end
+		if hs==6
+			call byadd msg "which it could not make or open: "
 			call oserr ixswhy
+		end
+		if hs==4
+			call byadd msg "where eight names it made for one were taken"
+		end
+		if hs==1
+			call byadd msg "where it could not make the lock of a request: "
+		end
+		if hs==2
+			call byadd msg "where it could not make the file of a request: "
+		end
+		if hs==3
+			call byadd msg "where it could not write the record of a request: "
+		end
+		if hs==5
+			call byadd msg "where it could not make a name for one: "
+		end
+		if (hs>=1)&(hs<=5)&(hs!=4)
+			call oserr he
 		end
 	end
 	call fail stprovider

@@ -1461,3 +1461,23 @@ chosen.
   modify, and for one that everybody may modify, the line ended
   "; aildb gave the request no file in p/.aildb/scratch, a directory
   that was there and that another account may change", status 7.
+- [x] The command says what could not be done for the file of a
+  request in a directory that was opened (a seventh review of the
+  pull request 33, at `dd31bd4`, user, 2026-11-28, `REVIEW.md`). The
+  line that says why a request had no file was added only when
+  `scratch` itself was refused or could not be opened. In a `scratch`
+  that is the user's alone and whose rights refuse a new file,
+  `provhold` gave no file and kept no error, and the command had the
+  line of the adapter alone, status 7, with no path and no reason;
+  the review made that directory on Windows. `provhold` now keeps
+  what could not be done and the error of the system, which
+  `provnofile` gives: the lock, the file of the texts, the record,
+  eight names taken, or no name. `ixnoprov` adds it after the line of
+  a provider that ended with a status, with the path of `scratch`.
+  The request says `"scratch": null` as before, and a provider that
+  answers without a file is told nothing and nothing is said.
+  `tests/provider_scratch.aiw` gives `provplace` the descriptor of a
+  file as the directory, where no system makes a lock: the request
+  has no file and `provnofile` says the lock, with an error, and
+  after a request that had a file, and with no directory, it says
+  nothing. The other three are not made to happen in a test.

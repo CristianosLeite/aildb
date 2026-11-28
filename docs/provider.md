@@ -471,13 +471,21 @@ was killed:
   ever. `aildb-llama` refuses such a request before it writes a text
   anywhere, with status 1, which is status 7 of the command. No
   provider of aildb writes texts of a request of aildb outside
-  `scratch`. When a provider ended with a status and the directory
-  was the reason that its request had no file, the line of the
-  command says so after the line of the provider, with the path:
-  `; aildb gave the request no file in DIRECTORY/.aildb/scratch, a
-  directory that was there and that another account may change`, or
-  `which it could not make or open:` and the error. A provider that
-  answers without a file is told nothing and nothing is said.
+  `scratch`. When a provider ended with a status and its request had
+  no file, the line of the command says why after the line of the
+  provider, with the path:
+  `; aildb gave the request no file in DIRECTORY/.aildb/scratch,` and
+  then one of these. For the directory: `a directory that was there
+  and that another account may change`, or `which it could not make
+  or open:` and the error. For a directory that was opened and in
+  which the files of this request could not be made, as one whose
+  rights refuse the user a new file: `where it could not make the
+  lock of a request:`, `where it could not make the file of a
+  request:`, `where it could not write the record of a request:` or
+  `where it could not make a name for one:`, each with the error of
+  the system, or `where eight names it made for one were taken`. A
+  provider that answers without a file is told nothing and nothing is
+  said.
 - **On Linux** a request has no such member and nothing of this is
   done.
 
@@ -486,8 +494,8 @@ leaves its file, one that is killed when its time is over, the files
 of a process that is gone beside those of one that is there, beside
 files with the names of a request whose lock has no record of it, and
 beside files that are nearly named like them, a directory at the name
-of the file for good and for a while, and no directory to make the
-file in.
+of the file for good and for a while, a directory in which the lock of a
+request cannot be made, and no directory to make the file in.
 
 ## `aildb-llama`: a model file, run by llama.cpp
 

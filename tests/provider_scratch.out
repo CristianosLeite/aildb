@@ -4,6 +4,7 @@ vectors 0
 --- a file for each request, gone after it
 0
 vectors 1
+no file for 0
 names 0
 0
 vectors 3
@@ -56,9 +57,17 @@ names 0
 vectors 1
 0
 names 0
+--- a directory in which the lock cannot be made: no file, and what could not be done
+11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
+vectors 0
+no file for 1, with an error
+names 0
+0
+vectors 1
 --- no directory to make the file in: the request says that it has none
 11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
 vectors 0
+no file for 0
 0
 vectors 1
 --- no such member again
