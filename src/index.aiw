@@ -75,7 +75,8 @@ var ixroot
 var ixcroot
 # 1 once the directory scratch, the files of requests, was asked for
 var ixsroot
-# and why it is not used: the error of its open, or 0
+# and why it is not used: the error of its open, 1 if it was opened
+# and the system gave no path that stays on it, or 0
 var ixswhy
 # 1 once this process holds the lock of the index
 var ixlocked ixlockfd
@@ -1137,9 +1138,12 @@ fn ixnoprov w st
 	if w==provexit
 		call provnofile as hs he
 		if ixswhy!=0
-			hs=6
+			hs=16
 			if ixswhy==-1
-				hs=7
+				hs=17
+			end
+			if ixswhy==1
+				hs=18
 			end
 		end
 		if hs
@@ -1147,15 +1151,21 @@ fn ixnoprov w st
 			call byadd msg ixdp ixdn
 			call byadd msg "/.aildb/scratch, "
 		end
-		if hs==7
+		if hs==17
 			call byadd msg "a directory that was there and that another account may change"
 		end
-		if hs==6
+		if hs==16
 			call byadd msg "which it could not make or open: "
 			call oserr ixswhy
 		end
+		if hs==18
+			call byadd msg "which it opened and could not have the path of"
+		end
 		if hs==4
-			call byadd msg "where eight names it made for one were taken"
+			call byadd msg "where each of eight names it made for one was taken or had a lock that another process held or removed"
+		end
+		if hs==6
+			call byadd msg "where it could not take the lock of a request: "
 		end
 		if hs==1
 			call byadd msg "where it could not make the lock of a request: "
@@ -1169,7 +1179,7 @@ fn ixnoprov w st
 		if hs==5
 			call byadd msg "where it could not make a name for one: "
 		end
-		if (hs>=1)&(hs<=5)&(hs!=4)
+		if (hs>=1)&(hs<=6)&(hs!=4)
 			call oserr he
 		end
 	end
@@ -1706,8 +1716,10 @@ fn ixscratch
 	ifsge c 0
 		call ospin ixsbase c as ok
 		ifz ok
+			# opened, and no path that stays on it: a cause of its own
 			rt close c
 			c=-1
+			ixswhy=1
 		end
 	end
 	ifslt c 0

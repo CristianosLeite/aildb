@@ -16,9 +16,10 @@
 # it can be; what cannot be removed for a while and then can is none.
 # Without a directory to make the file in, the request says that it has
 # none, which a provider that needs none answers, and so it does in a
-# directory where its lock cannot be made, of which provnofile then
-# says what could not be done. Without provplace a request has no
-# such member.
+# directory where its lock cannot be made, and with a lock that is made
+# and cannot be taken, for which another name is tried only if a
+# process has it; provnofile then says what could not be done.
+# Without provplace a request has no such member.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -300,6 +301,33 @@ call conf "" ""
 call provquerytext c "a" v e as w st
 call told w st
 rt close pfd
+call print "--- a lock that a process has, eight times: no file, and nothing left\n"
+call provplace dfd "d"
+call provsas 0-11
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call print "--- a lock that cannot be taken: no file, no other name, and nothing left\n"
+call provsas 0-22
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
+call provsas 0
+call conf "scratch" ""
+call provquerytext c "a" v e as w st
+call told w st
+call nofile
+call names
 call print "--- no directory to make the file in: the request says that it has none\n"
 call provplace 0-1 "-"
 call conf "scratch" ""

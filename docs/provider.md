@@ -490,12 +490,18 @@ was killed:
   or open:` and the error. For a directory that was opened and in
   which the files of this request could not be made, as one whose
   rights refuse the user a new file: `where it could not make the
-  lock of a request:`, `where it could not make the file of a
+  lock of a request:`, `where it could not take the lock of a
+  request:`, `where it could not make the file of a
   request:`, `where it could not write the record of a request:` or
   `where it could not make a name for one:`, each with the error of
-  the system, or `where eight names it made for one were taken`. A
-  provider that answers without a file is told nothing and nothing is
-  said.
+  the system, or `where each of eight names it made for one was taken
+  or had a lock that another process held or removed`. Another name
+  is tried only for what another name may mend, which is what that
+  last line counts; a lock that cannot be taken for another reason
+  ends the request's file at once. And for a directory that was
+  opened and for which the system gave no path that stays on it:
+  `which it opened and could not have the path of`. A provider that
+  answers without a file is told nothing and nothing is said.
 - **On Linux** a request has no such member and nothing of this is
   done.
 
@@ -505,7 +511,9 @@ of a process that is gone beside those of one that is there, beside
 files with the names of a request whose lock has no record of it, and
 beside files that are nearly named like them, a directory at the name
 of the file for good and for a while, a directory in which the lock of a
-request cannot be made, and no directory to make the file in.
+request cannot be made, a lock that a process has and one that cannot
+be taken (both answered by the test in the place of the system,
+`provsas`), and no directory to make the file in.
 
 ## `aildb-llama`: a model file, run by llama.cpp
 

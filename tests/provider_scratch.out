@@ -64,6 +64,24 @@ no file for 1, with an error
 names 0
 0
 vectors 1
+--- a lock that a process has, eight times: no file, and nothing left
+11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
+vectors 0
+no file for 4
+names 0
+0
+vectors 1
+--- a lock that cannot be taken: no file, no other name, and nothing left
+11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
+vectors 0
+no file for 6, with an error
+names 0
+0
+vectors 1
+0
+vectors 1
+no file for 0
+names 0
 --- no directory to make the file in: the request says that it has none
 11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
 vectors 0

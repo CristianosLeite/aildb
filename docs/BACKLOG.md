@@ -1491,3 +1491,21 @@ chosen.
   and what a loss of power may leave: a file with texts beside a
   lock without its record, left for the user to remove. Nothing that
   runs changed, and no loss of power was made to happen.
+- [x] A lock that cannot be taken, and a `scratch` without a path,
+  have their cause said (an eighth review of the pull request 33, at
+  `5ebd037`, user, 2026-11-28, `REVIEW.md`, both seen in the code).
+  `provhold` tried another name after every answer of `rt lockfd` that
+  was not 0, so eight locks that could not be taken for any reason
+  were said as eight names taken. Another name is now tried for a
+  name that is taken and for a lock that another process has (-11) or
+  removed; any other answer ends the call, and `provnofile` says the
+  lock that could not be taken, with the error. The line for eight
+  names says what it counts. And `ixscratch`, when the directory
+  opened and `ospin` gave no path for it, gave the request no file
+  and kept no cause: it keeps one, and `ixnoprov` says it.
+  `provsas` has a test answer for the lock in the place of the
+  system: `tests/provider_scratch.aiw` shows -11, eight names and no
+  file, and -22, no file at the first name, each with nothing left
+  in the directory and with a provider that needs no file answering.
+  No test of `make test` shows the directory without a path, which
+  is opened on Windows alone.

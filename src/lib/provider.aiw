@@ -71,8 +71,9 @@ buf provav 24
 # plus 1, or 0 while no request has a file; provsseen the names of the
 # directory. provsstep is what the request that was asked last could
 # not do in a directory that is there, so that it had no file, and
-# provserr the error of the system for it (provnofile).
-var provsown provsdir provsheld provsstep provserr
+# provserr the error of the system for it (provnofile). provsfault
+# is 0, or what a test has the lock of a request answered (provsas).
+var provsown provsdir provsheld provsstep provserr provsfault
 buf provsbase 24
 buf provsfile 24
 buf provslock 24
@@ -250,10 +251,21 @@ end
 # and 0 if it had one, or if there is no directory, which the caller
 # of provplace knows; 1 the lock could not be made; 2 the file of the
 # texts could not be made; 3 the record could not be written to the
-# lock; 4 eight names in a row were taken, and no error; 5 no name
-# could be made, without random bytes or without memory.
+# lock; 4 eight names in a row were each of no use, taken or with a
+# lock that another process had or removed, and no error; 5 no name
+# could be made, without random bytes or without memory; 6 the lock
+# was made and could not be taken, for another reason than that a
+# process has it.
 fn provnofile
 	ret provsstep provserr
+end
+
+# From now on the lock of a request is answered provr when it is asked
+# to be taken, whatever the system answered: for a test, which so shows
+# what a request does with a lock that a process has (-11) and with one
+# that cannot be taken. With 0 the answer is the system's again.
+fn provsas provr
+	provsfault=provr
 end
 
 # Give the request that is asked next a file in the directory of
@@ -274,7 +286,10 @@ end
 # of the directory are not handed down to them. 1, or 0 if there is no
 # directory or one of the two could not be made, and the request then
 # has no file; with a directory, provnofile then says what could not
-# be done.
+# be done. Another name is tried, eight in all, for what another name
+# may mend: a name that is taken, and a lock that another process has
+# or removed. A lock that cannot be taken for another reason ends the
+# call with that error.
 fn provhold
 	local provrnd 8
 	local provname 32
@@ -320,8 +335,11 @@ fn provhold
 	ifslt provfd 0
 		tail provsno 1 provfd
 	end
-	rt lockfd provfd as provr
-	ifz provr
+	rt lockfd provfd as provl
+	if provsfault
+		provl=provsfault
+	end
+	ifz provl
 		# On Linux a process that looked between the two calls above took
 		# the lock for one that was left and removed the file; the path of
 		# the descriptor then leads to it no more.
@@ -356,9 +374,13 @@ fn provhold
 			tail provsno 2 provr
 		end
 	end
-	# and on Windows that process still has the lock: another name
+	# and on Windows that process still has the lock (-11): another
+	# name for both. Any other answer to the lock is not mended by a name.
 	rt close provfd
 	call fileunlink provp provn
+	if (provl!=0)&(provl!=-11)
+		tail provsno 6 provl
+	end
 	jmp again
 end
 
