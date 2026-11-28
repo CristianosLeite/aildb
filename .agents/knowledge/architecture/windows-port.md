@@ -106,6 +106,15 @@ it is for the user to review.
 
 ## Runs
 
+- 2026-11-28, the files of a child made by `rt anon`, Ubuntu under WSL 2 with
+  the command of AIL at `b2448f6`: `ail test` 50 tests and 0 failed, the test
+  of `example/consumer` and the three of `mcp`, one of which leaves a command
+  two of its three files and then none. On Windows 11, a program that is not
+  kept, compiled for Windows: `runcmd` of `src/lib/run.aiw` with
+  `cmd.exe /c findstr std` and the input `from stdin` and `and more`, each a
+  line, gave the status 0, the first line as the output and nothing as the
+  error output.
+
 - 2026-11-28, `belowopen` on `rt openat`, Ubuntu under WSL 2 with the command
   of AIL at `b2448f6`: `ail test` 50 tests and 0 failed, the test of
   `example/consumer` and the three of `mcp`. `tests/lib_chunk.aiw`,

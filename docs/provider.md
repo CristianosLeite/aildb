@@ -366,9 +366,11 @@ aildb.
   call is over or by anyone, leaves no provider running. With a
   provider that holds its own program the same way, the whole chain
   ends.
-- **What it reads and writes are files in memory**, not pipes: the
+- **What it reads and writes are files with no name**, not pipes: the
   request is there whole before the provider starts, and the provider
-  never waits for aildb to read what it prints.
+  never waits for aildb to read what it prints. Such a file is in
+  memory on Linux; on Windows it is in the directory for temporary
+  files for as long as it is open.
 - **A run has failed** if the command could not be started, ended with a
   status other than 0, was ended by a signal or took too long; and if
   it ended with 0, if its answer is refused by a check above. A provider

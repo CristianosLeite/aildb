@@ -1043,3 +1043,16 @@ chosen.
   test` passes; `tests/lib_chunk.aiw`, which reads files below a
   directory, passes compiled for Windows on Windows 11 in a
   directory of NTFS.
+- [x] A child reads and writes files that have no name (agent,
+  2026-11-28): `src/lib/run.aiw`, `mcp/src/run.aiw` and
+  `adapters/llama.aiw` make the input and the two outputs of a
+  program with `rt anon` and go back to their start with `rt seek`,
+  in the place of `memfd_create` and `lseek`, and have no `sys`. On
+  Linux such a file is in memory as before; on Windows it is in the
+  directory for temporary files while it is open, which
+  `docs/provider.md` says. The two messages of `aildb-llama` for a
+  file it cannot make or write speak of a file for the program.
+  `make test` passes. On Windows 11, `runcmd` compiled for Windows
+  ran `cmd.exe /c findstr std` with two lines as its input and gave
+  back the status 0 and the line that has the word. How a program
+  is found on Windows is left in `TODO.md`.

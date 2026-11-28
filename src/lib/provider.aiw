@@ -11,7 +11,7 @@
 # start it once for each request, with the request as its stdin, wait
 # for it no longer than the configuration allows, and read the answer it
 # printed, through src/lib/run.aiw: what it reads and writes are files
-# in memory, so that it never waits for aildb to read and aildb never
+# with no name, so that it never waits for aildb to read and aildb never
 # for it.
 #
 # The configuration is one of src/lib/config.aiw. The functions return

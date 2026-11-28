@@ -211,9 +211,10 @@ Here, on that version of AIL, one commit each:
   before it is the time of the run (`ixstarted`), and a run with
   none ends with 4 and a line that says so, the published snapshot
   and its manifest as they were, which a test shows.
-- [ ] A child with files that have no name in place of files in memory
-  (`src/lib/run.aiw`, `mcp/src/run.aiw`, `adapters/llama.aiw`), and a
-  program found as Windows finds one.
+- [ ] A program found as Windows finds one (`trustprog` of
+  `src/lib/trust.aiw`, and the program of `aildb-llama`): the ending
+  `.exe`, the directories Windows looks in before those of `PATH`.
+  The files of a child have no name since 2026-11-28 (`BACKLOG.md`).
 - [ ] A line that ends with CR and LF in a configuration and in the
   metadata of `build`.
 - [ ] The tests without a shell: the steps of `tests/lib/dir.aiw` and
