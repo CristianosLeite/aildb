@@ -23,6 +23,8 @@ rank, both here, each one commit (`e0ce22e`, `3d57656`), and found the three of
 - **The five steps and their words** (agent): the lock, the file of the texts,
   the record, eight names taken, no name made (no random bytes, or no memory).
   A write of a part of the record is said as an error of input and output.
+  The review after this one added a sixth, a lock that cannot be taken, and
+  changed what the eight names count ([review-5ebd037.md](review-5ebd037.md)).
 - **The path is that of the directory, not of the file** (agent): the name is
   sixteen random digits of a file that is not there.
 - **The step is kept in the library and worded in the command** (agent): the
