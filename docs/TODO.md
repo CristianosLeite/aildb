@@ -45,6 +45,34 @@ The programs are in the repository
   both whether to prototype a parallel scan or an approximate index
   (user, 2026-11-22: measure only, for now).
 
+A proof of concept of 2026-11-29, in the AIL repository's session and
+not kept, searched 3,000,000 vectors of 14 dimensions for the five
+nearest by Euclidean distance. Its figures are for the decision of the
+item above; nothing of the items below was asked for by the user yet.
+
+- [ ] A bound that leaves records out, for the decision above. aildb
+  took 124 ms a query over those vectors, each with two dimensions
+  more so that the cosine gives the Euclidean order, in an index of
+  270 MB. A k-d tree with a box for each node, leaves of 64 points
+  and a scan that leaves a point at the first coordinates whose sum
+  is too large took 13 microseconds at the median and 98 at the 99th
+  percentile, with the same five records for every query that was
+  checked. That is 14 dimensions: at 768 a k-d tree leaves out next
+  to nothing, so what may carry over is a cheap lower bound and a
+  scan that ends early, which is to be measured on embeddings before
+  anything is written.
+- [ ] Vectors kept as integers of 8 or 16 bits for the scan, with the
+  score of the best computed again from binary32. The proof of
+  concept kept 16 bits a coordinate, 96 MB with its tree against 270
+  MB, and its distances were exact since its data had four decimal
+  places; embeddings have no such grid, so the loss is to be measured
+  with `make eval`. The gain would be in the cold search, where the
+  process waits for the file (65 of 182 ms at 100,000 records,
+  [performance.md](performance.md)).
+- [ ] The Euclidean distance as a measure of an index, if a use other
+  than that proof of concept wants it: the two dimensions added there
+  are a way round.
+
 ## 14. Snapshot input handling
 
 Nothing is left of this step (`BACKLOG.md`).
@@ -63,6 +91,11 @@ The server is written (`BACKLOG.md`, [mcp.md](mcp.md)).
 - [ ] If the measurements of aildb-bench justify keeping a mapping open,
   an AIL worker on `src/lib/search.aiw` in place of a command a query,
   with a test of its reload across atomic replacements.
+  A proof of concept of 2026-11-29 had such a process: one thread
+  that sleeps in `epoll_wait` with the index mapped and answers over a
+  socket of the Unix domain, 0.3 ms at the 99th percentile for a
+  request and its search at 1,200 a second. Its sources were not
+  kept; AIL's `docs/TODO.md` has what the library lacked for it.
 
 ## 17. On-demand indexing and text search
 
