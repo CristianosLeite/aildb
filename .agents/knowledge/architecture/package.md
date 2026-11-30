@@ -129,3 +129,6 @@ cloned AIL and the two test scripts are gone.
   that branch, which the agent makes at the same word.
 - It is the first version whose archives have `aildb-llama-server`, five programs each,
   and the first with `make dist-check-windows`, which is run for its release.
+- `make dist-check` was run for the release with a stand-in for Docker made of
+  bubblewrap, which its notes say. On the same day, after the release, it ran in a
+  container of podman on the same archive and passed (`containers.md`).

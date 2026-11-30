@@ -77,6 +77,7 @@ $ build/aildb check index.aildb
 
 - [docs/usage.md](docs/usage.md): the commands in full
 - [docs/install.md](docs/install.md): from nothing to a directory searched in words, with a model that runs with no service
+- [docs/container.md](docs/container.md): aildb in a container of podman: the image, a directory that is mounted, and what stays from one container to the next
 - [docs/index.md](docs/index.md): `aildb index` and `aildb search --text`, the index of a directory that follows its files
 - [docs/provider.md](docs/provider.md): the embedding provider, `aildb-llama`, `aildb-llama-server` and `aildb-ollama`, and the protocol for one's own
 - [docs/mcp.md](docs/mcp.md): `aildb-mcp`, the MCP server that lets Claude Code or Codex search a directory or a snapshot in words, and `make index`, which makes the index of a revision of a repository

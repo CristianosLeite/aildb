@@ -1989,3 +1989,69 @@ chosen.
   change and gives the median 200 of 100 and 300, as `2` does; `010`
   and `10` give 55 for ten runs of 10 to 100; `0005` gives 30; `0`,
   `00`, `000`, `x` and `0x` end with 2.
+
+## 20. Containers
+- [x] The check of the archive in a container of podman (user,
+  2026-11-30: aildb in containers of podman). `tools/dist-check.sh`
+  runs the container with podman, with docker where there is no
+  podman, or with the command `CONTAINER=` names, and names the image
+  with its registry, which podman asks for. On 2026-11-30 `make
+  dist-check` passed with podman 5.7.0, without root, on Ubuntu under
+  WSL 2, on the archive of 0.2.1 (`986121a`, AIL `7a37295`): the first
+  run of the check in a container on the machine of the releases.
+- [x] An image of the programs (user, 2026-11-30). `Containerfile`
+  builds the programs of the two packages in a first stage, with the
+  release of AIL that `Ailfile` asks for, checked against its
+  `.sha256`, and leaves the five in an image of Alpine with git, whose
+  command is `aildb`, whose directory is `/work` and whose
+  configuration of the user is the volume `/config`. `make image`
+  builds it as `localhost/aildb:<version>`, and `make image-check`
+  (`tools/image-check.sh`) has containers of it without a network
+  build, check and search a snapshot, index a directory and search it
+  by text in the next container, refuse the command without that
+  `/config`, index a work tree made with the git of the image, and
+  search through `aildb-mcp`. `docs/container.md` is its document. On
+  2026-11-30, podman 5.7.0 without root on Ubuntu under WSL 2: the
+  image is 22.5 MB and the check passed.
+- [x] A `llama-server` beside aildb in a pod (user, 2026-11-30).
+  `docs/container.md` has the four commands: a pod without a network,
+  the server of the image `ghcr.io/ggml-org/llama.cpp:server` with a
+  model file of the host, and `aildb index` and `aildb search --text`
+  with `aildb-llama-server` in containers of the same pod, and
+  `aildb-mcp` as a container for an agent. On 2026-11-30, on the
+  processor of an Intel Core i7-12700H, with llama.cpp build 12855:
+  `docs` of this repository indexed in 252 seconds, 315 records; a
+  search a median of 2730 milliseconds of nine
+  (`tools/search-time.sh`), a container that does nothing 1037; with
+  the server stopped, the status 7.
+- [x] A graphics card for the server of the pod, and a check of the
+  pod (user, 2026-11-30: "Vamos adicionar suporte e validar GPU").
+  `docs/container.md` has the section: the image `server-cuda` of
+  llama.cpp and `--device nvidia.com/gpu=all`, a name of CDI that the
+  Container Toolkit of NVIDIA writes, in the container of the server
+  alone. `make pod-check MODEL=FILE` (`tools/pod-check.sh`) runs the
+  pod in one command and prints what a document needs; with
+  `DEVICE=` it ends with 1 unless the server lists a device and puts
+  layers of the model on one. On 2026-11-30 it passed on the
+  processor (324 records in 152.4 seconds, a search a median of 1334
+  milliseconds) and refused, as it is to, a device that is not there
+  and a server that finds none. The run on a card is left
+  (`TODO.md`): the machine of the work is a virtual one without a
+  card.
+- [x] The checks with Docker, and the pod on a card (user,
+  2026-11-30: there is no podman on the machine with the card, so the
+  check is made in Docker, which was not tried either). Three things
+  kept Docker from them: `make image` named no file, and docker looks
+  for no `Containerfile` nor for `.containerignore`, which is
+  `.dockerignore` now; a Docker that runs as root writes as root in a
+  mounted directory, where git refuses the work tree, so the two
+  checks of the image give their containers `--user` when a file a
+  container writes is not the user's; and `tools/pod-check.sh` asked
+  for podman, where with Docker a container that sleeps holds the
+  network of the others. `docs/container.md` has a section for
+  Docker. On 2026-11-30, with Docker 29.10.1 and an RTX 3050 Laptop
+  GPU: `make image-check` and `make dist-check` passed, and `make
+  pod-check` passed on the card (26 of 26 layers on `CUDA0`, 328
+  records in 5.0 seconds, a search a median of 154 milliseconds) and
+  on the processor (122.0 seconds, 166 milliseconds). Not run again
+  with podman.

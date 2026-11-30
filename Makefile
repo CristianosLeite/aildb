@@ -131,13 +131,15 @@ mcp-test:
 # .sha256, and for a revision that is compiled for Windows too the
 # same with "windows" in the name, the executables of Windows.
 # dist-check unpacks the first in a container that has no AIL, of the
-# image IMAGE, and runs build, check and search there; it needs Docker.
+# image IMAGE, and runs build, check and search there; the container
+# is run by podman, or by docker where there is no podman, or by the
+# command that CONTAINER names.
 # dist-check-windows unpacks the second where its programs can be
 # started, on a machine with Windows from WSL or with Wine (RUN=wine),
 # in a new directory below WORK or below the temporary files, and has
 # them do the same (tools/dist-check-windows.sh).
 REV ?= v$(shell sed -n 's/^version //p' Ailfile)
-IMAGE ?= debian:stable-slim
+IMAGE ?= docker.io/library/debian:stable-slim
 dist:
 	tools/dist.sh $(REV) $(AIL)
 
@@ -147,7 +149,37 @@ dist-check:
 dist-check-windows:
 	tools/dist-check-windows.sh "$(WORK)"
 
+# The image of aildb (docs/container.md): podman, or the command that
+# CONTAINER names, builds Containerfile from the files of the checkout
+# as they are, with no AIL on the machine, into the image TAG with the
+# version of Ailfile, and "latest". Its labels name that version and
+# the commit of the checkout, which is not all if the checkout has
+# changes. image-check runs build, check, search and index in
+# containers of it, on a directory that is mounted
+# (tools/image-check.sh).
+TAG ?= localhost/aildb
+VERSION := $(shell sed -n 's/^version //p' Ailfile)
+image:
+	$(or $(CONTAINER),podman) build -f Containerfile -t $(TAG):$(VERSION) -t $(TAG):latest \
+		--label org.opencontainers.image.version=$(VERSION) \
+		--label org.opencontainers.image.revision=$$(git rev-parse HEAD) \
+		--label org.opencontainers.image.source=https://github.com/CristianosLeite/aildb \
+		--label org.opencontainers.image.licenses=Apache-2.0 .
+
+image-check:
+	CONTAINER="$(CONTAINER)" tools/image-check.sh $(TAG):$(VERSION)
+
+# A search in words in a pod of podman, with a llama-server of
+# llama.cpp beside aildb (tools/pod-check.sh, docs/container.md): the
+# model file MODEL, of the host, and the directory DIR, docs if none
+# is named, of which a copy is indexed. DEVICE names a device that the
+# server is given, nvidia.com/gpu=all for the cards of NVIDIA, and the
+# check then fails unless layers of the model are on one. It needs the
+# image of make image and that of the server, which podman pulls.
+pod-check:
+	CONTAINER="$(CONTAINER)" IMAGE=$(TAG):$(VERSION) DEVICE="$(DEVICE)" tools/pod-check.sh "$(MODEL)" $(DIR)
+
 clean:
 	$(AIL) clean
 
-.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows clean
+.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows image image-check pod-check clean
