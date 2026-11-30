@@ -50,7 +50,9 @@ has the name of one, old or new, is not touched.
 This is what `tests/kill_build.aiw` establishes. It stops a build at three
 points, with the temporary file begun, before the rename and after it, and
 kills it there, as a first build and over an old snapshot; and it kills the
-shipped executable at 48 moments spread over the time of a build:
+shipped executable at moments spread over the time of a build and half as
+much again, 48 of them or as many as it reaches in five seconds, at least
+eight, in an order that goes over the whole span however many they are:
 
 - Killed before the rename: `INDEX` is absent if it was absent, and else the
   old snapshot, complete. The temporary file of the killed build may be

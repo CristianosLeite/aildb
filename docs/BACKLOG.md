@@ -1747,3 +1747,26 @@ chosen.
   Windows 2.54.0: 7 at the step of the index before the change, and
   after it the line that the archive builds, checks, searches and
   indexes; from WSL the same line as before.
+- [x] `kill_build` has a time of its own for its timed part (the
+  review of `d2f16df`, 2026-11-29). Its 48 moments were spread over
+  one and a half times the length that one build had when the test
+  measured it, and waited some 35 times that length together: a
+  build that was slow once made the test longer than the 10 seconds
+  it has, and the review saw the native command of AIL 0.2.5 end it
+  there on Windows at both revisions. The moments are now taken in
+  an order that covers the whole span however many are reached
+  (every eleventh of the 48), none is begun after five seconds of
+  the test but the first eight, and a build that took more than half
+  a second counts as that for them. The three stop points are as
+  they were. The line of the expected output no longer says 48; the
+  line on stderr says how many moments were reached and how long the
+  build took. On 2026-11-30, in Ubuntu under WSL 2 on the i7-12700H:
+  20 runs by `ail test` and 40 by hand passed, of which 39 reached
+  all 48 moments in 1.6 to 2.8 seconds, and one, whose build took
+  106 ms where the others took 25 to 54, reached them in 5.1.
+  Compiled for Windows on Windows 11 Pro build 26300, NTFS: 25 runs
+  by `ail test --target windows-x86_64` passed; six by hand before
+  the last change reached 12 to 19 moments with a build of 201 to
+  329 ms and ended in 5.4 to 5.7 seconds. Before the half second
+  was added, one run of three failed on each system and 180 and 47
+  others passed; what the two printed was not kept.
