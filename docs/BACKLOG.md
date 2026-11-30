@@ -1724,3 +1724,27 @@ chosen.
   the model the server holds is declared and not verified.
   `.agents/knowledge/architecture/provider-server.md` has each with
   what was rejected.
+- [x] The provider, `aildb-llama-server` (agent, 2026-11-29, as the
+  user decided it): `adapters/llamaserver.aiw`, a program that reads
+  a request of the protocol and asks `/v1/embeddings` of a
+  `llama-server` at `-e ENDPOINT`, `http://127.0.0.1:8080` if none is
+  given, with the prefix of the operation before each text, and
+  passes on the vectors with the indexes the server gave them. It
+  starts no server: with none at the address it ends with the status
+  1 and a line that says how one is started, which `aildb` ends with
+  7. A request of no texts is answered without the server, which
+  refuses one. `adapters/lib/ollama.aiw` has `ollat`, an address
+  with no default of Ollama. The route and the shape of the answer
+  were read from a llama-server (e365e65) started with `--embedding`
+  on 2026-11-29. `tests/adapter_llama_server.aiw`, without a shell,
+  against `build/embed-fake`, which answers that route as the server
+  does: the answers with their indexes, a server that refuses, a
+  request that is none, wrong arguments; and behind `aildb`, a
+  directory indexed and searched in words, the server ended with
+  `rt kill` and the same search again, status 7 with the line and
+  the index what it was. It passes on Linux and, compiled for
+  Windows, on Windows 11. `Ailfile` has the program as a `bin`, and
+  the archive of a release has it from this revision on, with its
+  usage tried by both checks of an archive. `docs/provider.md` has
+  its section. Left in `TODO.md`: the set-up in `docs/install.md`
+  and the run against a real server.

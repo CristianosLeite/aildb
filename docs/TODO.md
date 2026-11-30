@@ -90,14 +90,6 @@ asks `llama-server` of llama.cpp over HTTP, a server the user starts
 and ends, and a search that finds none fails and says how one is
 started.
 
-- [ ] The provider, as an adapter in `adapters/` that speaks the
-  protocol of `docs/provider.md` unchanged, so `aildb` needs no word of
-  it: a query is answered by the model that is loaded, and a search with
-  no such process running fails with a line that says how it is
-  started, or falls back to a process a request, as decided. Its tests
-  run against a program in the place of the model, as
-  `tests/adapter_llama.aiw` does, and one kills the process between two
-  searches.
 - [ ] `docs/provider.md` and `docs/install.md` say how it is set up, on
   the processor and on a card, and what was checked: the same vectors
   as `aildb-llama` gives for the same program and model, and the time

@@ -1,0 +1,66 @@
+$ aildb-llama-server -e ... < docs.json
+{"aildb":1,"embeddings":[{"index":0,"vector":[4,287 and 766 of 0.1]},{"index":1,"vector":[12,1085 and 766 of 0.1]},{"index":2,"vector":[4,289 and 766 of 0.1]}]}
+status 0
+$ aildb-llama-server -e ... < query.json
+{"aildb":1,"embeddings":[{"index":0,"vector":[4,300 and 766 of 0.1]}]}
+status 0
+$ aildb-llama-server -e ... < bare.json
+{"aildb":1,"embeddings":[{"index":0,"vector":[1,97 and 766 of 0.1]}]}
+status 0
+$ aildb-llama-server -e ... < none.json
+{"aildb":1,"embeddings":[]}
+status 0
+--- failures
+$ aildb-llama-server -e ... < refuse.json
+aildb-llama-server: the server refused: status 500 { "error": { "code": 500, "message": "the model is not loaded", "type": "server_error" } }
+status 1
+$ aildb-llama-server -e ... < two.json
+aildb-llama-server: the request is not of version 1 of the protocol
+status 1
+$ aildb-llama-server -e ... < bad.json
+aildb-llama-server: the request is no object of JSON
+status 1
+--- behind aildb: an index, a search, and a search with the server gone
+$ aildb index p -i m1 -d 768 -n llama-server -- aildb-llama-server -e ...
+--- stdout
+{"records":2,"dimension":768,"model":"m1","source_revision":null,"files":2,"embedded":2,"published":true}
+--- stderr
+--- status 0
+$ aildb search p --text alpha -k 1
+--- stdout
+{"source_revision":null,"model":"m1"}
+{"rank":1,"score":1.000000,"score_bits":"3feffffffe95f889","path":"a.txt","start_line":1,"end_line":1}
+--- stderr
+--- status 0
+$ aildb search p --text alpha -k 1
+--- stdout
+--- stderr
+aildb: p: the provider ended with the status 1: aildb-llama-server: no llama-server answers at http://127.0.0.1:PORT (error 111): start one with the model file of this index and leave it running, as in: llama-server -m MODEL.gguf --embedding --port PORT
+--- status 7
+$ aildb check p/.aildb/index
+--- stdout
+{"records":2,"dimension":768,"model":"m1","source_revision":null}
+--- stderr
+--- status 0
+--- no server, and wrong arguments
+$ aildb-llama-server -e ... < bare.json
+aildb-llama-server: no llama-server answers at http://127.0.0.1:PORT (error 111): start one with the model file of this index and leave it running, as in: llama-server -m MODEL.gguf --embedding --port PORT
+status 1
+$ aildb-llama-server -e ... < none.json
+{"aildb":1,"embeddings":[]}
+status 0
+$ aildb-llama-server -e nowhere < bare.json
+--- stdout
+--- stderr
+aildb-llama-server: the address of the server is to be an IPv4 address or localhost, with a port or not: http://nowhere
+--- status 1
+$ aildb-llama-server -e < bare.json
+--- stdout
+--- stderr
+usage: aildb-llama-server [-e ENDPOINT]
+--- status 2
+$ aildb-llama-server -x 127.0.0.1 < bare.json
+--- stdout
+--- stderr
+usage: aildb-llama-server [-e ENDPOINT]
+--- status 2

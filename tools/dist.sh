@@ -10,7 +10,8 @@
 # A revision that has the directory adapters/ has the index of a
 # directory and the search by text (docs/install.md), and its archive
 # has what they need beside aildb: the providers aildb-llama and
-# aildb-ollama, and aildb-mcp, the package of mcp/. Their packages name
+# aildb-ollama, aildb-llama-server if the revision has
+# adapters/llamaserver.aiw, and aildb-mcp, the package of mcp/. Their packages name
 # ail-extensions as a dependency, which the command AIL fetches from
 # the network the first time. The archive of an older revision has
 # aildb alone, as it had.
@@ -55,6 +56,8 @@ case $ail in */*) ail=$(readlink -f "$ail") ;; esac
 programs=aildb
 if [ -d "$d/src/adapters" ]; then
 	programs="aildb aildb-llama aildb-ollama aildb-mcp"
+	# the provider that asks a llama-server, since the revision that has it
+	[ ! -f "$d/src/adapters/llamaserver.aiw" ] || programs="$programs aildb-llama-server"
 	(cd "$d/src" && "$ail" build)
 	(cd "$d/src/mcp" && "$ail" build aildb-mcp)
 	cp "$d/src/mcp/build/aildb-mcp" "$d/src/build/"

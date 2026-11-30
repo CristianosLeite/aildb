@@ -1,6 +1,7 @@
-# adapters/lib/ollama.aiw -- Ollama asked over HTTP: where it listens and
-# one request to it. build/embed of the example and the adapter
-# aildb-ollama share it. A program that uses it uses lib/std/io.aiw,
+# adapters/lib/ollama.aiw -- a service asked over HTTP: where it listens
+# and one request to it. build/embed of the example and the adapters
+# aildb-ollama and aildb-llama-server share it; the names are of the
+# first service it was written for. A program that uses it uses lib/std/io.aiw,
 # lib/std/bytes.aiw, lib/std/proc.aiw, the three files of lib/async/ that
 # lib/net/http.aiw needs, and lib/net/http.aiw first.
 #
@@ -26,6 +27,13 @@ fn ollwhere ollp olln
 		ollp=olllocal
 		olln=olllocalend-olllocal
 	end
+	tail ollat ollp olln
+end
+
+# The same for the address of the olln bytes at ollp alone, of any
+# service: no variable of the environment is read and nothing is taken
+# for an address that is not given.
+fn ollat ollp olln
 	label slash
 	if olln
 		loadb ollp+olln-1 as ollc
@@ -58,7 +66,7 @@ fn ollwhere ollp olln
 	ret ollip ollport 1 ollp olln
 end
 
-# Ask Ollama at the address ollip and the port ollport for the path ollp
+# Ask the service at the address ollip and the port ollport for the path ollp
 # olln, with the body of ollbn bytes at ollbp as JSON or, if ollbn is 0,
 # with none; the answer is left in the bytes buffer ollresp. Each step
 # of the call may take ollms milliseconds. The results are the status of

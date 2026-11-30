@@ -15,8 +15,8 @@
 # it and (0,1) for any other. A directory of two files is indexed and
 # searched by text; a third file is written and the search made again,
 # which is to find it with no command between; the same search is made
-# through aildb-mcp; and the two providers that are shipped say their
-# usage. The container has no git, so the directory is one that is in
+# through aildb-mcp; and the providers that are shipped say their
+# usage, the one for a llama-server too if the archive has it. The container has no git, so the directory is one that is in
 # no work tree.
 set -eu
 image=${1:-debian:stable-slim}
@@ -78,7 +78,8 @@ got=$(docker run --rm --network none -v "$(readlink -f "$d"):/dist:ro" "$image" 
 	hits=$(tail -n 1 mcp.out | sed "s/structuredContent.*//" | grep -o "rank" | wc -l)
 	second=$(tail -n 1 mcp.out | sed "s/.*structuredContent//" | grep -o "\"rank\":2[^}]*" | grep -o "[a-z]\.txt")
 	echo "mcp: $hits hits, the second $second"
-	for p in aildb-llama aildb-ollama; do
+	for p in aildb-llama aildb-ollama aildb-llama-server; do
+		test -x $p || continue
 		st=0
 		./$p -x </dev/null 2>/dev/null || st=$?
 		echo "$p: status $st"
@@ -86,6 +87,9 @@ got=$(docker run --rm --network none -v "$(readlink -f "$d"):/dist:ro" "$image" 
 ')
 case $got in *"aildb-ollama: status"*) want="$want
 $managed" ;; esac
+# an archive that has the provider for a llama-server, by its list
+if tar -tzf "$d/$archive" | grep -q '/aildb-llama-server$'; then want="$want
+aildb-llama-server: status 2"; fi
 if [ "$got" = "$want" ]; then
 	case $got in
 	*"aildb-ollama: status"*) echo "dist-check: $archive builds, checks and searches, and indexes and searches a directory by text, in $image" ;;

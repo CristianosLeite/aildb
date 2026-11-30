@@ -10,10 +10,12 @@ provider made it, and what aildb checks of an answer.
 
 `src/lib/config.aiw` is the configuration and `src/lib/provider.aiw` the
 requests, the running of the command and the reading of an answer;
-[library.md](library.md) lists their functions. Two providers come with
-aildb, `aildb-llama` for a model file run by llama.cpp and
-`aildb-ollama` for a model that Ollama serves, and any program that
-reads a request and prints an answer is a third.
+[library.md](library.md) lists their functions. Three providers come
+with aildb, `aildb-llama` for a model file run by llama.cpp, a process
+a request, `aildb-llama-server` for the same model held loaded by a
+`llama-server` that you start, and `aildb-ollama` for a model that
+Ollama serves; any program that reads a request and prints an answer
+is a fourth.
 
 ## Two operations
 
@@ -701,6 +703,63 @@ file of a request was left, after a search that took longer than its
 `timeout` neither. A program built so needs the libraries of MinGW
 beside it (`libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libgomp-1.dll`,
 `libwinpthread-1.dll`); without them Windows does not load it.
+
+## `aildb-llama-server`: a model that a llama-server holds loaded
+
+```
+aildb-llama-server [-e ENDPOINT]
+```
+
+`aildb-llama` starts a program for every request, and the program loads
+the model before it embeds a text: for the one text of a search that
+load is most of the time, on a graphics card above all. `llama-server`
+of llama.cpp is a process that loads a model once and answers over
+HTTP. This provider asks one that you started and left running:
+
+```
+llama-server -m ~/models/nomic-embed-text-v1.5.f16.gguf --embedding --port 8080
+aildb index ~/src/project -i nomic-embed-text -d 768 -n llama-server -s 'document_prefix=search_document: ' -s 'query_prefix=search_query: ' -- aildb-llama-server
+```
+
+The texts of a request are sent to `/v1/embeddings` of the server, with
+the prefix of the operation as above, and the vectors go into the
+answer as the server wrote their numbers, each with the index the
+server gave it. `ENDPOINT` is where the server listens, `http://` or
+not, an IPv4 address or `localhost`, and a port or not; without `-e` it
+is `http://127.0.0.1:8080`, where llama-server listens if it is told
+nothing. The status is 0, 2 for wrong usage, and 1 with a line on
+stderr.
+
+- **aildb starts no server and ends none.** With no server at the
+  address the provider ends with a line that says how one is started,
+  and the command with the status 7; the index is what it was:
+
+  ```
+  aildb: p: the provider ended with the status 1: aildb-llama-server: no llama-server answers at http://127.0.0.1:8080 (error 111): start one with the model file of this index and leave it running, as in: llama-server -m MODEL.gguf --embedding --port 8080
+  ```
+
+  Nothing falls back to a process a request. Whoever wants nothing
+  running between two searches keeps `aildb-llama`.
+- **The server must have been started with `--embedding`**, and with
+  what the model needs besides; a card is a matter of how llama.cpp was
+  built and of the server's own arguments, as
+  [above](#on-a-graphics-card-with-cuda).
+- **Which model the server holds is yours to see to.** The request
+  names the model of the index, and the server answers with the one it
+  was started with; nothing compares the two, as nothing compares what
+  Ollama keeps under a name. A server with another model of the same
+  dimension gives vectors that the index takes and that find nothing.
+- **The endpoint is an argument of the command**, so it is of the
+  identity of the configuration: an index is made and searched through
+  the same server address, and a directory that was indexed with
+  `aildb-llama` is embedded again when its provider becomes this one.
+- **A request of no texts** is answered with no vectors and the server
+  is not asked, since it refuses such a request.
+- **A text longer than the model reads** is sent as it is; what the
+  server says of it is passed on, with the status 1.
+
+`adapters/lib/ollama.aiw` is the address and the request of HTTP here
+too.
 
 ## `aildb-ollama`: a model that Ollama serves
 

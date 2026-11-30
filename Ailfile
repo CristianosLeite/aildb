@@ -10,6 +10,7 @@ ail 0.2.5
 bin aildb src/aildb.aiw
 bin aildb-ollama adapters/ollama.aiw
 bin aildb-llama adapters/llama.aiw
+bin aildb-llama-server adapters/llamaserver.aiw
 
 # built for the tests: the commands with hooks that stop a build where a
 # test asks, the chunker of the example, its check and the evaluation

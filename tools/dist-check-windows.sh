@@ -12,8 +12,8 @@
 # and searches it; a directory of two files is indexed and searched by
 # text; a third file is written and the search made again, which is to
 # find it with no command between; the same search is made through
-# aildb-mcp.exe; and the two providers that are shipped say their
-# usage. What they print is compared with the lines below, which are
+# aildb-mcp.exe; and the providers that are shipped say their usage,
+# the one for a llama-server too if the archive has it. What they print is compared with the lines below, which are
 # those of tools/dist-check.sh.
 #
 # The provider is a file of two lines for cmd.exe, since the archive
@@ -60,6 +60,9 @@ want='{"records":2,"dimension":2,"model":"m","source_revision":"r"}
 mcp: 3 hits, the second c.txt
 aildb-llama: status 2
 aildb-ollama: status 2'
+# an archive that has the provider for a llama-server, by its list
+if tar -tzf "$archive" | grep -q '/aildb-llama-server\.exe$'; then want="$want
+aildb-llama-server: status 2"; fi
 rm -rf "$work"
 mkdir -p "$work"
 ( cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256" )
@@ -103,7 +106,8 @@ got=$(
 	hits=$(tail -n 1 mcp.out | sed 's/structuredContent.*//' | grep -o 'rank' | wc -l)
 	second=$(tail -n 1 mcp.out | sed 's/.*structuredContent//' | grep -o '"rank":2[^}]*' | grep -o '[a-z]\.txt')
 	echo "mcp: $hits hits, the second $second"
-	for p in aildb-llama aildb-ollama; do
+	for p in aildb-llama aildb-ollama aildb-llama-server; do
+		test -f ./$p.exe || continue
 		st=0
 		$run ./$p.exe -x </dev/null 2>/dev/null || st=$?
 		echo "$p: status $st"

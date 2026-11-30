@@ -78,7 +78,7 @@ $ build/aildb check index.aildb
 - [docs/usage.md](docs/usage.md): the commands in full
 - [docs/install.md](docs/install.md): from nothing to a directory searched in words, with a model that runs with no service
 - [docs/index.md](docs/index.md): `aildb index` and `aildb search --text`, the index of a directory that follows its files
-- [docs/provider.md](docs/provider.md): the embedding provider, `aildb-llama` and `aildb-ollama`, and the protocol for one's own
+- [docs/provider.md](docs/provider.md): the embedding provider, `aildb-llama`, `aildb-llama-server` and `aildb-ollama`, and the protocol for one's own
 - [docs/mcp.md](docs/mcp.md): `aildb-mcp`, the MCP server that lets Claude Code or Codex search a directory or a snapshot in words, and `make index`, which makes the index of a revision of a repository
 - [docs/library.md](docs/library.md): aildb as a dependency of a program written in AIL
 - [docs/example.md](docs/example.md): `make example`, which indexes the AIL repository with a local embedding model and queries it
