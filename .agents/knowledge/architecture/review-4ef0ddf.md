@@ -1,7 +1,7 @@
 ---
 title: The fixes after the review of 4ef0ddf and 52a0a8b
 last-verified: 2026-11-30
-sources: [conversation 2026-11-30, REVIEW.md (never part of the repository), tools/dist-check-windows.sh, Makefile, tests/cli_search_text.aiw and the three beside it, tests/lib/find.aiw, tests/lib/dir.aiw, docs/BACKLOG.md (step 19)]
+sources: [conversation 2026-11-30, REVIEW.md (never part of the repository), tools/dist-check-windows.sh, Makefile, tests/cli_search_text.aiw and the three beside it, tests/lib/find.aiw, tests/lib/dir.aiw, tools/dist.sh, tools/dist-check.sh, adapters/lib/ollama.aiw, adapters/llamaserver.aiw, docs/BACKLOG.md (steps 18 and 19)]
 status: current
 ---
 # The fixes after the review of 4ef0ddf and 52a0a8b
@@ -14,7 +14,10 @@ each is one commit on the branch of its pull request. This page has the three
 of the branch `windows-tests`: two in `tools/dist-check-windows.sh` (`606078b`,
 `7d6e112`) and the test of a search by text made four (`d3c89e3`). The reviewer
 ran native Windows and Git Bash: 36 of 37 tests at `4ef0ddf`, `cli_search_text`
-ended at its limit of 10 seconds, and all 39 at `52a0a8b`.
+ended at its limit of 10 seconds, and all 39 at `52a0a8b`. The two of the
+branch `provider-server`, into which the other is merged (`a252cbe`), are the
+commit of the sources beside an archive (`484cbcd`) and an endpoint with a
+path (`878bb1e`).
 
 ## What was decided, and by whom
 
@@ -45,6 +48,31 @@ ended at its limit of 10 seconds, and all 39 at `52a0a8b`.
   (`cmdawait`, whose result most do not read) are as they were (agent: the
   review named this test).
 
+- **`build/dist/src.revision` has the commit of the sources of `make dist`**
+  (the review asked for the staged revision to be recorded when packaging and
+  compared with the `BUILD` of the archive; the file and its name are the
+  agent's). It is beside `src` and not in it, so that the sources are what git
+  has. A check ends with 1 before it runs anything unless the two commits are
+  the same, and so too for sources that an older `tools/dist.sh` left, which
+  have no such file. Rejected: reading the list from the repository at the
+  commit of `BUILD`, which asks a check to be run in a clone that has the
+  commit; and the list in the archive itself, which is what the first review
+  found wrong.
+- **The check for Windows verifies the checksum before it reads `BUILD`**
+  (agent): it was verified after the list was made. The check for Linux reads
+  `BUILD` on the host and verifies the checksum in the container, as it did
+  (agent: an archive that is damaged has no `BUILD` that can be read, or fails
+  in the container).
+- **A path in the endpoint of `aildb-llama-server` ends it with 1** (the review:
+  refuse it, a slash at the end allowed; the status is the agent's, the one of
+  an address that is none, where 2 is for arguments that are wrong in their
+  form). It is refused before the request is read, so also for a request of no
+  texts, which the review saw accepted. Rejected: the path put before
+  `/v1/embeddings`, which would make a proxy work and which nobody asked for.
+- **`aildb-ollama` takes a path as it did** (agent): it has the same parser and
+  asks `/api/embed` at the host and port whatever the path. The review named
+  the one adapter; this is noted beside its port 80 for the user.
+
 ## What was run
 
 Windows 11 Pro build 26300 on an Intel Core i7-12700H, NTFS, and Ubuntu under
@@ -63,6 +91,19 @@ WSL 2 on the same machine, AIL 0.2.5 (`7a37295`), 2026-11-30.
   to 5.0 and 4.1 to 4.7. The whole: `40 tests, 0 failed, 25 skipped`. `make
   test` on Linux: 65 tests, 1 and 3.
 - `dirawait` with a run that has no stop point: its line, and the status 1.
+- On `provider-server` at `878bb1e`: `make test`, 67 tests, 1 and 3, and for
+  Windows `42 tests, 0 failed, 25 skipped`.
+- What `tools/dist.sh` left of `a252cbe`, five programs, and of `d2f16df`,
+  four: both checks pass. The archives of `a252cbe` with `aildb-llama-server`
+  taken out and their checksums made again, beside the sources of `d2f16df`:
+  the checks of `52a0a8b` passed, which is the finding, and both end with 1
+  now and say the two commits; with no `src.revision` they end with 1; beside
+  the sources of `a252cbe` they end with 1 for the program that is missing.
+  The check for Windows from WSL, and from Git Bash for a `src.revision` that
+  matches and one that does not.
+- The adapter built from `484cbcd` answered a request of no texts for
+  `-e http://localhost:8080/team-a` with the status 0; the one of `878bb1e`
+  ends with 1 and its line.
 
 ## Unchecked
 
@@ -70,3 +111,7 @@ WSL 2 on the same machine, AIL 0.2.5 (`7a37295`), 2026-11-30.
   the command of Linux starting programs of Windows from WSL. The job `windows`
   of the pull request runs the native one.
 - The check with Wine, as before.
+- The check for Linux in Docker: the daemon of WSL refuses this user and Docker
+  Desktop was not running, so its command ran under bubblewrap with no network,
+  as for the first review. The image `debian:stable-slim` was not tried.
+- A real llama-server, which this review did not need.
