@@ -83,6 +83,15 @@ path (`878bb1e`).
   and 300 gave 100 and give 200. The figures of `docs/provider.md` are of five
   runs each and stand.
 
+- **Zeros before a number of runs are taken off** (a fourth review, of
+  `3f54d13`, user, 2026-11-30, with the way to go: strip them from a text of
+  digits and refuse one of zeros alone). The check of `RUNS` that the agent
+  added with the median refused every text that begins with 0, so `02`, two
+  runs before, ended with 2. Now `02` is two runs and `010` ten, where the
+  arithmetic of the shell reads `010` as eight; `0`, `00` and a text that is
+  no number end with 2. Tried with the same clock: `02` gives 200 as `2`
+  does, `010` gives 55 as `10` does.
+
 ## What was run
 
 Windows 11 Pro build 26300 on an Intel Core i7-12700H, NTFS, and Ubuntu under

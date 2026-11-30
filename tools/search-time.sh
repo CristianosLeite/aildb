@@ -4,11 +4,12 @@
 # its end: "aildb search DIRECTORY --text QUERY -k 1" is run RUNS times,
 # 5 if not said, and the milliseconds of each run and their median are
 # printed on one line; the median of an even number of runs is the mean
-# of the two in the middle, with ".5" where that is no whole number. It is the time a user waits: the start of aildb,
-# the provider asked for the vector of the query, which with a provider
-# that is a process a request is the loading of the model, and the
-# search of the snapshot. docs/provider.md has figures of it for the
-# providers that come with aildb.
+# of the two in the middle, with ".5" where that is no whole number. It
+# is the time a user waits: the start of aildb, the provider asked for
+# the vector of the query, which with a provider that is a process a
+# request is the loading of the model, and the search of the snapshot.
+# docs/provider.md has figures of it for the providers that come with
+# aildb.
 #
 # AILDB names the command, build/aildb if it is not set. The directory
 # has an index already, and nothing in it changes between the runs, so
@@ -20,7 +21,9 @@ dir=$1
 query=$2
 runs=${3:-5}
 aildb=${AILDB:-build/aildb}
-case $runs in ''|*[!0-9]*|0*) echo "search-time: RUNS is to be a number of runs, 1 or more: $runs" >&2; exit 2 ;; esac
+# zeros before the number are no part of it: 02 is two runs, and 010 ten
+case $runs in *[!0-9]*) said=$runs; runs= ;; *) said=$runs; runs=${runs#"${runs%%[!0]*}"} ;; esac
+[ -n "$runs" ] || { echo "search-time: RUNS is to be a number of runs, 1 or more: $said" >&2; exit 2; }
 case $(date +%N) in *N*|'') echo "search-time: this date prints no nanoseconds" >&2; exit 1 ;; esac
 i=0
 times=

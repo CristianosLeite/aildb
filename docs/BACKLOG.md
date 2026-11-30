@@ -1969,3 +1969,14 @@ chosen.
   100 before the change and 200 after it; 100 and 201 give 150.5;
   400, 100, 300 and 200 gave 200 and give 250; one run and five give
   what they gave.
+- [x] `tools/search-time.sh` takes a number of runs with zeros before
+  it (a fourth review, of `3f54d13`, 2026-11-30). The check of `RUNS`
+  that the commit of the median added refused every text that begins
+  with 0, so `02`, which made two runs before it, ended with 2. The
+  zeros before a number of digits are taken off, so `02` is two runs
+  and `010` ten, not the eight of the shell's arithmetic, and a number
+  of zeros alone, like a text that is no number, ends with 2. Run with
+  the `date` whose clock is a file: `02` ended with 2 before the
+  change and gives the median 200 of 100 and 300, as `2` does; `010`
+  and `10` give 55 for ten runs of 10 to 100; `0005` gives 30; `0`,
+  `00`, `000`, `x` and `0x` end with 2.
