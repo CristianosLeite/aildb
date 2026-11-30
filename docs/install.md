@@ -29,6 +29,10 @@ From the sources, with [AIL](https://github.com/CristianosLeite/ail)
 makes `mcp/build/aildb-mcp`. The first build fetches the package
 ail-extensions from the network.
 
+Or with nothing installed but podman: [container.md](container.md) has
+an image of the five programs, built from a clone, and how a directory
+is given to it.
+
 ## 2. A model, once
 
 aildb computes no embedding; a provider does

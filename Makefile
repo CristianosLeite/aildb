@@ -149,7 +149,27 @@ dist-check:
 dist-check-windows:
 	tools/dist-check-windows.sh "$(WORK)"
 
+# The image of aildb (docs/container.md): podman, or the command that
+# CONTAINER names, builds Containerfile from the files of the checkout
+# as they are, with no AIL on the machine, into the image TAG with the
+# version of Ailfile, and "latest". Its labels name that version and
+# the commit of the checkout, which is not all if the checkout has
+# changes. image-check runs build, check, search and index in
+# containers of it, on a directory that is mounted
+# (tools/image-check.sh).
+TAG ?= localhost/aildb
+VERSION := $(shell sed -n 's/^version //p' Ailfile)
+image:
+	$(or $(CONTAINER),podman) build -t $(TAG):$(VERSION) -t $(TAG):latest \
+		--label org.opencontainers.image.version=$(VERSION) \
+		--label org.opencontainers.image.revision=$$(git rev-parse HEAD) \
+		--label org.opencontainers.image.source=https://github.com/CristianosLeite/aildb \
+		--label org.opencontainers.image.licenses=Apache-2.0 .
+
+image-check:
+	tools/image-check.sh $(TAG):$(VERSION)
+
 clean:
 	$(AIL) clean
 
-.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows clean
+.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows image image-check clean

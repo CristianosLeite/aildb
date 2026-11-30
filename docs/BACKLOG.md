@@ -1999,3 +1999,17 @@ chosen.
   dist-check` passed with podman 5.7.0, without root, on Ubuntu under
   WSL 2, on the archive of 0.2.1 (`986121a`, AIL `7a37295`): the first
   run of the check in a container on the machine of the releases.
+- [x] An image of the programs (user, 2026-11-30). `Containerfile`
+  builds the programs of the two packages in a first stage, with the
+  release of AIL that `Ailfile` asks for, checked against its
+  `.sha256`, and leaves the five in an image of Alpine with git, whose
+  command is `aildb`, whose directory is `/work` and whose
+  configuration of the user is the volume `/config`. `make image`
+  builds it as `localhost/aildb:<version>`, and `make image-check`
+  (`tools/image-check.sh`) has containers of it without a network
+  build, check and search a snapshot, index a directory and search it
+  by text in the next container, refuse the command without that
+  `/config`, index a work tree made with the git of the image, and
+  search through `aildb-mcp`. `docs/container.md` is its document. On
+  2026-11-30, podman 5.7.0 without root on Ubuntu under WSL 2: the
+  image is 22.5 MB and the check passed.

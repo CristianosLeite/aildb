@@ -182,10 +182,6 @@ three things: the check of the archive of a release run by podman, which
 is done (`BACKLOG.md`), and the two below. The image is not published to
 a registry: the user was asked and did not choose it.
 
-- [ ] An image of the programs: a `Containerfile` that builds them with
-  the AIL of `Ailfile` and leaves the five in a small image, `make
-  image`, and a check that runs `build`, `check`, `search` and `index`
-  with `podman run` on a directory that is mounted.
 - [ ] A `llama-server` of llama.cpp beside it, in a pod, for a search in
   words with `aildb-llama-server` and nothing installed on the host but
   podman and a model file.

@@ -37,3 +37,36 @@ the work covers; the rest is the agent's and waits for review.
 - 2026-11-30: `make dist-check` passed with podman 5.7.0 on the archive of 0.2.1
   (`986121a`, AIL `7a37295`). The notes of the release still say that the check was
   not run in a container of Docker, which stays true; they are the user's to change.
+
+## The image (agent, for review)
+- `Containerfile`, the name podman looks for first, at the top of the repository, with
+  `.containerignore`. `podman build -t aildb .` is all a clone needs; `make image`
+  adds the names and the labels.
+- Built from the sources in the image, by the release of AIL that `Ailfile` asks for,
+  checked against its `.sha256` as the workflow of the tests does. Rejected: an image
+  that copies the archive of `make dist`, which is the released bytes but needs AIL on
+  the machine that builds it, the thing the image is to spare. The image is so not
+  the bytes of a release, and its label names the commit of the checkout.
+- The image that runs is Alpine with git, 22.5 MB. Rejected: `scratch`, which the
+  static programs would run in, since an index of a work tree asks git for the files
+  and for the revision, and without git a `.gitignore` is not followed. Rejected:
+  Debian as in `make dist-check`, 81 MB before git, for nothing the programs need.
+  The tag is `alpine:3`, not a digest: what is run is what the day of the build has.
+- `XDG_CONFIG_HOME=/config` and `VOLUME /config`: the allowed commands are outside the
+  indexed directory by the rule of `trust.aiw`, so they are in a volume of their own,
+  and a container without it refuses a search by text (status 2), which the check
+  shows. The note names the path in the container, `/work/...`: one volume is for one
+  directory mounted there. Not done: a wrapper that mounts a directory at its own
+  path.
+- No `safe.directory` is set for git in the image. Without root the user 0 of the
+  container is the user of the host and git takes the work tree; with a Docker that
+  runs as root git refuses it and the directory is indexed as outside a work tree.
+  Setting `safe.directory *` would have git read the configuration of any mounted
+  repository; it is left as git has it.
+- `tools/image-check.sh` is the lines of `tools/dist-check.sh` with each step a
+  container of its own, so that the index, the snapshot and the allowed command are
+  shown to stay between containers, and a work tree made by the git of the image.
+  It is no part of `make test` and is not run on GitHub.
+- Under WSL the `PATH` has the directories of Windows and podman looks for its
+  runtimes in each: `podman version` 3669 ms against 49 with a `PATH` of Linux
+  alone (2026-11-30). Nothing in the repository changes `PATH` for it.
