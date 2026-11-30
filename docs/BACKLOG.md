@@ -1836,6 +1836,17 @@ chosen.
   command takes there included: the old test 10.6 to 11.4 seconds,
   the four 5.6 to 6.5, 4.9 to 5.6, 4.3 to 5.0 and 4.1 to 4.7. For
   Windows 40 of the 65 tests run.
+- [x] `Ailfile` and `mcp/Ailfile` ask for AIL 0.2.7 (user, 2026-11-30,
+  the day that version was released; its tag `v0.2.7` at `b5d5df9`).
+  It is the first version with the statement `box2` and with the
+  forms of `ssd2` and `box2` that take 16 elements a round on a
+  processor with AVX2. No source here uses either, so nothing but
+  the two lines and the documents that name the version changed;
+  `example/consumer` stays at the AIL 0.2.1 of its tag. Run on
+  2026-11-30 with the command of a checkout of AIL at that version
+  (`ail 0.2.7`), on a Core i7-12700H with Linux 7.0: `make test`,
+  67 tests, then 1 and 3 of the two other packages, 0 failed, and `make test-windows` under
+  Wine 10.0, 42 tests with 0 failed and 25 skipped.
 
 ## 18. A provider for searches
 

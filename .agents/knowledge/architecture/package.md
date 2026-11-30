@@ -132,3 +132,13 @@ cloned AIL and the two test scripts are gone.
 - `make dist-check` was run for the release with a stand-in for Docker made of
   bubblewrap, which its notes say. On the same day, after the release, it ran in a
   container of podman on the same archive and passed (`containers.md`).
+
+## AIL 0.2.7 (user, 2026-11-30)
+- The user asked for aildb to be pinned to AIL 0.2.7 on the day that version was
+  released (its tag `v0.2.7` at `b5d5df9`). The branch `ail-0.2.7` changes the line
+  `ail` of `Ailfile` and of `mcp/Ailfile` and the documents that say which AIL builds
+  the sources. The version of aildb stays 0.2.1 and `example/consumer` stays as it is.
+- Nothing here uses what that version added (`box2`, the wide forms of `ssd2` and
+  `box2`); the items of step 13 in `docs/TODO.md` that could use them are not asked for.
+- The figures of documents that name AIL 0.2.5 or 0.2.6 are of runs made with those
+  versions and stay as they are.

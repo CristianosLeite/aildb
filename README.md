@@ -27,7 +27,7 @@ aildb-0.2.1-x86_64-linux/aildb check an.idx
 
 Since the version 0.2.0 a release has the same programs for x86-64 Windows, `aildb-<version>-x86_64-windows.tar.gz`, which the `tar` of Windows unpacks; [docs/install.md](docs/install.md#on-windows) says what was run there and what was not.
 
-Or build it from the sources, with [AIL](https://github.com/CristianosLeite/ail) 0.2.5 or later installed:
+Or build it from the sources, with [AIL](https://github.com/CristianosLeite/ail) 0.2.7 or later installed:
 
 ```
 ail build       # build/aildb, one static executable

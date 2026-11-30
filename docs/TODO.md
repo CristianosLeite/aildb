@@ -122,7 +122,8 @@ is asked of it (`BACKLOG.md`). The decisions are in
 
 The runtime has every service that was missing since AIL 0.2.4 (user,
 2026-11-28), and the command `ail` a target for Windows since AIL
-0.2.5, which `Ailfile` and `mcp/Ailfile` ask for (`BACKLOG.md`). The
+0.2.5. `Ailfile` and `mcp/Ailfile` ask for AIL 0.2.7 since 2026-11-30
+(`BACKLOG.md`). The
 tests of AIL for Windows run on Windows itself since 2026-11-27, from
 WSL 2 (`BACKLOG.md`). No source of `src/`, `adapters/` and `mcp/src/`
 has a statement `sys` any more, the four programs are compiled for
