@@ -40,7 +40,9 @@
 # a directory at that name, which is what cannot be removed as a file;
 # and "linger" then never ends. With either a request that names no
 # file is refused, in other words if it says that it has none (null)
-# than if it has no such member.
+# than if it has no such member. "pause" waits 200 milliseconds before
+# the answer, after the file of the request was written, so that
+# another process finds the file while the provider runs.
 #
 #   provider-fake undo DIRECTORY
 #
@@ -48,6 +50,15 @@
 # a directory whose name is that of the file of a request, 300
 # milliseconds more, and removes it: what cannot be removed for a
 # while, and then can.
+#
+#   provider-fake hold DIRECTORY MILLISECONDS
+#
+# reads no request either: it waits, five seconds at most, until
+# DIRECTORY has a file whose name is that of the file of a request,
+# opens it so that it keeps its name while it is open (0x800000 of rt
+# openat), holds it for that many milliseconds and ends. On Windows the
+# file is not removed meanwhile; on Linux the flag does nothing and a
+# file that is open may lose its name.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -169,6 +180,54 @@ if c==3
 		rt exit 1
 	end
 end
+if c==4
+	call argv 1 as p n
+	call eq p n "hold" as r
+	if r
+		call argv 2 as dp dn
+		call argv 3 as p n
+		call numint p n as ms ok
+		call fileopen dp dn 0x10000 0 as dfd
+		w=0
+		label seek
+		call bycut in 0
+		call filenames dp dn in as k
+		o=0
+		ifslt k 0
+			k=0
+		end
+		while k
+			load in as b
+			b+=o
+			call strlen b as l
+			if l==24
+				call bycut txt 0
+				call byadd txt dp dn
+				call byaddb txt 47
+				call byadd txt b l
+				load txt as x
+				load txt+8 as xn
+				rt kind x xn as r
+				if r==1
+					rt openat dfd b l 0x800000 0 as h
+					ifsge h 0
+						rt sleep ms*1000000
+						rt close h
+						rt exit 0
+					end
+				end
+			end
+			o+=l+1
+			k-=1
+		end
+		if w<2500
+			rt sleep 2000000
+			w+=1
+			jmp seek
+		end
+		rt exit 1
+	end
+end
 call fileread "provider.fault" flt
 call is "hang" as r
 if r
@@ -264,6 +323,10 @@ if r|rd
 	ifslt fd 0
 		call bad "cannot write the file of the request"
 	end
+end
+call is "pause" as r
+if r
+	rt sleep 200000000
 end
 call is "linger" as r
 if r

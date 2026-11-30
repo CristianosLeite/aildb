@@ -1645,3 +1645,25 @@ chosen.
   several. `tests/lib_os.aiw` prints the three for each system, the
   same lines on both; `docs/provider.md` has them. Not run again:
   `llama-embedding` itself without its libraries.
+- [x] A test of a file of a request that another process holds open
+  (agent, 2026-11-29; a review of 2026-11-28 ran it by hand, with 350
+  and 1700 milliseconds, and asked for it to be kept beside the case
+  of the directory). `tests/provider_scratch.aiw` has it, for both
+  systems: `build/provider-fake hold DIRECTORY MILLISECONDS` waits
+  for the file of a request, opens it with 0x800000 of `rt openat`,
+  so that it keeps its name while it is open, and holds it; the
+  provider, with the new word `pause`, runs for 200 milliseconds, so
+  that the file is found while it runs. Held for 550 milliseconds,
+  350 past the end of the provider and less than the second in which
+  `provdrop` asks again: the request answers and nothing is left, on
+  both systems. Held for 2000: on Windows the request ends with the
+  reason of a file that is left and the directory has the file and
+  its lock; on Linux, where a file that is open may lose its name,
+  it answers and nothing is left. The test prints one line for that,
+  which says that it is as the system it runs on has it, and asks
+  the system which it is; the request after it leaves nothing on
+  either. Its ten new lines were written before the run. On
+  2026-11-29: on Ubuntu under WSL 2 three runs of three passed, and
+  with `ail test --target windows-x86_64` on Windows 11 Pro build
+  26300, NTFS, four of four, each in about 8 of the 20 seconds a
+  test has there.

@@ -508,7 +508,9 @@ was killed:
 - **On Linux** a request has no such member and nothing of this is
   done.
 
-`tests/provider_scratch.aiw` shows each of these with a provider that
+`tests/provider_scratch.aiw` shows each of these, and a file that another
+process holds open for less and for more than that second, on both
+systems, with a provider that
 leaves its file, one that is killed when its time is over, the files
 of a process that is gone beside those of one that is there, beside
 files with the names of a request whose lock has no record of it, and

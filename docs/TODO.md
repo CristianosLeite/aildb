@@ -155,14 +155,6 @@ Here, on that version of AIL, one commit each:
   `example/consumer` for the target, the first of which needs its
   testbin `nofile`, a limit of descriptors, kept out of a build for
   Windows.
-- [ ] A test of Windows alone for a file of a request that cannot be
-  removed there: a second handle that does not share the file to be
-  removed, held for less than the second that `provdrop` asks again
-  (status 0, nothing left) and for longer (status 7, the file and its
-  lock left, removed by the next request). A review ran it by hand
-  on 2026-11-28 (350 ms and 1700 ms) and asked for it to be kept
-  beside the directory at the name of `provider_scratch`, which both
-  systems run.
 - [ ] `llama-embedding` given its texts on Windows without a file
   that has a name: it opens the path after `-f` and has no other way
   in (`BACKLOG.md`, the run of 2026-11-28), so that needs a path
