@@ -160,14 +160,14 @@ dist-check-windows:
 TAG ?= localhost/aildb
 VERSION := $(shell sed -n 's/^version //p' Ailfile)
 image:
-	$(or $(CONTAINER),podman) build -t $(TAG):$(VERSION) -t $(TAG):latest \
+	$(or $(CONTAINER),podman) build -f Containerfile -t $(TAG):$(VERSION) -t $(TAG):latest \
 		--label org.opencontainers.image.version=$(VERSION) \
 		--label org.opencontainers.image.revision=$$(git rev-parse HEAD) \
 		--label org.opencontainers.image.source=https://github.com/CristianosLeite/aildb \
 		--label org.opencontainers.image.licenses=Apache-2.0 .
 
 image-check:
-	tools/image-check.sh $(TAG):$(VERSION)
+	CONTAINER="$(CONTAINER)" tools/image-check.sh $(TAG):$(VERSION)
 
 # A search in words in a pod of podman, with a llama-server of
 # llama.cpp beside aildb (tools/pod-check.sh, docs/container.md): the
@@ -177,7 +177,7 @@ image-check:
 # check then fails unless layers of the model are on one. It needs the
 # image of make image and that of the server, which podman pulls.
 pod-check:
-	IMAGE=$(TAG):$(VERSION) DEVICE="$(DEVICE)" tools/pod-check.sh "$(MODEL)" $(DIR)
+	CONTAINER="$(CONTAINER)" IMAGE=$(TAG):$(VERSION) DEVICE="$(DEVICE)" tools/pod-check.sh "$(MODEL)" $(DIR)
 
 clean:
 	$(AIL) clean

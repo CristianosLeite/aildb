@@ -1,7 +1,7 @@
 ---
 title: aildb in containers of podman
 last-verified: 2026-11-30
-sources: [conversation 2026-11-30, tools/dist-check.sh, Makefile, docs/install.md, docs/TODO.md step 20, podman 5.7.0 on Ubuntu under WSL 2]
+sources: [conversation 2026-11-30, tools/dist-check.sh, tools/pod-check.sh, Makefile, docs/install.md, docs/TODO.md step 20, podman 5.7.0 on Ubuntu under WSL 2, Docker 29.10.1 on Linux with an RTX 3050]
 status: current
 ---
 # aildb in containers of podman
@@ -40,7 +40,7 @@ the work covers; the rest is the agent's and waits for review.
 
 ## The image (agent, for review)
 - `Containerfile`, the name podman looks for first, at the top of the repository, with
-  `.containerignore`. `podman build -t aildb .` is all a clone needs; `make image`
+  `.dockerignore`. `podman build -t aildb .` is all a clone needs; `make image`
   adds the names and the labels.
 - Built from the sources in the image, by the release of AIL that `Ailfile` asks for,
   checked against its `.sha256` as the workflow of the tests does. Rejected: an image
@@ -120,3 +120,40 @@ the work covers; the rest is the agent's and waits for review.
 - The same index serves the processor and the card, by its identity, though the
   vectors differ in their last digits: the document says to keep one server for a
   directory. Not done: a setting of the index that names the device.
+
+## Docker, and the run on the card (user, 2026-11-30)
+- "Aqui não temos podman, então faremos a validação no docker, que já fecha dois
+  itens abertos": the machine with the card has Docker 29.10.1, which runs as root,
+  and no podman. The two items are Docker and the card of what was not tried.
+- What kept Docker from the checks, and what the agent chose for each, for review:
+  - `make image` builds with `-f Containerfile`, which podman takes too. Rejected: a
+    file `Dockerfile`, a second name for the same lines.
+  - `.containerignore` is `.dockerignore`: docker reads the second alone and podman
+    both. Without it `COPY .` took `build/` and `deps/` of the checkout into the
+    first stage.
+  - The user: `tools/image-check.sh` and `tools/pod-check.sh` have a container touch
+    a file in the mounted directory and, if it is not the user's (`[ -O ]`), give
+    the containers of aildb `--user uid:gid`. It asks no command what it is, so a
+    Docker without root and podman as root are taken right too, neither of which was
+    tried. Rejected: `safe.directory` in the image, for the reason above, and a user
+    in the image, whose number is not that of the host. Seen: with `--user` a volume
+    with a name at `/config` is root's and the index ends with 4, so the document
+    has a directory of the host there.
+  - The pod: with docker a container of the image of aildb that sleeps
+    (`--network none`) holds the network, and the others join it with `--network
+    container:`. It is one of its own and not the server, since the check stops the
+    server and searches again, and docker starts nothing in the network of a
+    container that is stopped. The script takes the command for podman by its name
+    and any other for one that has no pod.
+- The card under Docker is the same `--device nvidia.com/gpu=all`: Docker 29 reads
+  CDI, and the file was in `/run/cdi`, written by the service of the toolkit, not in
+  `/etc/cdi`. `--gpus all` was not tried.
+- The line of the card was seen: `CUDA0`, 26 of 26 layers. The figures are in
+  `docs/container.md`: 5.0 seconds for 328 records on the card against 122.0 on the
+  processor; a search of a container is the start of the container on both (154 and
+  166 ms against 155 and 145 for a container that does nothing).
+- `make dist-check` passed in Docker on an archive of 0.2.1 made that day with the
+  release of AIL 0.2.5, since `../ailang/build/ail` of that machine was an older
+  build that has no service `time`. It is not the archive that is attached to the
+  release.
+- Not run: the scripts with podman after these changes.

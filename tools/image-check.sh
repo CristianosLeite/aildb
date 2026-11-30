@@ -21,7 +21,8 @@
 # podman is taken, and docker where there is no podman. The containers
 # write in the mounted directory as their user 0, which without root is
 # the user who runs podman; with a docker that runs as root the files
-# are root's, and the directory is then not removed at the end.
+# would be root's, and git refuses a work tree of another user, so the
+# containers are then given the user who runs this.
 set -eu
 image=${1:-localhost/aildb:latest}
 run=${CONTAINER:-}
@@ -38,12 +39,16 @@ fi
 w=$(mktemp -d)
 trap 'rm -rf "$w" 2>/dev/null || true' EXIT
 mkdir "$w/work" "$w/config" "$w/work/proj" "$w/work/tree"
+user=
+"$run" run --rm --network none -v "$w/work:/work" --entrypoint touch "$image" /work/.probe
+[ -O "$w/work/.probe" ] || user="--user $(id -u):$(id -g)"
+rm -f "$w/work/.probe"
 # c PROGRAM ARGUMENT...: a container of the image that runs PROGRAM,
 # with the two directories mounted and its input that of the script
 c() {
 	p=$1
 	shift
-	"$run" run --rm -i --network none -v "$w/work:/work" -v "$w/config:/config" --entrypoint "$p" "$image" "$@"
+	"$run" run --rm -i --network none $user -v "$w/work:/work" -v "$w/config:/config" --entrypoint "$p" "$image" "$@"
 }
 cd "$w/work"
 printf '\000\000\200\077\000\000\000\000\000\000\000\000\000\000\200\077' > v.bin
@@ -64,7 +69,7 @@ got=$({
 	c aildb search proj --text "the alpha" -k 5 </dev/null
 	# a container without the /config of the others has no allowed command
 	st=0
-	"$run" run --rm --network none -v "$w/work:/work" "$image" search proj --text "the alpha" -k 5 </dev/null >/dev/null 2>&1 || st=$?
+	"$run" run --rm --network none $user -v "$w/work:/work" "$image" search proj --text "the alpha" -k 5 </dev/null >/dev/null 2>&1 || st=$?
 	echo "no /config: status $st"
 	# a work tree of git, made by the git of the image
 	printf 'alpha in a tree\n' > tree/a.txt

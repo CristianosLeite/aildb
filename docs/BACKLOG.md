@@ -2038,3 +2038,20 @@ chosen.
   and a server that finds none. The run on a card is left
   (`TODO.md`): the machine of the work is a virtual one without a
   card.
+- [x] The checks with Docker, and the pod on a card (user,
+  2026-11-30: there is no podman on the machine with the card, so the
+  check is made in Docker, which was not tried either). Three things
+  kept Docker from them: `make image` named no file, and docker looks
+  for no `Containerfile` nor for `.containerignore`, which is
+  `.dockerignore` now; a Docker that runs as root writes as root in a
+  mounted directory, where git refuses the work tree, so the two
+  checks of the image give their containers `--user` when a file a
+  container writes is not the user's; and `tools/pod-check.sh` asked
+  for podman, where with Docker a container that sleeps holds the
+  network of the others. `docs/container.md` has a section for
+  Docker. On 2026-11-30, with Docker 29.10.1 and an RTX 3050 Laptop
+  GPU: `make image-check` and `make dist-check` passed, and `make
+  pod-check` passed on the card (26 of 26 layers on `CUDA0`, 328
+  records in 5.0 seconds, a search a median of 154 milliseconds) and
+  on the processor (122.0 seconds, 166 milliseconds). Not run again
+  with podman.

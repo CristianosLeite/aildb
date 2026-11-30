@@ -21,7 +21,11 @@ podman build -t aildb .
 or `make image`, which names the image `localhost/aildb:<version>` and
 `localhost/aildb:latest` and gives it labels with the version of
 `Ailfile` and the commit of the checkout (`TAG=` is another name, and
-`CONTAINER=docker` another command). The image is built from the files
+`CONTAINER=docker` another command: docker looks for no
+`Containerfile`, so it is `docker build -f Containerfile -t aildb .`
+there, and the commands of this page are the same but for what
+[With Docker](#with-docker) says). What the build is not given is in
+`.dockerignore`, the one such file that both commands read. The image is built from the files
 of the checkout as they are, so the commit of its label is not all of it
 if the checkout has changes.
 
@@ -50,9 +54,7 @@ podman run --rm -v ~/src/project:/work -v aildb-config:/config aildb check .aild
   refreshes it. Without root, the user 0 of the container is the user
   who runs podman, so what aildb writes is that user's on the host, and
   git takes the work tree for the user's own. With a Docker that runs as
-  root the files of `.aildb` are root's, and git refuses a work tree of
-  another user, so that the directory is indexed as one that is in no
-  work tree; that was not tried.
+  root it is another thing ([With Docker](#with-docker)).
 - **`/config`** is where aildb notes which command of a provider the
   user allowed for which directory ([provider.md](provider.md#which-commands-are-run)):
   the image sets `XDG_CONFIG_HOME` to it. A container without the
@@ -146,7 +148,8 @@ podman run -d --pod aildb --name aildb-model --device nvidia.com/gpu=all \
   identity of its configuration does not tell the two apart, since the
   provider and its endpoint are the same.
 
-`make pod-check MODEL=FILE` tries all of this section in one command
+`make pod-check MODEL=FILE` tries all of this section in one command,
+with podman or with Docker
 (`tools/pod-check.sh`): the pod, the server, an index of `docs` of the
 checkout or of the directory `DIR=`, a search, the times of nine
 searches and of nine containers that do nothing, and a search with the
@@ -155,6 +158,44 @@ With `DEVICE=nvidia.com/gpu=all` the server is the one built with CUDA
 and is given the card, and the check ends with 1 unless the server
 lists a device and says, when it logs everything, that it put layers of
 the model on one.
+
+## With Docker
+
+Docker runs the same image and takes the same arguments, with three
+differences.
+
+- **The user.** With a Docker that runs as root, the user 0 of a
+  container is root of the host: `.aildb` and what is in it are root's,
+  and git refuses a work tree of another user, so that the directory is
+  indexed as one that is in no work tree, with no revision and with the
+  files its `.gitignore` names. `--user "$(id -u):$(id -g)"` gives the
+  container the user of the host, and `/config` is then a directory of
+  that user and not a volume with a name, which is root's:
+
+  ```
+  docker run --rm --user "$(id -u):$(id -g)" -v ~/src/project:/work \
+      -v ~/.config/aildb-container:/config aildb check .aildb/index
+  ```
+
+- **No pod.** One container holds a network that is its loopback
+  alone, and the server and aildb are started in it with `--network
+  container:NAME`, where podman has `--pod`:
+
+  ```
+  docker run -d --name aildb-net --network none --entrypoint sleep aildb 2147483647
+  docker run -d --network container:aildb-net --name aildb-model ...
+  docker run --rm --network container:aildb-net --user "$(id -u):$(id -g)" ... aildb search ...
+  ```
+
+- **The card** has the same name, `--device nvidia.com/gpu=all`, for a
+  Docker that reads the files of CDI (`docker info` lists their
+  directories), `/etc/cdi` and `/run/cdi`.
+
+`make image`, `make image-check`, `make pod-check` and `make dist-check`
+take `CONTAINER=docker`, and the last three take docker by themselves
+where there is no podman. The two checks of the image find out whether
+a file that a container writes is the user's, and give their containers
+`--user` if it is not.
 
 ## What was checked
 
@@ -200,10 +241,42 @@ The same check with `DEVICE=nvidia.com/gpu=all` ended there with 1
 and podman's `unresolvable CDI devices`, and with a device that is no
 card and the image for the processor with 1 and the line that the
 server finds no device: that machine is a virtual one and has no card.
-**On a card the check was not run**: of the image `server-cuda` only
-its version was asked, build 12855 too; the commands of the section of the card are those that
-podman and NVIDIA document, and it is `make pod-check` on a machine
-with a card that shows them.
+On a card it was run with Docker, below, and not with podman.
+
+With Docker 29.10.1, which runs as root, on 2026-11-30 on another
+machine, Linux 7.0.0-44 itself with the same processor, an Intel Core
+i7-12700H, and an NVIDIA GeForce RTX 3050 Laptop GPU of 4096 MiB
+(driver 620.70.10, the file of CDI in `/run/cdi`), at the commit
+`4dbe90f` with the changes for Docker of this page added: `make image
+CONTAINER=docker` built the image with AIL 0.2.5, 33.5 MB of disk as
+`docker images` prints it, and `make image-check CONTAINER=docker`
+printed that it passed. By hand, a work tree of the host indexed by a
+container without `--user` had `"source_revision":null` and an `.aildb`
+of root; with `--user` and a volume with a name at `/config` the index
+ended with the status 4, `/config/aildb/trusted: cannot write`; with
+`--user` and a directory of the host there it named the commit.
+
+`make pod-check CONTAINER=docker DEVICE=nvidia.com/gpu=all` there, with
+the model file of nomic-embed-text that Ollama keeps and the image
+`server-cuda` as it was pulled then (build 12855, commit `9a278b02b`):
+the server listed `CUDA0: NVIDIA GeForce RTX 3050 Laptop GPU (3790 MiB,
+3706 MiB free)` and put 26 of the 26 layers of the model on it; it
+listened after 1.2 seconds, and `nvidia-smi` in its container printed
+418 MiB used; the copy of `docs`, 14 files, was indexed in 5.0 seconds,
+328 records; the search printed `install.md` 95 to 108 first, with the
+score 0.742613; nine searches took a median of 154 milliseconds and
+nine containers that do nothing 155 at the middle one, so that such a
+search is the start of its container; and the search with the server
+stopped ended with 7. The same command without `DEVICE`, on the
+processor with the image `server`: the server listened after 1.1
+seconds, the same copy was indexed in 122.0 seconds, the search printed
+the same lines first with the score 0.742579, nine searches took a
+median of 166 milliseconds and nine containers that do nothing 145, and
+the search with the server stopped ended with 7.
+
+`make dist-check` there ran its container with Docker and passed on the
+archive of 0.2.1 that `make dist` made that day with the command of the
+release of AIL 0.2.5 (`AILREV=7a37295`).
 
 Under WSL podman is slow with the `PATH` that WSL makes, which has the
 directories of Windows: podman looks for its runtimes in every one of
@@ -211,7 +284,8 @@ them, and `podman version` took 3669 milliseconds so against 49 with a
 `PATH` of the directories of Linux alone, which the figures above were
 measured with.
 
-Not tried: Docker, a system with SELinux, a graphics card in the pod
-(above),
+Not tried: a system with SELinux, a card given by podman, a Docker
+that runs without root, podman with the scripts as they are since they
+take Docker,
 `aildb-llama` and `aildb-ollama` from the image against a real program
 or service, and an agent that starts the MCP server so.
