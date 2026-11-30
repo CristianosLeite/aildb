@@ -1708,3 +1708,19 @@ chosen.
   out with none; and with a directory whose path is longer than 259
   bytes below it, `aildb index` ended with status 4 and `cannot list
   the files: path too long`. Both are items of `TODO.md` now.
+
+## 18. A provider for searches
+
+- [x] What it is (user, 2026-11-29, asked the three questions of the
+  item): a request reaches the model through `llama-server` of
+  llama.cpp over HTTP, behind an adapter that speaks the protocol of
+  `docs/provider.md` unchanged; the user starts the server and ends
+  it, as Ollama, and aildb starts none; a search that finds no
+  server fails and says how one is started, and does not fall back
+  to a process a request. What follows for the rule of which
+  commands are run and for the identity of a configuration is the
+  agent's, for the user to review: the allowed command is the
+  adapter with its endpoint, the endpoint is of the identity, and
+  the model the server holds is declared and not verified.
+  `.agents/knowledge/architecture/provider-server.md` has each with
+  what was rejected.

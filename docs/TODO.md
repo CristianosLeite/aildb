@@ -84,14 +84,12 @@ loaded between two of them. Step 17 has no daemon and no watcher of
 files, and that stays so for the index: this is of the provider alone,
 and whoever wants nothing running keeps `aildb-llama` as it is.
 
-- [ ] Decide what it is, with the user, before it is written: who
-  starts the process that holds the model and who ends it (the user, the
-  first search, `aildb-mcp -d` for the time of its session), how a
-  request reaches it (a socket of the user under `XDG_RUNTIME_DIR`, or
-  `llama-server` of llama.cpp over HTTP as `aildb-ollama` asks Ollama),
-  and what the rule of which commands are run and the identity of a
-  configuration mean for a process that was started before the search.
-  The decision goes into `.agents/knowledge/architecture/`.
+What it is was decided by the user on 2026-11-29 (`BACKLOG.md`,
+`.agents/knowledge/architecture/provider-server.md`): an adapter that
+asks `llama-server` of llama.cpp over HTTP, a server the user starts
+and ends, and a search that finds none fails and says how one is
+started.
+
 - [ ] The provider, as an adapter in `adapters/` that speaks the
   protocol of `docs/provider.md` unchanged, so `aildb` needs no word of
   it: a query is answered by the model that is loaded, and a search with
