@@ -189,7 +189,7 @@ from the root.
 
 `make dist` packs the executables, five with `aildb-llama-server` since the revision that has it, and `make dist-check` unpacks the
 archive in a container of `debian:stable-slim` that has no AIL, no git
-and no network, and there indexes a directory of two files, searches it
+and no network, run by podman or, where there is none, by docker, and there indexes a directory of two files, searches it
 by text, writes a third file and searches again, which finds it, makes
 the same search through `aildb-mcp`, and starts the two providers. The
 provider of that check is a script of four lines, since the container has
@@ -208,6 +208,14 @@ its lines 321 to 323 and with no revision named; and `aildb index` after
 it printed `"embedded":0,"published":false`. Steps 1 and 2 as they are
 written, with an archive of a release and a model file that is
 downloaded, were not run: no release has the archive yet.
+
+On 2026-11-30 `make dist-check` ran the container with podman 5.7.0,
+without root, on Ubuntu under WSL 2 (Linux 6.18.33.2, an Intel Core
+i7-12700H), on the archive of the version 0.2.1, aildb `986121a` built
+by AIL `7a37295`, and printed that the archive builds, checks and
+searches, and indexes and searches a directory by text. It is the first
+run of that check in a container on the machine the releases are made
+on, where Docker does not run.
 
 ## On Windows
 

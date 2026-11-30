@@ -131,13 +131,15 @@ mcp-test:
 # .sha256, and for a revision that is compiled for Windows too the
 # same with "windows" in the name, the executables of Windows.
 # dist-check unpacks the first in a container that has no AIL, of the
-# image IMAGE, and runs build, check and search there; it needs Docker.
+# image IMAGE, and runs build, check and search there; the container
+# is run by podman, or by docker where there is no podman, or by the
+# command that CONTAINER names.
 # dist-check-windows unpacks the second where its programs can be
 # started, on a machine with Windows from WSL or with Wine (RUN=wine),
 # in a new directory below WORK or below the temporary files, and has
 # them do the same (tools/dist-check-windows.sh).
 REV ?= v$(shell sed -n 's/^version //p' Ailfile)
-IMAGE ?= debian:stable-slim
+IMAGE ?= docker.io/library/debian:stable-slim
 dist:
 	tools/dist.sh $(REV) $(AIL)
 

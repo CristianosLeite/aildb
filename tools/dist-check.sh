@@ -1,9 +1,9 @@
 #!/bin/sh
 # tools/dist-check.sh [IMAGE] -- try the archive of make dist where
 # there is no AIL (make dist-check): in a container of IMAGE, which
-# Docker runs without a network, the checksum is verified, the archive
-# unpacked, and the executable builds a snapshot of two records, checks
-# it and searches it. What the three commands print is compared with
+# podman runs without a network, or docker where there is no podman,
+# the checksum is verified, the archive unpacked, and the executable
+# builds a snapshot of two records, checks it and searches it. What the three commands print is compared with
 # the lines below, which are what docs/usage.md says of these inputs:
 # the vectors (1,0) and (0,1) and the query (1,0), whose cosines are
 # exactly 1 and 0.
@@ -30,8 +30,23 @@
 # tools/dist.sh writes when it takes them out of git, names the commit
 # that the file BUILD of the archive names: an archive put beside the
 # sources of another revision fails the check before anything is run.
+#
+# CONTAINER names the command that runs the container, for a machine
+# that has both or one of another name that takes the same arguments.
+# The image is named with its registry, since podman asks which one a
+# short name is of.
 set -eu
-image=${1:-debian:stable-slim}
+image=${1:-docker.io/library/debian:stable-slim}
+run=${CONTAINER:-}
+if [ -z "$run" ]; then
+	if command -v podman >/dev/null 2>&1; then
+		run=podman
+	elif command -v docker >/dev/null 2>&1; then
+		run=docker
+	else
+		echo "dist-check: there is no podman and no docker to run the container with" >&2; exit 1
+	fi
+fi
 d=build/dist
 set -- "$d"/aildb-*-x86_64-linux.tar.gz
 [ -f "$1" ] && [ $# -eq 1 ] || { echo "dist-check: run make dist first" >&2; exit 1; }
@@ -61,7 +76,7 @@ managed='{"records":2,"dimension":2,"model":"m","source_revision":null,"files":2
 mcp: 3 hits, the second c.txt
 aildb-llama: status 2
 aildb-ollama: status 2'
-got=$(docker run --rm --network none -v "$(readlink -f "$d"):/dist:ro" "$image" sh -euc '
+got=$("$run" run --rm --network none -v "$(readlink -f "$d"):/dist:ro" "$image" sh -euc '
 	providers="'"$providers"'"
 	cd /dist
 	sha256sum -c --quiet '"$archive"'.sha256
@@ -119,6 +134,7 @@ if [ "$got" = "$want" ]; then
 	?*) echo "dist-check: $archive builds, checks and searches, and indexes and searches a directory by text, in $image" ;;
 	*) echo "dist-check: $archive builds, checks and searches in $image" ;;
 	esac
+	echo "dist-check: the container was run by $("$run" --version)"
 else
 	echo "dist-check: $archive printed in $image" >&2
 	echo "$got" >&2

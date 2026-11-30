@@ -1989,3 +1989,13 @@ chosen.
   change and gives the median 200 of 100 and 300, as `2` does; `010`
   and `10` give 55 for ten runs of 10 to 100; `0005` gives 30; `0`,
   `00`, `000`, `x` and `0x` end with 2.
+
+## 20. Containers
+- [x] The check of the archive in a container of podman (user,
+  2026-11-30: aildb in containers of podman). `tools/dist-check.sh`
+  runs the container with podman, with docker where there is no
+  podman, or with the command `CONTAINER=` names, and names the image
+  with its registry, which podman asks for. On 2026-11-30 `make
+  dist-check` passed with podman 5.7.0, without root, on Ubuntu under
+  WSL 2, on the archive of 0.2.1 (`986121a`, AIL `7a37295`): the first
+  run of the check in a container on the machine of the releases.
