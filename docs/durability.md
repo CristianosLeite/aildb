@@ -177,8 +177,8 @@ known here of FAT, exFAT, ReFS or a share of another machine. Build
 on a local NTFS volume.
 
 A process that is killed was tried: `tests/kill_build.aiw`, the three
-stop points and the 48 builds killed at moments spread over the time
-of a build, and `tests/kill_index.aiw` pass compiled for Windows, on
+stop points and the builds killed at moments spread over the time of
+a build, and `tests/kill_index.aiw` pass compiled for Windows, on
 Windows 11 Pro (build 26300) on NTFS (2026-11-29), with the outcomes
 of the section [above](#when-a-process-is-interrupted).
 
