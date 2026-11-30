@@ -474,7 +474,9 @@ fn confparse confc confp confn
 	confs=0
 	while confn
 		confi+=1
-		call textline confp confn as confe confok
+		# a line of Windows, with a carriage return before its line
+		# feed, is the line without it
+		call textrow confp confn as confe confx confok
 		ifz confok
 			ret confnoend confi
 		end
@@ -486,8 +488,8 @@ fn confparse confc confp confn
 		if confw
 			ret confw confi
 		end
-		confp+=confe+1
-		confn-=confe+1
+		confp+=confx
+		confn-=confx
 	end
 	if confs&15!=15
 		ret confmissing 0

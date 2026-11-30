@@ -21,6 +21,15 @@ fn one a
 	call putn a
 	call print "\n"
 end
+fn row p n
+	call textrow p n as a b c
+	call putn a
+	call print " "
+	call putn b
+	call print " "
+	call putn c
+	call print "\n"
+end
 call num "0"
 call num "7"
 call num "42"
@@ -46,6 +55,16 @@ call textline "abc" as a b
 call two a b
 call textline "" as a b
 call two a b
+# a line without its end, and the bytes it takes with it: a carriage
+# return is of the end only just before the line feed
+call row "ab\ncd\n"
+call row "ab\x0d\ncd"
+call row "\x0d\n"
+call row "\n"
+call row "a\x0db\n"
+call row "\x0d\x0d\n"
+call row "ab\x0d"
+call row ""
 call textfield "a\tb\tc" as a b
 call two a b
 call textfield "\t" as a b

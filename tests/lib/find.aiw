@@ -1,0 +1,118 @@
+# tests/lib/find.aiw -- what the tests of a search by text share
+# (tests/cli_search_text.aiw and the three beside it, each a part of
+# what was one test until 2026-11-30 and a process of its own, so that
+# none is near the time a test may take): the search itself, the files
+# of the directory they search, and what a run that was killed left. A
+# test uses tests/lib/cmd.aiw and tests/lib/dir.aiw first.
+#
+# Every name of this file starts with "find"; a test has no var of such
+# a name.
+
+buf findargs 24
+
+# Search the directory findd finddn for the text findt findtn with the
+# options findo findon, a line whose arguments end at spaces: the
+# command is put together from its arguments one by one, since a query
+# has spaces. With no directory the command is run in p.
+fn find findd finddn findt findtn findo findon
+	call cmdbegin
+	call cmdadd "aildb"
+	ifz finddn
+		# no directory is named: the command is run in p
+		call print "$ cd p; aildb search"
+	else
+		call print "$ aildb search"
+	end
+	call cmdadd "search"
+	if finddn
+		call cmdadd findd finddn
+		call print " "
+		call print findd finddn
+	end
+	call cmdadd "--text"
+	call cmdadd findt findtn
+	call print " --text '"
+	call print findt findtn
+	call print "'"
+	# the options, an argument up to each space
+	findi=0
+	while findi<findon
+		findj=findi
+		label findword
+		if findj<findon
+			loadb findo+findj as findc
+			if findc!=32
+				findj+=1
+				jmp findword
+			end
+		end
+		call cmdadd findo+findi findj-findi
+		findi=findj+1
+	end
+	if findon
+		call print " "
+		call print findo findon
+	end
+	call print "\n"
+	call cmdprog as findav
+	ifz finddn
+		call dirgo findav "p" as findst
+	else
+		call dirgo findav "" as findst
+	end
+	call cmdtold findst
+end
+
+# The files of p that the three tests after the first begin with: those
+# p has in tests/cli_search_text.aiw when its last search is made, so
+# that a search here finds what it found there.
+fn findfiles
+	call dirmk "p/sub"
+	call dirput "p/sub/b.py" "a text that was not there\n"
+	call dirput "p/c.md" "# One\nfirst\n\n# Two\nsecond\n"
+	call dirput "p/d.txt" "delta\n"
+	call dirput "p/e.txt" "more\n"
+	call dirput "p/f.txt" "still more\n"
+end
+
+# 1 if the configuration and the snapshot of p are the bytes that were
+# kept, and the manifest too if findthree is 1
+fn findkept findthree
+	call dirsame "config.kept" "p/.aildb/config" as finda
+	call dirsame "index.kept" "p/.aildb/index" as findb
+	findc=1
+	if findthree
+		call dirsame "manifest.kept" "p/.aildb/manifest" as findc
+	end
+	ret finda&findb&findc
+end
+
+# print the names in p/.aildb as ls does, with the temporary file of a
+# snapshot, whose name has sixteen digits that are another each time,
+# as index.N.tmp
+fn findnames
+	call dirnames "p/.aildb" as findk
+	load dirlist as findq
+	call bycut findargs 0
+	findn=0
+	while findk
+		call strlen findq as findl
+		loadb findq as findc
+		call dirhas findq "scratch" as findx
+		if (findc!=46)&((findx&(findl==7))==0)
+			call dirhas findq "index." as findx
+			call dirhas findq+findl-4 ".tmp" as findy
+			if findx&findy&(findl==26)
+				call byadd findargs "index.N.tmp"
+			else
+				call byadd findargs findq findl
+			end
+			call byaddb findargs 0
+			findn+=1
+		end
+		findq+=findl+1
+		findk-=1
+	end
+	load findargs as findq
+	call dirsorted findq findn 1
+end

@@ -81,17 +81,6 @@ $ aildb check out.idx
 {"records":1,"dimension":2,"model":"m","source_revision":null}
 --- stderr
 --- status 0
-$ aildb build -o out.idx -v big.bin -m big.tsv -d 1024 -i m
---- stdout
---- stderr
-aildb: out.idx: cannot write the temporary file: file too large
---- status 4
-temporary files 1
-$ aildb check out.idx
---- stdout
-{"records":1,"dimension":2,"model":"m","source_revision":null}
---- stderr
---- status 0
 $ aildb-stops build -o out.idx -v two.bin -m two.tsv -d 2 -i m
 --- stdout
 --- stderr
@@ -117,14 +106,3 @@ aildb.hook in aildb 0
 aildb.stopped in aildb 0
 aildb.hook in aildb-stops 1
 aildb.stopped in aildb-stops 1
-a directory of the mode 0300 1
-$ aildb build -o closed/out.idx -v one.bin -m one.tsv -d 2 -i m
---- stdout
---- stderr
-aildb: closed/out.idx: published, but its directory could not be synced, so it may not survive a loss of power: permission denied
---- status 6
-$ aildb check closed/out.idx
---- stdout
-{"records":1,"dimension":2,"model":"m","source_revision":null}
---- stderr
---- status 0

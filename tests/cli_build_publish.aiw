@@ -5,8 +5,7 @@
 # touch; a build that fails removes its own temporary file and no other
 # file, a snapshot named like one of the files beside a destination
 # least of all; a name that ends in .lock is no destination; a sync of the
-# temporary file that fails and a write that fails are reported and keep
-# the old snapshot; a sync of the directory that fails after the rename
+# temporary file that fails is reported and keeps the old snapshot; a sync of the directory that fails after the rename
 # is reported with a status of its own, and the new snapshot is there.
 # The builds that stop and whose syncs fail are those of
 # build/aildb-stops, which has the hooks of tests/lib/hook.aiw.
@@ -16,11 +15,7 @@ use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
 use "src/lib/os.aiw"
-const getrlimit 97
-const setrlimit 160
 buf v 81920
-buf act 32
-buf lim 16
 fn num p n x
 	call print p n
 	call putn x
@@ -81,7 +76,7 @@ if r==2
 end
 call num "the lock keeps its name " kept
 call cmdshow "aildb build -o out.idx -v two.bin -m two.tsv -d 2 -i m"
-sys kill pid 9
+call cmdkill pid
 call procwait pid 0 as r
 call num "killed by signal " 0-r
 call fileunlink "aildb.hook"
@@ -131,21 +126,7 @@ call cmdstaged as r
 call num "temporary files " r
 call cmdshow "aildb check out.idx"
 
-# a write fails, the file being limited to 64 KiB for this process and
-# those it starts, with the signal of that limit ignored
 call fileunlink "aildb.hook"
-store act 1
-sys rt_sigaction 25 act 0 8
-sys getrlimit 1 lim
-load lim as old
-store lim 65536
-sys setrlimit 1 lim
-call cmdshow "aildb build -o out.idx -v big.bin -m big.tsv -d 1024 -i m"
-store lim old
-sys setrlimit 1 lim
-call cmdstaged as r
-call num "temporary files " r
-call cmdshow "aildb check out.idx"
 
 # the sync of the directory fails after the rename: the snapshot of two
 # records is there, and the status says that it may not last
@@ -200,17 +181,3 @@ call count "aildb.hook" as r
 call num "aildb.hook in aildb-stops " r
 call count "aildb.stopped" as r
 call num "aildb.stopped in aildb-stops " r
-# A directory in which this user may make files and may not read the
-# names, as Linux has it (the mode 0300): a build needs no more of it
-# than that. The snapshot is published, and since the directory cannot
-# be opened to be flushed the status is 6; the snapshot is read by its
-# name. The directory is held open from before, for its mode to be
-# given back.
-rt mkdir "closed" 448
-rt open "closed" 0x10000 0 as d
-rt chmod d 192 as r
-call num "a directory of the mode 0300 " r==0
-call cmdshow "aildb build -o closed/out.idx -v one.bin -m one.tsv -d 2 -i m"
-call cmdshow "aildb check closed/out.idx"
-rt chmod d 448
-rt close d

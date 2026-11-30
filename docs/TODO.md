@@ -124,10 +124,9 @@ tests of AIL for Windows run on Windows itself since 2026-11-27, from
 WSL 2 (`BACKLOG.md`). No source of `src/`, `adapters/` and `mcp/src/`
 has a statement `sys` any more, the four programs are compiled for
 Windows, and the version 0.2.0 has an archive for it (`BACKLOG.md`).
-The tests still have 31 such statements in 18 files and run a shell,
-and no list says which of them are not for Windows, so `ail test
---target windows-x86_64` was not run here yet: that is the second
-item of those written here.
+`ail test --target windows-x86_64` runs the tests since 2026-11-29,
+37 of them with 25 in the list of those that are not for Windows
+(`BACKLOG.md`, `make test-windows`).
 
 In the AIL repository:
 
@@ -146,34 +145,33 @@ In the AIL repository:
 
 Here, on that version of AIL, one commit each:
 
-- [ ] A line that ends with CR and LF in a configuration and in the
-  metadata of `build`.
-- [ ] The tests without a shell: the steps of `tests/lib/dir.aiw` and
-  of the tests that run `/bin/sh` written in AIL, a process ended by
-  the runtime, and the list of the tests that only Linux has (named
-  pipes, limits of a process, links a test makes, `/dev/full`).
-- [ ] A test of Windows alone for a file of a request that cannot be
-  removed there: a second handle that does not share the file to be
-  removed, held for less than the second that `provdrop` asks again
-  (status 0, nothing left) and for longer (status 7, the file and its
-  lock left, removed by the next request). A review ran it by hand
-  on 2026-11-28 (350 ms and 1700 ms) and asked for it to be kept
-  beside the directory at the name of `provider_scratch`, which both
-  systems run.
+- [ ] The tests that are whole in `tests/windows-x86_64.skip` and
+  have cases that Windows could run (`BACKLOG.md` has the list and
+  what was converted): the allowed commands (`cli_index_trust`,
+  `lib_trust`, `cli_index_path`), an index in a work tree of git
+  (`cli_index`, `lib_tree`), `lib_below`, `adapter_llama` and
+  `cli_index_cache`, each with its cases that need no link, mode or
+  script written apart; and the tests of `mcp/` and of
+  `example/consumer` for the target, the first of which needs its
+  testbin `nofile`, a limit of descriptors, kept out of a build for
+  Windows.
 - [ ] `llama-embedding` given its texts on Windows without a file
   that has a name: it opens the path after `-f` and has no other way
   in (`BACKLOG.md`, the run of 2026-11-28), so that needs a path
   that is no file on a disk, a named pipe, which the runtime of AIL
   has no service for. Not asked for by anybody yet.
-- [ ] What `aildb-llama` says of a program that Windows could not
-  load: `llama-embedding` built with MinGW and started without the
-  libraries of MinGW beside it was "ended by the signal 6", which
-  names nothing a user can act on.
-- [ ] A check of the archive for Windows (`make dist` writes it,
-  `BACKLOG.md`): `make dist-check` unpacks and runs the archive for
-  Linux alone. Under Wine, or on a machine with Windows; and the
-  tests of the target for Windows on GitHub.
-- [ ] The documents: what a build assumes of NTFS in
-  `docs/durability.md`, and the paths and the limits (a path of 260
-  bytes, names that are not UTF-8) on Windows. The installation there
-  has a part of `docs/install.md` (`BACKLOG.md`).
+- [ ] The names of files on Windows as Windows keeps them: the
+  runtime of AIL lists a directory in the code page of the process
+  (`docs/runtime.md` of AIL), so `aildb index` there passes over a
+  file whose name has a letter beyond ASCII, with a line, and does
+  not find one whose name the code page cannot write, with no line
+  ([usage.md](usage.md#on-windows), seen on 2026-11-29). It needs the
+  runtime to read and to take names as UTF-8 there, a change in AIL;
+  until then the documents say that an indexed directory has names
+  of ASCII.
+- [ ] A path of 260 bytes or more below an indexed directory on
+  Windows ends the run with status 4 (`cannot list the files: path
+  too long`, seen on 2026-11-29), where one file that cannot be read
+  is passed over. Either the walk passes over what is below such a
+  directory, with a line, or the runtime takes long paths; not
+  decided.

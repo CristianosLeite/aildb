@@ -52,6 +52,9 @@ affa0b5208483e7c82ffafc7698fc47cb0c6fcd0de6f886a6f4377a889e1c8b3
 3 at 6: a line or a setting that is there twice
 14 at 0: no command of the provider
 0 at 0: 
+0 at 0 for the lines of Windows, written as the others: 1
+6 at 0: the name of the provider is not 1 to 255 bytes of valid text
+1 at 5: the text ends without a line feed
 --- the files a command depends on
 00 for two files
 161616 for a path not from the root, none, and one that is no text

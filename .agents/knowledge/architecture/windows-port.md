@@ -146,16 +146,33 @@ it is for the user to review.
   documents, and the path that is found is the one that is allowed and run.
   A file to run on Windows is one that starts with `MZ` (`rt access`).
 
+- **A carriage return just before a line feed is of the end of a line, on
+  every system** (agent, 2026-11-29), in `.aildb/config` and in the metadata
+  of `build`, the two texts a user writes by hand. Until then such a file
+  was refused, and `tests/cli_malformed.aiw` had it among the malformed
+  inputs. Rejected: to take it on Windows alone, which would make a file
+  that is copied between the two systems valid on one of them; and to take
+  it in the file of the allowed commands and in a manifest, which only
+  `aildb` writes. A carriage return elsewhere stays a control byte, which no
+  value has, so no value that was valid means another thing now.
+
+- **A program that did not end with a status has other words on Windows**
+  (agent, 2026-11-29; `osended` of `src/lib/os.aiw`). The runtime gives -6 for
+  whatever Windows ended a program with that is not one of three faults, a
+  missing library among them, and "the signal 6" names nothing there. The
+  words say that Windows ended it and name that cause as one that ends a
+  program so. Rejected: the status of Windows in the line (0xC0000135),
+  which the runtime does not pass on and which would need a service of AIL;
+  and words for the adapter alone, since `aildb` says the same of any
+  provider.
+
 ## What is not known
 
 - Wine: this machine has none. A program of Windows is started by Windows
   itself from WSL 2, by a script named `wine` that also names `AIL_TMP` and
   `AIL_HOME` in `WSLENV`, since WSL gives a program of Windows only the
   variables that are named there, where Wine gives it all.
-- `ail test --target windows-x86_64` builds every executable of the manifest
-  first, so it runs no test here until no source of them has a `sys`. Until
-  then a test is compiled by the compiler for Windows alone and started in
-  a directory of NTFS.
+- `ail test --target windows-x86_64` runs since 2026-11-29: `../testing/windows-target.md`.
 
 ## Runs
 

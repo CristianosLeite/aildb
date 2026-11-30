@@ -111,7 +111,7 @@ call sh ". ./git.sh\ngit init -q e\nprintf 'a\\0b' > e/x.txt\ngit -C e add .\ngi
 call index "e o/bad.idx"
 call index "r"
 call index "r o/bad.idx HEAD more"
-sys kill fake 9
+call cmdkill fake
 call procwait fake 0 as r
 call index "r o/r.idx HEAD~1"
 call cmdshow "aildb check o/r.idx"

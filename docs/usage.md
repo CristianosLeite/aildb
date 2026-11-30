@@ -74,8 +74,11 @@ snapshot that is there. `INDEX` is any path whose name does not end in
   `search` are read and may be a pipe, which is read to its end as any
   reader of a pipe does.
 - `-m METADATA`: a text file with one line for each record, every line
-  ended by a line feed, the last one too. A line is four fields with one
-  tab between them:
+  ended by a line feed, the last one too. A carriage return just before
+  the line feed is of the end of the line, as an editor of Windows
+  writes it, on every system; anywhere else it is a byte of the line,
+  which a path and a language do not have. A line is four fields with
+  one tab between them:
 
   ```
   path<TAB>first line<TAB>last line<TAB>language
@@ -326,3 +329,43 @@ that is none; 4; 5 if another run still holds the index after the wait; 6;
 and 7 if the provider failed, for the documents or for the query. What a
 refresh says of a file it passes over is on standard error; standard
 output has the results alone.
+
+## On Windows
+
+The archive of a release for x86-64 Windows has the same commands
+([install.md](install.md#on-windows)), with the same options, inputs,
+lines and statuses. What is another thing there:
+
+- **A path may have `\` or `/`** between its names. A path that is
+  kept, in a snapshot, in a manifest and in the answer of a search, has
+  `/`, so an index made on one system reads the same on the other. The
+  metadata of `build` is taken as it is given: write its paths with
+  `/`.
+- **A path from the root** has a drive, as `C:\models\m.gguf`, or
+  names a share. The paths of the files of a command in `.aildb\config`
+  are such paths, so a configuration that names files is of the system
+  it was written on ([provider.md](provider.md)).
+- **A path is at most 259 bytes**, counted with the directory the
+  command runs in; the 4095 bytes of Linux are not reached. A longer
+  one is an I/O failure, status 4, and for `index` that is so if any
+  directory below the indexed one has such a path: the run ends with
+  `cannot list the files: path too long` and the index stays what it
+  was. Nothing is passed over for it.
+- **The name of a file is read in the code page of the process**, not
+  as UTF-8. A name of ASCII is the same in both. A name with a letter
+  that the code page has and ASCII has not, as `café.txt`, is no valid
+  path of a snapshot and is passed over by `index` with a line; a name
+  the code page cannot write, as one in Japanese under a Western code
+  page, is not found and is left out with no line. Both were seen on
+  Windows 11 Pro (build 26300, the code page 1252) on 2026-11-29, with
+  a directory of three files of which the one of ASCII was indexed.
+  Until the runtime of AIL reads names as Windows keeps them, index
+  directories whose names are ASCII there.
+- **A text file may have a carriage return before each line feed**: in
+  the metadata of `build` and in `.aildb\config` it is of the end of
+  the line. The text of an indexed file is cut and embedded with the
+  bytes it has.
+- **The device that is empty is `NUL`**, and a named pipe is no path
+  of the file system; `/dev/null` and `/dev/stdin` name nothing.
+- **A snapshot is read into memory** by `search` and `check`, and is
+  not mapped ([durability.md](durability.md#on-windows)).

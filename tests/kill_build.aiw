@@ -3,14 +3,26 @@
 # is stopped and killed at each of its three stop points, as a first
 # build and over an old snapshot: before the rename the destination is
 # absent or the old snapshot, after it the new one, and check accepts
-# what is there. Then the shipped build/aildb is killed at 48 moments
+# what is there. Then the shipped build/aildb is killed at moments
 # spread over the time a build takes and beyond, each build replacing
 # the snapshot of the one before: whatever is at the destination must
 # pass check and have the records of the old or of the new snapshot,
-# and a build must have been killed. How many of the 48 ended before
-# their signal depends on the machine at that moment, so it is said on
-# stderr, which is not compared: that a build that is left alone
-# publishes is what the whole build before and the one after show.
+# and a build must have been killed.
+#
+# The moments are 48, from the start of a build to one and a half
+# times the length that one build had, and that length is the
+# machine's at that moment: all 48 wait some 35 times that length
+# together, beside the processes they start, which a slow machine has
+# no time for in the seconds a test has. So they are taken in an order
+# that goes over the whole span again and again (every eleventh of the
+# 48, which reaches each once), and no new one is begun once the test
+# has run for five seconds, after the first eight; and a build that
+# took more than half a second is taken to have taken that, so that
+# the first eight wait two and a half seconds at most. How many were
+# reached, how many ended before their signal and how long the build
+# took depend on the machine, so they are said on stderr, which is not
+# compared: that a build that is left alone publishes is what the whole
+# build before and the one after show.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -23,6 +35,13 @@ buf so 24
 buf se 24
 buf line 24
 var seed
+# no moment is begun after this many nanoseconds of the test, but the
+# first killmin are
+const killtime 5000000000
+const killmin 8
+# and the length of a build that the moments are spread over is at most
+# this many nanoseconds
+const killspan 500000000
 fn rnd
 	seed=seed*6364136223846793005+1442695040888963407
 	ret seed>>32
@@ -87,7 +106,7 @@ fn stopped p n s
 	load line+8 as m
 	call cmdspawn q m as pid
 	call cmdawait "aildb.stopped" 5000 as r
-	sys kill pid 9
+	call cmdkill pid
 	call procwait pid 0 as x
 	call fileunlink "aildb.stopped"
 	call fileunlink "aildb.hook"
@@ -100,6 +119,7 @@ fn stopped p n s
 	call state p n as x
 	call show ", the destination is " x
 end
+call procnow as began
 # one and two records of two dimensions
 store4 w 0x3f800000
 call byadd v w 4
@@ -155,22 +175,29 @@ call print "a whole build: status "
 call putn st
 call state "k.idx" as cur
 call show ", the destination is " cur
-span=t1-t0
+took=t1-t0
+span=took
+if span>killspan
+	span=killspan
+end
 killed=0
 done=0
 wrong=0
-i=0
-while i<48
-	# moments from the start of a build to one and a half times its length
-	new=8000-(i&1)
-	if i&1
+j=0
+now=t1
+while (j<48)&((j<killmin)|(now-began<killtime))
+	# moments from the start of a build to one and a half times its
+	# length, every eleventh of the 48 in turn
+	i=j*11%48
+	new=8000-(j&1)
+	if j&1
 		call cmdspawn "aildb build -o k.idx -v b.bin -m b.tsv -d 256 -i m" as pid
 	else
 		call cmdspawn "aildb build -o k.idx -v a.bin -m a.tsv -d 256 -i m" as pid
 	end
 	d=span*i/32
 	rt sleep d
-	sys kill pid 9
+	call cmdkill pid
 	call procwait pid 0 as r
 	if r==-9
 		killed+=1
@@ -187,19 +214,26 @@ while i<48
 		call show "at the destination after a kill: " x
 	end
 	cur=x
-	i+=1
+	j+=1
+	call procnow as now
 end
-call print "48 builds killed at spread moments: some killed "
+call print "builds killed at spread moments: some killed "
 call putn killed!=0
 call print ", destinations that were neither the old nor the new snapshot "
 call putn wrong
 call print "\n"
 call bycut line 0
-call byadd line "kill_build: of the 48 builds, killed "
+call byadd line "kill_build: "
+call byaddn line j
+call byadd line " of the 48 moments, killed "
 call byaddn line killed
 call byadd line ", finished before the signal "
 call byaddn line done
-call byadd line "\n"
+call byadd line "; a build took "
+call byaddn line took/1000000
+call byadd line " ms, and the test "
+call byaddn line (now-began)/1000000
+call byadd line " ms to the last of them\n"
 load line as p
 load line+8 as n
 rt write 2 p n

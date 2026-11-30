@@ -12,6 +12,9 @@ use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
 use "tests/lib/dir.aiw"
 buf w 8
+buf exe 4200
+buf was 32
+buf now 32
 # start aildb-stops with the line p n, stop it at the stop point s and
 # kill it there
 fn killed p n s
@@ -30,7 +33,7 @@ fn killed p n s
 	call print ": reached "
 	call putn r
 	call print "\n"
-	sys kill pid 9
+	call cmdkill pid
 	call procwait pid 0 as x
 	call fileunlink "aildb.stopped"
 	call print "ended by signal "
@@ -38,17 +41,43 @@ fn killed p n s
 	call print "\n"
 	call dirasked
 end
-call dirsh "mkdir p out\nprintf 'alpha\\n' > p/a.txt\nprintf 'last\\n' > p/b.txt\ncp $FAKE out/old\ncp $FAKE out/new\n"
+call dirmk "p"
+call dirmk "out"
+call dirput "p/a.txt" "alpha\n"
+call dirput "p/b.txt" "last\n"
+call cmdpath exe "provider-fake" as exen
+call dircp exe exen "out/old"
+call dircp exe exen "out/new"
 call print "# a provider, and a change of it killed between its snapshot and its configuration\n"
 call dirrun "index p -i m1 -d 8 -- out/old spread"
 call dirasked
 call killed "index p -i m2 -d 8 -- out/new spread" 5
-call dirsh "ls p/.aildb\ngrep model p/.aildb/config p/.aildb/config.new\nstat -c %i p/.aildb/index > inode.kept\n"
+call dirlsbut "p/.aildb" "scratch"
+call dirgrep "p/.aildb/config" "model" 1
+call dirgrep "p/.aildb/config.new" "model" 1
+# the size and the two times of the snapshot that the killed run published
+rt stat "p/.aildb/index" was
 call dirrun "check p/.aildb/index"
 call print "# the program of the old provider is gone: the search ends the change and asks the new one\n"
-call dirsh "rm out/old\n"
+call dirrm "out/old"
 call dirrun "search p --text last -k 1"
 call dirasked
-call dirsh "ls p/.aildb\ngrep model p/.aildb/config\nstat -c %i p/.aildb/index | cmp - inode.kept && echo the snapshot is the file that the run published\n"
+call dirlsbut "p/.aildb" "scratch"
+call dirgrep "p/.aildb/config" "model" 0
+# The snapshot has the size and the times it had: a search that had
+# published would have given the name to a file written after them.
+rt stat "p/.aildb/index" now
+load was+8 as a
+load now+8 as b
+same=a==b
+load was+16 as a
+load now+16 as b
+same&=a==b
+load was+24 as a
+load now+24 as b
+same&=a==b
+if same
+	call print "the snapshot is the file that the run published\n"
+end
 call dirrun "index p"
 call dirasked

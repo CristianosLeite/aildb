@@ -14,6 +14,12 @@
 # What cannot be
 # removed is a reason of its own, and the next request removes it once
 # it can be; what cannot be removed for a while and then can is none.
+# The same with the file itself, which another process holds open and
+# with its name kept: for less than the second in which the removal is
+# asked again nothing is left on either system; for longer the file and
+# its lock are left where the system keeps the name of a file that is
+# open, which Windows does and Linux does not, and the next request
+# removes them.
 # Without a directory to make the file in, the request says that it has
 # none, which a provider that needs none answers, and so it does in a
 # directory where its lock cannot be made, and with a lock that is made
@@ -35,7 +41,7 @@ buf m 24
 buf f 24
 buf exe 4200
 buf last 64
-buf av 32
+buf av 48
 var exen lastn
 # a configuration whose command is build/provider-fake with the argument
 # p n and, if it has a byte, the argument q l
@@ -150,13 +156,21 @@ fn nofile
 	end
 	call print "\n"
 end
-call bycopy exe cmdhome cmdhomen
-call bycopy exe+cmdhomen "/build/provider-fake"
-exen=cmdhomen+20
-call osprog as p n
-call bycopy exe+exen p n
-exen+=n
-storeb exe+exen 0
+# start build/provider-fake as the process that holds the file of the
+# next request open, with its name kept, for the milliseconds of the
+# string at p, which ends with a NUL byte: the number of the child
+fn hold p
+	store av exe
+	set "hold\0" as q
+	store av+8 q
+	set "d\0" as q
+	store av+16 q
+	store av+24 p
+	store av+32 0
+	call procstart av 0 1 2 as pid
+	ret pid
+end
+call cmdpath exe "provider-fake" as exen
 rt mkdir "d" 448
 call fileopen "d" 0x10000 0 as dfd
 call print "--- no directory: a request has no such member\n"
@@ -286,6 +300,41 @@ call told w st
 call procwait pid 0 as r
 call putn r
 call print "\n"
+call names
+call print "--- a file that another process holds open for a while, and then for longer than it is asked again\n"
+set "550\0" as p
+call hold p as pid
+call conf "scratch" "pause"
+call provquerytext c "a" v e as w st
+call told w st
+call procwait pid 0 as r
+call putn r
+call print "\n"
+call names
+set "2000\0" as p
+call hold p as pid
+call provquerytext c "a" v e as w st
+# Where a file that is open keeps its name, on Windows, the request
+# ends with the file and its lock left and says so; where it does not,
+# on Linux, the file is removed at once and nothing is left.
+call bycut f 0
+call filenames "d" f as k
+call osis as os
+if os==2
+	ok=(w==provleft)&(k==2)
+else
+	ok=(w==0)&(k==0)
+end
+call print "as this system keeps a file that is open: "
+call putn ok
+call print "\n"
+call bycut v 0
+call procwait pid 0 as r
+call putn r
+call print "\n"
+call conf "" ""
+call provquerytext c "a" v e as w st
+call told w st
 call names
 call print "--- a directory in which the lock cannot be made: no file, and what could not be done\n"
 # the descriptor is of a file, where the system makes nothing

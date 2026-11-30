@@ -13,6 +13,7 @@ use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
 use "tests/lib/mk.aiw"
 buf b 24
+buf exe 4200
 buf v 8
 buf q 48
 call mknew 2 "m" "r"
@@ -40,8 +41,9 @@ end
 call filewrite "q.bin" q 48
 call bycut b 0
 call byadd b "example-eval "
-call byadd b cmdhome cmdhomen
-call byadd b "/build/aildb f.idx q.tsv q.bin"
+call cmdpath exe "aildb" as exen
+call byadd b exe exen
+call byadd b " f.idx q.tsv q.bin"
 load b as p
 load b+8 as n
 call cmdargs p n as av

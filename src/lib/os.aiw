@@ -4,8 +4,9 @@
 # built, the directory of the user's configuration, how the directories
 # of PATH are parted and how the name of a program ends, the device
 # that is empty, the flags for a named pipe that is not waited for and
-# for a link that is not followed, and a path that stays on a directory
-# that is held open.
+# for a link that is not followed, a path that stays on a directory
+# that is held open, and the words for a program that did not end with
+# a status.
 # The platform is the one the program was compiled for, which the
 # runtime says (rt platform): 1 for x86-64 Linux, 2 for x86-64 Windows.
 # It names the files it needs with the use lines below, so a program
@@ -262,4 +263,30 @@ fn ospin osb osfd
 	end
 	call byadd osb "/proc/self/fd/"
 	tail byaddn osb osfd
+end
+
+# Add to the bytes buffer osb how a program ended whose result was not
+# a status, the negative number osst that procwait gave: 1, or 0
+# without memory. On Linux that is the signal that ended it, "was ended
+# by the signal 15". On Windows there is no signal: the runtime gives
+# -9 for a program that was killed, -11, -8 and -4 for the faults that
+# Linux has those signals for, and -6 for every other way Windows ended
+# it, among them a program that Windows could not load because a
+# library it needs is not there, so the words say what a user can look
+# for and not a number that names nothing there.
+fn osended osb osst
+	call osis as osk
+	if osk!=2
+		call byadd osb "was ended by the signal "
+		tail byaddn osb 0-osst
+	end
+	if osst==-9
+		tail byadd osb "was killed"
+	end
+	if osst==-6
+		tail byadd osb "was ended by Windows as it started or ran, as a program is that needs a library (.dll) which is neither beside it nor in a directory of PATH"
+	end
+	call byadd osb "was ended by a fault of its own, the one that is the signal "
+	call byaddn osb 0-osst
+	tail byadd osb " on Linux"
 end

@@ -9,10 +9,13 @@ use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
 use "tests/lib/dir.aiw"
-call dirsh "mkdir p\nprintf 'alpha\\n' > p/a.txt\n"
+call dirmk "p"
+call dirput "p/a.txt" "alpha\n"
 call dirrun "index p -i m1 -d 8 -- FAKE spread"
 call dirasked
-call dirsh "printf 'more\\n' > p/b.txt\ncksum p/.aildb/index p/.aildb/manifest > sums.kept\n"
+call dirput "p/b.txt" "more\n"
+call dircp "p/.aildb/index" "index.kept"
+call dircp "p/.aildb/manifest" "manifest.kept"
 call print "# no time\n"
 call filewrite "aildb.hook" "time 1"
 call dirhooks 1
@@ -20,7 +23,12 @@ call dirrun "index p"
 call dirhooks 0
 call fileunlink "aildb.hook"
 call dirasked
-call dirsh "cksum p/.aildb/index p/.aildb/manifest | cmp - sums.kept && echo the snapshot and its manifest are as they were\nls p/.aildb\n"
+call dirsame "p/.aildb/index" "index.kept" as a
+call dirsame "p/.aildb/manifest" "manifest.kept" as b
+if a&b
+	call print "the snapshot and its manifest are as they were\n"
+end
+call dirlsbut "p/.aildb" "scratch"
 call print "# the time again\n"
 call dirrun "index p"
 call dirasked

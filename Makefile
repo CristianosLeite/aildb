@@ -19,7 +19,7 @@ all:
 # the first line made. Or with T the tests named there:
 # make test T="name name". The tests are run as a user that the kernel
 # refuses what the modes of a file refuse: two of them,
-# cli_build_publish and cli_index_path, make a directory that may not
+# cli_build_publish_linux and cli_index_path, make a directory that may not
 # be read and show nothing as root, so make test refuses to start so.
 test:
 	@[ "$$(id -u)" != 0 ] || { echo "make test: not as root: the tests of a directory that may not be read show nothing then; run it as another user" >&2; exit 1; }
@@ -31,6 +31,15 @@ ifeq ($(T),)
 else
 	$(AIL) test $(T)
 endif
+
+# The tests for Windows: every test of tests/ but those that
+# tests/windows-x86_64.skip names, compiled by the compiler for Windows
+# of AIL into build/windows-x86_64/ and started by a program named wine,
+# which must be on PATH: Wine, or on a machine with Windows a script
+# that starts its first argument, from WSL with the tree on NTFS
+# (.agents/knowledge/testing/windows-target.md). No part of make test.
+test-windows:
+	$(AIL) test --target windows-x86_64 $(T)
 
 # The example, acceptance check 1 (docs/example.md): the files of the
 # repository and revision in example/corpus.pin are cut into chunks
@@ -123,6 +132,10 @@ mcp-test:
 # same with "windows" in the name, the executables of Windows.
 # dist-check unpacks the first in a container that has no AIL, of the
 # image IMAGE, and runs build, check and search there; it needs Docker.
+# dist-check-windows unpacks the second where its programs can be
+# started, on a machine with Windows from WSL or with Wine (RUN=wine),
+# in a new directory below WORK or below the temporary files, and has
+# them do the same (tools/dist-check-windows.sh).
 REV ?= v$(shell sed -n 's/^version //p' Ailfile)
 IMAGE ?= debian:stable-slim
 dist:
@@ -131,7 +144,10 @@ dist:
 dist-check:
 	tools/dist-check.sh $(IMAGE)
 
+dist-check-windows:
+	tools/dist-check-windows.sh "$(WORK)"
+
 clean:
 	$(AIL) clean
 
-.PHONY: all test example eval eval-variants index mcp-test dist dist-check clean
+.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows clean

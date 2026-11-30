@@ -1,0 +1,33 @@
+# A run of aildb index that is killed while its provider works: the
+# provider ends with it, which the test sees by the number the provider
+# wrote, asked of the kernel in /proc, since the provider is no child of
+# the test. The run after it asks for what the killed one did not get.
+# The test is not for Windows (tests/windows-x86_64.skip): the runtime
+# says of a process only whether a child of the caller has ended.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+use "tests/lib/sh.aiw"
+call dirmk "p"
+call dirput "p/a.txt" "one\n"
+call dirrun "index p -i m1 -d 3 -b 1 -- FAKE"
+call dirasked
+call print "# a run killed while the provider works: the provider ends with it\n"
+call shrun "printf 'six\\n' > p/f.txt\nprintf hang > provider.fault\n"
+call dirspawn "index p" as pid
+call cmdawait "provider.pid" 5000 as r
+call print "the provider was started "
+call putn r
+call print "\n"
+call cmdkill pid
+call procwait pid 0 as x
+call print "ended by signal "
+call putn 0-x
+call print "\n"
+call shgone
+call shrun "rm provider.fault\n"
+call dirrun "index p"
+call dirasked

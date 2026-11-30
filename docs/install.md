@@ -217,9 +217,16 @@ in words twice, the second time with a third file that the search
 found with no command between.
 
 Not run from the archive: `aildb-llama` with a real `llama-embedding`
-of Windows, and `aildb-mcp` in a session. Not written yet: what a
-build assumes of NTFS for a loss of power, the limits of a path
-there, and names that are not UTF-8 (`TODO.md`, step 19). The
-executables are not signed. `make test` runs on Linux; some of its
-tests were run on Windows one by one while the port was written, and
-those that need a shell were not.
+of Windows. What a build assumes of NTFS for a loss of power is in
+[durability.md](durability.md#on-windows), and the limits of a path
+and of the names of files there in [usage.md](usage.md#on-windows): a
+path of at most 259 bytes, and names of ASCII in an indexed
+directory. The executables are not signed.
+
+Since 2026-11-29 the archive is checked by `make dist-check-windows`,
+which has its programs do what `make dist-check` has those of Linux
+do, a session of `aildb-mcp` among it, and 40 of the 65 tests of
+`make test` run for Windows (`make test-windows`), on that machine
+and for a pull request on GitHub; the others are of things that only
+Linux has, and the tests of the allowed commands and of a work tree
+of git are among them (`TODO.md`).

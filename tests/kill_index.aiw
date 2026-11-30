@@ -8,8 +8,9 @@
 # the new in manifest.new, which the next run gives its name without
 # publishing anything. While a run is stopped, a
 # second run of the same directory ends with the status of a build in
-# progress, and a run of another directory goes on. Last, a run that is
-# killed while its provider works: the provider ends with it.
+# progress, and a run of another directory goes on. That the provider
+# ends with a run that is killed while it works is in
+# tests/kill_index_linux.aiw.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -40,20 +41,26 @@ fn stopped s twice
 		call dirrun "index p"
 		call dirrun "index o"
 	end
-	sys kill pid 9
+	call cmdkill pid
 	call procwait pid 0 as x
 	call fileunlink "aildb.stopped"
 	call print "ended by signal "
 	call putn 0-x
 	call print "\n"
 	call dirasked
-	call dirsh "ls p/.aildb | grep -c 'tmp$' || true\nls p/.aildb | grep -v 'tmp$'\n"
+	call dirleft "p/.aildb" 0
 end
-call dirsh "mkdir p o\nprintf 'one\\n' > p/a.txt\nprintf 'two\\n' > p/b.txt\nprintf 'other\\n' > o/x.txt\n"
+call dirmk "p"
+call dirmk "o"
+call dirput "p/a.txt" "one\n"
+call dirput "p/b.txt" "two\n"
+call dirput "o/x.txt" "other\n"
 call print "# the configuration, by a run whose snapshot is then removed\n"
 call dirrun "index p -i m1 -d 3 -b 1 -- FAKE"
 call dirrun "index o -i m1 -d 3 -- FAKE"
-call dirsh "rm -r p/.aildb/index p/.aildb/manifest p/.aildb/cache\n"
+call dirrm "p/.aildb/index"
+call dirrm "p/.aildb/manifest"
+call dirrm "p/.aildb/cache"
 call dirasked
 call print "# a first index, killed before its snapshot has its name\n"
 call stopped 2 1
@@ -61,38 +68,22 @@ call dirrun "index p"
 call dirasked
 call dirrun "check p/.aildb/index"
 call print "# an edit, and the run killed before it publishes\n"
-call dirsh "printf 'three\\n' > p/c.txt\n"
+call dirput "p/c.txt" "three\n"
 call stopped 4 0
 call dirrun "check p/.aildb/index"
 call dirrun "index p"
 call dirasked
 call print "# another edit, and the run killed between the snapshot and its manifest\n"
-call dirsh "printf 'four\\n' > p/d.txt\n"
+call dirput "p/d.txt" "four\n"
 call stopped 5 0
 call dirrun "check p/.aildb/index"
 call dirrun "index p"
 call dirasked
 call dirrun "index p"
 call print "# and killed after the rename, before the directory is flushed\n"
-call dirsh "printf 'five\\n' > p/e.txt\n"
+call dirput "p/e.txt" "five\n"
 call stopped 3 0
 call dirrun "check p/.aildb/index"
 call dirrun "index p"
 call dirasked
-call dirsh "ls p/.aildb | grep -c 'tmp$' || true\n"
-call print "# a run killed while the provider works: the provider ends with it\n"
-call dirsh "printf 'six\\n' > p/f.txt\nprintf hang > provider.fault\n"
-call dirspawn "index p" as pid
-call cmdawait "provider.pid" 5000 as r
-call print "the provider was started "
-call putn r
-call print "\n"
-sys kill pid 9
-call procwait pid 0 as x
-call print "ended by signal "
-call putn 0-x
-call print "\n"
-call dirgone
-call dirsh "rm provider.fault\n"
-call dirrun "index p"
-call dirasked
+call dirleft "p/.aildb" 1

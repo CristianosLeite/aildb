@@ -57,6 +57,16 @@ names 0
 vectors 1
 0
 names 0
+--- a file that another process holds open for a while, and then for longer than it is asked again
+0
+vectors 1
+0
+names 0
+as this system keeps a file that is open: 1
+0
+0
+vectors 1
+names 0
 --- a directory in which the lock cannot be made: no file, and what could not be done
 11 1 the provider ended with the status 1: provider-fake: the request says that it has no file
 vectors 0

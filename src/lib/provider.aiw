@@ -28,6 +28,7 @@ use "src/lib/fmt.aiw"
 use "src/lib/norm.aiw"
 use "src/lib/config.aiw"
 use "src/lib/run.aiw"
+use "src/lib/os.aiw"
 
 # the version of the protocol, the member "aildb" of a request and of an
 # answer
@@ -738,8 +739,9 @@ fn provtell provb provw provst provq proverr
 		call byaddn provb provst as provok
 	end
 	if provw==provsignal
-		call byadd provb "the provider was ended by the signal "
-		call byaddn provb 0-provst as provok
+		# on Windows other words than a signal (src/lib/os.aiw)
+		call byadd provb "the provider "
+		call osended provb provst as provok
 	end
 	if provw==provtime
 		call byadd provb "the provider took longer than it may" as provok

@@ -1,0 +1,16 @@
+$ aildb check /dev/null
+--- stdout
+--- stderr
+aildb: /dev/null: cannot open: not a file that can be mapped
+--- status 4
+$ aildb search one.idx -k 10 -q /dev/zero
+--- stdout
+--- stderr
+aildb: /dev/zero: holds more than 12 bytes, and a query of 3 dimensions is 12
+--- status 3
+$ aildb search one.idx -k 10 < /dev/zero
+--- stdout
+--- stderr
+aildb: standard input: holds more than 12 bytes, and a query of 3 dimensions is 12
+--- status 3
+d/m.txt: result 20, manifest 0

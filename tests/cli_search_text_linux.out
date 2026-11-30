@@ -1,0 +1,29 @@
+$ aildb index p -i m3 -d 8 -- FAKE spread
+--- stdout
+{"records":2,"dimension":8,"model":"m3","source_revision":null,"files":2,"embedded":2,"published":true}
+--- stderr
+--- status 0
+--- provider.log
+documents 2 m3
+# a change whose configuration cannot be written: nothing is published
+$ aildb index p -i m4 -d 8 -- FAKE spread
+--- stdout
+--- stderr
+aildb: p/.aildb/config.new: cannot write: permission denied
+--- status 4
+the configuration and the snapshot are what they were
+cache
+config
+index
+index.lock
+manifest
+--- provider.log
+documents 2 m4
+$ aildb search p --text 'last' -k 1
+--- stdout
+{"source_revision":null,"model":"m3"}
+{"rank":1,"score":1.000000,"score_bits":"3feffffffca0b060","path":"g.txt","start_line":1,"end_line":1}
+--- stderr
+--- status 0
+--- provider.log
+query 1 m3

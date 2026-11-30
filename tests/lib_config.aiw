@@ -16,6 +16,7 @@ buf c confsize
 buf d confsize
 buf b 24
 buf m 24
+buf e 24
 buf id 32
 # print the identity of the configuration x
 fn ident x
@@ -154,6 +155,29 @@ call bad "aildb\t1\nprovider\tx\nmodel\tm\ndimension\t2\nset\tk\tv\nset\tk\tw\n"
 call bad "aildb\t1\nprovider\tx\nmodel\tm\ndimension\t2\n"
 # the least that is one
 call bad "aildb\t1\nprovider\tx\nmodel\tm\ndimension\t2\narg\tp\n"
+# The same with the lines of Windows, a carriage return before each line
+# feed: it is read as the lines without it and written without it. A
+# carriage return elsewhere is a byte of a value, which has no such byte.
+call confparse d "aildb\t1\nprovider\tx\nmodel\tm\ndimension\t2\nset\tk\tv \narg\tp\n"
+call confwrite e d
+call conffree d
+call confparse d "aildb\t1\x0d\nprovider\tx\x0d\nmodel\tm\x0d\ndimension\t2\x0d\nset\tk\tv \x0d\narg\tp\x0d\n" as w line
+call putn w
+call print " at "
+call putn line
+call bycut m 0
+call confwrite m d
+call conffree d
+load e as ep
+load e+8 as en
+load m as q
+load m+8 as k
+call texteq ep en q k as same
+call print " for the lines of Windows, written as the others: "
+call putn same
+call print "\n"
+call bad "aildb\t1\nprovider\tx\x0dy\nmodel\tm\ndimension\t2\narg\tp\n"
+call bad "aildb\t1\x0d\nprovider\tx\x0d\nmodel\tm\x0d\ndimension\t2\x0d\narg\tp\x0d"
 # asked as Linux, whatever this test was compiled for: the paths are
 # those of Linux
 call print "--- the files a command depends on\n"

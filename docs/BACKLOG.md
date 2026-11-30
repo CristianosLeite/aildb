@@ -1580,3 +1580,239 @@ chosen.
   `llama-embedding` of Windows. `docs/install.md` has a part for
   Windows with this run and with what is not known, and the README
   names the archive.
+- [x] A line that ends with a carriage return and a line feed, in a
+  configuration and in the metadata of `build` (agent, 2026-11-29, at
+  the user's word to go on with step 19; that it is so on every
+  system is the agent's). A file that an editor of Windows wrote was
+  refused: the carriage return was taken for a byte of the last value
+  of the line, the language of a record or an argument, which has no
+  control byte. `textrow` of `src/lib/text.aiw` gives a line without
+  its end, which is a line feed with or without a carriage return
+  just before it, and `metaparse` and `confparse` read their lines
+  with it. A carriage return anywhere else is still a byte of the
+  line, and one with no line feed after it ends no line. Nothing
+  that is written has the byte. `tests/lib_meta.aiw` and
+  `tests/lib_config.aiw` have the lines of Windows, read as the
+  others and written as the others, and the byte in a path, in a
+  language, in the name of a provider, alone on a line and at the
+  end of the text; `tests/cli_build.aiw` builds from such metadata
+  the snapshot of the format, byte for byte; `tests/cli_malformed.aiw`,
+  which refused such a file, now has the byte inside the language
+  and prints what it printed.
+- [x] The tests without a shell, and the list of the tests that only
+  Linux has (agent, 2026-11-29, at the user's word to go on with step
+  19; four commits). `tests/lib/cmd.aiw` asks the runtime which
+  system it is: the executables are where the test itself is, one
+  directory above it, `.exe` ends a name on Windows, the device that
+  is empty is `NUL` there, a command is started with an environment
+  (`cmdstart`, `cmdwith`) and a child ended by `rt kill` (`cmdkill`).
+  `tests/lib/dir.aiw` starts `aildb` with `rt start`, in the place of
+  `/usr/bin/env`, and has the steps between two commands as functions
+  that print what `ls`, `cksum`, `find -newer`, `wc -l` and `grep`
+  printed, so that no expected output changed; the steps of a shell
+  are `tests/lib/sh.aiw`, for the tests of Linux alone. Converted:
+  `cli_index_notime`, `cli_index_plain`, `cli_index_refresh`,
+  `cli_search_pending`, `cli_search_text`, `kill_index`,
+  `adapter_ollama`, and every test that ended a child with `sys
+  kill`. What only Linux has is in tests of its own, with the lines
+  it printed: `linux_paths`, `provider_command_linux`,
+  `cli_build_publish_linux`, `cli_index_plain_linux`,
+  `cli_index_refresh_linux`, `cli_search_text_linux` and
+  `kill_index_linux`. `tests/windows-x86_64.skip` names 25 tests,
+  each with its reason. `make test` passes with 62 tests on Linux.
+  On 2026-11-29, Windows 11 Pro build 26300, NTFS, the command of AIL
+  0.2.5 (`7a37295`) in Ubuntu under WSL 2 and the programs started on
+  Windows itself: `ail test --target windows-x86_64` printed `37
+  tests, 0 failed, 25 skipped`, where 21 of 55 passed before.
+  `make test-windows` is that command. Left in `TODO.md`: the tests
+  that are whole in the list and have cases Windows could run, and
+  `mcp/` for the target.
+- [x] What is said of a program that Windows could not load (agent,
+  2026-11-29). `llama-embedding` built with MinGW and started without
+  the libraries of MinGW beside it "was ended by the signal 6", by
+  `aildb-llama` and, for any provider, by `aildb`: Windows ends such
+  a program with a status of its own (0xC0000135), and the runtime
+  of AIL gives -6 for every way Windows ended a program that is none
+  of the three faults it has a signal of Linux for. `osended` of
+  `src/lib/os.aiw` has the words, which `adapters/llama.aiw` and
+  `provtell` of `src/lib/provider.aiw` add: on Linux the signal, as
+  before; on Windows "was killed" for -9, the fault with the signal
+  that Linux has for it for -11, -8 and -4, and for -6 that Windows
+  ended the program as it started or ran, as one is that needs a
+  library (.dll) which is neither beside it nor in a directory of
+  `PATH`. The runtime does not pass on the status of Windows, so the
+  words name the cause that was seen and say that it is one of
+  several. `tests/lib_os.aiw` prints the three for each system, the
+  same lines on both; `docs/provider.md` has them. Not run again:
+  `llama-embedding` itself without its libraries.
+- [x] A test of a file of a request that another process holds open
+  (agent, 2026-11-29; a review of 2026-11-28 ran it by hand, with 350
+  and 1700 milliseconds, and asked for it to be kept beside the case
+  of the directory). `tests/provider_scratch.aiw` has it, for both
+  systems: `build/provider-fake hold DIRECTORY MILLISECONDS` waits
+  for the file of a request, opens it with 0x800000 of `rt openat`,
+  so that it keeps its name while it is open, and holds it; the
+  provider, with the new word `pause`, runs for 200 milliseconds, so
+  that the file is found while it runs. Held for 550 milliseconds,
+  350 past the end of the provider and less than the second in which
+  `provdrop` asks again: the request answers and nothing is left, on
+  both systems. Held for 2000: on Windows the request ends with the
+  reason of a file that is left and the directory has the file and
+  its lock; on Linux, where a file that is open may lose its name,
+  it answers and nothing is left. The test prints one line for that,
+  which says that it is as the system it runs on has it, and asks
+  the system which it is; the request after it leaves nothing on
+  either. Its ten new lines were written before the run. On
+  2026-11-29: on Ubuntu under WSL 2 three runs of three passed, and
+  with `ail test --target windows-x86_64` on Windows 11 Pro build
+  26300, NTFS, four of four, each in about 8 of the 20 seconds a
+  test has there.
+- [x] A check of the archive for Windows, and the tests for Windows
+  on GitHub (agent, 2026-11-29). `make dist-check-windows`
+  (`tools/dist-check-windows.sh`) verifies the checksum of the
+  archive, unpacks it in a directory of Windows and has the programs
+  do what `make dist-check` has those of the archive for Linux do,
+  with the lines that script expects: `aildb.exe` builds, checks and
+  searches a snapshot of two records; a directory of two files is
+  indexed and searched by text, a third file written and the search
+  made again; the same search goes through `aildb-mcp.exe`; and the
+  two providers say their usage. The provider is a file of two lines
+  for `cmd.exe`, named with `-f`, and the allowed commands are noted
+  in the directory of the check. It runs from WSL on a machine with
+  Windows, from a shell of Windows, or with Wine (`RUN=wine`). On
+  2026-11-29, Windows 11 Pro build 26300, NTFS, for the archive that
+  `tools/dist.sh HEAD` made of `5c53bac` with the command of AIL
+  0.2.5 (`7a37295`) in Ubuntu under WSL 2: it printed that the
+  archive builds, checks and searches, and indexes and searches a
+  directory by text. Wine was not tried. The pull request runs a
+  second job on GitHub, on `windows-latest` with the `ail.exe` of
+  the release of AIL that `Ailfile` asks for: `ail test` with the
+  names of the tests that `tests/windows-x86_64.skip` does not
+  have, since the command reads that list for a target alone.
+- [x] The documents of Windows (agent, 2026-11-29).
+  `docs/durability.md` has a section for Windows: what the lock, the
+  two flushes and the rename are there, that the flush of a directory
+  is one Windows documents for a file and a volume alone, that a
+  reader reads the snapshot into memory, what is asked of NTFS and
+  that none of it was tried with a loss of power, and that the tests
+  of a killed build and of a killed run of `index` pass there.
+  `docs/usage.md` has what is another thing on Windows: `\` and `/`
+  in a path, a path from the root, the 259 bytes of a path, the
+  names of files in the code page of the process, a carriage return
+  before a line feed, `NUL`, and the snapshot read into memory;
+  `docs/index.md` and `docs/install.md` point there. Two things were
+  tried for it on 2026-11-29, Windows 11 Pro build 26300, NTFS, the
+  code page 1252, with `aildb.exe` of `5c53bac`: of three files
+  named `plain.txt`, `café.txt` and one in Japanese, the first was
+  indexed, the second passed over with a line and the third left
+  out with none; and with a directory whose path is longer than 259
+  bytes below it, `aildb index` ended with status 4 and `cannot list
+  the files: path too long`. Both are items of `TODO.md` now.
+- [x] The check of the archive for Windows removes nothing it did not
+  make (the review of `d2f16df`, 2026-11-29). `make
+  dist-check-windows WORK=DIRECTORY` gave the directory to `rm -rf`
+  before the checksum was verified, so a directory that was there
+  lost its files. The archive is unpacked in a new directory that
+  `mktemp -d` makes below the one that is named, or below the
+  temporary files, and that one alone is removed. Run on Windows 11
+  Pro build 26300 from WSL with a directory that had a file and a
+  directory with a file: the check passed and both were there after
+  it.
+- [x] The check of the archive for Windows fails when a step of it
+  fails (the review of `d2f16df`, 2026-11-29). Its steps ran in a
+  command substitution that was the first part of a list with `||`,
+  where a shell does not end at a command that failed: an empty
+  `LICENSE`, or an `aildb-mcp.exe` that ended with 1, passed as long
+  as the lines that were printed were the expected ones. The steps
+  now run in a shell that is no part of such a list, with what they
+  print in a file, each with a name that the line of a failure says;
+  the status of `aildb-mcp.exe` and the `"isError":false` of its last
+  line are looked at one by one; and the checksum is verified before
+  a directory is made. Run on Windows 11 Pro build 26300 from WSL:
+  the archive of `d2f16df` passed, and the same archive failed with
+  the status 1 and the name of the step with `LICENSE` emptied, with
+  `aildb-mcp.exe` replaced by a program that ends with 2, with it
+  removed, and with a wrong checksum. Not tried: a server that ends
+  with 0 after a call that failed, for which no program was at hand.
+- [x] The check of the archive for Windows from a shell of Windows
+  (the review of `d2f16df`, 2026-11-29). The script said it runs
+  from Git Bash, where it had not been run: that shell gives a
+  program of Windows the argument `/c` as `C:/`, so `aildb.exe index`
+  kept `cmd.exe C:/ ...provider.cmd` as the command of the provider,
+  `cmd.exe` read the request as its commands, and the index ended
+  with 7, "the answer is not one object of JSON". The script exports
+  `MSYS2_ARG_CONV_EXCL=/c` before that step, which has the shell
+  leave that argument as it is. Run on Windows 11 Pro build 26300
+  with the archive of `d2f16df`, from the bash 5.3.9 of Git for
+  Windows 2.54.0: 7 at the step of the index before the change, and
+  after it the line that the archive builds, checks, searches and
+  indexes; from WSL the same line as before.
+- [x] `kill_build` has a time of its own for its timed part (the
+  review of `d2f16df`, 2026-11-29). Its 48 moments were spread over
+  one and a half times the length that one build had when the test
+  measured it, and waited some 35 times that length together: a
+  build that was slow once made the test longer than the 10 seconds
+  it has, and the review saw the native command of AIL 0.2.5 end it
+  there on Windows at both revisions. The moments are now taken in
+  an order that covers the whole span however many are reached
+  (every eleventh of the 48), none is begun after five seconds of
+  the test but the first eight, and a build that took more than half
+  a second counts as that for them. The three stop points are as
+  they were. The line of the expected output no longer says 48; the
+  line on stderr says how many moments were reached and how long the
+  build took. On 2026-11-30, in Ubuntu under WSL 2 on the i7-12700H:
+  20 runs by `ail test` and 40 by hand passed, of which 39 reached
+  all 48 moments in 1.6 to 2.8 seconds, and one, whose build took
+  106 ms where the others took 25 to 54, reached them in 5.1.
+  Compiled for Windows on Windows 11 Pro build 26300, NTFS: 25 runs
+  by `ail test --target windows-x86_64` passed; six by hand before
+  the last change reached 12 to 19 moments with a build of 201 to
+  329 ms and ended in 5.4 to 5.7 seconds. Before the half second
+  was added, one run of three failed on each system and 180 and 47
+  others passed; what the two printed was not kept.
+- [x] The check of the archive for Windows indexes its three files
+  wherever `WORK` is (the second review, of `4ef0ddf`, 2026-11-30).
+  With `WORK=build` in a checkout the directory `proj` of the check
+  was in a work tree of git, in which `aildb index` takes the files
+  git lists: none, for a directory that is ignored, so the index had
+  no records, the search through `aildb-mcp.exe` no hits, and the
+  check failed with programs that work.
+  `tools/dist-check-windows.sh` names the directory it unpacked in
+  `GIT_CEILING_DIRECTORIES`, as `tests/lib/dir.aiw` does for the
+  tests of an indexed directory, and in `WSLENV`, so that a program
+  started from WSL has it. Run from WSL on Windows 11 Pro build 26300
+  with `WORK` the ignored directory `build` of a repository made by
+  git 2.54.0 for Windows: status 1 before the change, at the search
+  through `aildb-mcp.exe`, and it passes after it.
+- [x] `make dist-check-windows WORK=` takes a path with a space as
+  one directory (the second review, of `4ef0ddf`, 2026-11-30). The
+  recipe gave `$(WORK)` to the script without quotes, and the script
+  read its first argument alone: `WORK="build/with space"` was the
+  directory `build/with`. The recipe quotes it, and
+  `tools/dist-check-windows.sh` ends with 2 and its usage for more
+  than one argument. Run from WSL on Windows 11 Pro build 26300 with
+  a `WORK` that ends in `with space`: the directory `with` was made
+  before the change and `with space` after it, and the check passes
+  in it; two arguments end with 2 and make nothing.
+- [x] The test of a search by text is four tests, each a process
+  (the second review, of `4ef0ddf`, 2026-11-30). `cli_search_text`
+  had the search, a search beside a run that holds the index, three
+  changes of the provider that fail or are killed and two killed
+  after their snapshot, in the ten seconds a test has; the native
+  AIL 0.2.5 ended it at that limit in two of three runs of the
+  review. It keeps the search alone, and
+  `cli_search_text_wait`, `cli_search_text_change` and
+  `cli_search_text_killed` have the rest, each from the files the
+  old test had at that point (`findfiles` of `tests/lib/find.aiw`,
+  which has what the four share), so that what they print is what
+  the old test printed there, read against it line by line: the
+  first index of each is new, and the stopped run of the first asks
+  for one document where it asked for two. A wait for a run to get
+  to its stop point is `dirawait` of `tests/lib/dir.aiw`, which says
+  which file was not made in which time, ends the run and ends the
+  test with 1; tried with a run that has no stop point. From WSL on
+  Windows 11 Pro build 26300, `ail test --target windows-x86_64`
+  with one name, three runs each, the 2.0 seconds that a test of no
+  command takes there included: the old test 10.6 to 11.4 seconds,
+  the four 5.6 to 6.5, 4.9 to 5.6, 4.3 to 5.0 and 4.1 to 4.7. For
+  Windows 40 of the 65 tests run.

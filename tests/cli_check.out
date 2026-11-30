@@ -18,11 +18,6 @@ $ aildb check .
 --- stderr
 aildb: .: cannot open: is a directory
 --- status 4
-$ aildb check /dev/null
---- stdout
---- stderr
-aildb: /dev/null: cannot open: not a file that can be mapped
---- status 4
 $ aildb check
 --- stdout
 --- stderr

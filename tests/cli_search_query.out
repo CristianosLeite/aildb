@@ -50,16 +50,6 @@ $ aildb search one.idx -k 10 < long.bin
 --- stderr
 aildb: standard input: holds more than 12 bytes, and a query of 3 dimensions is 12
 --- status 3
-$ aildb search one.idx -k 10 -q /dev/zero
---- stdout
---- stderr
-aildb: /dev/zero: holds more than 12 bytes, and a query of 3 dimensions is 12
---- status 3
-$ aildb search one.idx -k 10 < /dev/zero
---- stdout
---- stderr
-aildb: standard input: holds more than 12 bytes, and a query of 3 dimensions is 12
---- status 3
 $ aildb search one.idx -k 10
 --- stdout
 --- stderr

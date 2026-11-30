@@ -1,0 +1,45 @@
+# A search by text beside a run of aildb index that holds the index of
+# the directory (tests/cli_search_text.aiw has the search alone): a run
+# that is stopped holds it for longer than the search waits, which ends
+# with 5; and a search that waits for a run which changes the provider,
+# a slow one, asks the new provider for its query and for nothing else.
+# A run that does not get to where the test waits for it ends the test
+# there, with a line that says so (dirawait).
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+use "tests/lib/find.aiw"
+call findfiles
+call dirrun "index p -i m1 -d 8 -- FAKE spread"
+call dirasked
+call print "# an index that another run holds\n"
+call dirput "p/g.txt" "last\n"
+call filewrite "aildb.hook" "stop 4"
+call dirhooks 1
+call dirspawn "index p" as pid
+call dirawait "aildb.stopped" 5000 pid
+call fileunlink "aildb.hook"
+call dirhooks 0
+call find "p" "delta" "-k 1 -w 120"
+call cmdkill pid
+call procwait pid 0 as x
+call fileunlink "aildb.stopped"
+call dirasked
+call find "p" "last" "-k 1"
+call dirasked
+call print "# a search that waits for a run which changes the provider asks the new one\n"
+call dirput "provider.fault" "slow"
+call dirput "p/h.txt" "queued\n"
+call dirspawn "index p -i m3 -d 8 -- FAKE spread" as pid
+call dirawait "provider.started" 5000 pid
+call find "p" "queued" "-k 1 -w 5000"
+call procwait pid 5000 as x
+call dirasked
+call dircat "bg.out"
+call dircat "bg.err"
+call dirgrep "p/.aildb/config" "model" 0
+call dirrm "provider.fault"
+call dirrm "provider.started"
