@@ -169,7 +169,17 @@ image:
 image-check:
 	tools/image-check.sh $(TAG):$(VERSION)
 
+# A search in words in a pod of podman, with a llama-server of
+# llama.cpp beside aildb (tools/pod-check.sh, docs/container.md): the
+# model file MODEL, of the host, and the directory DIR, docs if none
+# is named, of which a copy is indexed. DEVICE names a device that the
+# server is given, nvidia.com/gpu=all for the cards of NVIDIA, and the
+# check then fails unless layers of the model are on one. It needs the
+# image of make image and that of the server, which podman pulls.
+pod-check:
+	IMAGE=$(TAG):$(VERSION) DEVICE="$(DEVICE)" tools/pod-check.sh "$(MODEL)" $(DIR)
+
 clean:
 	$(AIL) clean
 
-.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows image image-check clean
+.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows image image-check pod-check clean

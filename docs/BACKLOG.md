@@ -2024,3 +2024,17 @@ chosen.
   search a median of 2730 milliseconds of nine
   (`tools/search-time.sh`), a container that does nothing 1037; with
   the server stopped, the status 7.
+- [x] A graphics card for the server of the pod, and a check of the
+  pod (user, 2026-11-30: "Vamos adicionar suporte e validar GPU").
+  `docs/container.md` has the section: the image `server-cuda` of
+  llama.cpp and `--device nvidia.com/gpu=all`, a name of CDI that the
+  Container Toolkit of NVIDIA writes, in the container of the server
+  alone. `make pod-check MODEL=FILE` (`tools/pod-check.sh`) runs the
+  pod in one command and prints what a document needs; with
+  `DEVICE=` it ends with 1 unless the server lists a device and puts
+  layers of the model on one. On 2026-11-30 it passed on the
+  processor (324 records in 152.4 seconds, a search a median of 1334
+  milliseconds) and refused, as it is to, a device that is not there
+  and a server that finds none. The run on a card is left
+  (`TODO.md`): the machine of the work is a virtual one without a
+  card.

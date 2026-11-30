@@ -111,6 +111,51 @@ claude mcp add aildb -- podman run --rm -i --pod aildb \
     --entrypoint aildb-mcp aildb -d .
 ```
 
+### On a graphics card
+
+aildb has nothing to say for a card, in a container as outside one
+([provider.md](provider.md#on-a-graphics-card-with-cuda)): the card is
+the server's. Two things of the commands above change, both in the
+container of the server: its image is the one built with CUDA, and
+podman gives it the card.
+
+```
+podman run -d --pod aildb --name aildb-model --device nvidia.com/gpu=all \
+    -v ~/models:/models:ro ghcr.io/ggml-org/llama.cpp:server-cuda \
+    -m /models/nomic-embed-text-v1.5.f16.gguf --embedding \
+    --host 127.0.0.1 --port 8080 -c 2048 -b 2048 -ub 2048
+```
+
+- `nvidia.com/gpu=all` is a name of CDI, which podman reads from a file
+  that the Container Toolkit of NVIDIA writes, once and again after the
+  driver changes: `sudo nvidia-ctk cdi generate
+  --output=/etc/cdi/nvidia.yaml`. Without that file podman ends with
+  `unresolvable CDI devices nvidia.com/gpu=all` and starts nothing. On
+  a system with SELinux NVIDIA has `--security-opt=label=disable` added
+  for the container.
+- The server puts all layers of the model on the card with nothing
+  said (`-ngl` is `auto`), and `--device none` among its own arguments
+  keeps it on the processor. `podman run --rm --device
+  nvidia.com/gpu=all ghcr.io/ggml-org/llama.cpp:server-cuda
+  --list-devices` prints the cards it finds, and the image built for
+  the processor prints `(none)` there.
+- The containers of aildb are the same, with no device: they ask the
+  server. The vectors of a card are not those of the processor to the
+  last digit ([provider.md](provider.md#on-a-graphics-card-with-cuda)),
+  so a directory is indexed and searched with the same server; the
+  identity of its configuration does not tell the two apart, since the
+  provider and its endpoint are the same.
+
+`make pod-check MODEL=FILE` tries all of this section in one command
+(`tools/pod-check.sh`): the pod, the server, an index of `docs` of the
+checkout or of the directory `DIR=`, a search, the times of nine
+searches and of nine containers that do nothing, and a search with the
+server stopped, which is to end with 7; the pod is removed at the end.
+With `DEVICE=nvidia.com/gpu=all` the server is the one built with CUDA
+and is given the card, and the check ends with 1 unless the server
+lists a device and says, when it logs everything, that it put layers of
+the model on one.
+
 ## What was checked
 
 `make image-check` runs `tools/image-check.sh` on the image of `make
@@ -148,12 +193,25 @@ nine searches a median of 2730 milliseconds, and a container of the
 image that runs `true` in the pod took 1037 at the median of nine, so
 that the start of a container is more than a third of such a search.
 
+`make pod-check` on the processor, on 2026-11-30 on the same machine with
+the same model file and image of the server, at the commit `aa052aa`
+with `tools/pod-check.sh` added: the server listened after 2.5 seconds; the copy of `docs`, 14 files, was indexed in 152.4 seconds, 324 records; the search printed `install.md` 95 to 108 first, with the score 0.742579; nine searches took a median of 1334 milliseconds and nine containers that do nothing 778 at the middle one, on a machine that was quieter than for the figures above; and the search with the server stopped ended with 7.
+The same check with `DEVICE=nvidia.com/gpu=all` ended there with 1
+and podman's `unresolvable CDI devices`, and with a device that is no
+card and the image for the processor with 1 and the line that the
+server finds no device: that machine is a virtual one and has no card.
+**On a card the check was not run**: of the image `server-cuda` only
+its version was asked, build 12855 too; the commands of the section of the card are those that
+podman and NVIDIA document, and it is `make pod-check` on a machine
+with a card that shows them.
+
 Under WSL podman is slow with the `PATH` that WSL makes, which has the
 directories of Windows: podman looks for its runtimes in every one of
 them, and `podman version` took 3669 milliseconds so against 49 with a
 `PATH` of the directories of Linux alone, which the figures above were
 measured with.
 
-Not tried: Docker, a system with SELinux, a graphics card in the pod,
+Not tried: Docker, a system with SELinux, a graphics card in the pod
+(above),
 `aildb-llama` and `aildb-ollama` from the image against a real program
 or service, and an agent that starts the MCP server so.

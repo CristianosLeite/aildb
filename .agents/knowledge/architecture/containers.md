@@ -92,3 +92,31 @@ the work covers; the rest is the agent's and waits for review.
 - For an agent the document names `aildb-mcp` as the container, one for a session,
   which has no start of a container for a search. That command was run by hand with
   the lines of a session on its input, not by an agent.
+
+## A graphics card (user, 2026-11-30: "Vamos adicionar suporte e validar GPU")
+- The machine with Windows is a virtual one of QEMU whose one display adapter is the
+  basic one of Microsoft; WSL has `/dev/dxg` and no library of NVIDIA. The card of the
+  earlier figures, an RTX 3050 Laptop GPU, is of the user's machine with Linux
+  (`llama-cuda.md`). So the support is written and the check on a card is not run
+  here (agent): it is an item of `docs/TODO.md`.
+- The support is in the container of the server alone (agent, for review): the image
+  `server-cuda` of llama.cpp and `--device nvidia.com/gpu=all`, a name of CDI.
+  Nothing changes in the image of aildb or in `aildb-llama-server`, as `llama-cuda.md`
+  decided for `aildb-llama`. Rejected: an image of aildb with CUDA in it, since aildb
+  computes no embedding.
+- `tools/pod-check.sh` and `make pod-check` (agent): the trial of the pod as a command,
+  so that the user runs one line on the machine with the card and its output is what
+  the document gets. It replaces nothing: `make image-check` stays the check without
+  a model.
+- How it knows that the card is used: llama.cpp build 12855 says nothing of devices
+  in its usual log (15 lines), and with `-v` a line `layer N assigned to device X`
+  for each layer. The check starts the server once with `-v`, counts the layers that
+  are not on `CPU`, ends it, and starts the server that is asked without `-v`, so that
+  the times are not those of a server that logs every request. Before that
+  `--list-devices` must print a device. Both were run here where there is no card:
+  `(none)`, and none of the 26 lines of layers on another device than `CPU`, which the
+  check refuses. The line of a card
+  (`CUDA0`) was not seen; the check takes any name but `CPU`.
+- The same index serves the processor and the card, by its identity, though the
+  vectors differ in their last digits: the document says to keep one server for a
+  directory. Not done: a setting of the index that names the device.

@@ -178,14 +178,20 @@ Here, on that version of AIL, one commit each:
 ## 20. Containers
 
 The user asked for aildb in containers of podman (2026-11-30) and chose
-three things, all done (`BACKLOG.md`): the check of the archive of a
+three things, done (`BACKLOG.md`) but for the run on a card below: the check of the archive of a
 release run by podman, an image of the programs, and a `llama-server`
 beside it in a pod. The image is not published to a registry: the user
 was asked and did not choose it.
 
+- [ ] `make pod-check MODEL=FILE DEVICE=nvidia.com/gpu=all` on a machine
+  with a card of NVIDIA and the Container Toolkit, which the machine
+  the work is done on has not (user, 2026-11-30: a graphics card
+  supported and checked): what it prints goes into
+  `docs/container.md`, where the section of the card says that it was
+  not run.
 - [ ] Seen on the way, and nobody asked: the image is checked on no
   pull request (`make image-check` needs an image, whose build needs
-  the network); nothing was tried with Docker, on a system with SELinux
-  or with a graphics card in the pod; and a search in a container of
+  the network); nothing was tried with Docker or on a system with
+  SELinux; and a search in a container of
   its own waits a second for the container, which a wrapper that keeps
   one running would spare.
