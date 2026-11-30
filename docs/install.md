@@ -146,6 +146,29 @@ embedded again, and the old vectors are removed when the new index is
 published. The LLM that asks the questions is no part of any of this; it
 can be changed without a word to aildb.
 
+## A search that loads no model
+
+`aildb-llama` loads the model for every search. If that is too long,
+on a graphics card above all, have a `llama-server` of llama.cpp hold
+the model and index the directory through `aildb-llama-server`, which
+asks it ([provider.md](provider.md#aildb-llama-server-a-model-that-a-llama-server-holds-loaded)):
+
+```
+cmake --build llama.cpp/build --target llama-server -j
+llama-server -m ~/models/nomic-embed-text-v1.5.f16.gguf --embedding --port 8080 -c 2048 -b 2048 -ub 2048
+aildb index ~/src/project -i nomic-embed-text -d 768 -n llama-server \
+    -s 'document_prefix=search_document: ' -s 'query_prefix=search_query: ' \
+    -- aildb-llama-server
+aildb search ~/src/project --text "what happens when a build is interrupted" -k 5
+```
+
+The server is yours to start and to end: aildb starts none, and a
+search while none runs ends with the status 7 and a line that says how
+one is started. It is another provider than `aildb-llama`, so a
+directory that was indexed with that one is embedded again, once. On a
+processor a search took about 0.7 seconds so against about 2.1
+(2026-11-29, [provider.md](provider.md#aildb-llama-server-a-model-that-a-llama-server-holds-loaded)).
+
 ## A coding agent, if wanted
 
 `aildb-mcp` is an adapter for a client of the Model Context Protocol
@@ -163,7 +186,7 @@ from the root.
 
 ## What was checked
 
-`make dist` packs the four executables, and `make dist-check` unpacks the
+`make dist` packs the executables, five with `aildb-llama-server` since the revision that has it, and `make dist-check` unpacks the
 archive in a container of `debian:stable-slim` that has no AIL, no git
 and no network, and there indexes a directory of two files, searches it
 by text, writes a third file and searches again, which finds it, makes
@@ -225,7 +248,7 @@ directory. The executables are not signed.
 
 Since 2026-11-29 the archive is checked by `make dist-check-windows`,
 which has its programs do what `make dist-check` has those of Linux
-do, a session of `aildb-mcp` among it, and 40 of the 65 tests of
+do, a session of `aildb-mcp` among it, and 42 of the 67 tests of
 `make test` run for Windows (`make test-windows`), on that machine
 and for a pull request on GitHub; the others are of things that only
 Linux has, and the tests of the allowed commands and of a work tree

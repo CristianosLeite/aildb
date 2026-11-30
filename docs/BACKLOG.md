@@ -1816,3 +1816,167 @@ chosen.
   command takes there included: the old test 10.6 to 11.4 seconds,
   the four 5.6 to 6.5, 4.9 to 5.6, 4.3 to 5.0 and 4.1 to 4.7. For
   Windows 40 of the 65 tests run.
+
+## 18. A provider for searches
+
+- [x] What it is (user, 2026-11-29, asked the three questions of the
+  item): a request reaches the model through `llama-server` of
+  llama.cpp over HTTP, behind an adapter that speaks the protocol of
+  `docs/provider.md` unchanged; the user starts the server and ends
+  it, as Ollama, and aildb starts none; a search that finds no
+  server fails and says how one is started, and does not fall back
+  to a process a request. What follows for the rule of which
+  commands are run and for the identity of a configuration is the
+  agent's, for the user to review: the allowed command is the
+  adapter with its endpoint, the endpoint is of the identity, and
+  the model the server holds is declared and not verified.
+  `.agents/knowledge/architecture/provider-server.md` has each with
+  what was rejected.
+- [x] The provider, `aildb-llama-server` (agent, 2026-11-29, as the
+  user decided it): `adapters/llamaserver.aiw`, a program that reads
+  a request of the protocol and asks `/v1/embeddings` of a
+  `llama-server` at `-e ENDPOINT`, `http://127.0.0.1:8080` if none is
+  given, with the prefix of the operation before each text, and
+  passes on the vectors with the indexes the server gave them. It
+  starts no server: with none at the address it ends with the status
+  1 and a line that says how one is started, which `aildb` ends with
+  7. A request of no texts is answered without the server, which
+  refuses one. `adapters/lib/ollama.aiw` has `ollat`, an address
+  with no default of Ollama. The route and the shape of the answer
+  were read from a llama-server (e365e65) started with `--embedding`
+  on 2026-11-29. `tests/adapter_llama_server.aiw`, without a shell,
+  against `build/embed-fake`, which answers that route as the server
+  does: the answers with their indexes, a server that refuses, a
+  request that is none, wrong arguments; and behind `aildb`, a
+  directory indexed and searched in words, the server ended with
+  `rt kill` and the same search again, status 7 with the line and
+  the index what it was. It passes on Linux and, compiled for
+  Windows, on Windows 11. `Ailfile` has the program as a `bin`, and
+  the archive of a release has it from this revision on, with its
+  usage tried by both checks of an archive. `docs/provider.md` has
+  its section. Left in `TODO.md`: the set-up in `docs/install.md`
+  and the run against a real server.
+- [x] The set-up and the run against a real server (agent,
+  2026-11-29). `docs/provider.md` says how the server is started, and
+  `docs/install.md` has a section for a search that loads no model.
+  `tools/search-time.sh` prints the time of a search by text, five
+  runs and their median. On 2026-11-29, Windows 11 Pro build 26300,
+  an Intel Core i7-12700H with 32 GB, NTFS, the model on the
+  processor: `llama-server` and `llama-embedding` of llama.cpp at
+  `b12676` (`d35dc4d`), built with CMake and gcc 16.1.0 of MSYS2, the
+  model file of Ollama for `nomic-embed-text` (274290656 bytes),
+  aildb of `cd7ea4c` compiled for Windows. The 13 files of `docs/`
+  were indexed with `aildb-llama` and with `aildb-llama-server`, 298
+  records each. The two snapshots are not the same bytes, since the
+  two programs print their numbers with other digits; three searches
+  gave the same three records in the same order from both, and the
+  largest difference of a score was 0.000457. The medians of
+  `tools/search-time.sh`, three runs each: 2135, 2202 and 2042
+  milliseconds with `aildb-llama`, 751, 705 and 735 with the server.
+  With the server ended a search ended with 7 and the line that says
+  how one is started. Seen on the way: a server started without
+  `-b` and `-ub` refused a chunk of 573 tokens, which the documents
+  now say; and a search with `aildb-llama` failed twice with no
+  cause found, which is an item of `TODO.md`. Not run: Linux with a
+  real server, a card.
+- [x] An archive without `aildb-llama-server` fails its check (the
+  review of `74dbc65`, 2026-11-29). Both checks of an archive looked
+  into the archive for the program and tried it only if it was
+  there, so an archive that `make dist` had packed without it
+  passed. Which programs an archive is to have is now read from the
+  sources it was made of, `build/dist/src` as `tools/dist.sh` leaves
+  them: `aildb` alone for a revision without `adapters/`, and else
+  the two providers, `aildb-mcp` and, for a revision with
+  `adapters/llamaserver.aiw`, the provider for a llama-server. A
+  program that is missing ends the check with 1 and its name, and so
+  do sources that are not there. Run on 2026-11-30 with AIL 0.2.5:
+  the archives of `36841d5`, five programs, and of `d2f16df`, four,
+  pass both checks; the archives of `36841d5` with
+  `aildb-llama-server`, `aildb-ollama` or `aildb-mcp` taken out fail
+  both, and the check for Linux as it was at `74dbc65` passed the
+  first of those. The check for Windows ran on Windows 11 Pro build
+  26300 from WSL. The one for Linux did not run in Docker, whose
+  daemon the user of the machine may not ask: the command it gives
+  Docker ran under bubblewrap 0.11.1 with no network, the archives
+  read-only at `/dist` and the `/usr` of Ubuntu in the place of the
+  image.
+- [x] An endpoint without a port is the port 8080 for
+  `aildb-llama-server` (the review of `74dbc65`, 2026-11-29).
+  `-e localhost` was read by the parser of HTTP, which takes 80 for
+  a text with no port, so the adapter asked the port 80 and told the
+  user to start a server with `--port 80`, where with no `-e` it
+  asks 8080. `ollat` of `adapters/lib/ollama.aiw` takes the port of
+  an address that names none, which the adapter gives as 8080, and
+  the text it returns for a message has that port; a port that is
+  named is kept, and a text that is no address is said as it was
+  given. `ollwhere`, of `aildb-ollama` and `build/embed`, gives no
+  port and is what it was, 80 for such a text.
+  `tests/adapter_endpoint.aiw` has the two functions for thirteen
+  texts; it passes on Linux and, compiled for Windows, on Windows 11
+  Pro build 26300. By hand on Linux, with nothing listening:
+  `-e localhost` and `-e http://127.0.0.1` say "no llama-server
+  answers at" with `:8080` and `--port 8080`, `-e localhost:8081`
+  with 8081. No test starts the adapter so: one would need the port
+  8080 of the machine to be free.
+- [x] The sources a check of an archive reads are those of that
+  archive (the second review, of `52a0a8b`, 2026-11-30). The two
+  checks took any `build/dist/src` with an `Ailfile` for the sources
+  the archive was made of: an archive and its checksum put beside
+  the sources an earlier `make dist` left, of a revision without
+  `adapters/llamaserver.aiw`, passed with four programs though its
+  `BUILD` named a revision that has five. `tools/dist.sh` writes the
+  commit of the sources into `build/dist/src.revision` when it takes
+  them out of git, and `tools/dist-check.sh` and
+  `tools/dist-check-windows.sh` end with 1, before anything is run,
+  unless that file names the commit the `BUILD` of the archive
+  names; the check for Windows verifies the checksum before it reads
+  the archive for that. Run on 2026-11-30 with AIL 0.2.5: what
+  `tools/dist.sh` left of `a252cbe` (five programs) and of `d2f16df`
+  (four) passes both checks; the archives of `a252cbe` with
+  `aildb-llama-server` taken out, beside the sources of `d2f16df`,
+  passed both checks as they were and end with 1 now, with the two
+  commits said, and with 1 too with no `src.revision`; beside the
+  sources of `a252cbe` they end with 1 for the program that is
+  missing, as before. The check for Windows from WSL on Windows 11
+  Pro build 26300 and, for the first two cases, from the bash of Git
+  for Windows 2.54.0; the check for Linux under bubblewrap in the
+  place of Docker, as before.
+- [x] `aildb-llama-server` refuses an endpoint with a path (the
+  second review, of `52a0a8b`, 2026-11-30). The parser took
+  `-e http://localhost:8080/team-a`, the adapter said that address
+  in its lines and asked `/v1/embeddings` at the host and port all
+  the same: a path of a proxy that a caller gave did nothing, and
+  the server asked could be another than the one meant. `ollpath` of
+  `adapters/lib/ollama.aiw` says whether the address `ollat` returns
+  has a path, and the adapter ends with 1 and a line for one that
+  has, before it reads the request, so for a request of no texts
+  too. A slash at the end is no path, as before. `aildb-ollama` is
+  unchanged. `tests/adapter_endpoint.aiw` has `ollpath` for seven
+  texts, and `tests/adapter_llama_server.aiw` the adapter with a
+  path, for a request with a text and for one of none, and with a
+  slash at the end; both pass on Linux and, compiled for Windows, on
+  Windows 11 Pro build 26300. Before the change the adapter answered
+  the request of no texts for that endpoint with the status 0.
+- [x] `tools/search-time.sh` prints the median of an even number of
+  runs (the third review, of `7b87a86`, 2026-11-30). It printed the
+  lower of the two times in the middle: 100 for runs of 100 and 300
+  milliseconds. It prints their mean, with `.5` where that is no
+  whole number, and ends with 2 and a line for a `RUNS` that is no
+  number of 1 or more (agent: 0 ended in an error of `sed`). The
+  five runs it makes if none is said, and so the figures of
+  `docs/provider.md`, are what they were. Run with a `date` whose
+  clock is a file and a command that does nothing: 100 and 300 gave
+  100 before the change and 200 after it; 100 and 201 give 150.5;
+  400, 100, 300 and 200 gave 200 and give 250; one run and five give
+  what they gave.
+- [x] `tools/search-time.sh` takes a number of runs with zeros before
+  it (a fourth review, of `3f54d13`, 2026-11-30). The check of `RUNS`
+  that the commit of the median added refused every text that begins
+  with 0, so `02`, which made two runs before it, ended with 2. The
+  zeros before a number of digits are taken off, so `02` is two runs
+  and `010` ten, not the eight of the shell's arithmetic, and a number
+  of zeros alone, like a text that is no number, ends with 2. Run with
+  the `date` whose clock is a file: `02` ended with 2 before the
+  change and gives the median 200 of 100 and 300, as `2` does; `010`
+  and `10` give 55 for ten runs of 10 to 100; `0005` gives 30; `0`,
+  `00`, `000`, `x` and `0x` end with 2.

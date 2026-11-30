@@ -6,11 +6,14 @@
 # LICENSE and NOTICE as that revision has them, and a file BUILD that
 # says which revisions of aildb and of AIL made it. The file .sha256
 # beside the archive is its checksum, as sha256sum prints and checks it.
+# build/dist/src.revision has the commit of the sources in build/dist/src,
+# for the checks of an archive (tools/dist-check.sh).
 #
 # A revision that has the directory adapters/ has the index of a
 # directory and the search by text (docs/install.md), and its archive
 # has what they need beside aildb: the providers aildb-llama and
-# aildb-ollama, and aildb-mcp, the package of mcp/. Their packages name
+# aildb-ollama, aildb-llama-server if the revision has
+# adapters/llamaserver.aiw, and aildb-mcp, the package of mcp/. Their packages name
 # ail-extensions as a dependency, which the command AIL fetches from
 # the network the first time. The archive of an older revision has
 # aildb alone, as it had.
@@ -49,12 +52,19 @@ d=build/dist
 rm -rf "$d"
 mkdir -p "$d/src"
 git archive "$commit" | tar -x -C "$d/src"
+# Which commit those sources are, in a file beside them: a check of an
+# archive reads from the sources which programs it is to have, and
+# takes them for the sources of that archive only if this file names
+# the commit that the file BUILD of the archive names.
+echo "$commit" > "$d/src.revision"
 version=$(sed -n 's/^version //p' "$d/src/Ailfile")
 [ -n "$version" ] || { echo "dist: $rev has no version in Ailfile" >&2; exit 1; }
 case $ail in */*) ail=$(readlink -f "$ail") ;; esac
 programs=aildb
 if [ -d "$d/src/adapters" ]; then
 	programs="aildb aildb-llama aildb-ollama aildb-mcp"
+	# the provider that asks a llama-server, since the revision that has it
+	[ ! -f "$d/src/adapters/llamaserver.aiw" ] || programs="$programs aildb-llama-server"
 	(cd "$d/src" && "$ail" build)
 	(cd "$d/src/mcp" && "$ail" build aildb-mcp)
 	cp "$d/src/mcp/build/aildb-mcp" "$d/src/build/"

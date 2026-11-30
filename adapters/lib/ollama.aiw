@@ -1,6 +1,7 @@
-# adapters/lib/ollama.aiw -- Ollama asked over HTTP: where it listens and
-# one request to it. build/embed of the example and the adapter
-# aildb-ollama share it. A program that uses it uses lib/std/io.aiw,
+# adapters/lib/ollama.aiw -- a service asked over HTTP: where it listens
+# and one request to it. build/embed of the example and the adapters
+# aildb-ollama and aildb-llama-server share it; the names are of the
+# first service it was written for. A program that uses it uses lib/std/io.aiw,
 # lib/std/bytes.aiw, lib/std/proc.aiw, the three files of lib/async/ that
 # lib/net/http.aiw needs, and lib/net/http.aiw first.
 #
@@ -26,6 +27,15 @@ fn ollwhere ollp olln
 		ollp=olllocal
 		olln=olllocalend-olllocal
 	end
+	tail ollat ollp olln 0
+end
+
+# The same for the address of the olln bytes at ollp alone, of any
+# service: no variable of the environment is read and nothing is taken
+# for an address that is not given. olldef is the port of an address
+# that names none, which the text that is returned then has too; with 0
+# it is the one httpurl takes, 80.
+fn ollat ollp olln olldef
 	label slash
 	if olln
 		loadb ollp+olln-1 as ollc
@@ -34,31 +44,92 @@ fn ollwhere ollp olln
 			jmp slash
 		end
 	end
+	ollgp=ollp
+	ollgn=olln
 	call bycut ollhost 0
 	olli=0
 	ollscheme=0
+	# where the host begins: after the first "://", or at the start
+	ollh=0
 	while olli+2<olln
 		load2 ollp+olli as ollc
 		loadb ollp+olli+2 as olld
-		if (ollc==0x2f3a)&(olld==47)
+		if (ollc==0x2f3a)&(olld==47)&(ollscheme==0)
 			ollscheme=1
+			ollh=olli+3
 		end
 		olli+=1
 	end
 	ifz ollscheme
 		call byadd ollhost "http://"
 	end
-	call byadd ollhost ollp olln
+	# the host ends at a colon, which a port follows, or at a slash
+	olle=ollh
+	ollc=0
+	label ollhostend
+	if olle<olln
+		loadb ollp+olle as ollc
+		if (ollc!=58)&(ollc!=47)
+			olle+=1
+			jmp ollhostend
+		end
+	end
+	if (olldef!=0)&((olle==olln)|(ollc==47))
+		call byadd ollhost ollp olle
+		call byaddb ollhost 58
+		call byaddn ollhost olldef
+		call byadd ollhost ollp+olle olln-olle
+	else
+		call byadd ollhost ollp olln
+	end
 	load ollhost as ollp
 	load ollhost+8 as olln
 	call httpurl ollp olln as ollip ollport ollq ollm ollok
 	ifz ollok
+		# the text as it was given, with no port of this function
+		call bycut ollhost 0
+		ifz ollscheme
+			call byadd ollhost "http://"
+		end
+		call byadd ollhost ollgp ollgn
+		load ollhost as ollp
+		load ollhost+8 as olln
 		ret 0 0 0 ollp olln
 	end
 	ret ollip ollport 1 ollp olln
 end
 
-# Ask Ollama at the address ollip and the port ollport for the path ollp
+# 1 if the address of the olln bytes at ollp, as ollat returns one,
+# names something after its host and port, a slash and whatever
+# follows: the path of an address. ollat takes the slashes at the end
+# of a text away, so an address that ended in one names no path here.
+# An adapter that asks one path of its own asks with this whether the
+# user named another, which it would not ask.
+fn ollpath ollp olln
+	# where the host begins: after the first "://", or at the start
+	ollpi=0
+	ollph=0
+	ollps=0
+	while ollpi+2<olln
+		load2 ollp+ollpi as ollpc
+		loadb ollp+ollpi+2 as ollpd
+		if (ollpc==0x2f3a)&(ollpd==47)&(ollps==0)
+			ollps=1
+			ollph=ollpi+3
+		end
+		ollpi+=1
+	end
+	while ollph<olln
+		loadb ollp+ollph as ollpc
+		if ollpc==47
+			ret 1
+		end
+		ollph+=1
+	end
+	ret 0
+end
+
+# Ask the service at the address ollip and the port ollport for the path ollp
 # olln, with the body of ollbn bytes at ollbp as JSON or, if ollbn is 0,
 # with none; the answer is left in the bytes buffer ollresp. Each step
 # of the call may take ollms milliseconds. The results are the status of

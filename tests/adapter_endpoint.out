@@ -1,0 +1,28 @@
+--- a port for a text that names none
+localhost with 8080 -> the address 2130706433, the port 8080: http://localhost:8080
+127.0.0.1 with 8080 -> the address 2130706433, the port 8080: http://127.0.0.1:8080
+http://localhost with 8080 -> the address 2130706433, the port 8080: http://localhost:8080
+http://localhost/ with 8080 -> the address 2130706433, the port 8080: http://localhost:8080
+http://10.1.2.3/// with 8080 -> the address 167838211, the port 8080: http://10.1.2.3:8080
+--- a port that is named is kept
+localhost:9000 with 8080 -> the address 2130706433, the port 9000: http://localhost:9000
+http://127.0.0.1:80 with 8080 -> the address 2130706433, the port 80: http://127.0.0.1:80
+127.0.0.1:11434/ with 8080 -> the address 2130706433, the port 11434: http://127.0.0.1:11434
+--- no port given for such a text: the one of HTTP
+localhost with 0 -> the address 2130706433, the port 80: http://localhost
+http://127.0.0.1:8080 with 0 -> the address 2130706433, the port 8080: http://127.0.0.1:8080
+--- what is no address
+nowhere with 8080 -> no address: http://nowhere
+localhost:port with 8080 -> no address: http://localhost:port
+ with 8080 -> no address: http://
+--- ollwhere, with a text: no port of its own
+localhost -> the address 2130706433, the port 80: http://localhost
+127.0.0.1:11434 -> the address 2130706433, the port 11434: http://127.0.0.1:11434
+--- a path after the address, and a slash at its end, which is none
+http://localhost:8080/team-a -> a path: http://localhost:8080/team-a
+localhost/v1 -> a path: http://localhost:8080/v1
+127.0.0.1:9000/a/b/ -> a path: http://127.0.0.1:9000/a/b
+http://localhost:8080/ -> no path: http://localhost:8080
+http://10.1.2.3/// -> no path: http://10.1.2.3:8080
+localhost -> no path: http://localhost:8080
+127.0.0.1:8081 -> no path: http://127.0.0.1:8081

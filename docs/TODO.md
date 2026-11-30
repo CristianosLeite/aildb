@@ -84,27 +84,25 @@ loaded between two of them. Step 17 has no daemon and no watcher of
 files, and that stays so for the index: this is of the provider alone,
 and whoever wants nothing running keeps `aildb-llama` as it is.
 
-- [ ] Decide what it is, with the user, before it is written: who
-  starts the process that holds the model and who ends it (the user, the
-  first search, `aildb-mcp -d` for the time of its session), how a
-  request reaches it (a socket of the user under `XDG_RUNTIME_DIR`, or
-  `llama-server` of llama.cpp over HTTP as `aildb-ollama` asks Ollama),
-  and what the rule of which commands are run and the identity of a
-  configuration mean for a process that was started before the search.
-  The decision goes into `.agents/knowledge/architecture/`.
-- [ ] The provider, as an adapter in `adapters/` that speaks the
-  protocol of `docs/provider.md` unchanged, so `aildb` needs no word of
-  it: a query is answered by the model that is loaded, and a search with
-  no such process running fails with a line that says how it is
-  started, or falls back to a process a request, as decided. Its tests
-  run against a program in the place of the model, as
-  `tests/adapter_llama.aiw` does, and one kills the process between two
-  searches.
-- [ ] `docs/provider.md` and `docs/install.md` say how it is set up, on
-  the processor and on a card, and what was checked: the same vectors
-  as `aildb-llama` gives for the same program and model, and the time
-  of a search with and without it, by a command of this repository or
-  of aildb-bench.
+What it is was decided by the user on 2026-11-29 (`BACKLOG.md`,
+`.agents/knowledge/architecture/provider-server.md`): an adapter that
+asks `llama-server` of llama.cpp over HTTP, a server the user starts
+and ends, and a search that finds none fails and says how one is
+started.
+
+- [ ] A search with `aildb-llama` on Windows that failed twice for no
+  cause that was found (2026-11-29, while the server was checked):
+  `aildb: d1: the provider ended with the status 1: aildb-llama: what
+  the program printed has no embeddings`, each time the first search
+  of that directory after an `aildb index` of another directory in
+  the same run of a shell, with `llama-embedding` of `b12676` built
+  with MinGW. Some 75 other searches of the same directory, with and
+  without a server running, 45 of them one after another, all
+  answered. To be found: what the program printed and what its file
+  of the texts held then; the adapter says neither.
+- [ ] `aildb-llama-server` on Linux and on a card with a real
+  server, and a text longer than the model reads, which the server
+  is sent as it is: what it answers was not tried.
 
 ## 19. The runtime of AIL, and Windows
 

@@ -1,0 +1,252 @@
+# aildb-llama-server -- an embedding provider of aildb that asks a
+# llama-server of llama.cpp, a process that holds the model loaded.
+#
+#   aildb-llama-server [-e ENDPOINT]
+#
+# It reads one request of the protocol of docs/provider.md on stdin and
+# prints the answer on stdout. The texts are sent to /v1/embeddings of
+# the server, each after the value of the setting "document_prefix" for
+# the operation documents or of "query_prefix" for the operation query,
+# if the request has that setting. The vectors are passed on as the
+# server wrote their numbers, each with the index the server gave it. A
+# request of no texts is answered with no vectors and the server is not
+# asked.
+#
+# The server is one the user started, with the model file of the index
+# and with --embedding, and left running; this program starts none and
+# ends none. So a search loads no model: the process that has it loaded
+# answers. Which model that is, is what the user gave the server: the
+# request names the model of the index, and the server does not say
+# whether that is the one it holds.
+#
+# ENDPOINT is where the server listens: "http://" or not, an IPv4
+# address or localhost, and a port or not. The port of an address that
+# names none is 8080, and without -e the address is
+# http://127.0.0.1:8080: where llama-server listens if it is told
+# nothing. An address with a path is refused: every request is to
+# /v1/embeddings at the host and port, so a path would name a service
+# that is not the one asked. A slash at the end is no path.
+#
+# The status is 0, or 2 for wrong usage and 1 for a request that is none
+# or a server that cannot be asked or refuses, with a line on stderr:
+# for a server that is not there, a line that says how one is started.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "lib/std/num.aiw"
+use "lib/std/json.aiw"
+use "lib/async/task.aiw"
+use "lib/async/time.aiw"
+use "lib/async/io.aiw"
+use "lib/net/http.aiw"
+use "adapters/lib/ollama.aiw"
+
+buf in 24       # the request
+buf body 24     # what the server is sent
+buf resp 24     # and what it answered
+buf out 24      # the answer
+buf line 24
+# where llama-server listens if it is told nothing
+data usual "http://127.0.0.1:8080"
+data usualend ""
+const usualport 8080
+
+fn fail p n q m
+	call eprint "aildb-llama-server: "
+	call eprint p n
+	call eprint q m
+	call eprint "\n"
+	rt exit 1
+end
+
+call argc as c
+ep=usual
+en=usualend-usual
+if c==3
+	call argv 1 as p n
+	call httpis p n "-e" as ok
+	ifz ok
+		c=0
+	end
+	call argv 2 as ep en
+	ifz en
+		c=0
+	end
+end
+if (c!=1)&(c!=3)
+	call eprint "usage: aildb-llama-server [-e ENDPOINT]\n"
+	rt exit 2
+end
+call ollat ep en usualport as ip port ok wp wn
+ifz ok
+	call fail "the address of the server is to be an IPv4 address or localhost, with a port or not: " wp wn
+end
+call ollpath wp wn as haspath
+if haspath
+	call fail "the address of the server is to have no path, since every request is to /v1/embeddings at its host and port: " wp wn
+end
+call filereadfd 0 in as r
+ifslt r 0
+	call fail "cannot read the request" ""
+end
+load in as p
+load in+8 as n
+call jsonvalue p n as a an kind
+if kind!=7
+	call fail "the request is no object of JSON" ""
+end
+call jsonget a an "aildb" as v vn vk
+call numint v vn as ver ok
+if (vk!=4)|(ok==0)|(ver!=1)
+	call fail "the request is not of version 1 of the protocol" ""
+end
+call jsonget a an "op" as v vn vk
+call jsoneq v vn "documents" as isdoc
+call jsoneq v vn "query" as isquery
+if (vk!=5)|((isdoc|isquery)==0)
+	call fail "the request has no operation that is known" ""
+end
+call jsonget a an "model" as mp mn mk
+if mk!=5
+	call fail "the request has no model" ""
+end
+# the prefix of the operation, a string with its quotes, or none
+call jsonget a an "settings" as s sn sk
+pp=0
+pn=0
+pk=0
+if sk==7
+	if isdoc
+		call jsonget s sn "document_prefix" as pp pn pk
+	else
+		call jsonget s sn "query_prefix" as pp pn pk
+	end
+end
+call jsonget a an "texts" as t tn tk
+if tk!=6
+	call fail "the request has no texts" ""
+end
+call byadd body "{\"model\":"
+call byadd body mp mn
+call byadd body ",\"encoding_format\":\"float\",\"input\":["
+q=t+1
+k=0
+label text
+call jsonelem q t+tn as e el ek q
+if ek
+	if ek!=5
+		call fail "a text of the request is no string" ""
+	end
+	call bycut line 0
+	if pk==5
+		call jsonstr line pp pn
+	end
+	call jsonstr line e el as ok
+	ifz ok
+		call fail "no memory" ""
+	end
+	if k
+		call byaddb body 44
+	end
+	load line as x
+	load line+8 as xn
+	call jsonadds body x xn
+	k+=1
+	jmp text
+end
+call byadd body "]}" as ok
+ifz ok
+	call fail "no memory" ""
+end
+ifz k
+	# the server refuses a request of no texts, and none is needed
+	call fdwrite 1 "{\"aildb\":1,\"embeddings\":[]}\n" as ok
+	ifz ok
+		call fail "cannot write the answer" ""
+	end
+	rt exit 0
+end
+load body as bp
+load body+8 as bn
+call ollask ip port "/v1/embeddings" bp bn resp 600000 as st q m
+ifslt st 0
+	call bycut line 0
+	call byadd line wp wn
+	call byadd line " (error "
+	call byaddn line 0-st
+	call byadd line "): start one with the model file of this index and leave it running, as in: llama-server -m MODEL.gguf --embedding --port "
+	call byaddn line port
+	load line as q
+	load line+8 as m
+	call fail "no llama-server answers at " q m
+end
+if st!=200
+	call bycut line 0
+	call byadd line "status "
+	call byaddn line st
+	call byaddb line 32
+	if m>300
+		m=300
+	end
+	# one line of it, a run of blanks as one
+	i=0
+	was=1
+	while i<m
+		loadb q+i as ch
+		if ch<=32
+			ifz was
+				call byaddb line 32
+			end
+			was=1
+		else
+			call byaddb line ch
+			was=0
+		end
+		i+=1
+	end
+	load line as q
+	load line+8 as m
+	call fail "the server refused: " q m
+end
+call jsonvalue q m as a an kind
+call jsonget a an "data" as v vn vk
+if vk!=6
+	call fail "the answer of the server has no embeddings: is it a llama-server that was started with --embedding?" ""
+end
+call byadd out "{\"aildb\":1,\"embeddings\":["
+q=v+1
+k=0
+label vector
+call jsonelem q v+vn as e el ek q
+if ek
+	if ek!=7
+		call fail "an embedding of the answer of the server is no object" ""
+	end
+	call jsonget e el "index" as ix ixn ixk
+	call jsonget e el "embedding" as em emn emk
+	if (ixk!=4)|(emk!=6)
+		call fail "an embedding of the answer of the server has no index or no numbers" ""
+	end
+	if k
+		call byaddb out 44
+	end
+	call byadd out "{\"index\":"
+	call byadd out ix ixn
+	call byadd out ",\"vector\":"
+	call byadd out em emn
+	call byaddb out 125
+	k+=1
+	jmp vector
+end
+call byadd out "]}\n" as ok
+ifz ok
+	call fail "no memory" ""
+end
+load out as p
+load out+8 as n
+call fdwrite 1 p n as ok
+ifz ok
+	call fail "cannot write the answer" ""
+end
+rt exit 0

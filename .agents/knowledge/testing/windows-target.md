@@ -7,7 +7,7 @@ status: current
 # The tests for Windows
 
 **Summary.** `ail test --target windows-x86_64` (`make test-windows`) runs the tests of
-`tests/` for Windows: 37 of 62 on 2026-11-29 and 40 of 65 on 2026-11-30, with 25 named in
+`tests/` for Windows: 37 of 62 on 2026-11-29 and, on 2026-11-30, 40 of 65 on the branch `windows-tests` and 42 of 67 on `provider-server`, with 25 named in
 `tests/windows-x86_64.skip`. The user asked for step 19 to go on (2026-11-29); how the
 tests were made to run there is the agent's, for the user to review.
 
@@ -96,3 +96,5 @@ fail.
   ([page](../architecture/review-4ef0ddf.md)): the one test took 8.6 to 9.4 of the 10
   seconds a test has, the four 2.1 to 4.5 each, a test that starts no command taking
   2.0 seconds of what `ail test` with one name takes.
+- 2026-11-30, the same machine and command, aildb at `878bb1e` (the branch
+  `provider-server`): `42 tests, 0 failed, 25 skipped`.
