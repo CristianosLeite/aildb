@@ -1734,3 +1734,16 @@ chosen.
   `aildb-mcp.exe` replaced by a program that ends with 2, with it
   removed, and with a wrong checksum. Not tried: a server that ends
   with 0 after a call that failed, for which no program was at hand.
+- [x] The check of the archive for Windows from a shell of Windows
+  (the review of `d2f16df`, 2026-11-29). The script said it runs
+  from Git Bash, where it had not been run: that shell gives a
+  program of Windows the argument `/c` as `C:/`, so `aildb.exe index`
+  kept `cmd.exe C:/ ...provider.cmd` as the command of the provider,
+  `cmd.exe` read the request as its commands, and the index ended
+  with 7, "the answer is not one object of JSON". The script exports
+  `MSYS2_ARG_CONV_EXCL=/c` before that step, which has the shell
+  leave that argument as it is. Run on Windows 11 Pro build 26300
+  with the archive of `d2f16df`, from the bash 5.3.9 of Git for
+  Windows 2.54.0: 7 at the step of the index before the change, and
+  after it the line that the archive builds, checks, searches and
+  indexes; from WSL the same line as before.

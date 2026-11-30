@@ -105,6 +105,14 @@ log=$work/steps.out
 	mkdir proj
 	printf 'alpha one\n' > proj/a.txt
 	printf 'beta two\n' > proj/b.txt
+	# A shell of Windows (Git Bash, MSYS2) takes an argument that
+	# starts with a slash for a path of its own and gives a program of
+	# Windows the path Windows has for it: /c would reach aildb.exe as
+	# C:/, be kept so in the configuration, and cmd.exe would read the
+	# request as its commands. The variable names what is left as it
+	# is; another shell does nothing with it.
+	MSYS2_ARG_CONV_EXCL=/c
+	export MSYS2_ARG_CONV_EXCL
 	step='aildb.exe index of a directory'
 	$run ./aildb.exe index proj -i m -d 2 -b 1 -f "$here\\provider.cmd" -- 'C:\Windows\System32\cmd.exe' /c "$here\\provider.cmd"
 	step='aildb.exe search by text'
