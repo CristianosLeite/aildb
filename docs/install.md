@@ -173,6 +173,9 @@ one is started. It is another provider than `aildb-llama`, so a
 directory that was indexed with that one is embedded again, once. On a
 processor a search took about 0.7 seconds so against about 2.1
 (2026-11-29, [provider.md](provider.md#aildb-llama-server-a-model-that-a-llama-server-holds-loaded)).
+[container.md](container.md#a-search-in-words-with-a-llama-server-in-a-pod)
+has the server and aildb as two containers of a pod of podman, with no
+llama.cpp built on the host.
 
 ## A coding agent, if wanted
 

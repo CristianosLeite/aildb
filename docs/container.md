@@ -3,7 +3,9 @@
 aildb is five static executables and needs no container. An image of
 them is for a machine that is to have nothing installed but
 [podman](https://podman.io): it is built from a clone with no AIL
-there, and it has the git that an index of a work tree asks. The commands are
+there, it has the git that an index of a work tree asks, and a
+`llama-server` can run beside it in a pod, so that a directory is
+searched in words with no llama.cpp built on the host. The commands are
 those of [usage.md](usage.md); this page says what is another thing in
 a container. No image is published to a registry: it is built where it
 is used.
@@ -68,6 +70,47 @@ podman run --rm -v ~/src/project:/work -v aildb-config:/config aildb check .aild
 - On a system with SELinux a mounted directory is given `:Z` after its
   path in the container, as podman documents it.
 
+## A search in words, with a llama-server in a pod
+
+The containers of a pod share one network, so `aildb-llama-server`
+finds at 127.0.0.1:8080 a `llama-server` that runs in another container
+of the same pod ([provider.md](provider.md#aildb-llama-server-a-model-that-a-llama-server-holds-loaded)).
+The image of the server is the one the authors of llama.cpp publish;
+the model is a file of the host, as in [install.md](install.md).
+
+```
+podman pod create --name aildb --network none
+podman run -d --pod aildb --name aildb-model -v ~/models:/models:ro \
+    ghcr.io/ggml-org/llama.cpp:server \
+    -m /models/nomic-embed-text-v1.5.f16.gguf --embedding \
+    --host 127.0.0.1 --port 8080 -c 2048 -b 2048 -ub 2048
+podman run --rm --pod aildb -v ~/src/project:/work -v aildb-config:/config aildb \
+    index . -i nomic-embed-text -d 768 -n llama-server \
+    -s 'document_prefix=search_document: ' -s 'query_prefix=search_query: ' \
+    -- aildb-llama-server
+podman run --rm --pod aildb -v ~/src/project:/work -v aildb-config:/config aildb \
+    search . --text "what happens when a build is interrupted" -k 5
+```
+
+`--network none` leaves the pod its own loopback and nothing else: the
+server is reached from the containers of the pod and from nowhere, and
+neither it nor aildb reaches the network. The server is the user's to
+start and to end, as outside a container: `podman stop aildb-model`
+ends it, `podman start aildb-model` starts it again, and `podman pod rm
+-f aildb` removes both. A search while it does not run ends with the
+status 7 and the line that says so.
+
+Each `podman run` is a new container, whose start is a part of what a
+search takes (the figures below). A coding agent has none of that for
+its searches if the MCP server ([mcp.md](mcp.md)) is the container, one
+for a session:
+
+```
+claude mcp add aildb -- podman run --rm -i --pod aildb \
+    -v ~/src/project:/work -v aildb-config:/config \
+    --entrypoint aildb-mcp aildb -d .
+```
+
 ## What was checked
 
 `make image-check` runs `tools/image-check.sh` on the image of `make
@@ -89,11 +132,28 @@ the files of this page added: `make image` built the image with AIL
 0.2.5, 22.5 MB as `podman images` prints it, and `make image-check`
 printed that it passed.
 
+The same day and machine, the pod above with the image
+`ghcr.io/ggml-org/llama.cpp:server` as it was pulled then (llama.cpp
+build 12855, commit `9a278b02b`), on the processor, and the model file
+of nomic-embed-text that Ollama keeps: the directory `docs` of this
+repository at `62d1f53`, outside a work tree, was indexed in 252
+seconds, 13 files and 315 records; the search above printed
+`install.md` 91 to 104 first, with the score 0.742579; with the server
+stopped the search ended with the status 7 and the line of
+`aildb-llama-server` that no `llama-server` answers; with the server
+started again it printed the same first result; and the same search
+through `aildb-mcp` in the pod printed the same hits. `tools/search-time.sh`
+with a script that is the `podman run` above as its `AILDB` printed for
+nine searches a median of 2730 milliseconds, and a container of the
+image that runs `true` in the pod took 1037 at the median of nine, so
+that the start of a container is more than a third of such a search.
+
 Under WSL podman is slow with the `PATH` that WSL makes, which has the
 directories of Windows: podman looks for its runtimes in every one of
 them, and `podman version` took 3669 milliseconds so against 49 with a
-`PATH` of the directories of Linux alone.
+`PATH` of the directories of Linux alone, which the figures above were
+measured with.
 
-Not tried: Docker, a system with SELinux,
+Not tried: Docker, a system with SELinux, a graphics card in the pod,
 `aildb-llama` and `aildb-ollama` from the image against a real program
-or service.
+or service, and an agent that starts the MCP server so.

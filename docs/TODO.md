@@ -178,10 +178,14 @@ Here, on that version of AIL, one commit each:
 ## 20. Containers
 
 The user asked for aildb in containers of podman (2026-11-30) and chose
-three things: the check of the archive of a release run by podman, which
-is done (`BACKLOG.md`), and the two below. The image is not published to
-a registry: the user was asked and did not choose it.
+three things, all done (`BACKLOG.md`): the check of the archive of a
+release run by podman, an image of the programs, and a `llama-server`
+beside it in a pod. The image is not published to a registry: the user
+was asked and did not choose it.
 
-- [ ] A `llama-server` of llama.cpp beside it, in a pod, for a search in
-  words with `aildb-llama-server` and nothing installed on the host but
-  podman and a model file.
+- [ ] Seen on the way, and nobody asked: the image is checked on no
+  pull request (`make image-check` needs an image, whose build needs
+  the network); nothing was tried with Docker, on a system with SELinux
+  or with a graphics card in the pod; and a search in a container of
+  its own waits a second for the container, which a wrapper that keeps
+  one running would spare.

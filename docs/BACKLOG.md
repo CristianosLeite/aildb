@@ -2013,3 +2013,14 @@ chosen.
   search through `aildb-mcp`. `docs/container.md` is its document. On
   2026-11-30, podman 5.7.0 without root on Ubuntu under WSL 2: the
   image is 22.5 MB and the check passed.
+- [x] A `llama-server` beside aildb in a pod (user, 2026-11-30).
+  `docs/container.md` has the four commands: a pod without a network,
+  the server of the image `ghcr.io/ggml-org/llama.cpp:server` with a
+  model file of the host, and `aildb index` and `aildb search --text`
+  with `aildb-llama-server` in containers of the same pod, and
+  `aildb-mcp` as a container for an agent. On 2026-11-30, on the
+  processor of an Intel Core i7-12700H, with llama.cpp build 12855:
+  `docs` of this repository indexed in 252 seconds, 315 records; a
+  search a median of 2730 milliseconds of nine
+  (`tools/search-time.sh`), a container that does nothing 1037; with
+  the server stopped, the status 7.

@@ -70,3 +70,25 @@ the work covers; the rest is the agent's and waits for review.
 - Under WSL the `PATH` has the directories of Windows and podman looks for its
   runtimes in each: `podman version` 3669 ms against 49 with a `PATH` of Linux
   alone (2026-11-30). Nothing in the repository changes `PATH` for it.
+
+## A llama-server beside it (agent, for review)
+- A pod, which is podman's own way to give containers one network, and commands in
+  `docs/container.md`. Rejected: a file for `podman kube play` or for compose, one
+  more format to keep right for four commands; and a script of the repository that
+  starts the pod, since the server is the user's to start and to end (user,
+  2026-11-29, `provider-server.md`).
+- `--network none` for the pod: its containers reach each other at 127.0.0.1 and
+  nothing else, so the server is published nowhere and no option of aildb changes.
+- The image of the server is `ghcr.io/ggml-org/llama.cpp:server`, of the authors of
+  llama.cpp, by its tag: the tag `server-b12676`, the build the other figures of the
+  documents are of, is not there. What ran on 2026-11-30 was build 12855, commit
+  `9a278b02b`, 839 MB. aildb ships no image of llama.cpp.
+- Measured on 2026-11-30 (`docs/container.md`): 252 seconds for the 315 records of
+  `docs` on the processor; a search a median of 2730 ms by `tools/search-time.sh`,
+  where a container that runs `true` took 1037. Outside a container the same provider
+  took about 700 ms on Windows itself (`docs/provider.md`); the two are not the same
+  build of llama.cpp nor the same system, and what the rest of the difference is was
+  not looked for.
+- For an agent the document names `aildb-mcp` as the container, one for a session,
+  which has no start of a container for a search. That command was run by hand with
+  the lines of a session on its input, not by an agent.
