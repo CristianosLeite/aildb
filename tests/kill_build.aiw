@@ -87,7 +87,7 @@ fn stopped p n s
 	load line+8 as m
 	call cmdspawn q m as pid
 	call cmdawait "aildb.stopped" 5000 as r
-	sys kill pid 9
+	call cmdkill pid
 	call procwait pid 0 as x
 	call fileunlink "aildb.stopped"
 	call fileunlink "aildb.hook"
@@ -170,7 +170,7 @@ while i<48
 	end
 	d=span*i/32
 	rt sleep d
-	sys kill pid 9
+	call cmdkill pid
 	call procwait pid 0 as r
 	if r==-9
 		killed+=1

@@ -46,12 +46,16 @@ end
 # address is given by OLLAMA_HOST and not with -e
 fn run env p n
 	call bycut line 0
+	ev=0
 	if env
-		call byadd line "/usr/bin/env OLLAMA_HOST=http://127.0.0.1:"
+		call byadd line "OLLAMA_HOST=http://127.0.0.1:"
 		call byaddn line port
-		call byadd line "/ "
-		call byadd line cmdhome cmdhomen
-		call byadd line "/build/aildb-ollama"
+		call byadd line "/"
+		load line as q
+		load line+8 as m
+		call cmdwith q m as ev
+		call bycut line 0
+		call byadd line "aildb-ollama"
 		call print "$ OLLAMA_HOST=... aildb-ollama < "
 	else
 		call byadd line "aildb-ollama -e 127.0.0.1:"
@@ -64,7 +68,7 @@ fn run env p n
 	load line+8 as m
 	call cmdargs q m as av
 	call fileopen p n 0 0 as fd
-	call cmdrun av fd cmdso cmdse as st
+	call cmdrunenv av ev fd cmdso cmdse as st
 	rt close fd
 	call answer
 	load cmdse as q
@@ -100,7 +104,7 @@ call print "--- failures\n"
 call run 0 "refuse.json"
 call run 0 "two.json"
 call run 0 "bad.json"
-sys kill fake 9
+call cmdkill fake
 call procwait fake 0
 call run 0 "bare.json"
 call cmdshowin "aildb-ollama -e nowhere" "bare.json"

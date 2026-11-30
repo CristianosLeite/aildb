@@ -19,7 +19,7 @@ all:
 # the first line made. Or with T the tests named there:
 # make test T="name name". The tests are run as a user that the kernel
 # refuses what the modes of a file refuse: two of them,
-# cli_build_publish and cli_index_path, make a directory that may not
+# cli_build_publish_linux and cli_index_path, make a directory that may not
 # be read and show nothing as root, so make test refuses to start so.
 test:
 	@[ "$$(id -u)" != 0 ] || { echo "make test: not as root: the tests of a directory that may not be read show nothing then; run it as another user" >&2; exit 1; }

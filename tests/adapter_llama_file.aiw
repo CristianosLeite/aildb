@@ -96,9 +96,7 @@ fn run p n q m said
 	end
 	call left
 end
-call bycopy fake cmdhome cmdhomen
-call bycopy fake+cmdhomen "/build/llama-fake"
-faken=cmdhomen+17
+call cmdpath fake "llama-fake" as faken
 call request "docs.json" "[\"a\",\"two\\nlines\",\"c\"]" "\"texts.tmp\""
 call request "none.json" "[]" "\"texts.tmp\""
 call request "null.json" "[\"a\"]" "null"

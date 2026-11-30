@@ -31,7 +31,7 @@ fn killed p n s
 	call print ": reached "
 	call putn r
 	call print "\n"
-	sys kill pid 9
+	call cmdkill pid
 	call procwait pid 0 as x
 	call fileunlink "aildb.stopped"
 	call print "ended by signal "

@@ -129,5 +129,3 @@ call manfree m
 call filewrite "x.txt" "aildb-manifest\t1\nidentity\t00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\nsnapshot\t1\t2\t3\nstarted\t4\nstate\tffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100\n"
 call open "x.txt"
 call manfree m
-call filewrite "d" ""
-call open "d/m.txt"

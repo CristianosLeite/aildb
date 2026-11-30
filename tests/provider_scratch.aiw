@@ -150,13 +150,7 @@ fn nofile
 	end
 	call print "\n"
 end
-call bycopy exe cmdhome cmdhomen
-call bycopy exe+cmdhomen "/build/provider-fake"
-exen=cmdhomen+20
-call osprog as p n
-call bycopy exe+exen p n
-exen+=n
-storeb exe+exen 0
+call cmdpath exe "provider-fake" as exen
 rt mkdir "d" 448
 call fileopen "d" 0x10000 0 as dfd
 call print "--- no directory: a request has no such member\n"

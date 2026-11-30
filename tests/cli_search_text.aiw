@@ -153,7 +153,7 @@ call cmdawait "aildb.stopped" 5000 as r
 call fileunlink "aildb.hook"
 call dirhooks 0
 call find "p" "delta" "-k 1 -w 120"
-sys kill pid 9
+call cmdkill pid
 call procwait pid 0 as x
 call fileunlink "aildb.stopped"
 call dirasked
@@ -172,7 +172,7 @@ call dirspawn "index p -i m2 -d 8 -- FAKE spread" as pid
 call cmdawait "aildb.stopped" 5000 as r
 call fileunlink "aildb.hook"
 call dirhooks 0
-sys kill pid 9
+call cmdkill pid
 call procwait pid 0 as x
 call fileunlink "aildb.stopped"
 call dirasked
@@ -205,7 +205,7 @@ call dirspawn "index p -i m5 -d 8 -- FAKE spread" as pid
 call cmdawait "aildb.stopped" 5000 as r
 call fileunlink "aildb.hook"
 call dirhooks 0
-sys kill pid 9
+call cmdkill pid
 call procwait pid 0 as x
 call fileunlink "aildb.stopped"
 call dirasked
@@ -224,7 +224,7 @@ call dirspawn "index p -i m6 -d 8 -- FAKE spread" as pid
 call cmdawait "aildb.stopped" 5000 as r
 call fileunlink "aildb.hook"
 call dirhooks 0
-sys kill pid 9
+call cmdkill pid
 call procwait pid 0 as x
 call fileunlink "aildb.stopped"
 call dirasked

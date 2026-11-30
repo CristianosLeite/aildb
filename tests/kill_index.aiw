@@ -41,7 +41,7 @@ fn stopped s twice
 		call dirrun "index p"
 		call dirrun "index o"
 	end
-	sys kill pid 9
+	call cmdkill pid
 	call procwait pid 0 as x
 	call fileunlink "aildb.stopped"
 	call print "ended by signal "
@@ -88,7 +88,7 @@ call cmdawait "provider.pid" 5000 as r
 call print "the provider was started "
 call putn r
 call print "\n"
-sys kill pid 9
+call cmdkill pid
 call procwait pid 0 as x
 call print "ended by signal "
 call putn 0-x

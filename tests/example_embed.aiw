@@ -203,7 +203,7 @@ call embed "-d 0 document t.jsonl bad.bin"
 call embed "-d 70000 document t.jsonl bad.bin"
 call embed "-x 1 document t.jsonl bad.bin"
 call embed "-m model"
-sys kill fake 9
+call cmdkill fake
 call procwait fake 0 as r
 call filewrite "t.jsonl" "\"ab\"\n"
 call embed "document t.jsonl bad.bin"

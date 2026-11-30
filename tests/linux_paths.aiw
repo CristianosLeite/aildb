@@ -1,0 +1,36 @@
+# What the commands and the reader of a manifest say of a path that only
+# Linux has, taken out of the tests that both systems run: check of the
+# device that is empty is an I/O failure, since a device is no file
+# that can be mapped; a query that is a device without an end, as a
+# file and as stdin, is wrong by its thirteenth byte, and no more of it
+# is read; and a manifest at a path that leads through a file is the
+# error of the system, 20, where Windows says of such a path that
+# nothing is there. The test is not for Windows
+# (tests/windows-x86_64.skip).
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "src/lib/manifest.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/mk.aiw"
+buf b 24
+buf v 24
+buf m mansize
+call cmdshow "aildb check /dev/null"
+call mknew 3 "nomic-embed-text" "7dea612"
+store4 v 0x3f800000
+call mkrec "lib/std/io.aiw" "ail" 1 20 v
+call mkdone b
+call mksave b -1 "one.idx"
+call cmdshow "aildb search one.idx -k 10 -q /dev/zero"
+call cmdshowin "aildb search one.idx -k 10" "/dev/zero"
+call filewrite "d" ""
+call manopen m "d/m.txt" as r
+call manvalid m as ok
+call print "d/m.txt: result "
+call putn 0-r
+call print ", manifest "
+call putn ok
+call print "
+"

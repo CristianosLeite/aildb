@@ -33,6 +33,8 @@ buf cmdse 24
 buf cmdline 4096        # the arguments of cmdargs, a NUL after each
 buf cmdargv 520         # their addresses, 64 at most, and a 0
 buf cmdnames 24         # the names of cmdstaged
+buf cmdevar 24          # the variable of cmdwith, with a NUL byte
+buf cmdenvs 24          # the addresses of the strings of its environment, and a 0
 var cmdhomen cmdbuildn cmdtmpn cmdos cmdused cmdcount
 
 rt platform as cmdos
@@ -114,6 +116,62 @@ end
 fn cmdkill cmdpid
 	rt kill cmdpid as cmdr
 	ret cmdr
+end
+
+# add the 8 bytes of cmdv to the bytes buffer cmdb
+fn cmdword cmdb cmdv
+	local cmdw 8
+	store cmdw cmdv
+	tail byadd cmdb cmdw 8
+end
+
+# The environment of the test with one variable more, the cmdn bytes at
+# cmdp, "NAME=value", in the place of the one of that name if it has
+# one: its address, as cmdstart and cmdrunenv take an environment, good
+# until the next call. It is what "env NAME=value" gave a command.
+fn cmdwith cmdp cmdn
+	call bycut cmdevar 0
+	call byadd cmdevar cmdp cmdn
+	call byaddb cmdevar 0
+	# the length of the name with its "="
+	cmdk=0
+	label name
+	if cmdk<cmdn
+		loadb cmdp+cmdk as cmdc
+		cmdk+=1
+		if cmdc!=61
+			jmp name
+		end
+	end
+	call bycut cmdenvs 0
+	call procenv as cmde
+	label next
+	load cmde as cmds
+	if cmds
+		cmdi=0
+		cmdsame=1
+		while cmdi<cmdk
+			loadb cmds+cmdi as cmdc
+			loadb cmdp+cmdi as cmdd
+			if cmdc!=cmdd
+				cmdsame=0
+			end
+			cmdi+=1
+			ifz cmdc
+				cmdi=cmdk
+			end
+		end
+		ifz cmdsame
+			call cmdword cmdenvs cmds
+		end
+		cmde+=8
+		jmp next
+	end
+	load cmdevar as cmdv
+	call cmdword cmdenvs cmdv
+	call cmdword cmdenvs 0
+	load cmdenvs as cmdq
+	ret cmdq
 end
 
 # cmdrun with the environment at cmdenv, as cmdstart takes one
