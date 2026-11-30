@@ -278,6 +278,17 @@ the search with the server stopped ended with 7.
 archive of 0.2.1 that `make dist` made that day with the command of the
 release of AIL 0.2.5 (`AILREV=7a37295`).
 
+With podman again, after the scripts took Docker: on 2026-11-30 on the
+machine with WSL above, podman 5.7.0 without root, at the commit
+`a3d40b9`, `make image`, `make image-check` and `make dist-check`
+passed, and `make pod-check` passed on the processor, with the build
+12855 of the server: the copy of `docs`, 14 files, indexed in 248.5
+seconds, 331 records, `install.md` 95 to 108 first with the score
+0.742579, nine searches at a median of 969 milliseconds and nine
+containers that do nothing 753 at the middle one, and the status 7
+with the server stopped. With `DEVICE=nvidia.com/gpu=all` it ended
+there with 1 and podman's `unresolvable CDI devices`, as before.
+
 Under WSL podman is slow with the `PATH` that WSL makes, which has the
 directories of Windows: podman looks for its runtimes in every one of
 them, and `podman version` took 3669 milliseconds so against 49 with a
@@ -285,7 +296,6 @@ them, and `podman version` took 3669 milliseconds so against 49 with a
 measured with.
 
 Not tried: a system with SELinux, a card given by podman, a Docker
-that runs without root, podman with the scripts as they are since they
-take Docker,
+that runs without root,
 `aildb-llama` and `aildb-ollama` from the image against a real program
 or service, and an agent that starts the MCP server so.

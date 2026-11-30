@@ -157,3 +157,11 @@ the work covers; the rest is the agent's and waits for review.
   build that has no service `time`. It is not the archive that is attached to the
   release.
 - Not run: the scripts with podman after these changes.
+
+## The scripts with podman again (agent, 2026-11-30)
+- The commit `a3d40b9`, made on the machine with the card, says that the changed
+  scripts were not run with podman nor `make test`. Both were run the same day on the
+  machine with WSL at that commit: `make test` 67, 1 and 3 with 0 failed; `make image`,
+  `make image-check`, `make dist-check` and `make pod-check` on the processor passed
+  with podman 5.7.0 (`docs/container.md` has the figures). A card given by podman
+  stays untried: no machine has both.

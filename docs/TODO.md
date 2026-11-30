@@ -185,8 +185,7 @@ was asked and did not choose it.
 
 - [ ] Seen on the way, and nobody asked: the image is checked on no
   pull request (`make image-check` needs an image, whose build needs
-  the network); nothing was tried on a system with SELinux, and
-  the scripts were not run with podman again since they take Docker,
-  nor a card given by podman; and a search in a container of
+  the network); nothing was tried on a system with SELinux, nor
+  a card given by podman; and a search in a container of
   its own waits a second for the container, which a wrapper that keeps
   one running would spare.
