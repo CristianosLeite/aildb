@@ -1854,3 +1854,21 @@ chosen.
   Docker ran under bubblewrap 0.11.1 with no network, the archives
   read-only at `/dist` and the `/usr` of Ubuntu in the place of the
   image.
+- [x] An endpoint without a port is the port 8080 for
+  `aildb-llama-server` (the review of `74dbc65`, 2026-11-29).
+  `-e localhost` was read by the parser of HTTP, which takes 80 for
+  a text with no port, so the adapter asked the port 80 and told the
+  user to start a server with `--port 80`, where with no `-e` it
+  asks 8080. `ollat` of `adapters/lib/ollama.aiw` takes the port of
+  an address that names none, which the adapter gives as 8080, and
+  the text it returns for a message has that port; a port that is
+  named is kept, and a text that is no address is said as it was
+  given. `ollwhere`, of `aildb-ollama` and `build/embed`, gives no
+  port and is what it was, 80 for such a text.
+  `tests/adapter_endpoint.aiw` has the two functions for thirteen
+  texts; it passes on Linux and, compiled for Windows, on Windows 11
+  Pro build 26300. By hand on Linux, with nothing listening:
+  `-e localhost` and `-e http://127.0.0.1` say "no llama-server
+  answers at" with `:8080` and `--port 8080`, `-e localhost:8081`
+  with 8081. No test starts the adapter so: one would need the port
+  8080 of the machine to be free.

@@ -20,8 +20,9 @@
 # whether that is the one it holds.
 #
 # ENDPOINT is where the server listens: "http://" or not, an IPv4
-# address or localhost, and a port or not. Without -e it is
-# http://127.0.0.1:8080, where llama-server listens if it is told
+# address or localhost, and a port or not. The port of an address that
+# names none is 8080, and without -e the address is
+# http://127.0.0.1:8080: where llama-server listens if it is told
 # nothing.
 #
 # The status is 0, or 2 for wrong usage and 1 for a request that is none
@@ -47,6 +48,7 @@ buf line 24
 # where llama-server listens if it is told nothing
 data usual "http://127.0.0.1:8080"
 data usualend ""
+const usualport 8080
 
 fn fail p n q m
 	call eprint "aildb-llama-server: "
@@ -74,7 +76,7 @@ if (c!=1)&(c!=3)
 	call eprint "usage: aildb-llama-server [-e ENDPOINT]\n"
 	rt exit 2
 end
-call ollat ep en as ip port ok wp wn
+call ollat ep en usualport as ip port ok wp wn
 ifz ok
 	call fail "the address of the server is to be an IPv4 address or localhost, with a port or not: " wp wn
 end

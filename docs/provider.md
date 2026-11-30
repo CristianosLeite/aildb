@@ -725,8 +725,10 @@ The texts of a request are sent to `/v1/embeddings` of the server, with
 the prefix of the operation as above, and the vectors go into the
 answer as the server wrote their numbers, each with the index the
 server gave it. `ENDPOINT` is where the server listens, `http://` or
-not, an IPv4 address or `localhost`, and a port or not; without `-e` it
-is `http://127.0.0.1:8080`, where llama-server listens if it is told
+not, an IPv4 address or `localhost`, and a port or not: the port of an
+address that names none is 8080, so `-e localhost` is
+`http://localhost:8080`, and without `-e` the address is
+`http://127.0.0.1:8080`, where llama-server listens if it is told
 nothing. The status is 0, 2 for wrong usage, and 1 with a line on
 stderr.
 

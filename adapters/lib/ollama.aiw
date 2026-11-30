@@ -27,13 +27,15 @@ fn ollwhere ollp olln
 		ollp=olllocal
 		olln=olllocalend-olllocal
 	end
-	tail ollat ollp olln
+	tail ollat ollp olln 0
 end
 
 # The same for the address of the olln bytes at ollp alone, of any
 # service: no variable of the environment is read and nothing is taken
-# for an address that is not given.
-fn ollat ollp olln
+# for an address that is not given. olldef is the port of an address
+# that names none, which the text that is returned then has too; with 0
+# it is the one httpurl takes, 80.
+fn ollat ollp olln olldef
 	label slash
 	if olln
 		loadb ollp+olln-1 as ollc
@@ -42,25 +44,56 @@ fn ollat ollp olln
 			jmp slash
 		end
 	end
+	ollgp=ollp
+	ollgn=olln
 	call bycut ollhost 0
 	olli=0
 	ollscheme=0
+	# where the host begins: after the first "://", or at the start
+	ollh=0
 	while olli+2<olln
 		load2 ollp+olli as ollc
 		loadb ollp+olli+2 as olld
-		if (ollc==0x2f3a)&(olld==47)
+		if (ollc==0x2f3a)&(olld==47)&(ollscheme==0)
 			ollscheme=1
+			ollh=olli+3
 		end
 		olli+=1
 	end
 	ifz ollscheme
 		call byadd ollhost "http://"
 	end
-	call byadd ollhost ollp olln
+	# the host ends at a colon, which a port follows, or at a slash
+	olle=ollh
+	ollc=0
+	label ollhostend
+	if olle<olln
+		loadb ollp+olle as ollc
+		if (ollc!=58)&(ollc!=47)
+			olle+=1
+			jmp ollhostend
+		end
+	end
+	if (olldef!=0)&((olle==olln)|(ollc==47))
+		call byadd ollhost ollp olle
+		call byaddb ollhost 58
+		call byaddn ollhost olldef
+		call byadd ollhost ollp+olle olln-olle
+	else
+		call byadd ollhost ollp olln
+	end
 	load ollhost as ollp
 	load ollhost+8 as olln
 	call httpurl ollp olln as ollip ollport ollq ollm ollok
 	ifz ollok
+		# the text as it was given, with no port of this function
+		call bycut ollhost 0
+		ifz ollscheme
+			call byadd ollhost "http://"
+		end
+		call byadd ollhost ollgp ollgn
+		load ollhost as ollp
+		load ollhost+8 as olln
 		ret 0 0 0 ollp olln
 	end
 	ret ollip ollport 1 ollp olln
