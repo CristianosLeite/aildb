@@ -54,6 +54,9 @@ started. It is `aildb-llama-server`, `adapters/llamaserver.aiw`.
   one provider is an older open item (`review-5eeba0b.md`).
 - **The default endpoint is `http://127.0.0.1:8080`**, where llama-server listens if it
   is told nothing, and no variable of the environment names another: `-e` does.
+- **An endpoint without a port is the port 8080** (the review of `74dbc65`, 2026-11-29;
+  [page](review-d2f16df.md)). `-e localhost` asked the port 80, which the parser of HTTP
+  takes. `ollat` now has the port of the adapter for such a text.
 
 ## What was learned from the run of 2026-11-29
 

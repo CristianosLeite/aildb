@@ -248,7 +248,7 @@ directory. The executables are not signed.
 
 Since 2026-11-29 the archive is checked by `make dist-check-windows`,
 which has its programs do what `make dist-check` has those of Linux
-do, a session of `aildb-mcp` among it, and 37 of the 62 tests of
+do, a session of `aildb-mcp` among it, and 39 of the 64 tests of
 `make test` run for Windows (`make test-windows`), on that machine
 and for a pull request on GitHub; the others are of things that only
 Linux has, and the tests of the allowed commands and of a work tree
