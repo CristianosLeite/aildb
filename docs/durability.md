@@ -128,10 +128,57 @@ removed by hand.
 
 ## What this was run on
 
-The tests ran on ext4 on an NVMe drive, on Linux 7.0. That shows the
+The tests ran on ext4 on an NVMe drive, on Linux 7.0, and those that
+are for Windows on NTFS, on Windows 11 Pro at build 26300
+([On Windows](#on-windows)). That shows the
 sequence of calls and what a killed process leaves; it shows nothing about
 the assumptions of a loss of power, which hold or fail with the filesystem
 and the device of whoever builds.
+
+## On Windows
+
+The commands are the same programs there, compiled for x86-64 Windows,
+and the sequence of a build is the one above. What each step is on
+Windows, and what is known of it:
+
+- **The lock** is a lock of the file `INDEX.lock`, held while the file
+  is open and gone with the process, as on Linux. The file is opened
+  so that it keeps its name: while a build holds it Windows refuses to
+  rename or to remove it, which `tests/cli_build_publish.aiw` asks of
+  Windows there.
+- **The flush of the temporary file** is `FlushFileBuffers` of its
+  handle, and the rename is `MoveFileEx` with
+  `MOVEFILE_REPLACE_EXISTING`, within one directory.
+- **The flush of the directory**, step 6, is `FlushFileBuffers` of a
+  handle of the directory that may add a file to it. Windows 11 (build
+  26300) answered it with success on NTFS, and a build there ends with
+  status 0; where Windows refuses, as on the share that the file
+  system of WSL is to a program of Windows, the build ends with status
+  6, the snapshot published. The documents of Windows say what this
+  call does for a file and for a volume, and nothing of a directory:
+  that the new name is on the device when it has returned is assumed,
+  not documented.
+- **A reader reads the snapshot into memory** and closes the file,
+  where on Linux it maps it ([usage.md](usage.md#on-windows)). So no
+  reader holds a file that a build would be kept from replacing, a
+  reader costs memory of the size of the snapshot, and what is said
+  above of a mapped file that is rewritten, and of `SIGBUS`, is of
+  Linux: an error of the device is the error of a read, status 4.
+
+What the list of assumptions asks of a filesystem it asks of NTFS
+there: that a flush means what it says, that a rename within a
+directory leaves the old file or the new one after a crash, and that
+the directory's flush makes the rename last. NTFS keeps a journal of
+its own structures, which is what the second needs; none of the three
+was tried with a loss of power, on NTFS or elsewhere, and nothing is
+known here of FAT, exFAT, ReFS or a share of another machine. Build
+on a local NTFS volume.
+
+A process that is killed was tried: `tests/kill_build.aiw`, the three
+stop points and the 48 builds killed at moments spread over the time
+of a build, and `tests/kill_index.aiw` pass compiled for Windows, on
+Windows 11 Pro (build 26300) on NTFS (2026-11-29), with the outcomes
+of the section [above](#when-a-process-is-interrupted).
 
 ## The index of a directory
 

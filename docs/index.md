@@ -120,6 +120,10 @@ file by its lines, with the language its path names, a PDF file page by
 page, and a file that is neither passed over, with a line on standard
 error if its name says it should be text.
 
+On Windows a path of 260 bytes or more below the directory ends the
+run, and a file whose name is not ASCII is not in the index, with a
+line or without one ([usage.md](usage.md#on-windows)).
+
 ## The revision
 
 A snapshot can name a source revision ([format.md](format.md)). `index`

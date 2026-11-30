@@ -160,7 +160,18 @@ Here, on that version of AIL, one commit each:
   in (`BACKLOG.md`, the run of 2026-11-28), so that needs a path
   that is no file on a disk, a named pipe, which the runtime of AIL
   has no service for. Not asked for by anybody yet.
-- [ ] The documents: what a build assumes of NTFS in
-  `docs/durability.md`, and the paths and the limits (a path of 260
-  bytes, names that are not UTF-8) on Windows. The installation there
-  has a part of `docs/install.md` (`BACKLOG.md`).
+- [ ] The names of files on Windows as Windows keeps them: the
+  runtime of AIL lists a directory in the code page of the process
+  (`docs/runtime.md` of AIL), so `aildb index` there passes over a
+  file whose name has a letter beyond ASCII, with a line, and does
+  not find one whose name the code page cannot write, with no line
+  ([usage.md](usage.md#on-windows), seen on 2026-11-29). It needs the
+  runtime to read and to take names as UTF-8 there, a change in AIL;
+  until then the documents say that an indexed directory has names
+  of ASCII.
+- [ ] A path of 260 bytes or more below an indexed directory on
+  Windows ends the run with status 4 (`cannot list the files: path
+  too long`, seen on 2026-11-29), where one file that cannot be read
+  is passed over. Either the walk passes over what is below such a
+  directory, with a line, or the runtime takes long paths; not
+  decided.

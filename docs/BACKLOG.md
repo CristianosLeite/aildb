@@ -1689,3 +1689,22 @@ chosen.
   the release of AIL that `Ailfile` asks for: `ail test` with the
   names of the tests that `tests/windows-x86_64.skip` does not
   have, since the command reads that list for a target alone.
+- [x] The documents of Windows (agent, 2026-11-29).
+  `docs/durability.md` has a section for Windows: what the lock, the
+  two flushes and the rename are there, that the flush of a directory
+  is one Windows documents for a file and a volume alone, that a
+  reader reads the snapshot into memory, what is asked of NTFS and
+  that none of it was tried with a loss of power, and that the tests
+  of a killed build and of a killed run of `index` pass there.
+  `docs/usage.md` has what is another thing on Windows: `\` and `/`
+  in a path, a path from the root, the 259 bytes of a path, the
+  names of files in the code page of the process, a carriage return
+  before a line feed, `NUL`, and the snapshot read into memory;
+  `docs/index.md` and `docs/install.md` point there. Two things were
+  tried for it on 2026-11-29, Windows 11 Pro build 26300, NTFS, the
+  code page 1252, with `aildb.exe` of `5c53bac`: of three files
+  named `plain.txt`, `café.txt` and one in Japanese, the first was
+  indexed, the second passed over with a line and the third left
+  out with none; and with a directory whose path is longer than 259
+  bytes below it, `aildb index` ended with status 4 and `cannot list
+  the files: path too long`. Both are items of `TODO.md` now.
