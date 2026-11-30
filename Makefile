@@ -132,6 +132,10 @@ mcp-test:
 # same with "windows" in the name, the executables of Windows.
 # dist-check unpacks the first in a container that has no AIL, of the
 # image IMAGE, and runs build, check and search there; it needs Docker.
+# dist-check-windows unpacks the second where its programs can be
+# started, on a machine with Windows from WSL or with Wine (RUN=wine),
+# in the directory WORK or a new one of the temporary files, and has
+# them do the same (tools/dist-check-windows.sh).
 REV ?= v$(shell sed -n 's/^version //p' Ailfile)
 IMAGE ?= debian:stable-slim
 dist:
@@ -140,7 +144,10 @@ dist:
 dist-check:
 	tools/dist-check.sh $(IMAGE)
 
+dist-check-windows:
+	tools/dist-check-windows.sh $(WORK)
+
 clean:
 	$(AIL) clean
 
-.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check clean
+.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows clean

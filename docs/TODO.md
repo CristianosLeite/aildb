@@ -160,10 +160,6 @@ Here, on that version of AIL, one commit each:
   in (`BACKLOG.md`, the run of 2026-11-28), so that needs a path
   that is no file on a disk, a named pipe, which the runtime of AIL
   has no service for. Not asked for by anybody yet.
-- [ ] A check of the archive for Windows (`make dist` writes it,
-  `BACKLOG.md`): `make dist-check` unpacks and runs the archive for
-  Linux alone. Under Wine, or on a machine with Windows; and the
-  tests of the target for Windows on GitHub.
 - [ ] The documents: what a build assumes of NTFS in
   `docs/durability.md`, and the paths and the limits (a path of 260
   bytes, names that are not UTF-8) on Windows. The installation there

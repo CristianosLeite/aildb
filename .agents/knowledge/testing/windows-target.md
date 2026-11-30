@@ -48,6 +48,17 @@ tests were made to run there is the agent's, for the user to review.
   and `example_embed` (a limit of memory), and `notice_ail`, whose `AIL_HOME` is a path
   of the machine that builds.
 
+- **On GitHub the tests for Windows run on Windows** (agent, 2026-11-29): a second job
+  of `.github/workflows/test.yml`, `windows-latest`, with the `ail.exe` of the release
+  that `Ailfile` asks for. The command reads `tests/<target>.skip` only when a target is
+  named, and on Windows it builds for Windows with none, so the job gives it the names
+  of the tests that the list does not have. Rejected: Wine on a machine with Linux,
+  under which the services of the runtime of 2026-11-27 and later were never run.
+- **The archive for Windows is checked by a script of a shell**, `make dist-check-windows`,
+  with a file for `cmd.exe` as the provider, since the archive has no program that
+  answers without a model. It runs where a shell can start a program of Windows: WSL,
+  Git Bash, or with Wine.
+
 ## What is not checked on Windows
 
 - The allowed commands (`cli_index_trust`, `lib_trust`, `cli_index_path`), an index in a

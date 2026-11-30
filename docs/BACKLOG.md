@@ -1667,3 +1667,25 @@ chosen.
   with `ail test --target windows-x86_64` on Windows 11 Pro build
   26300, NTFS, four of four, each in about 8 of the 20 seconds a
   test has there.
+- [x] A check of the archive for Windows, and the tests for Windows
+  on GitHub (agent, 2026-11-29). `make dist-check-windows`
+  (`tools/dist-check-windows.sh`) verifies the checksum of the
+  archive, unpacks it in a directory of Windows and has the programs
+  do what `make dist-check` has those of the archive for Linux do,
+  with the lines that script expects: `aildb.exe` builds, checks and
+  searches a snapshot of two records; a directory of two files is
+  indexed and searched by text, a third file written and the search
+  made again; the same search goes through `aildb-mcp.exe`; and the
+  two providers say their usage. The provider is a file of two lines
+  for `cmd.exe`, named with `-f`, and the allowed commands are noted
+  in the directory of the check. It runs from WSL on a machine with
+  Windows, from a shell of Windows, or with Wine (`RUN=wine`). On
+  2026-11-29, Windows 11 Pro build 26300, NTFS, for the archive that
+  `tools/dist.sh HEAD` made of `5c53bac` with the command of AIL
+  0.2.5 (`7a37295`) in Ubuntu under WSL 2: it printed that the
+  archive builds, checks and searches, and indexes and searches a
+  directory by text. Wine was not tried. The pull request runs a
+  second job on GitHub, on `windows-latest` with the `ail.exe` of
+  the release of AIL that `Ailfile` asks for: `ail test` with the
+  names of the tests that `tests/windows-x86_64.skip` does not
+  have, since the command reads that list for a target alone.
