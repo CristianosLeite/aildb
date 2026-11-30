@@ -24,7 +24,7 @@ providers `aildb-llama`, `aildb-ollama` and, since the version 0.2.1,
 where `PATH` finds them, or named by their whole paths below.
 
 From the sources, with [AIL](https://github.com/CristianosLeite/ail)
-0.2.5 or later installed: `ail build` in a clone makes `build/aildb`,
+0.2.7 or later installed: `ail build` in a clone makes `build/aildb`,
 `build/aildb-llama` and `build/aildb-ollama`, and `ail build` in `mcp/`
 makes `mcp/build/aildb-mcp`. The first build fetches the package
 ail-extensions from the network.
