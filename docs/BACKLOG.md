@@ -992,6 +992,22 @@ chosen.
   on that version, so the line moves once, before the first of them,
   and not with each service. `make test` passes with it as it did,
   no source changed.
+- [x] What makes a published snapshot durable on Windows, decided
+  before `publish` asked the runtime (agent, 2026-11-28, for the user
+  to review; in the pull request 42 of AIL and so in AIL 0.2.4):
+  `rt sync` of a directory gave 0 there and flushed nothing, and
+  `rt rename` is `MoveFileExA` with `MOVEFILE_REPLACE_EXISTING` alone.
+  `publish` takes a sync of the directory that succeeds after the
+  rename as the confirmation and ends with 6 without it, so `rt sync`
+  in the place of `hooksync` would have said 0 on Windows with nothing
+  confirmed. `rt sync` of a directory now opens a handle that may
+  write to it and asks Windows to flush it (`FlushFileBuffers`), 0
+  only if Windows said yes and its error otherwise, so `publish` ends
+  with 6 where Windows refuses, as on the share that the file system
+  of WSL is. Windows 11 (build 26300) said yes on NTFS. Windows
+  documents the call for a file and a volume and not for a directory,
+  and no loss of power was tried: `docs/durability.md` is to say so,
+  which is the item of the documents in `TODO.md`.
 - [x] `src/lib/os.aiw`: what differs by platform, in one file (agent,
   2026-11-28; every choice in it is for the user to review). It asks
   the runtime once which platform the program was compiled for and
@@ -1509,6 +1525,18 @@ chosen.
   in the directory and with a provider that needs no file answering.
   No test of `make test` shows the directory without a path, which
   is opened on Windows alone.
+- [x] In AIL, a target for `ail build` and `ail test`, and the
+  compiler for Windows in the archive of a release (agent,
+  2026-11-28, its pull request 44, in AIL 0.2.5, whose tag `v0.2.5`
+  names the merge `7a37295`): `--target windows-x86_64` compiles with
+  `ailc-windows-x86_64` into `build/windows-x86_64/<name>.exe` and
+  runs each test with a program named `wine`, but for the tests that
+  `tests/windows-x86_64.skip` names, a name a line. The archive of
+  AIL for Linux has that compiler, and its release has an archive
+  for Windows too, with `ail.exe`. Here `tools/dist.sh` builds the
+  archive for Windows with it (below). The list of the tests that are
+  not for Windows, and a run of the others for that target, are an
+  item of `TODO.md`.
 - [x] The archive for Windows (user, 2026-11-28: the pull request 33
   merged and the version 0.2.0 released, whose release is the first
   with that archive; how it is made is the agent's). `tools/dist.sh`

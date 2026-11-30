@@ -10,28 +10,15 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 An item is a checkbox under the section of its step. One item is one
 commit, with its tests and its documents. When it is completed it is moved
-to `BACKLOG.md`, under the same section.
-
-## 1. binary32 in AIL (work in the AIL repository)
-
-The statements are written and in `main` of AIL, and float literals are
-in AIL since its version 0.1.2 (`docs/BACKLOG.md`).
-
-Nothing is left of this step here.
-
-## 12. aildb as a package
-
-AIL has packages (a manifest `Ailfile`, `use "name:path"`, the command
-`ail`; its pull requests 17 to 26, in its `main` since 2026-11-22). aildb
-is one, and `example/consumer` imports it.
-
-Nothing is left of this step (`BACKLOG.md`).
+to `BACKLOG.md`, under the same section. A step of which nothing is left
+has no section here: the steps 0 to 10, 12, 14, 15 and 17 are in
+`BACKLOG.md` alone.
 
 ## 11. Release
 
-Versions 0.1.0, 0.1.1 and 0.1.2 are tagged, and each release has its archive
-(`BACKLOG.md`). The release of `v0.1.0` is a draft: to publish it is the
-user's.
+Versions 0.1.0, 0.1.1, 0.1.2 and 0.2.0 are tagged, and each release has
+its archive, that of 0.2.0 one for Windows too (`BACKLOG.md`). The
+release of `v0.1.0` is a draft: to publish it is the user's.
 
 ## 13. The measurements in a repository of their own
 
@@ -73,17 +60,6 @@ item above; nothing of the items below was asked for by the user yet.
   than that proof of concept wants it: the two dimensions added there
   are a way round.
 
-## 14. Snapshot input handling
-
-Nothing is left of this step (`BACKLOG.md`).
-
-## 15. Semantic retrieval evaluation
-
-The fixed queries, their places, the measures and the comparison of
-variants are done (`BACKLOG.md`, [evaluation.md](evaluation.md)). Whether
-a default changes for what the comparison showed is the user's to decide
-(`.agents/knowledge/status/open-items.md`).
-
 ## 16. MCP server for coding agents
 
 The server is written (`BACKLOG.md`, [mcp.md](mcp.md)).
@@ -96,23 +72,6 @@ The server is written (`BACKLOG.md`, [mcp.md](mcp.md)).
   socket of the Unix domain, 0.3 ms at the 99th percentile for a
   request and its search at 1,200 a second. Its sources were not
   kept; AIL's `docs/TODO.md` has what the library lacked for it.
-
-## 17. On-demand indexing and text search
-
-The user wants indexing to run only when the aildb CLI is invoked, with
-no daemon or filesystem watcher, and wants to choose an embedding provider
-independently of the LLM that asks the questions. It is written
-([install.md](install.md), [index.md](index.md), [provider.md](provider.md)).
-
-The eight findings of the review of `5eeba0b` are fixed but one, the
-six of the review of `6c707bc` but the same one, and the four others
-of the review of `cb9285a`, the three of the review of `b515e72` and
-the one of the review of `acb1a70` all (`BACKLOG.md`); their choices
-wait for the user's review
-(`.agents/knowledge/status/open-items.md`).
-
-Nothing of them is open: the AIL that `Ailfile` asks for is 0.1.2
-since 2026-11-24 (`BACKLOG.md`).
 
 ## 18. A provider for searches
 
@@ -159,34 +118,19 @@ is asked of it (`BACKLOG.md`). The decisions are in
 `.agents/knowledge/architecture/runtime-and-windows.md`.
 
 The runtime has every service that was missing since AIL 0.2.4 (user,
-2026-11-28), which `Ailfile` and `mcp/Ailfile` ask for (`BACKLOG.md`).
-The tests of AIL for Windows run on Windows itself since 2026-11-27,
-from WSL 2 (`BACKLOG.md`). The statements `sys` that are left in
-`src/`, `adapters/` and `mcp/src/` and in the tests are taken out by
-the items below, each with the services that are in its place.
+2026-11-28), and the command `ail` a target for Windows since AIL
+0.2.5, which `Ailfile` and `mcp/Ailfile` ask for (`BACKLOG.md`). The
+tests of AIL for Windows run on Windows itself since 2026-11-27, from
+WSL 2 (`BACKLOG.md`). No source of `src/`, `adapters/` and `mcp/src/`
+has a statement `sys` any more, the four programs are compiled for
+Windows, and the version 0.2.0 has an archive for it (`BACKLOG.md`).
+The tests still have 31 such statements in 18 files and run a shell,
+and no list says which of them are not for Windows, so `ail test
+--target windows-x86_64` was not run here yet: that is the second
+item of those written here.
 
 In the AIL repository:
 
-- [ ] What makes a published snapshot durable on Windows, decided
-  before `publish` asks the runtime: `rt sync` of a directory gave 0
-  there and flushed nothing, and `rt rename` is `MoveFileExA` with
-  `MOVEFILE_REPLACE_EXISTING` alone. `publish` takes a sync of the
-  directory that succeeds after the rename as the confirmation and
-  ends with 6 without it, so `rt sync` in the place of `hooksync`
-  would have said 0 on Windows with nothing confirmed. Decided
-  (agent, 2026-11-28, for the user to review) and written in the
-  pull request 42 of AIL: `rt sync` of a directory opens a handle
-  that may write to it and asks Windows to flush it
-  (`FlushFileBuffers`), 0 only if Windows said yes and its error
-  otherwise, so `publish` ends with 6 where Windows refuses, as on
-  the share that the file system of WSL is. Windows 11 (build 26300)
-  said yes on NTFS. Left, with the merge: Windows documents the call
-  for a file and a volume and not for a directory, and no loss of
-  power was tried, which `docs/durability.md` is to say with the
-  documents of a version for Windows.
-- [ ] A target for `ail build` and `ail test`, the tests of a target
-  for Windows run under Wine on Linux, with a list of the tests that
-  are not for it; the compiler for Windows in the archive of a release.
 - [ ] The name of the file system a descriptor is open on, a service
   of the runtime, for a reader on Windows (user, 2026-11-28). A
   reader there reads the snapshot into memory (`BACKLOG.md`). It is
