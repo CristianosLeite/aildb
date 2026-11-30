@@ -73,6 +73,13 @@ call cmdstaged as r
 call num "temporary files " r
 call cmdshow "aildb check out.idx"
 
+# the metadata as an editor of Windows writes it, a carriage return
+# before each line feed: the same snapshot, with no such byte in it
+call filewrite "mw.tsv" "lib/a.aiw\t1\t9\tail\x0d\ndocs/b.md\t10\t20\tmd\x0d\n"
+call cmdshow "aildb build -o win.idx -v v.bin -m mw.tsv -d 3 -i nomic-embed-text -r 7dea612"
+call same "win.idx" as r
+call num "the file of the format " r
+
 # one dimension, the options in another order, no revision; the path of
 # the three first records and the language of all are written once
 store4 v 0x40a00000

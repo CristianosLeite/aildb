@@ -126,7 +126,7 @@ has a statement `sys` any more, the four programs are compiled for
 Windows, and the version 0.2.0 has an archive for it (`BACKLOG.md`).
 The tests still have 31 such statements in 18 files and run a shell,
 and no list says which of them are not for Windows, so `ail test
---target windows-x86_64` was not run here yet: that is the second
+--target windows-x86_64` was not run here yet: that is the first
 item of those written here.
 
 In the AIL repository:
@@ -146,8 +146,6 @@ In the AIL repository:
 
 Here, on that version of AIL, one commit each:
 
-- [ ] A line that ends with CR and LF in a configuration and in the
-  metadata of `build`.
 - [ ] The tests without a shell: the steps of `tests/lib/dir.aiw` and
   of the tests that run `/bin/sh` written in AIL, a process ended by
   the runtime, and the list of the tests that only Linux has (named

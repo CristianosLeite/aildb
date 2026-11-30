@@ -93,6 +93,9 @@ call show "a.aiw\t1\t9\tail\na.aiw\t10\t30\tail\na.aiw\t31\t31\tail\nb\t1\t42949
 call show "caf\xc3\xa9 \xe6\x97\xa5.md\t007\t7\tmark down\n"
 call longpath 4095
 call longlang 255
+# lines of Windows, a carriage return before each line feed: the records
+# of the lines without it, the language that is empty too
+call show "a.aiw\t1\t9\tail\x0d\nb\t2\t3\t\x0d\n"
 # what is refused
 call show "a\t1\t2\tail"
 call show "a\t1\t2\tail\nb\t1\t2\tail"
@@ -115,8 +118,13 @@ call show "a\t3\t\tail\n"
 call show "a\t3\t4294967296\tail\n"
 call show "a\t3\t9x\tail\n"
 call longlang 256
-call show "a\t1\t2\tail\x0d\n"
+# a carriage return that is not just before the line feed is a byte of
+# the line, and one with no line feed after it ends no line
+call show "a\t1\t2\ta\x0dil\n"
 call show "a\t1\t2\ta\xc3\n"
+call show "a\x0d\t1\t2\tail\n"
+call show "\x0d\n"
+call show "a\t1\t2\tail\x0d"
 call show "ok\t1\t2\tail\nok\t3\t4\tail\nbad\t5\t4\tail\n"
 # a path that is not below the top of the repository
 call show "/tmp/source.aiw\t1\t2\tail\n"

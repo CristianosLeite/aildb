@@ -53,6 +53,28 @@ fn textline textp textn
 	tail textfind textp textn 10
 end
 
+# The line that starts at textp, as a file that was written on any
+# system has it: its length without its end, the number of bytes it
+# takes with its end, and 1. The end is a line feed, and a carriage
+# return just before the line feed is of the end, so a line of Windows
+# is the line it would be without that byte; a carriage return anywhere
+# else is a byte of the line. Or textn, textn and 0 if the textn bytes
+# have no line feed.
+fn textrow textp textn
+	call textfind textp textn 10 as texte textok
+	ifz textok
+		ret textn textn 0
+	end
+	textl=texte
+	if texte
+		loadb textp+texte-1 as textb
+		if textb==13
+			textl=texte-1
+		end
+	end
+	ret textl texte+1 1
+end
+
 # the length of the field that starts at textp, without its tab, and 1;
 # or textn and 0 if the textn bytes have no tab
 fn textfield textp textn

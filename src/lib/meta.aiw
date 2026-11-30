@@ -2,6 +2,8 @@
 # records and the strings of a snapshot. The text is one line a record,
 # each ended by a line feed, with four fields and a tab between them: the
 # path, the first line, the last line and the language (docs/usage.md).
+# A carriage return just before the line feed is of the end of the line,
+# as an editor of Windows writes it, and no byte of the language.
 # It uses lib/std/bytes.aiw and src/lib/text.aiw, with the use lines
 # below.
 #
@@ -58,7 +60,7 @@ fn metaparse metap metan metarecs metastrs
 		if metaline>0xffffffff
 			ret metaline metamany
 		end
-		call textline metap metan as metae metaok
+		call textrow metap metan as metae metaw metaok
 		ifz metaok
 			ret metaline metanoend
 		end
@@ -127,8 +129,8 @@ fn metaparse metap metan metarecs metastrs
 		ifz metaok
 			ret metaline metamem
 		end
-		metap+=metae+1
-		metan-=metae+1
+		metap+=metaw
+		metan-=metaw
 	end
 	ret metaline 0
 end

@@ -66,7 +66,10 @@ arg	/usr/local/bin/aildb-ollama
 | `file` | a file the command depends on, a path from the root of up to 4095 bytes, as `-f` and `-x` of `aildb index` found it; on Windows a path from the root starts with a drive, as `C:\models\m.gguf`, or names a share, and a configuration that was written on the other system is refused for such a line. Up to 64 lines, or none |
 
 Every value is a string as a snapshot holds one: well-formed UTF-8
-without control bytes. The file ends with a line feed. Lines of the
+without control bytes. The file ends with a line feed. A file that was
+edited on Windows may have a carriage return before each line feed,
+which is read as the end of the line on every system; `aildb` writes
+none. Lines of the
 first eight words are there once at most, in any order after the first;
 the settings are written in the order of the bytes of their names,
 whatever order they were given in. A file that is not this is refused

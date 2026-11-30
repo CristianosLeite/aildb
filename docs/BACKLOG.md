@@ -1580,3 +1580,22 @@ chosen.
   `llama-embedding` of Windows. `docs/install.md` has a part for
   Windows with this run and with what is not known, and the README
   names the archive.
+- [x] A line that ends with a carriage return and a line feed, in a
+  configuration and in the metadata of `build` (agent, 2026-11-29, at
+  the user's word to go on with step 19; that it is so on every
+  system is the agent's). A file that an editor of Windows wrote was
+  refused: the carriage return was taken for a byte of the last value
+  of the line, the language of a record or an argument, which has no
+  control byte. `textrow` of `src/lib/text.aiw` gives a line without
+  its end, which is a line feed with or without a carriage return
+  just before it, and `metaparse` and `confparse` read their lines
+  with it. A carriage return anywhere else is still a byte of the
+  line, and one with no line feed after it ends no line. Nothing
+  that is written has the byte. `tests/lib_meta.aiw` and
+  `tests/lib_config.aiw` have the lines of Windows, read as the
+  others and written as the others, and the byte in a path, in a
+  language, in the name of a provider, alone on a line and at the
+  end of the text; `tests/cli_build.aiw` builds from such metadata
+  the snapshot of the format, byte for byte; `tests/cli_malformed.aiw`,
+  which refused such a file, now has the byte inside the language
+  and prints what it printed.

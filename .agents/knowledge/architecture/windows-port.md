@@ -146,6 +146,16 @@ it is for the user to review.
   documents, and the path that is found is the one that is allowed and run.
   A file to run on Windows is one that starts with `MZ` (`rt access`).
 
+- **A carriage return just before a line feed is of the end of a line, on
+  every system** (agent, 2026-11-29), in `.aildb/config` and in the metadata
+  of `build`, the two texts a user writes by hand. Until then such a file
+  was refused, and `tests/cli_malformed.aiw` had it among the malformed
+  inputs. Rejected: to take it on Windows alone, which would make a file
+  that is copied between the two systems valid on one of them; and to take
+  it in the file of the allowed commands and in a manifest, which only
+  `aildb` writes. A carriage return elsewhere stays a control byte, which no
+  value has, so no value that was valid means another thing now.
+
 ## What is not known
 
 - Wine: this machine has none. A program of Windows is started by Windows

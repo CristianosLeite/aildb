@@ -74,8 +74,11 @@ snapshot that is there. `INDEX` is any path whose name does not end in
   `search` are read and may be a pipe, which is read to its end as any
   reader of a pipe does.
 - `-m METADATA`: a text file with one line for each record, every line
-  ended by a line feed, the last one too. A line is four fields with one
-  tab between them:
+  ended by a line feed, the last one too. A carriage return just before
+  the line feed is of the end of the line, as an editor of Windows
+  writes it, on every system; anywhere else it is a byte of the line,
+  which a path and a language do not have. A line is four fields with
+  one tab between them:
 
   ```
   path<TAB>first line<TAB>last line<TAB>language
