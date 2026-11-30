@@ -18,8 +18,9 @@ tar -xzf aildb-<version>-x86_64-linux.tar.gz
 export PATH=$PWD/aildb-<version>-x86_64-linux:$PATH
 ```
 
-It has four static executables that need nothing installed: `aildb`, the
-providers `aildb-llama` and `aildb-ollama`, and `aildb-mcp`. They are put
+It has five static executables that need nothing installed: `aildb`, the
+providers `aildb-llama`, `aildb-ollama` and, since the version 0.2.1,
+`aildb-llama-server`, and `aildb-mcp`. They are put
 where `PATH` finds them, or named by their whole paths below.
 
 From the sources, with [AIL](https://github.com/CristianosLeite/ail)
