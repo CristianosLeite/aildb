@@ -22,6 +22,15 @@ fn dir p n
 	call num r
 end
 
+fn ended st
+	call bycut b 0
+	call osended b st
+	load b as p
+	load b+8 as n
+	call print "\nended "
+	call print p n
+end
+
 fn both k
 	call osas k
 	call print "platform "
@@ -88,6 +97,9 @@ fn both k
 	call print "\nbelow "
 	call osbelow as r
 	call putn r
+	call ended -9
+	call ended -6
+	call ended -11
 	call print "\n"
 end
 

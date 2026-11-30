@@ -510,8 +510,8 @@ if st
 		call byadd line " could not be started"
 	else
 		ifslt st 0
-			call byadd line " was ended by the signal "
-			call byaddn line 0-st
+			call byaddb line 32
+			call osended line st
 		else
 			call byadd line " ended with the status "
 			call byaddn line st

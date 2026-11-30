@@ -1627,3 +1627,21 @@ chosen.
   `make test-windows` is that command. Left in `TODO.md`: the tests
   that are whole in the list and have cases Windows could run, and
   `mcp/` for the target.
+- [x] What is said of a program that Windows could not load (agent,
+  2026-11-29). `llama-embedding` built with MinGW and started without
+  the libraries of MinGW beside it "was ended by the signal 6", by
+  `aildb-llama` and, for any provider, by `aildb`: Windows ends such
+  a program with a status of its own (0xC0000135), and the runtime
+  of AIL gives -6 for every way Windows ended a program that is none
+  of the three faults it has a signal of Linux for. `osended` of
+  `src/lib/os.aiw` has the words, which `adapters/llama.aiw` and
+  `provtell` of `src/lib/provider.aiw` add: on Linux the signal, as
+  before; on Windows "was killed" for -9, the fault with the signal
+  that Linux has for it for -11, -8 and -4, and for -6 that Windows
+  ended the program as it started or ran, as one is that needs a
+  library (.dll) which is neither beside it nor in a directory of
+  `PATH`. The runtime does not pass on the status of Windows, so the
+  words name the cause that was seen and say that it is one of
+  several. `tests/lib_os.aiw` prints the three for each system, the
+  same lines on both; `docs/provider.md` has them. Not run again:
+  `llama-embedding` itself without its libraries.

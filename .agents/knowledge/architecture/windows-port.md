@@ -156,6 +156,16 @@ it is for the user to review.
   `aildb` writes. A carriage return elsewhere stays a control byte, which no
   value has, so no value that was valid means another thing now.
 
+- **A program that did not end with a status has other words on Windows**
+  (agent, 2026-11-29; `osended` of `src/lib/os.aiw`). The runtime gives -6 for
+  whatever Windows ended a program with that is not one of three faults, a
+  missing library among them, and "the signal 6" names nothing there. The
+  words say that Windows ended it and name that cause as one that ends a
+  program so. Rejected: the status of Windows in the line (0xC0000135),
+  which the runtime does not pass on and which would need a service of AIL;
+  and words for the adapter alone, since `aildb` says the same of any
+  provider.
+
 ## What is not known
 
 - Wine: this machine has none. A program of Windows is started by Windows

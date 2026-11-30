@@ -388,7 +388,7 @@ aildb.
 |---|---|
 | the provider could not be started | no such program, or one that may not be run (the status 127), or no process could be made |
 | the provider ended with the status N | N is not 0 |
-| the provider was ended by the signal N | |
+| the provider was ended by the signal N | on Linux. Windows has no signals, and the words there are of what a user can look for: `was killed`; `was ended by a fault of its own, the one that is the signal N on Linux`, for a fault of memory, of a division or of an instruction; and for every other way Windows ended the program, `was ended by Windows as it started or ran, as a program is that needs a library (.dll) which is neither beside it nor in a directory of PATH`, which is what a `llama-embedding` built with MinGW says without the libraries of MinGW beside it |
 | the provider took longer than it may | it was killed after `timeout` |
 | the file that the provider was given for its texts could not be removed and is left | with its path: the file of the request ([below](#the-file-of-a-request)) is still there a second after the provider ended. It is said before every other reason, and for a provider that answered well too |
 | a text that is not well-formed UTF-8 | the query, before anything is asked |

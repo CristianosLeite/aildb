@@ -168,10 +168,6 @@ Here, on that version of AIL, one commit each:
   in (`BACKLOG.md`, the run of 2026-11-28), so that needs a path
   that is no file on a disk, a named pipe, which the runtime of AIL
   has no service for. Not asked for by anybody yet.
-- [ ] What `aildb-llama` says of a program that Windows could not
-  load: `llama-embedding` built with MinGW and started without the
-  libraries of MinGW beside it was "ended by the signal 6", which
-  names nothing a user can act on.
 - [ ] A check of the archive for Windows (`make dist` writes it,
   `BACKLOG.md`): `make dist-check` unpacks and runs the archive for
   Linux alone. Under Wine, or on a machine with Windows; and the

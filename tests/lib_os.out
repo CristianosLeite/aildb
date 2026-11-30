@@ -10,6 +10,9 @@ null /dev/null
 nowait 2048
 nofollow 131072
 below 2097152
+ended was ended by the signal 9
+ended was ended by the signal 6
+ended was ended by the signal 11
 platform 2
 sep 1 1 0
 abs 0 0 0 0 0 1 1 0 0 0 1 1 0
@@ -22,5 +25,8 @@ null NUL
 nowait 0
 nofollow 0
 below 0
+ended was killed
+ended was ended by Windows as it started or ran, as a program is that needs a library (.dll) which is neither beside it nor in a directory of PATH
+ended was ended by a fault of its own, the one that is the signal 11 on Linux
 config 1
 pin 1 [by its name]
