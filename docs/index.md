@@ -430,8 +430,14 @@ for the query alone; the search right after an edit that is not committed
 for the one changed text and the query, and the edited file is the first
 result; then a new and a removed file, the filters, the current directory,
 wrong usage, a directory never indexed, a query that is not UTF-8, a
-provider that fails for the query and for the documents, and an index held
-by a run that is stopped.
+provider that fails for the query and for the documents. What a search
+does beside a run of `index` is in three tests of their own since
+2026-11-30, each a process, so that none is near the ten seconds a test
+has: `tests/cli_search_text_wait.aiw` (an index held by a run that is
+stopped, and a search that waits for a run which changes the provider),
+`tests/cli_search_text_change.aiw` (a change of the provider that fails or
+is killed before it publishes) and `tests/cli_search_text_killed.aiw` (one
+killed after its snapshot is written).
 
 On 2026-11-24, with the two indexes of the clones above, `aildb search .
 --text "compute the CRC-32 of a run of bytes" -k 3` printed from both

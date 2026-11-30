@@ -1794,3 +1794,25 @@ chosen.
   a `WORK` that ends in `with space`: the directory `with` was made
   before the change and `with space` after it, and the check passes
   in it; two arguments end with 2 and make nothing.
+- [x] The test of a search by text is four tests, each a process
+  (the second review, of `4ef0ddf`, 2026-11-30). `cli_search_text`
+  had the search, a search beside a run that holds the index, three
+  changes of the provider that fail or are killed and two killed
+  after their snapshot, in the ten seconds a test has; the native
+  AIL 0.2.5 ended it at that limit in two of three runs of the
+  review. It keeps the search alone, and
+  `cli_search_text_wait`, `cli_search_text_change` and
+  `cli_search_text_killed` have the rest, each from the files the
+  old test had at that point (`findfiles` of `tests/lib/find.aiw`,
+  which has what the four share), so that what they print is what
+  the old test printed there, read against it line by line: the
+  first index of each is new, and the stopped run of the first asks
+  for one document where it asked for two. A wait for a run to get
+  to its stop point is `dirawait` of `tests/lib/dir.aiw`, which says
+  which file was not made in which time, ends the run and ends the
+  test with 1; tried with a run that has no stop point. From WSL on
+  Windows 11 Pro build 26300, `ail test --target windows-x86_64`
+  with one name, three runs each, the 2.0 seconds that a test of no
+  command takes there included: the old test 10.6 to 11.4 seconds,
+  the four 5.6 to 6.5, 4.9 to 5.6, 4.3 to 5.0 and 4.1 to 4.7. For
+  Windows 40 of the 65 tests run.
