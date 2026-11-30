@@ -717,7 +717,7 @@ of llama.cpp is a process that loads a model once and answers over
 HTTP. This provider asks one that you started and left running:
 
 ```
-llama-server -m ~/models/nomic-embed-text-v1.5.f16.gguf --embedding --port 8080
+llama-server -m ~/models/nomic-embed-text-v1.5.f16.gguf --embedding --port 8080 -c 2048 -b 2048 -ub 2048
 aildb index ~/src/project -i nomic-embed-text -d 768 -n llama-server -s 'document_prefix=search_document: ' -s 'query_prefix=search_query: ' -- aildb-llama-server
 ```
 
@@ -741,9 +741,17 @@ stderr.
   Nothing falls back to a process a request. Whoever wants nothing
   running between two searches keeps `aildb-llama`.
 - **The server must have been started with `--embedding`**, and with
-  what the model needs besides; a card is a matter of how llama.cpp was
-  built and of the server's own arguments, as
-  [above](#on-a-graphics-card-with-cuda).
+  a batch as large as the longest text: `-b` and `-ub` are 512 tokens
+  if nothing is said, and a server so started refused a chunk of 573
+  tokens, which the provider passed on and `aildb index` ended with 7:
+
+  ```
+  aildb: d2: the provider ended with the status 1: aildb-llama-server: the server refused: status 500 {"error":{"code":500,"message":"input (573 tokens) is too large to process. increase the physical batch size (current batch size: 512)","type":"server_error"}}
+  ```
+
+  `-c 2048 -b 2048 -ub 2048` is what nomic-embed-text reads at most. A
+  card is a matter of how llama.cpp was built and of the server's own
+  arguments, as [above](#on-a-graphics-card-with-cuda).
 - **Which model the server holds is yours to see to.** The request
   names the model of the index, and the server answers with the one it
   was started with; nothing compares the two, as nothing compares what
@@ -760,6 +768,46 @@ stderr.
 
 `adapters/lib/ollama.aiw` is the address and the request of HTTP here
 too.
+
+**What it was run against** (2026-11-29, Windows 11 Pro build 26300 on
+an Intel Core i7-12700H with 32 GB, NTFS, the model on the processor):
+`llama-server` and `llama-embedding` of llama.cpp at its tag `b12676`
+(`d35dc4d`), built there with CMake and gcc 16.1.0 of MSYS2 as
+[install.md](install.md) says, the model file of 274290656 bytes that
+Ollama keeps for `nomic-embed-text`, and aildb of `cd7ea4c` compiled
+for Windows by AIL 0.2.5. The 13 files of `docs/` were indexed twice,
+in two directories: with `aildb-llama` and that `llama-embedding`, and
+with `aildb-llama-server` and that server, started with the arguments
+above. Each run printed `"records":298`, `"files":13` and
+`"embedded":298`.
+
+- **The vectors are not the same bytes**, and the two snapshots differ:
+  `aildb-llama` has the program print seven decimals of each number
+  before the norm is taken, and the server prints the numbers of a
+  vector of the norm 1 in full. Three searches gave the same three
+  records in the same order from both, with these scores from
+  `aildb-llama` and from the server: for "what happens when a build is
+  interrupted" 0.742574, 0.736995, 0.701397 and 0.742578, 0.736995,
+  0.701397; for "how is a score computed" 0.776757, 0.705804, 0.702089
+  and 0.776766, 0.705799, 0.702546; for "which commands of a provider
+  are run" 0.824093, 0.785496, 0.779829 and 0.824090, 0.785499,
+  0.779827. The largest difference is 0.000457.
+- **The time of a search**, by `tools/search-time.sh DIRECTORY QUERY`,
+  which runs `aildb search DIRECTORY --text QUERY -k 1` five times and
+  prints the milliseconds of each run and their median, from the start
+  of the command to its end. For the directory of `aildb-llama`, with
+  no server running, three runs of the script had the medians 2135,
+  2202 and 2042 milliseconds; for the directory of the server, with
+  the server running, 751, 705 and 735. The first is the model loaded
+  for the one text of the query; the second is the start of two
+  programs, a request of HTTP and the query embedded by a model that
+  is loaded. Not measured: a card, where the load is a larger part.
+- **With the server ended** between two searches, the second ended with
+  the status 7 and the line above that says how one is started, `check`
+  took the snapshot, and `.aildb\scratch` was empty.
+
+Not run: Linux with a real server (the tests there run against
+`build/embed-fake`), a card, a server on another machine.
 
 ## `aildb-ollama`: a model that Ollama serves
 

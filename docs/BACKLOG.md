@@ -1748,3 +1748,26 @@ chosen.
   usage tried by both checks of an archive. `docs/provider.md` has
   its section. Left in `TODO.md`: the set-up in `docs/install.md`
   and the run against a real server.
+- [x] The set-up and the run against a real server (agent,
+  2026-11-29). `docs/provider.md` says how the server is started, and
+  `docs/install.md` has a section for a search that loads no model.
+  `tools/search-time.sh` prints the time of a search by text, five
+  runs and their median. On 2026-11-29, Windows 11 Pro build 26300,
+  an Intel Core i7-12700H with 32 GB, NTFS, the model on the
+  processor: `llama-server` and `llama-embedding` of llama.cpp at
+  `b12676` (`d35dc4d`), built with CMake and gcc 16.1.0 of MSYS2, the
+  model file of Ollama for `nomic-embed-text` (274290656 bytes),
+  aildb of `cd7ea4c` compiled for Windows. The 13 files of `docs/`
+  were indexed with `aildb-llama` and with `aildb-llama-server`, 298
+  records each. The two snapshots are not the same bytes, since the
+  two programs print their numbers with other digits; three searches
+  gave the same three records in the same order from both, and the
+  largest difference of a score was 0.000457. The medians of
+  `tools/search-time.sh`, three runs each: 2135, 2202 and 2042
+  milliseconds with `aildb-llama`, 751, 705 and 735 with the server.
+  With the server ended a search ended with 7 and the line that says
+  how one is started. Seen on the way: a server started without
+  `-b` and `-ub` refused a chunk of 573 tokens, which the documents
+  now say; and a search with `aildb-llama` failed twice with no
+  cause found, which is an item of `TODO.md`. Not run: Linux with a
+  real server, a card.

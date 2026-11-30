@@ -55,6 +55,32 @@ started. It is `aildb-llama-server`, `adapters/llamaserver.aiw`.
 - **The default endpoint is `http://127.0.0.1:8080`**, where llama-server listens if it
   is told nothing, and no variable of the environment names another: `-e` does.
 
+## What was learned from the run of 2026-11-29
+
+- **A server started with nothing but `--embedding` refuses a text of more than 512
+  tokens** ("increase the physical batch size"), where `llama-embedding` takes it: the
+  documents name `-c 2048 -b 2048 -ub 2048` for nomic-embed-text. The adapter passed the
+  message of the server on as it was, which was enough to see it.
+- **The vectors of the two providers are not the same bytes.** `aildb-llama` asks the
+  program for numbers that are not divided by their norm and gets seven decimals; the
+  server gives a vector of the norm 1 with all its digits. The same three records came
+  first for three queries, and no score differed by more than 0.000457. So the two are
+  two providers in fact too, not only by their identity.
+- **On a processor the server saves about two thirds of a search**: medians of 2.0 to
+  2.2 seconds against 0.70 to 0.75 (`tools/search-time.sh`, Windows 11, i7-12700H). What
+  is left is the start of `aildb.exe` and of the adapter, the request and the query
+  embedded.
+- **A figure of a search by text needs a command of the repository**, by the rule of
+  `AGENTS.md`: `tools/search-time.sh` is that command (agent). It measures with the
+  date of the shell, from the start of the command to its end.
+- **A search with `aildb-llama` failed twice that day** with "what the program printed
+  has no embeddings", each time the first search after an `aildb index` of another
+  directory, and not again in 45 searches one after another. No cause was found; it is
+  an item of `docs/TODO.md`.
+- While this was run, a command of the agent ended every process named
+  `llama-server.exe` on the machine, by its name, once; the next such command was
+  refused, and the server is ended by its own number since.
+
 ## Unchecked
 
 - A text longer than the model reads: Ollama is told to cut it, and llama-server is

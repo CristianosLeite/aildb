@@ -90,11 +90,19 @@ asks `llama-server` of llama.cpp over HTTP, a server the user starts
 and ends, and a search that finds none fails and says how one is
 started.
 
-- [ ] `docs/provider.md` and `docs/install.md` say how it is set up, on
-  the processor and on a card, and what was checked: the same vectors
-  as `aildb-llama` gives for the same program and model, and the time
-  of a search with and without it, by a command of this repository or
-  of aildb-bench.
+- [ ] A search with `aildb-llama` on Windows that failed twice for no
+  cause that was found (2026-11-29, while the server was checked):
+  `aildb: d1: the provider ended with the status 1: aildb-llama: what
+  the program printed has no embeddings`, each time the first search
+  of that directory after an `aildb index` of another directory in
+  the same run of a shell, with `llama-embedding` of `b12676` built
+  with MinGW. Some 75 other searches of the same directory, with and
+  without a server running, 45 of them one after another, all
+  answered. To be found: what the program printed and what its file
+  of the texts held then; the adapter says neither.
+- [ ] `aildb-llama-server` on Linux and on a card with a real
+  server, and a text longer than the model reads, which the server
+  is sent as it is: what it answers was not tried.
 
 ## 19. The runtime of AIL, and Windows
 
