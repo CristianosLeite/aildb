@@ -8,22 +8,35 @@
 # the vectors (1,0) and (0,1) and the query (1,0), whose cosines are
 # exactly 1 and 0.
 #
-# An archive that has aildb-llama has the index of a directory and the
-# search by text (docs/install.md), which are tried too, with a
+# The archive of a revision that has adapters/ has the index of a
+# directory and the search by text (docs/install.md), which are tried
+# too, with a
 # provider that is a script of four lines written in the container, no
 # model and no network: its vector is (1,0) for a text with "alpha" in
 # it and (0,1) for any other. A directory of two files is indexed and
 # searched by text; a third file is written and the search made again,
 # which is to find it with no command between; the same search is made
 # through aildb-mcp; and the providers that are shipped say their
-# usage, the one for a llama-server too if the archive has it. The container has no git, so the directory is one that is in
+# usage. The container has no git, so the directory is one that is in
 # no work tree.
+#
+# Which programs the archive is to have is read from the sources it was
+# made of, build/dist/src as tools/dist.sh leaves them, and not from the
+# archive: aildb alone for a revision without adapters/, and else the
+# two providers, aildb-mcp and, for a revision that has
+# adapters/llamaserver.aiw, the provider for a llama-server. An archive
+# without a program its revision has fails the check.
 set -eu
 image=${1:-debian:stable-slim}
 d=build/dist
 set -- "$d"/aildb-*-x86_64-linux.tar.gz
 [ -f "$1" ] && [ $# -eq 1 ] || { echo "dist-check: run make dist first" >&2; exit 1; }
 archive=$(basename "$1")
+src=$d/src
+[ -f "$src/Ailfile" ] || { echo "dist-check: $src has not the sources the archive was made of: run make dist" >&2; exit 1; }
+providers=
+[ ! -d "$src/adapters" ] || providers='aildb-llama aildb-ollama'
+[ ! -f "$src/adapters/llamaserver.aiw" ] || providers="$providers aildb-llama-server"
 want='{"records":2,"dimension":2,"model":"m","source_revision":"r"}
 {"records":2,"dimension":2,"model":"m","source_revision":"r"}
 {"source_revision":"r","model":"m"}
@@ -41,6 +54,7 @@ mcp: 3 hits, the second c.txt
 aildb-llama: status 2
 aildb-ollama: status 2'
 got=$(docker run --rm --network none -v "$(readlink -f "$d"):/dist:ro" "$image" sh -euc '
+	providers="'"$providers"'"
 	cd /dist
 	sha256sum -c --quiet '"$archive"'.sha256
 	mkdir /work
@@ -56,7 +70,10 @@ got=$(docker run --rm --network none -v "$(readlink -f "$d"):/dist:ro" "$image" 
 	./aildb build -o x.idx -v v.bin -m m.tsv -d 2 -i m -r r
 	./aildb check x.idx
 	./aildb search x.idx -k 5 -i m < q.bin
-	test -x aildb-llama || exit 0
+	test -n "$providers" || exit 0
+	for p in $providers aildb-mcp; do
+		test -x $p || { echo "dist-check: the archive has no $p, which its revision has" >&2; exit 1; }
+	done
 	# the index of a directory and the search by text
 	here=$PWD
 	printf "#!/bin/sh\nif grep -q alpha; then v=1,0; else v=0,1; fi\nprintf \047{\"aildb\":1,\"embeddings\":[{\"index\":0,\"vector\":[%%s]}]}\\n\047 \"\$v\"\n" > provider.sh
@@ -78,21 +95,20 @@ got=$(docker run --rm --network none -v "$(readlink -f "$d"):/dist:ro" "$image" 
 	hits=$(tail -n 1 mcp.out | sed "s/structuredContent.*//" | grep -o "rank" | wc -l)
 	second=$(tail -n 1 mcp.out | sed "s/.*structuredContent//" | grep -o "\"rank\":2[^}]*" | grep -o "[a-z]\.txt")
 	echo "mcp: $hits hits, the second $second"
-	for p in aildb-llama aildb-ollama aildb-llama-server; do
-		test -x $p || continue
+	for p in $providers; do
 		st=0
 		./$p -x </dev/null 2>/dev/null || st=$?
 		echo "$p: status $st"
 	done
 ')
-case $got in *"aildb-ollama: status"*) want="$want
-$managed" ;; esac
-# an archive that has the provider for a llama-server, by its list
-if tar -tzf "$d/$archive" | grep -q '/aildb-llama-server$'; then want="$want
-aildb-llama-server: status 2"; fi
+[ -z "$providers" ] || want="$want
+$managed"
+# and the provider for a llama-server, for a revision that has it
+case $providers in *aildb-llama-server) want="$want
+aildb-llama-server: status 2" ;; esac
 if [ "$got" = "$want" ]; then
-	case $got in
-	*"aildb-ollama: status"*) echo "dist-check: $archive builds, checks and searches, and indexes and searches a directory by text, in $image" ;;
+	case $providers in
+	?*) echo "dist-check: $archive builds, checks and searches, and indexes and searches a directory by text, in $image" ;;
 	*) echo "dist-check: $archive builds, checks and searches in $image" ;;
 	esac
 else

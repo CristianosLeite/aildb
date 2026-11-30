@@ -1833,3 +1833,24 @@ chosen.
   now say; and a search with `aildb-llama` failed twice with no
   cause found, which is an item of `TODO.md`. Not run: Linux with a
   real server, a card.
+- [x] An archive without `aildb-llama-server` fails its check (the
+  review of `74dbc65`, 2026-11-29). Both checks of an archive looked
+  into the archive for the program and tried it only if it was
+  there, so an archive that `make dist` had packed without it
+  passed. Which programs an archive is to have is now read from the
+  sources it was made of, `build/dist/src` as `tools/dist.sh` leaves
+  them: `aildb` alone for a revision without `adapters/`, and else
+  the two providers, `aildb-mcp` and, for a revision with
+  `adapters/llamaserver.aiw`, the provider for a llama-server. A
+  program that is missing ends the check with 1 and its name, and so
+  do sources that are not there. Run on 2026-11-30 with AIL 0.2.5:
+  the archives of `36841d5`, five programs, and of `d2f16df`, four,
+  pass both checks; the archives of `36841d5` with
+  `aildb-llama-server`, `aildb-ollama` or `aildb-mcp` taken out fail
+  both, and the check for Linux as it was at `74dbc65` passed the
+  first of those. The check for Windows ran on Windows 11 Pro build
+  26300 from WSL. The one for Linux did not run in Docker, whose
+  daemon the user of the machine may not ask: the command it gives
+  Docker ran under bubblewrap 0.11.1 with no network, the archives
+  read-only at `/dist` and the `/usr` of Ubuntu in the place of the
+  image.

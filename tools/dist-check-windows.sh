@@ -13,9 +13,15 @@
 # and searches it; a directory of two files is indexed and searched by
 # text; a third file is written and the search made again, which is to
 # find it with no command between; the same search is made through
-# aildb-mcp.exe; and the providers that are shipped say their usage,
-# the one for a llama-server too if the archive has it. What they print is compared with the lines below, which are
-# those of tools/dist-check.sh.
+# aildb-mcp.exe; and the providers that are shipped say their usage.
+# What they print is compared with the lines below, which are those of
+# tools/dist-check.sh.
+#
+# Which programs the archive is to have is read from the sources it was
+# made of, build/dist/src as tools/dist.sh leaves them, and not from the
+# archive: the provider for a llama-server is asked of every archive of
+# a revision that has adapters/llamaserver.aiw, and an archive without
+# a program its revision has fails the check.
 #
 # The provider is a file of two lines for cmd.exe, since the archive
 # has no program that answers without a model: its vector is (1,0) for
@@ -29,6 +35,10 @@ set -- "${1:-}" "$d"/aildb-*-x86_64-windows.tar.gz
 [ -f "$2" ] && [ $# -eq 2 ] || { echo "dist-check-windows: run make dist first, with an AIL that has the compiler for Windows" >&2; exit 1; }
 work=$1
 archive=$(readlink -f "$2")
+src=$d/src
+[ -f "$src/Ailfile" ] || { echo "dist-check-windows: $src has not the sources the archive was made of: run make dist" >&2; exit 1; }
+providers='aildb-llama aildb-ollama'
+[ ! -f "$src/adapters/llamaserver.aiw" ] || providers="$providers aildb-llama-server"
 run=${RUN:-}
 # the path Windows has for a path of this shell
 winpath() {
@@ -62,9 +72,9 @@ want='{"records":2,"dimension":2,"model":"m","source_revision":"r"}
 mcp: 3 hits, the second c.txt
 aildb-llama: status 2
 aildb-ollama: status 2'
-# an archive that has the provider for a llama-server, by its list
-if tar -tzf "$archive" | grep -q '/aildb-llama-server\.exe$'; then want="$want
-aildb-llama-server: status 2"; fi
+# and the provider for a llama-server, for a revision that has it
+case $providers in *aildb-llama-server) want="$want
+aildb-llama-server: status 2" ;; esac
 ( cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256" )
 # a directory of this run alone: what was in the one that was named is
 # not looked at, and only what is made here is removed
@@ -143,8 +153,8 @@ log=$work/steps.out
 	second=$(printf '%s\n' "$last" | sed 's/.*structuredContent//' | grep -o '"rank":2[^}]*' | grep -o '[a-z]\.txt')
 	echo "mcp: $hits hits, the second $second"
 	step='the usage of a provider'
-	for p in aildb-llama aildb-ollama aildb-llama-server; do
-		test -f ./$p.exe || continue
+	for p in $providers; do
+		test -f ./$p.exe || { echo "dist-check-windows: the archive has no $p.exe, which its revision has" >&2; exit 1; }
 		st=0
 		$run ./$p.exe -x </dev/null 2>/dev/null || st=$?
 		echo "$p: status $st"
