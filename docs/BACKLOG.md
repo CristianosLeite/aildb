@@ -1718,3 +1718,19 @@ chosen.
   Pro build 26300 from WSL with a directory that had a file and a
   directory with a file: the check passed and both were there after
   it.
+- [x] The check of the archive for Windows fails when a step of it
+  fails (the review of `d2f16df`, 2026-11-29). Its steps ran in a
+  command substitution that was the first part of a list with `||`,
+  where a shell does not end at a command that failed: an empty
+  `LICENSE`, or an `aildb-mcp.exe` that ended with 1, passed as long
+  as the lines that were printed were the expected ones. The steps
+  now run in a shell that is no part of such a list, with what they
+  print in a file, each with a name that the line of a failure says;
+  the status of `aildb-mcp.exe` and the `"isError":false` of its last
+  line are looked at one by one; and the checksum is verified before
+  a directory is made. Run on Windows 11 Pro build 26300 from WSL:
+  the archive of `d2f16df` passed, and the same archive failed with
+  the status 1 and the name of the step with `LICENSE` emptied, with
+  `aildb-mcp.exe` replaced by a program that ends with 2, with it
+  removed, and with a wrong checksum. Not tried: a server that ends
+  with 0 after a call that failed, for which no program was at hand.

@@ -62,15 +62,24 @@ want='{"records":2,"dimension":2,"model":"m","source_revision":"r"}
 mcp: 3 hits, the second c.txt
 aildb-llama: status 2
 aildb-ollama: status 2'
+( cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256" )
 # a directory of this run alone: what was in the one that was named is
 # not looked at, and only what is made here is removed
 mkdir -p "$work"
 work=$(mktemp -d "$work/aildb-dist-check.XXXXXX")
-( cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256" )
-got=$(
+# The steps run in a shell of their own that is no part of a list with
+# || or &&: in such a list the shell does not end at a command that
+# failed, and only what the last one printed would say so. Each step
+# has its name, for the line of a failure, and what it prints is kept
+# in a file beside what was unpacked.
+log=$work/steps.out
+(
+	step='the archive unpacked'
+	trap 'st=$?; [ "$st" -eq 0 ] || echo "dist-check-windows: failed with the status $st at: $step, in $work" >&2' EXIT
 	cd "$work"
 	tar -xzf "$archive"
 	cd aildb-*
+	step='LICENSE, NOTICE and BUILD, each with something in it'
 	test -s LICENSE
 	test -s NOTICE
 	test -s BUILD
@@ -78,8 +87,11 @@ got=$(
 	printf '\000\000\200\077\000\000\000\000\000\000\000\000\000\000\200\077' > v.bin
 	printf '\000\000\200\077\000\000\000\000' > q.bin
 	printf 'a.aiw\t1\t9\tail\nb.md\t2\t3\tmarkdown\n' > m.tsv
+	step='aildb.exe build'
 	$run ./aildb.exe build -o x.idx -v v.bin -m m.tsv -d 2 -i m -r r
+	step='aildb.exe check'
 	$run ./aildb.exe check x.idx
+	step='aildb.exe search of the snapshot'
 	$run ./aildb.exe search x.idx -k 5 -i m < q.bin
 	# the index of a directory and the search by text, with the
 	# allowed commands noted in this directory and not in the user's
@@ -93,27 +105,40 @@ got=$(
 	mkdir proj
 	printf 'alpha one\n' > proj/a.txt
 	printf 'beta two\n' > proj/b.txt
+	step='aildb.exe index of a directory'
 	$run ./aildb.exe index proj -i m -d 2 -b 1 -f "$here\\provider.cmd" -- 'C:\Windows\System32\cmd.exe' /c "$here\\provider.cmd"
+	step='aildb.exe search by text'
 	$run ./aildb.exe search proj --text "the alpha" -k 5
 	printf 'alpha again\n' > proj/c.txt
+	step='aildb.exe search by text after a third file'
 	$run ./aildb.exe search proj --text "the alpha" -k 5
+	# the server is to end with 0 when its input ends, and the last
+	# line it printed is to be the result of a call that succeeded
+	step='the search through aildb-mcp.exe'
+	st=0
 	{
 		echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"check","version":"0"}}}'
 		echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 		echo '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search","arguments":{"query":"the alpha","k":5}}}'
 		sleep 5
-	} | $run ./aildb-mcp.exe -d proj -a "$here\\aildb.exe" > mcp.out
-	tail -n 1 mcp.out | grep -q '"isError":false'
-	hits=$(tail -n 1 mcp.out | sed 's/structuredContent.*//' | grep -o 'rank' | wc -l)
-	second=$(tail -n 1 mcp.out | sed 's/.*structuredContent//' | grep -o '"rank":2[^}]*' | grep -o '[a-z]\.txt')
+	} | $run ./aildb-mcp.exe -d proj -a "$here\\aildb.exe" > mcp.out || st=$?
+	[ "$st" -eq 0 ] || { echo "dist-check-windows: aildb-mcp.exe ended with the status $st" >&2; exit 1; }
+	last=$(tail -n 1 mcp.out)
+	case $last in
+	*'"isError":false'*) ;;
+	*) echo "dist-check-windows: the call of aildb-mcp.exe did not succeed: $last" >&2; exit 1 ;;
+	esac
+	hits=$(printf '%s\n' "$last" | sed 's/structuredContent.*//' | grep -o 'rank' | wc -l)
+	second=$(printf '%s\n' "$last" | sed 's/.*structuredContent//' | grep -o '"rank":2[^}]*' | grep -o '[a-z]\.txt')
 	echo "mcp: $hits hits, the second $second"
+	step='the usage of a provider'
 	for p in aildb-llama aildb-ollama; do
 		st=0
 		$run ./$p.exe -x </dev/null 2>/dev/null || st=$?
 		echo "$p: status $st"
 	done
-) || { echo "dist-check-windows: a step failed in $work" >&2; exit 1; }
-got=$(printf '%s\n' "$got" | tr -d '\r')
+) > "$log"
+got=$(tr -d '\r' < "$log")
 if [ "$got" = "$want" ]; then
 	echo "dist-check-windows: $(basename "$archive") builds, checks and searches, and indexes and searches a directory by text, on Windows"
 	rm -rf "$work"
