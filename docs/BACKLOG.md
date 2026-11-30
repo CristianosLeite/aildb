@@ -1770,3 +1770,17 @@ chosen.
   329 ms and ended in 5.4 to 5.7 seconds. Before the half second
   was added, one run of three failed on each system and 180 and 47
   others passed; what the two printed was not kept.
+- [x] The check of the archive for Windows indexes its three files
+  wherever `WORK` is (the second review, of `4ef0ddf`, 2026-11-30).
+  With `WORK=build` in a checkout the directory `proj` of the check
+  was in a work tree of git, in which `aildb index` takes the files
+  git lists: none, for a directory that is ignored, so the index had
+  no records, the search through `aildb-mcp.exe` no hits, and the
+  check failed with programs that work.
+  `tools/dist-check-windows.sh` names the directory it unpacked in
+  `GIT_CEILING_DIRECTORIES`, as `tests/lib/dir.aiw` does for the
+  tests of an indexed directory, and in `WSLENV`, so that a program
+  started from WSL has it. Run from WSL on Windows 11 Pro build 26300
+  with `WORK` the ignored directory `build` of a repository made by
+  git 2.54.0 for Windows: status 1 before the change, at the search
+  through `aildb-mcp.exe`, and it passes after it.
