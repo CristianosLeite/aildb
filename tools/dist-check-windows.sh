@@ -4,9 +4,10 @@
 # started: on a machine with Windows, from WSL, which starts a program
 # of Windows by its path, or from a shell of Windows (Git Bash); or
 # with Wine, by RUN=wine. The checksum is verified, the archive
-# unpacked in DIRECTORY, which must be on a file system of Windows
-# (from WSL a directory below /mnt/c, since on the file system of WSL a
-# program of Windows cannot lock and rename), and the programs do what
+# unpacked in a new directory below DIRECTORY, which must be on a file
+# system of Windows (from WSL a directory below /mnt/c, since on the
+# file system of WSL a program of Windows cannot lock and rename) and
+# of which nothing else is touched, and the programs do what
 # tools/dist-check.sh has those of the archive for Linux do, with the
 # same inputs: aildb.exe builds a snapshot of two records, checks it
 # and searches it; a directory of two files is indexed and searched by
@@ -19,8 +20,9 @@
 # The provider is a file of two lines for cmd.exe, since the archive
 # has no program that answers without a model: its vector is (1,0) for
 # a request with "alpha" in it and (0,1) for any other. Nothing asks a
-# network. Without DIRECTORY the archive is unpacked in a new directory
-# of the temporary files of Windows.
+# network. Without DIRECTORY the new directory is made among the
+# temporary files of Windows. It is removed after a check that passed
+# and left, with its name said, after one that did not.
 set -eu
 d=build/dist
 set -- "${1:-}" "$d"/aildb-*-x86_64-windows.tar.gz
@@ -39,9 +41,9 @@ winpath() {
 if [ -z "$work" ]; then
 	if command -v wslpath >/dev/null 2>&1; then
 		t=$(cd /mnt/c && cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')
-		work=$(wslpath -u "$t")/aildb-dist-check.$$
+		work=$(wslpath -u "$t")
 	else
-		work=${TMPDIR:-/tmp}/aildb-dist-check.$$
+		work=${TMPDIR:-/tmp}
 	fi
 fi
 want='{"records":2,"dimension":2,"model":"m","source_revision":"r"}
@@ -60,8 +62,10 @@ want='{"records":2,"dimension":2,"model":"m","source_revision":"r"}
 mcp: 3 hits, the second c.txt
 aildb-llama: status 2
 aildb-ollama: status 2'
-rm -rf "$work"
+# a directory of this run alone: what was in the one that was named is
+# not looked at, and only what is made here is removed
 mkdir -p "$work"
+work=$(mktemp -d "$work/aildb-dist-check.XXXXXX")
 ( cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256" )
 got=$(
 	cd "$work"

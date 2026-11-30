@@ -134,7 +134,7 @@ mcp-test:
 # image IMAGE, and runs build, check and search there; it needs Docker.
 # dist-check-windows unpacks the second where its programs can be
 # started, on a machine with Windows from WSL or with Wine (RUN=wine),
-# in the directory WORK or a new one of the temporary files, and has
+# in a new directory below WORK or below the temporary files, and has
 # them do the same (tools/dist-check-windows.sh).
 REV ?= v$(shell sed -n 's/^version //p' Ailfile)
 IMAGE ?= debian:stable-slim

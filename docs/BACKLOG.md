@@ -1708,3 +1708,13 @@ chosen.
   out with none; and with a directory whose path is longer than 259
   bytes below it, `aildb index` ended with status 4 and `cannot list
   the files: path too long`. Both are items of `TODO.md` now.
+- [x] The check of the archive for Windows removes nothing it did not
+  make (the review of `d2f16df`, 2026-11-29). `make
+  dist-check-windows WORK=DIRECTORY` gave the directory to `rm -rf`
+  before the checksum was verified, so a directory that was there
+  lost its files. The archive is unpacked in a new directory that
+  `mktemp -d` makes below the one that is named, or below the
+  temporary files, and that one alone is removed. Run on Windows 11
+  Pro build 26300 from WSL with a directory that had a file and a
+  directory with a file: the check passed and both were there after
+  it.
