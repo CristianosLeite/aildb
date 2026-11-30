@@ -26,10 +26,13 @@
 # The provider is a file of two lines for cmd.exe, since the archive
 # has no program that answers without a model: its vector is (1,0) for
 # a request with "alpha" in it and (0,1) for any other. Nothing asks a
-# network. Without DIRECTORY the new directory is made among the
+# network, and git is told not to look for a work tree above what was
+# unpacked, so that the directory is indexed as one outside a work tree
+# wherever DIRECTORY is. Without DIRECTORY the new directory is made among the
 # temporary files of Windows. It is removed after a check that passed
 # and left, with its name said, after one that did not.
 set -eu
+[ $# -le 1 ] || { echo "usage: tools/dist-check-windows.sh [DIRECTORY]" >&2; exit 2; }
 d=build/dist
 set -- "${1:-}" "$d"/aildb-*-x86_64-windows.tar.gz
 [ -f "$2" ] && [ $# -eq 2 ] || { echo "dist-check-windows: run make dist first, with an AIL that has the compiler for Windows" >&2; exit 1; }
@@ -114,6 +117,15 @@ log=$work/steps.out
 	WSLENV=APPDATA${WSLENV:+:$WSLENV}
 	export WSLENV
 	mkdir config
+	# DIRECTORY may be in a work tree of git, build/ of a checkout for
+	# one, and aildb would then index what git lists there: nothing,
+	# where the directory is ignored. git is not to look above this
+	# directory, as the tests of an indexed directory have it
+	# (tests/lib/dir.aiw), so that the three files are indexed as
+	# files outside a work tree.
+	GIT_CEILING_DIRECTORIES=$here
+	export GIT_CEILING_DIRECTORIES
+	WSLENV=GIT_CEILING_DIRECTORIES:$WSLENV
 	printf '@echo off\r\nfindstr alpha >nul && (echo {"aildb":1,"embeddings":[{"index":0,"vector":[1,0]}]}) || (echo {"aildb":1,"embeddings":[{"index":0,"vector":[0,1]}]})\r\n' > provider.cmd
 	mkdir proj
 	printf 'alpha one\n' > proj/a.txt

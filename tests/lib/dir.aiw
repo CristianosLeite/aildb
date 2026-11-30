@@ -273,6 +273,30 @@ fn dirspawn dirp dirn
 	ret dirpid
 end
 
+# Wait until there is a file at the path dirp dirn, which the run
+# dirpid that dirspawn started makes when it gets to where a test wants
+# it, for dirms milliseconds at most: 1. If the file is not there then,
+# what the test does next would show something else than it says, so
+# the test ends here: the line of the wait is printed, the run is ended
+# and the test ends with 1.
+fn dirawait dirp dirn dirms dirpid
+	call cmdawait dirp dirn dirms as dirx
+	if dirx
+		ret 1
+	end
+	call print "the run that was started made no file "
+	call print dirp dirn
+	call print " in "
+	call putn dirms
+	call print " ms\n"
+	ifsge dirpid 1
+		call cmdkill dirpid
+		call procwait dirpid 0 as dirx
+	end
+	rt exit 1
+	ret 0
+end
+
 # say that a step could not be done, as a shell that ends at the first
 # command that fails did: 0
 fn dirbad

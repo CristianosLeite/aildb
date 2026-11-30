@@ -1,0 +1,53 @@
+# A change of the provider of an indexed directory that does not get
+# to its snapshot, because the provider fails or the run is killed
+# before it publishes (tests/cli_search_text.aiw has the search alone):
+# the configuration is the one it was, and a search by text is of the
+# snapshot that is there and asks the provider that made it. Then the
+# change itself, after which the search asks the new one. A run that
+# does not get to where the test waits for it ends the test there, with
+# a line that says so (dirawait).
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+use "tests/lib/find.aiw"
+call findfiles
+call dirput "p/g.txt" "last\n"
+call dirrun "index p -i m1 -d 8 -- FAKE spread"
+call dirasked
+call print "# a change of the provider that fails: the configuration stays\n"
+call dirput "provider.fault" "exit3"
+call dircp "p/.aildb/config" "config.kept"
+call dircp "p/.aildb/index" "index.kept"
+call dirrun "index p -i m2 -d 8 -- FAKE spread"
+call dirrm "provider.fault"
+call findkept 0 as r
+if r
+	call print "the configuration and the snapshot are what they were\n"
+end
+call dirlsbut "p/.aildb" "scratch"
+call find "p" "last" "-k 1"
+call dirasked
+call print "# and one that is killed before it publishes\n"
+call filewrite "aildb.hook" "stop 4"
+call dirhooks 1
+call dirspawn "index p -i m2 -d 8 -- FAKE spread" as pid
+call dirawait "aildb.stopped" 5000 pid
+call fileunlink "aildb.hook"
+call dirhooks 0
+call cmdkill pid
+call procwait pid 0 as x
+call fileunlink "aildb.stopped"
+call dirasked
+call findkept 0 as r
+if r
+	call print "the configuration and the snapshot are what they were\n"
+end
+call find "p" "last" "-k 1"
+call dirasked
+call print "# the change itself\n"
+call dirrun "index p -i m2 -d 8 -- FAKE spread"
+call find "p" "last" "-k 1"
+call dirasked
