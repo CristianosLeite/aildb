@@ -27,11 +27,15 @@ The programs are in the repository
 [aildb-bench](https://github.com/CristianosLeite/aildb-bench) (`BACKLOG.md`).
 
 - [ ] The measurements of filters, of a process that stays and of
-  1,000,000 records are made (`BACKLOG.md`; the figures are in
-  `docs/performance.md` of aildb-bench). Left: make the run again on a
-  machine that is left alone, state a latency target, and decide with
-  both whether to prototype a parallel scan or an approximate index
-  (user, 2026-11-22: measure only, for now).
+  1,000,000 records are made, and made again on 2026-11-30 for aildb
+  0.2.1 on a machine that was left alone (`BACKLOG.md`; the figures
+  are in `docs/performance.md` of aildb-bench). Left: state a latency
+  target, and decide with it and those figures whether to prototype a
+  parallel scan or an approximate index (user, 2026-11-29: the
+  measurements, with no latency target and nothing in the engine).
+  Seen in both runs and not looked into: with the file out of the
+  cache a search with the language filter is slower than one without
+  a filter (237 against 183 ms at 100,000 records).
 
 A proof of concept of 2026-11-29, in the AIL repository's session and
 not kept, searched 3,000,000 vectors of 14 dimensions for the five

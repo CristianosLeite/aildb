@@ -298,6 +298,17 @@ mapped pages contribute to reported peak resident memory.
   number, and the reader of `/proc/self/status`, `hooknumber`, says no
   number for a line that is absent or has no digit, with a test of its
   own.
+- [x] In aildb-bench, the run made again on a machine that is left
+  alone (2026-11-30, its branch `measure-ail-0.2.6`): aildb 0.2.1
+  built by AIL 0.2.6 (user, 2026-11-30: the current version), with
+  which `make test` here passes too. Nothing else was compiled or
+  tested on the machine during the run, and the 95th percentiles of
+  aildb are near their medians. A process a query without a filter
+  took a median of 4.0, 38.5 and 386.7 ms warm and 17.6, 183.2 and
+  2218.8 ms cold at 10,000, 100,000 and 1,000,000 records, and a
+  search in a process that stays 3.4, 36.0 and 357.5 ms; the report
+  and every table are in `docs/performance.md` of aildb-bench. No
+  target and no decision (user, 2026-11-29).
 - [x] aildb-bench published (2026-11-22, at the user's word): https://github.com/CristianosLeite/aildb-bench,
   public, its `main` pushed as it was.
 
