@@ -124,10 +124,9 @@ tests of AIL for Windows run on Windows itself since 2026-11-27, from
 WSL 2 (`BACKLOG.md`). No source of `src/`, `adapters/` and `mcp/src/`
 has a statement `sys` any more, the four programs are compiled for
 Windows, and the version 0.2.0 has an archive for it (`BACKLOG.md`).
-The tests still have 31 such statements in 18 files and run a shell,
-and no list says which of them are not for Windows, so `ail test
---target windows-x86_64` was not run here yet: that is the first
-item of those written here.
+`ail test --target windows-x86_64` runs the tests since 2026-11-29,
+37 of them with 25 in the list of those that are not for Windows
+(`BACKLOG.md`, `make test-windows`).
 
 In the AIL repository:
 
@@ -146,10 +145,16 @@ In the AIL repository:
 
 Here, on that version of AIL, one commit each:
 
-- [ ] The tests without a shell: the steps of `tests/lib/dir.aiw` and
-  of the tests that run `/bin/sh` written in AIL, a process ended by
-  the runtime, and the list of the tests that only Linux has (named
-  pipes, limits of a process, links a test makes, `/dev/full`).
+- [ ] The tests that are whole in `tests/windows-x86_64.skip` and
+  have cases that Windows could run (`BACKLOG.md` has the list and
+  what was converted): the allowed commands (`cli_index_trust`,
+  `lib_trust`, `cli_index_path`), an index in a work tree of git
+  (`cli_index`, `lib_tree`), `lib_below`, `adapter_llama` and
+  `cli_index_cache`, each with its cases that need no link, mode or
+  script written apart; and the tests of `mcp/` and of
+  `example/consumer` for the target, the first of which needs its
+  testbin `nofile`, a limit of descriptors, kept out of a build for
+  Windows.
 - [ ] A test of Windows alone for a file of a request that cannot be
   removed there: a second handle that does not share the file to be
   removed, held for less than the second that `provdrop` asks again

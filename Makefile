@@ -32,6 +32,15 @@ else
 	$(AIL) test $(T)
 endif
 
+# The tests for Windows: every test of tests/ but those that
+# tests/windows-x86_64.skip names, compiled by the compiler for Windows
+# of AIL into build/windows-x86_64/ and started by a program named wine,
+# which must be on PATH: Wine, or on a machine with Windows a script
+# that starts its first argument, from WSL with the tree on NTFS
+# (.agents/knowledge/testing/windows-target.md). No part of make test.
+test-windows:
+	$(AIL) test --target windows-x86_64 $(T)
+
 # The example, acceptance check 1 (docs/example.md): the files of the
 # repository and revision in example/corpus.pin are cut into chunks
 # (build/chunk -c, the sources of AIL and Markdown as they were cut then),
@@ -134,4 +143,4 @@ dist-check:
 clean:
 	$(AIL) clean
 
-.PHONY: all test example eval eval-variants index mcp-test dist dist-check clean
+.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check clean

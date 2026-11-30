@@ -162,10 +162,7 @@ it is for the user to review.
   itself from WSL 2, by a script named `wine` that also names `AIL_TMP` and
   `AIL_HOME` in `WSLENV`, since WSL gives a program of Windows only the
   variables that are named there, where Wine gives it all.
-- `ail test --target windows-x86_64` builds every executable of the manifest
-  first, so it runs no test here until no source of them has a `sys`. Until
-  then a test is compiled by the compiler for Windows alone and started in
-  a directory of NTFS.
+- `ail test --target windows-x86_64` runs since 2026-11-29: `../testing/windows-target.md`.
 
 ## Runs
 

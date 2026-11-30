@@ -1599,3 +1599,31 @@ chosen.
   the snapshot of the format, byte for byte; `tests/cli_malformed.aiw`,
   which refused such a file, now has the byte inside the language
   and prints what it printed.
+- [x] The tests without a shell, and the list of the tests that only
+  Linux has (agent, 2026-11-29, at the user's word to go on with step
+  19; four commits). `tests/lib/cmd.aiw` asks the runtime which
+  system it is: the executables are where the test itself is, one
+  directory above it, `.exe` ends a name on Windows, the device that
+  is empty is `NUL` there, a command is started with an environment
+  (`cmdstart`, `cmdwith`) and a child ended by `rt kill` (`cmdkill`).
+  `tests/lib/dir.aiw` starts `aildb` with `rt start`, in the place of
+  `/usr/bin/env`, and has the steps between two commands as functions
+  that print what `ls`, `cksum`, `find -newer`, `wc -l` and `grep`
+  printed, so that no expected output changed; the steps of a shell
+  are `tests/lib/sh.aiw`, for the tests of Linux alone. Converted:
+  `cli_index_notime`, `cli_index_plain`, `cli_index_refresh`,
+  `cli_search_pending`, `cli_search_text`, `kill_index`,
+  `adapter_ollama`, and every test that ended a child with `sys
+  kill`. What only Linux has is in tests of its own, with the lines
+  it printed: `linux_paths`, `provider_command_linux`,
+  `cli_build_publish_linux`, `cli_index_plain_linux`,
+  `cli_index_refresh_linux`, `cli_search_text_linux` and
+  `kill_index_linux`. `tests/windows-x86_64.skip` names 25 tests,
+  each with its reason. `make test` passes with 62 tests on Linux.
+  On 2026-11-29, Windows 11 Pro build 26300, NTFS, the command of AIL
+  0.2.5 (`7a37295`) in Ubuntu under WSL 2 and the programs started on
+  Windows itself: `ail test --target windows-x86_64` printed `37
+  tests, 0 failed, 25 skipped`, where 21 of 55 passed before.
+  `make test-windows` is that command. Left in `TODO.md`: the tests
+  that are whole in the list and have cases Windows could run, and
+  `mcp/` for the target.
