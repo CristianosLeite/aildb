@@ -729,8 +729,12 @@ not, an IPv4 address or `localhost`, and a port or not: the port of an
 address that names none is 8080, so `-e localhost` is
 `http://localhost:8080`, and without `-e` the address is
 `http://127.0.0.1:8080`, where llama-server listens if it is told
-nothing. The status is 0, 2 for wrong usage, and 1 with a line on
-stderr.
+nothing. An address with a path, as `http://localhost:8080/team-a`, is
+refused with the status 1, also for a request of no texts: every
+request is to `/v1/embeddings` at the host and port, so the path would
+not be asked, and a server behind a path of a proxy is not reached by
+this provider. A slash at the end is no path. The status is 0, 2 for
+wrong usage, and 1 with a line on stderr.
 
 - **aildb starts no server and ends none.** With no server at the
   address the provider ends with a line that says how one is started,

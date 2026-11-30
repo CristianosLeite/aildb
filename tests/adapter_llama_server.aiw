@@ -6,8 +6,9 @@
 # operation, or with none if the request has no such setting, and the
 # vectors come back in the answer of the protocol with the indexes the
 # server gave them; a request of no texts is answered without the
-# server; a server that refuses, a request that is none and wrong
-# arguments are a line and a status. Then the provider behind aildb: a
+# server; a server that refuses, a request that is none, an address
+# with a path, also for a request of no texts, and wrong arguments are
+# a line and a status. Then the provider behind aildb: a
 # directory is indexed and searched in words, and with the server gone
 # between two searches the second ends with the status 7 and the line
 # that says how a server is started, the index what it was. The port
@@ -192,5 +193,8 @@ call print "--- no server, and wrong arguments\n"
 call run "bare.json"
 call run "none.json"
 call cmdshowin "aildb-llama-server -e nowhere" "bare.json"
+call cmdshowin "aildb-llama-server -e http://localhost:8080/team-a" "bare.json"
+call cmdshowin "aildb-llama-server -e http://localhost:8080/team-a" "none.json"
+call cmdshowin "aildb-llama-server -e http://localhost:8080/" "none.json"
 call cmdshowin "aildb-llama-server -e" "bare.json"
 call cmdshowin "aildb-llama-server -x 127.0.0.1" "bare.json"

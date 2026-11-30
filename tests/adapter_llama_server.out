@@ -54,6 +54,21 @@ $ aildb-llama-server -e nowhere < bare.json
 --- stderr
 aildb-llama-server: the address of the server is to be an IPv4 address or localhost, with a port or not: http://nowhere
 --- status 1
+$ aildb-llama-server -e http://localhost:8080/team-a < bare.json
+--- stdout
+--- stderr
+aildb-llama-server: the address of the server is to have no path, since every request is to /v1/embeddings at its host and port: http://localhost:8080/team-a
+--- status 1
+$ aildb-llama-server -e http://localhost:8080/team-a < none.json
+--- stdout
+--- stderr
+aildb-llama-server: the address of the server is to have no path, since every request is to /v1/embeddings at its host and port: http://localhost:8080/team-a
+--- status 1
+$ aildb-llama-server -e http://localhost:8080/ < none.json
+--- stdout
+{"aildb":1,"embeddings":[]}
+--- stderr
+--- status 0
 $ aildb-llama-server -e < bare.json
 --- stdout
 --- stderr

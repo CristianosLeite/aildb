@@ -23,7 +23,9 @@
 # address or localhost, and a port or not. The port of an address that
 # names none is 8080, and without -e the address is
 # http://127.0.0.1:8080: where llama-server listens if it is told
-# nothing.
+# nothing. An address with a path is refused: every request is to
+# /v1/embeddings at the host and port, so a path would name a service
+# that is not the one asked. A slash at the end is no path.
 #
 # The status is 0, or 2 for wrong usage and 1 for a request that is none
 # or a server that cannot be asked or refuses, with a line on stderr:
@@ -79,6 +81,10 @@ end
 call ollat ep en usualport as ip port ok wp wn
 ifz ok
 	call fail "the address of the server is to be an IPv4 address or localhost, with a port or not: " wp wn
+end
+call ollpath wp wn as haspath
+if haspath
+	call fail "the address of the server is to have no path, since every request is to /v1/embeddings at its host and port: " wp wn
 end
 call filereadfd 0 in as r
 ifslt r 0

@@ -5,7 +5,9 @@
 # "-e localhost" is the server of the documented command and not the
 # port 80; aildb-ollama gives none, and has the port httpurl takes.
 # For each text and port: the address as a number, the port, and the
-# text for a message; or that it is no address.
+# text for a message; or that it is no address. Then ollpath, with
+# which aildb-llama-server refuses an address that has a path: whether
+# the text ollat returns for 8080 names one.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -38,6 +40,19 @@ fn show p n def
 	call ollat p n def as ip port ok q m
 	call said ip port ok q m
 end
+fn path p n
+	call print p n
+	call print " -> "
+	call ollat p n 8080 as ip port ok q m
+	call ollpath q m as has
+	if has
+		call print "a path: "
+	else
+		call print "no path: "
+	end
+	call print q m
+	call print "\n"
+end
 call print "--- a port for a text that names none\n"
 call show "localhost" 8080
 call show "127.0.0.1" 8080
@@ -62,3 +77,11 @@ call said ip port ok q m
 call print "127.0.0.1:11434 -> "
 call ollwhere "127.0.0.1:11434" as ip port ok q m
 call said ip port ok q m
+call print "--- a path after the address, and a slash at its end, which is none\n"
+call path "http://localhost:8080/team-a"
+call path "localhost/v1"
+call path "127.0.0.1:9000/a/b/"
+call path "http://localhost:8080/"
+call path "http://10.1.2.3///"
+call path "localhost"
+call path "127.0.0.1:8081"

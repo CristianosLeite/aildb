@@ -1941,3 +1941,19 @@ chosen.
   Pro build 26300 and, for the first two cases, from the bash of Git
   for Windows 2.54.0; the check for Linux under bubblewrap in the
   place of Docker, as before.
+- [x] `aildb-llama-server` refuses an endpoint with a path (the
+  second review, of `52a0a8b`, 2026-11-30). The parser took
+  `-e http://localhost:8080/team-a`, the adapter said that address
+  in its lines and asked `/v1/embeddings` at the host and port all
+  the same: a path of a proxy that a caller gave did nothing, and
+  the server asked could be another than the one meant. `ollpath` of
+  `adapters/lib/ollama.aiw` says whether the address `ollat` returns
+  has a path, and the adapter ends with 1 and a line for one that
+  has, before it reads the request, so for a request of no texts
+  too. A slash at the end is no path, as before. `aildb-ollama` is
+  unchanged. `tests/adapter_endpoint.aiw` has `ollpath` for seven
+  texts, and `tests/adapter_llama_server.aiw` the adapter with a
+  path, for a request with a text and for one of none, and with a
+  slash at the end; both pass on Linux and, compiled for Windows, on
+  Windows 11 Pro build 26300. Before the change the adapter answered
+  the request of no texts for that endpoint with the status 0.
