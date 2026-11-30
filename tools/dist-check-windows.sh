@@ -26,6 +26,7 @@
 # temporary files of Windows. It is removed after a check that passed
 # and left, with its name said, after one that did not.
 set -eu
+[ $# -le 1 ] || { echo "usage: tools/dist-check-windows.sh [DIRECTORY]" >&2; exit 2; }
 d=build/dist
 set -- "${1:-}" "$d"/aildb-*-x86_64-windows.tar.gz
 [ -f "$2" ] && [ $# -eq 2 ] || { echo "dist-check-windows: run make dist first, with an AIL that has the compiler for Windows" >&2; exit 1; }

@@ -1784,3 +1784,13 @@ chosen.
   with `WORK` the ignored directory `build` of a repository made by
   git 2.54.0 for Windows: status 1 before the change, at the search
   through `aildb-mcp.exe`, and it passes after it.
+- [x] `make dist-check-windows WORK=` takes a path with a space as
+  one directory (the second review, of `4ef0ddf`, 2026-11-30). The
+  recipe gave `$(WORK)` to the script without quotes, and the script
+  read its first argument alone: `WORK="build/with space"` was the
+  directory `build/with`. The recipe quotes it, and
+  `tools/dist-check-windows.sh` ends with 2 and its usage for more
+  than one argument. Run from WSL on Windows 11 Pro build 26300 with
+  a `WORK` that ends in `with space`: the directory `with` was made
+  before the change and `with space` after it, and the check passes
+  in it; two arguments end with 2 and make nothing.

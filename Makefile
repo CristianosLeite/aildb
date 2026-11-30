@@ -145,7 +145,7 @@ dist-check:
 	tools/dist-check.sh $(IMAGE)
 
 dist-check-windows:
-	tools/dist-check-windows.sh $(WORK)
+	tools/dist-check-windows.sh "$(WORK)"
 
 clean:
 	$(AIL) clean
