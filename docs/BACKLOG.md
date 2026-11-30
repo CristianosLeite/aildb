@@ -1708,6 +1708,68 @@ chosen.
   out with none; and with a directory whose path is longer than 259
   bytes below it, `aildb index` ended with status 4 and `cannot list
   the files: path too long`. Both are items of `TODO.md` now.
+- [x] The check of the archive for Windows removes nothing it did not
+  make (the review of `d2f16df`, 2026-11-29). `make
+  dist-check-windows WORK=DIRECTORY` gave the directory to `rm -rf`
+  before the checksum was verified, so a directory that was there
+  lost its files. The archive is unpacked in a new directory that
+  `mktemp -d` makes below the one that is named, or below the
+  temporary files, and that one alone is removed. Run on Windows 11
+  Pro build 26300 from WSL with a directory that had a file and a
+  directory with a file: the check passed and both were there after
+  it.
+- [x] The check of the archive for Windows fails when a step of it
+  fails (the review of `d2f16df`, 2026-11-29). Its steps ran in a
+  command substitution that was the first part of a list with `||`,
+  where a shell does not end at a command that failed: an empty
+  `LICENSE`, or an `aildb-mcp.exe` that ended with 1, passed as long
+  as the lines that were printed were the expected ones. The steps
+  now run in a shell that is no part of such a list, with what they
+  print in a file, each with a name that the line of a failure says;
+  the status of `aildb-mcp.exe` and the `"isError":false` of its last
+  line are looked at one by one; and the checksum is verified before
+  a directory is made. Run on Windows 11 Pro build 26300 from WSL:
+  the archive of `d2f16df` passed, and the same archive failed with
+  the status 1 and the name of the step with `LICENSE` emptied, with
+  `aildb-mcp.exe` replaced by a program that ends with 2, with it
+  removed, and with a wrong checksum. Not tried: a server that ends
+  with 0 after a call that failed, for which no program was at hand.
+- [x] The check of the archive for Windows from a shell of Windows
+  (the review of `d2f16df`, 2026-11-29). The script said it runs
+  from Git Bash, where it had not been run: that shell gives a
+  program of Windows the argument `/c` as `C:/`, so `aildb.exe index`
+  kept `cmd.exe C:/ ...provider.cmd` as the command of the provider,
+  `cmd.exe` read the request as its commands, and the index ended
+  with 7, "the answer is not one object of JSON". The script exports
+  `MSYS2_ARG_CONV_EXCL=/c` before that step, which has the shell
+  leave that argument as it is. Run on Windows 11 Pro build 26300
+  with the archive of `d2f16df`, from the bash 5.3.9 of Git for
+  Windows 2.54.0: 7 at the step of the index before the change, and
+  after it the line that the archive builds, checks, searches and
+  indexes; from WSL the same line as before.
+- [x] `kill_build` has a time of its own for its timed part (the
+  review of `d2f16df`, 2026-11-29). Its 48 moments were spread over
+  one and a half times the length that one build had when the test
+  measured it, and waited some 35 times that length together: a
+  build that was slow once made the test longer than the 10 seconds
+  it has, and the review saw the native command of AIL 0.2.5 end it
+  there on Windows at both revisions. The moments are now taken in
+  an order that covers the whole span however many are reached
+  (every eleventh of the 48), none is begun after five seconds of
+  the test but the first eight, and a build that took more than half
+  a second counts as that for them. The three stop points are as
+  they were. The line of the expected output no longer says 48; the
+  line on stderr says how many moments were reached and how long the
+  build took. On 2026-11-30, in Ubuntu under WSL 2 on the i7-12700H:
+  20 runs by `ail test` and 40 by hand passed, of which 39 reached
+  all 48 moments in 1.6 to 2.8 seconds, and one, whose build took
+  106 ms where the others took 25 to 54, reached them in 5.1.
+  Compiled for Windows on Windows 11 Pro build 26300, NTFS: 25 runs
+  by `ail test --target windows-x86_64` passed; six by hand before
+  the last change reached 12 to 19 moments with a build of 201 to
+  329 ms and ended in 5.4 to 5.7 seconds. Before the half second
+  was added, one run of three failed on each system and 180 and 47
+  others passed; what the two printed was not kept.
 
 ## 18. A provider for searches
 

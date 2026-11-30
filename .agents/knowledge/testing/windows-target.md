@@ -57,7 +57,10 @@ tests were made to run there is the agent's, for the user to review.
 - **The archive for Windows is checked by a script of a shell**, `make dist-check-windows`,
   with a file for `cmd.exe` as the provider, since the archive has no program that
   answers without a model. It runs where a shell can start a program of Windows: WSL,
-  Git Bash, or with Wine.
+  Git Bash, or with Wine. It was run from WSL and, since the review of `d2f16df`
+  ([page](../architecture/review-d2f16df.md)), from Git Bash, where it had failed: it
+  unpacks in a directory it makes, ends at the step that failed, and keeps the `/c` of
+  `cmd.exe` from that shell.
 
 ## What is not checked on Windows
 

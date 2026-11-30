@@ -4,9 +4,10 @@
 # started: on a machine with Windows, from WSL, which starts a program
 # of Windows by its path, or from a shell of Windows (Git Bash); or
 # with Wine, by RUN=wine. The checksum is verified, the archive
-# unpacked in DIRECTORY, which must be on a file system of Windows
-# (from WSL a directory below /mnt/c, since on the file system of WSL a
-# program of Windows cannot lock and rename), and the programs do what
+# unpacked in a new directory below DIRECTORY, which must be on a file
+# system of Windows (from WSL a directory below /mnt/c, since on the
+# file system of WSL a program of Windows cannot lock and rename) and
+# of which nothing else is touched, and the programs do what
 # tools/dist-check.sh has those of the archive for Linux do, with the
 # same inputs: aildb.exe builds a snapshot of two records, checks it
 # and searches it; a directory of two files is indexed and searched by
@@ -19,8 +20,9 @@
 # The provider is a file of two lines for cmd.exe, since the archive
 # has no program that answers without a model: its vector is (1,0) for
 # a request with "alpha" in it and (0,1) for any other. Nothing asks a
-# network. Without DIRECTORY the archive is unpacked in a new directory
-# of the temporary files of Windows.
+# network. Without DIRECTORY the new directory is made among the
+# temporary files of Windows. It is removed after a check that passed
+# and left, with its name said, after one that did not.
 set -eu
 d=build/dist
 set -- "${1:-}" "$d"/aildb-*-x86_64-windows.tar.gz
@@ -39,9 +41,9 @@ winpath() {
 if [ -z "$work" ]; then
 	if command -v wslpath >/dev/null 2>&1; then
 		t=$(cd /mnt/c && cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')
-		work=$(wslpath -u "$t")/aildb-dist-check.$$
+		work=$(wslpath -u "$t")
 	else
-		work=${TMPDIR:-/tmp}/aildb-dist-check.$$
+		work=${TMPDIR:-/tmp}
 	fi
 fi
 want='{"records":2,"dimension":2,"model":"m","source_revision":"r"}
@@ -63,13 +65,24 @@ aildb-ollama: status 2'
 # an archive that has the provider for a llama-server, by its list
 if tar -tzf "$archive" | grep -q '/aildb-llama-server\.exe$'; then want="$want
 aildb-llama-server: status 2"; fi
-rm -rf "$work"
-mkdir -p "$work"
 ( cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256" )
-got=$(
+# a directory of this run alone: what was in the one that was named is
+# not looked at, and only what is made here is removed
+mkdir -p "$work"
+work=$(mktemp -d "$work/aildb-dist-check.XXXXXX")
+# The steps run in a shell of their own that is no part of a list with
+# || or &&: in such a list the shell does not end at a command that
+# failed, and only what the last one printed would say so. Each step
+# has its name, for the line of a failure, and what it prints is kept
+# in a file beside what was unpacked.
+log=$work/steps.out
+(
+	step='the archive unpacked'
+	trap 'st=$?; [ "$st" -eq 0 ] || echo "dist-check-windows: failed with the status $st at: $step, in $work" >&2' EXIT
 	cd "$work"
 	tar -xzf "$archive"
 	cd aildb-*
+	step='LICENSE, NOTICE and BUILD, each with something in it'
 	test -s LICENSE
 	test -s NOTICE
 	test -s BUILD
@@ -77,8 +90,11 @@ got=$(
 	printf '\000\000\200\077\000\000\000\000\000\000\000\000\000\000\200\077' > v.bin
 	printf '\000\000\200\077\000\000\000\000' > q.bin
 	printf 'a.aiw\t1\t9\tail\nb.md\t2\t3\tmarkdown\n' > m.tsv
+	step='aildb.exe build'
 	$run ./aildb.exe build -o x.idx -v v.bin -m m.tsv -d 2 -i m -r r
+	step='aildb.exe check'
 	$run ./aildb.exe check x.idx
+	step='aildb.exe search of the snapshot'
 	$run ./aildb.exe search x.idx -k 5 -i m < q.bin
 	# the index of a directory and the search by text, with the
 	# allowed commands noted in this directory and not in the user's
@@ -92,28 +108,49 @@ got=$(
 	mkdir proj
 	printf 'alpha one\n' > proj/a.txt
 	printf 'beta two\n' > proj/b.txt
+	# A shell of Windows (Git Bash, MSYS2) takes an argument that
+	# starts with a slash for a path of its own and gives a program of
+	# Windows the path Windows has for it: /c would reach aildb.exe as
+	# C:/, be kept so in the configuration, and cmd.exe would read the
+	# request as its commands. The variable names what is left as it
+	# is; another shell does nothing with it.
+	MSYS2_ARG_CONV_EXCL=/c
+	export MSYS2_ARG_CONV_EXCL
+	step='aildb.exe index of a directory'
 	$run ./aildb.exe index proj -i m -d 2 -b 1 -f "$here\\provider.cmd" -- 'C:\Windows\System32\cmd.exe' /c "$here\\provider.cmd"
+	step='aildb.exe search by text'
 	$run ./aildb.exe search proj --text "the alpha" -k 5
 	printf 'alpha again\n' > proj/c.txt
+	step='aildb.exe search by text after a third file'
 	$run ./aildb.exe search proj --text "the alpha" -k 5
+	# the server is to end with 0 when its input ends, and the last
+	# line it printed is to be the result of a call that succeeded
+	step='the search through aildb-mcp.exe'
+	st=0
 	{
 		echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"check","version":"0"}}}'
 		echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 		echo '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search","arguments":{"query":"the alpha","k":5}}}'
 		sleep 5
-	} | $run ./aildb-mcp.exe -d proj -a "$here\\aildb.exe" > mcp.out
-	tail -n 1 mcp.out | grep -q '"isError":false'
-	hits=$(tail -n 1 mcp.out | sed 's/structuredContent.*//' | grep -o 'rank' | wc -l)
-	second=$(tail -n 1 mcp.out | sed 's/.*structuredContent//' | grep -o '"rank":2[^}]*' | grep -o '[a-z]\.txt')
+	} | $run ./aildb-mcp.exe -d proj -a "$here\\aildb.exe" > mcp.out || st=$?
+	[ "$st" -eq 0 ] || { echo "dist-check-windows: aildb-mcp.exe ended with the status $st" >&2; exit 1; }
+	last=$(tail -n 1 mcp.out)
+	case $last in
+	*'"isError":false'*) ;;
+	*) echo "dist-check-windows: the call of aildb-mcp.exe did not succeed: $last" >&2; exit 1 ;;
+	esac
+	hits=$(printf '%s\n' "$last" | sed 's/structuredContent.*//' | grep -o 'rank' | wc -l)
+	second=$(printf '%s\n' "$last" | sed 's/.*structuredContent//' | grep -o '"rank":2[^}]*' | grep -o '[a-z]\.txt')
 	echo "mcp: $hits hits, the second $second"
+	step='the usage of a provider'
 	for p in aildb-llama aildb-ollama aildb-llama-server; do
 		test -f ./$p.exe || continue
 		st=0
 		$run ./$p.exe -x </dev/null 2>/dev/null || st=$?
 		echo "$p: status $st"
 	done
-) || { echo "dist-check-windows: a step failed in $work" >&2; exit 1; }
-got=$(printf '%s\n' "$got" | tr -d '\r')
+) > "$log"
+got=$(tr -d '\r' < "$log")
 if [ "$got" = "$want" ]; then
 	echo "dist-check-windows: $(basename "$archive") builds, checks and searches, and indexes and searches a directory by text, on Windows"
 	rm -rf "$work"
