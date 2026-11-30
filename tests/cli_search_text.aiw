@@ -22,6 +22,7 @@ use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
 use "tests/lib/dir.aiw"
+use "tests/lib/sh.aiw"
 buf w 8
 buf args 24
 # Search the directory d dn for the text t tn with the options o on, a
@@ -93,12 +94,12 @@ fn find d dn t tn o on
 	call cmdrun av -1 cmdso cmdse as st
 	call cmdtold st
 end
-call dirsh "mkdir -p p/sub\nprintf 'alpha beta\\n' > p/a.txt\nprintf 'gamma\\n' > p/sub/b.py\nprintf '# One\\nfirst\\n\\n# Two\\nsecond\\n' > p/c.md\n"
+call shrun "mkdir -p p/sub\nprintf 'alpha beta\\n' > p/a.txt\nprintf 'gamma\\n' > p/sub/b.py\nprintf '# One\\nfirst\\n\\n# Two\\nsecond\\n' > p/c.md\n"
 call print "# no configuration\n"
 call find "p" "alpha beta" "-k 2"
 call print "# a configuration and no snapshot: the first search makes it\n"
 call dirrun "index p -i m1 -d 8 -- FAKE spread"
-call dirsh "rm -r p/.aildb/index p/.aildb/manifest p/.aildb/cache\nls p/.aildb\n"
+call shrun "rm -r p/.aildb/index p/.aildb/manifest p/.aildb/cache\nls p/.aildb\n"
 call dirasked
 call find "p" "alpha beta" "-k 2"
 call dirasked
@@ -106,11 +107,11 @@ call print "# again: the query alone\n"
 call find "p" "alpha beta" "-k 2"
 call dirasked
 call print "# an edit that is not committed, and the search at once\n"
-call dirsh "printf 'a text that was not there\\n' > p/sub/b.py\n"
+call shrun "printf 'a text that was not there\\n' > p/sub/b.py\n"
 call find "p" "a text that was not there" "-k 1"
 call dirasked
 call print "# a new file and a removed one\n"
-call dirsh "printf 'delta\\n' > p/d.txt\nrm p/a.txt\n"
+call shrun "printf 'delta\\n' > p/d.txt\nrm p/a.txt\n"
 call find "p" "delta" "-k 10"
 call dirasked
 call print "# the filters, and the directory this one\n"
@@ -118,7 +119,7 @@ call find "p" "delta" "-k 10 -p sub/"
 call find "p" "delta" "-l markdown -k 10"
 call find "" "second" "-k 1"
 # the provider wrote its log where it was run
-call dirsh "cat p/provider.log\nrm p/provider.log\n"
+call shrun "cat p/provider.log\nrm p/provider.log\n"
 call dirasked
 call print "# wrong usage\n"
 call find "p" "delta" ""
@@ -132,19 +133,19 @@ call find "p" "delta" "-k 1 -w x"
 call find "p" "delta" "-k"
 call print "# a directory that is none, and one that was never indexed\n"
 call find "none" "delta" "-k 1"
-call dirsh "mkdir e\n"
+call shrun "mkdir e\n"
 call find "e" "delta" "-k 1"
 call print "# a query that is no text\n"
 call find "p" "a\xffb" "-k 1"
 call print "# a provider that fails for the query, and one for the documents\n"
-call dirsh "printf after1 > provider.fault\nprintf 'more\\n' > p/e.txt\n"
+call shrun "printf after1 > provider.fault\nprintf 'more\\n' > p/e.txt\n"
 call find "p" "delta" "-k 1"
 call dirasked
-call dirsh "printf 'still more\\n' > p/f.txt\nprintf 'x' > provider.log\n"
+call shrun "printf 'still more\\n' > p/f.txt\nprintf 'x' > provider.log\n"
 call find "p" "delta" "-k 1"
-call dirsh "rm provider.log provider.fault\n"
+call shrun "rm provider.log provider.fault\n"
 call print "# an index that another run holds\n"
-call dirsh "printf 'last\\n' > p/g.txt\n"
+call shrun "printf 'last\\n' > p/g.txt\n"
 call filewrite "aildb.hook" "stop 4"
 call dirhooks 1
 call dirspawn "index p" as pid
@@ -159,9 +160,9 @@ call dirasked
 call find "p" "last" "-k 1"
 call dirasked
 call print "# a change of the provider that fails: the configuration stays\n"
-call dirsh "printf exit3 > provider.fault\ncp p/.aildb/config config.kept\ncp p/.aildb/index index.kept\n"
+call shrun "printf exit3 > provider.fault\ncp p/.aildb/config config.kept\ncp p/.aildb/index index.kept\n"
 call dirrun "index p -i m2 -d 8 -- FAKE spread"
-call dirsh "rm provider.fault\ncmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && echo the configuration and the snapshot are what they were\nls p/.aildb\n"
+call shrun "rm provider.fault\ncmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && echo the configuration and the snapshot are what they were\nls p/.aildb\n"
 call find "p" "last" "-k 1"
 call dirasked
 call print "# and one that is killed before it publishes\n"
@@ -175,7 +176,7 @@ sys kill pid 9
 call procwait pid 0 as x
 call fileunlink "aildb.stopped"
 call dirasked
-call dirsh "cmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && echo the configuration and the snapshot are what they were\n"
+call shrun "cmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && echo the configuration and the snapshot are what they were\n"
 call find "p" "last" "-k 1"
 call dirasked
 call print "# the change itself\n"
@@ -183,17 +184,17 @@ call dirrun "index p -i m2 -d 8 -- FAKE spread"
 call find "p" "last" "-k 1"
 call dirasked
 call print "# a search that waits for a run which changes the provider asks the new one\n"
-call dirsh "printf slow > provider.fault\nprintf 'queued\\n' > p/h.txt\n"
+call shrun "printf slow > provider.fault\nprintf 'queued\\n' > p/h.txt\n"
 call dirspawn "index p -i m3 -d 8 -- FAKE spread" as pid
 call cmdawait "provider.started" 5000 as r
 call find "p" "queued" "-k 1 -w 5000"
 call procwait pid 5000 as x
 call dirasked
-call dirsh "cat bg.out bg.err\ngrep model p/.aildb/config\nrm provider.fault provider.started\n"
+call shrun "cat bg.out bg.err\ngrep model p/.aildb/config\nrm provider.fault provider.started\n"
 call print "# a change whose configuration cannot be written: nothing is published\n"
-call dirsh "cp p/.aildb/config config.kept\ncp p/.aildb/index index.kept\nchmod 555 p/.aildb\n"
+call shrun "cp p/.aildb/config config.kept\ncp p/.aildb/index index.kept\nchmod 555 p/.aildb\n"
 call dirrun "index p -i m4 -d 8 -- FAKE spread"
-call dirsh "chmod 755 p/.aildb\ncmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && echo the configuration and the snapshot are what they were\nls p/.aildb\n"
+call shrun "chmod 755 p/.aildb\ncmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && echo the configuration and the snapshot are what they were\nls p/.aildb\n"
 call dirasked
 call find "p" "last" "-k 1"
 call dirasked
@@ -208,15 +209,15 @@ sys kill pid 9
 call procwait pid 0 as x
 call fileunlink "aildb.stopped"
 call dirasked
-call dirsh "ls p/.aildb\ngrep model p/.aildb/config p/.aildb/config.new\nstat -c %i p/.aildb/index > inode.kept\n"
+call shrun "ls p/.aildb\ngrep model p/.aildb/config p/.aildb/config.new\nstat -c %i p/.aildb/index > inode.kept\n"
 call dirrun "check p/.aildb/index"
 call find "p" "last" "-k 1"
 call dirasked
-call dirsh "ls p/.aildb\ngrep model p/.aildb/config\nstat -c %i p/.aildb/index | cmp - inode.kept && echo the snapshot is the file that the run published\n"
+call shrun "ls p/.aildb\ngrep model p/.aildb/config\nstat -c %i p/.aildb/index | cmp - inode.kept && echo the snapshot is the file that the run published\n"
 call dirrun "index p"
 call dirasked
 call print "# a change killed when its snapshot is written and has no name yet: the index is what it was\n"
-call dirsh "cp p/.aildb/config config.kept\ncp p/.aildb/index index.kept\ncp p/.aildb/manifest manifest.kept\n"
+call shrun "cp p/.aildb/config config.kept\ncp p/.aildb/index index.kept\ncp p/.aildb/manifest manifest.kept\n"
 call filewrite "aildb.hook" "stop 2"
 call dirhooks 1
 call dirspawn "index p -i m6 -d 8 -- FAKE spread" as pid
@@ -227,11 +228,11 @@ sys kill pid 9
 call procwait pid 0 as x
 call fileunlink "aildb.stopped"
 call dirasked
-call dirsh "ls p/.aildb | sed 's/index\\.[0-9a-f]*\\.tmp/index.N.tmp/'\n"
+call shrun "ls p/.aildb | sed 's/index\\.[0-9a-f]*\\.tmp/index.N.tmp/'\n"
 call find "p" "last" "-k 1"
 call dirasked
-call dirsh "cmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && cmp manifest.kept p/.aildb/manifest && echo the configuration, the snapshot and the manifest are what they were\n"
+call shrun "cmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && cmp manifest.kept p/.aildb/manifest && echo the configuration, the snapshot and the manifest are what they were\n"
 call print "# and the next run that takes the lock removes what the killed one left\n"
 call dirrun "index p"
 call dirasked
-call dirsh "ls p/.aildb\ncmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && cmp manifest.kept p/.aildb/manifest && echo the configuration, the snapshot and the manifest are what they were\n"
+call shrun "ls p/.aildb\ncmp config.kept p/.aildb/config && cmp index.kept p/.aildb/index && cmp manifest.kept p/.aildb/manifest && echo the configuration, the snapshot and the manifest are what they were\n"

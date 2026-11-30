@@ -11,6 +11,7 @@ use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
 use "tests/lib/dir.aiw"
+use "tests/lib/sh.aiw"
 buf w 8
 # start aildb-stops with the line p n, stop it at the stop point s and
 # kill it there
@@ -38,17 +39,17 @@ fn killed p n s
 	call print "\n"
 	call dirasked
 end
-call dirsh "mkdir p out\nprintf 'alpha\\n' > p/a.txt\nprintf 'last\\n' > p/b.txt\ncp $FAKE out/old\ncp $FAKE out/new\n"
+call shrun "mkdir p out\nprintf 'alpha\\n' > p/a.txt\nprintf 'last\\n' > p/b.txt\ncp $FAKE out/old\ncp $FAKE out/new\n"
 call print "# a provider, and a change of it killed between its snapshot and its configuration\n"
 call dirrun "index p -i m1 -d 8 -- out/old spread"
 call dirasked
 call killed "index p -i m2 -d 8 -- out/new spread" 5
-call dirsh "ls p/.aildb\ngrep model p/.aildb/config p/.aildb/config.new\nstat -c %i p/.aildb/index > inode.kept\n"
+call shrun "ls p/.aildb\ngrep model p/.aildb/config p/.aildb/config.new\nstat -c %i p/.aildb/index > inode.kept\n"
 call dirrun "check p/.aildb/index"
 call print "# the program of the old provider is gone: the search ends the change and asks the new one\n"
-call dirsh "rm out/old\n"
+call shrun "rm out/old\n"
 call dirrun "search p --text last -k 1"
 call dirasked
-call dirsh "ls p/.aildb\ngrep model p/.aildb/config\nstat -c %i p/.aildb/index | cmp - inode.kept && echo the snapshot is the file that the run published\n"
+call shrun "ls p/.aildb\ngrep model p/.aildb/config\nstat -c %i p/.aildb/index | cmp - inode.kept && echo the snapshot is the file that the run published\n"
 call dirrun "index p"
 call dirasked

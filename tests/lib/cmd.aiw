@@ -5,10 +5,18 @@
 # for its files in AIL_TMP.
 #
 # The lines below run where the use stands: they note the directory the
-# test was started in, where build/ is, and make the directory of
-# AIL_TMP the current one. A test therefore names the files it makes
-# without a directory, and a program by its name alone: "aildb check x"
-# starts build/aildb of the repository.
+# test was started in, where the executables of the package are, and
+# make the directory of AIL_TMP the current one. A test therefore names
+# the files it makes without a directory, and a program by its name
+# alone: "aildb check x" starts build/aildb of the repository.
+#
+# The file asks the runtime for everything and names no path of one
+# system, so a test that uses it is compiled for Windows too. The
+# executables are where the test itself is, one directory above it:
+# build/ for the platform the command ail runs on, whose tests are in
+# build/tests/, and build/<target>/ for a target. On Windows the name of
+# a program ends in ".exe", which is added here, and the device that is
+# empty is NUL.
 #
 # cmdshow takes a command as one line, whose arguments end at a space;
 # cmdbegin, cmdadd and cmdshowv take one whose arguments have spaces.
@@ -17,48 +25,110 @@
 # name (see lib/std/io.aiw).
 
 buf cmdhome 4096        # the directory the test was started in
+buf cmdbuild 4096       # the directory of the executables of the package
 buf cmdexe 8192         # the path of the program of the last cmdargs
-buf cmdtmp 4096         # AIL_TMP with a NUL byte
+buf cmdtmp 4096         # the directory of the test, from the root, with a NUL byte
 buf cmdso 24            # what cmdshow read of the two outputs
 buf cmdse 24
 buf cmdline 4096        # the arguments of cmdargs, a NUL after each
 buf cmdargv 520         # their addresses, 64 at most, and a 0
 buf cmdnames 24         # the names of cmdstaged
-var cmdhomen cmdused cmdcount
+var cmdhomen cmdbuildn cmdtmpn cmdos cmdused cmdcount
 
+rt platform as cmdos
 rt cwd cmdhome 4096 as cmdr
 ifsle cmdr 0
 	call die "cmd: no current directory\n"
 end
 cmdhomen=cmdr
+# the executable of the test without its name and without the directory
+# tests it is in
+rt self cmdbuild 4096 as cmdr
+ifsle cmdr 0
+	call die "cmd: no path of the test itself\n"
+end
+cmdk=0
+while (cmdr!=0)&(cmdk<2)
+	cmdr-=1
+	loadb cmdbuild+cmdr as cmdc
+	if (cmdc==47)|((cmdos==2)&(cmdc==92))
+		cmdk+=1
+	end
+end
+if cmdk<2
+	call die "cmd: the test is in no directory tests\n"
+end
+cmdbuildn=cmdr
+storeb cmdbuild+cmdr 0
 call procvar "AIL_TMP" as cmdp cmdn
 if (cmdp==0)|(cmdn>4095)
 	call die "cmd: AIL_TMP is not set\n"
 end
-call bycopy cmdtmp cmdp cmdn
 rt chdir cmdp cmdn as cmdr
 if cmdr
 	call die "cmd: cannot enter AIL_TMP\n"
+end
+# AIL_TMP is a path from the top of the package for a target: the path
+# from the root is the one the process is in now
+rt cwd cmdtmp 4096 as cmdr
+ifsle cmdr 0
+	call die "cmd: no current directory\n"
+end
+cmdtmpn=cmdr
+
+# a descriptor of the device that is empty, to read, or an error
+fn cmdnull
+	if cmdos==2
+		tail fileopen "NUL" 0 0
+	end
+	tail fileopen "/dev/null" 0 0
 end
 
 # Run the program whose arguments are at cmdav, as procstart takes them,
 # until it ends: its result as procwait gives it, an exit status or a
 # signal negated, or -2000 if the test could not start it or read what it
-# wrote. cmdin is the descriptor it reads as stdin, -1 for /dev/null. Its
-# stdout and stderr go to the files cmd.out and cmd.err and are,
-# afterwards, the contents of the bytes buffers cmdout and cmderr.
+# wrote. cmdin is the descriptor it reads as stdin, -1 for the device
+# that is empty. Its stdout and stderr go to the files cmd.out and
+# cmd.err and are, afterwards, the contents of the bytes buffers cmdout
+# and cmderr.
 fn cmdrun cmdav cmdin cmdout cmderr
+	tail cmdrunenv cmdav 0 cmdin cmdout cmderr
+end
+
+# Start the program whose arguments are at cmdav with the environment at
+# cmdenv, the address of the addresses of its strings with a 0 after
+# the last, or 0 for the one of the test, and with the three
+# descriptors: the number of the child, or an error.
+fn cmdstart cmdav cmdenv cmdin cmdout cmderr
+	local cmdm 24
+	store cmdm cmdin
+	store cmdm+8 cmdout
+	store cmdm+16 cmderr
+	rt start cmdav cmdenv cmdm 0 as cmdpid
+	ret cmdpid
+end
+
+# End the child cmdpid at once, whatever it does, as a signal 9 does on
+# Linux: 0, or the error of the runtime. It is still to be waited for,
+# and procwait then gives -9 for it on every system.
+fn cmdkill cmdpid
+	rt kill cmdpid as cmdr
+	ret cmdr
+end
+
+# cmdrun with the environment at cmdenv, as cmdstart takes one
+fn cmdrunenv cmdav cmdenv cmdin cmdout cmderr
 	call fileopen "cmd.out" 0x241 420 as cmdo
 	call fileopen "cmd.err" 0x241 420 as cmde
 	cmdi=cmdin
 	if cmdin==-1
-		call fileopen "/dev/null" 0 0 as cmdi
+		call cmdnull as cmdi
 	end
 	# a descriptor that is an error has the sign bit, and so has the or
 	ifslt cmdo|cmde|cmdi 0
 		ret -2000
 	end
-	call procstart cmdav cmdi cmdo cmde as cmdpid
+	call cmdstart cmdav cmdenv cmdi cmdo cmde as cmdpid
 	rt close cmdo
 	rt close cmde
 	if cmdin==-1
@@ -119,8 +189,9 @@ fn cmdargs cmdp cmdn
 end
 
 # The arguments at cmdargv with the program found: a first argument
-# without a slash is a program of build/ in the repository, and is given
-# by its whole path. The result is cmdargv, or 0 if there is no argument.
+# without a slash is a program of the package, in the directory of its
+# executables, and is given by its whole path, with ".exe" at its end on
+# Windows. The result is cmdargv, or 0 if there is no argument.
 fn cmdprog
 	load cmdargv as cmdq
 	ifz cmdq
@@ -136,11 +207,25 @@ fn cmdprog
 		cmdi+=1
 		jmp slash
 	end
-	call bycopy cmdexe cmdhome cmdhomen
-	call bycopy cmdexe+cmdhomen "/build/"
-	call bycopy cmdexe+cmdhomen+7 cmdq cmdi+1
+	call cmdpath cmdexe cmdq cmdi
 	store cmdargv cmdexe
 	ret cmdargv
+end
+
+# Write at cmdb the path of the program of the package whose name is the
+# cmdn bytes at cmdp, with a NUL byte after it: its length. cmdb has
+# room for 4096 bytes and the name.
+fn cmdpath cmdb cmdp cmdn
+	call bycopy cmdb cmdbuild cmdbuildn
+	storeb cmdb+cmdbuildn 47
+	call bycopy cmdb+cmdbuildn+1 cmdp cmdn
+	cmdl=cmdbuildn+1+cmdn
+	if cmdos==2
+		call bycopy cmdb+cmdl ".exe"
+		cmdl+=4
+	end
+	storeb cmdb+cmdl 0
+	ret cmdl
 end
 
 # Start the arguments of a command that cmdshowv is to run: none yet.
@@ -290,7 +375,7 @@ fn cmdspawn cmdp cmdn
 	end
 	call fileopen "bg.out" 0x241 420 as cmdo
 	call fileopen "bg.err" 0x241 420 as cmde
-	call fileopen "/dev/null" 0 0 as cmdi
+	call cmdnull as cmdi
 	ifslt cmdo|cmde|cmdi 0
 		ret -2000
 	end
