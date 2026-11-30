@@ -142,3 +142,13 @@ cloned AIL and the two test scripts are gone.
   `box2`); the items of step 13 in `docs/TODO.md` that could use them are not asked for.
 - The figures of documents that name AIL 0.2.5 or 0.2.6 are of runs made with those
   versions and stay as they are.
+
+## 0.2.2 (user, 2026-11-30)
+- The number is the user's: "Pode mesclar e publicar a v0.2.2 do aildb", after the pull
+  request 42. The agent merged it at that word (`47b6cff`).
+- The branch `version-0.2.2` has the number in `Ailfile`, in `mcp/Ailfile` and in the
+  name `aildb-mcp` gives a client, and nothing else; `example/consumer` stays at 0.1.1.
+  The tag `v0.2.2` names the merge of that branch, which the agent makes at the same
+  word.
+- Since 0.2.1: the containers of step 20, the measurements of step 13 recorded, and the
+  line `ail` at 0.2.7. No source of a program changed but the version `aildb-mcp` names.

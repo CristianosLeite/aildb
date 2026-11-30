@@ -255,6 +255,15 @@ mapped pages contribute to reported peak resident memory.
   the first whose tests run for Windows. `example/consumer` stays at
   0.1.1. The tag `v0.2.1` is to name the merge of the branch
   `version-0.2.1`, and the line `ail` stays 0.2.5.
+- [x] The version 0.2.2 of aildb (user, 2026-11-30, after the pull
+  request 42 was merged at the user's word: "Pode mesclar e publicar
+  a v0.2.2 do aildb"). `Ailfile` and `mcp/Ailfile` say 0.2.2,
+  `aildb-mcp` names it to a client, and the README names its
+  archive. It is the first version built by AIL 0.2.7, which the
+  line `ail` asks for, and the first with `Containerfile` and the
+  checks of an image and of a pod. The programs do what those of
+  0.2.1 do. `example/consumer` stays at 0.1.1. The tag `v0.2.2` is to
+  name the merge of the branch `version-0.2.2`.
 
 ## 12. aildb as a package
 
