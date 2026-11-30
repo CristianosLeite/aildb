@@ -21,7 +21,11 @@
 # made of, build/dist/src as tools/dist.sh leaves them, and not from the
 # archive: the provider for a llama-server is asked of every archive of
 # a revision that has adapters/llamaserver.aiw, and an archive without
-# a program its revision has fails the check.
+# a program its revision has fails the check. The sources are taken for
+# those of the archive only if build/dist/src.revision, which
+# tools/dist.sh writes when it takes them out of git, names the commit
+# that the file BUILD of the archive names: an archive put beside the
+# sources of another revision fails the check before anything is run.
 #
 # The provider is a file of two lines for cmd.exe, since the archive
 # has no program that answers without a model: its vector is (1,0) for
@@ -38,8 +42,14 @@ set -- "${1:-}" "$d"/aildb-*-x86_64-windows.tar.gz
 [ -f "$2" ] && [ $# -eq 2 ] || { echo "dist-check-windows: run make dist first, with an AIL that has the compiler for Windows" >&2; exit 1; }
 work=$1
 archive=$(readlink -f "$2")
+( cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256" )
 src=$d/src
 [ -f "$src/Ailfile" ] || { echo "dist-check-windows: $src has not the sources the archive was made of: run make dist" >&2; exit 1; }
+name=$(basename "$archive" .tar.gz)
+built=$(tar -xzOf "$archive" "$name/BUILD" 2>/dev/null | sed -n 's/^aildb: \([0-9a-f][0-9a-f]*\) .*/\1/p')
+staged=$(cat "$d/src.revision" 2>/dev/null) || staged=
+[ -n "$built" ] && [ "$built" = "$staged" ] || {
+	echo "dist-check-windows: $src is not the sources of $name.tar.gz, whose BUILD names ${built:-no commit}, where $d/src.revision names ${staged:-none}: run make dist" >&2; exit 1; }
 providers='aildb-llama aildb-ollama'
 [ ! -f "$src/adapters/llamaserver.aiw" ] || providers="$providers aildb-llama-server"
 run=${RUN:-}
@@ -78,7 +88,6 @@ aildb-ollama: status 2'
 # and the provider for a llama-server, for a revision that has it
 case $providers in *aildb-llama-server) want="$want
 aildb-llama-server: status 2" ;; esac
-( cd "$(dirname "$archive")" && sha256sum -c --quiet "$(basename "$archive").sha256" )
 # a directory of this run alone: what was in the one that was named is
 # not looked at, and only what is made here is removed
 mkdir -p "$work"

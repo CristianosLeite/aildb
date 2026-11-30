@@ -6,6 +6,8 @@
 # LICENSE and NOTICE as that revision has them, and a file BUILD that
 # says which revisions of aildb and of AIL made it. The file .sha256
 # beside the archive is its checksum, as sha256sum prints and checks it.
+# build/dist/src.revision has the commit of the sources in build/dist/src,
+# for the checks of an archive (tools/dist-check.sh).
 #
 # A revision that has the directory adapters/ has the index of a
 # directory and the search by text (docs/install.md), and its archive
@@ -50,6 +52,11 @@ d=build/dist
 rm -rf "$d"
 mkdir -p "$d/src"
 git archive "$commit" | tar -x -C "$d/src"
+# Which commit those sources are, in a file beside them: a check of an
+# archive reads from the sources which programs it is to have, and
+# takes them for the sources of that archive only if this file names
+# the commit that the file BUILD of the archive names.
+echo "$commit" > "$d/src.revision"
 version=$(sed -n 's/^version //p' "$d/src/Ailfile")
 [ -n "$version" ] || { echo "dist: $rev has no version in Ailfile" >&2; exit 1; }
 case $ail in */*) ail=$(readlink -f "$ail") ;; esac

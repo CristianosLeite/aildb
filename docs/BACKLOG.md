@@ -1918,3 +1918,26 @@ chosen.
   answers at" with `:8080` and `--port 8080`, `-e localhost:8081`
   with 8081. No test starts the adapter so: one would need the port
   8080 of the machine to be free.
+- [x] The sources a check of an archive reads are those of that
+  archive (the second review, of `52a0a8b`, 2026-11-30). The two
+  checks took any `build/dist/src` with an `Ailfile` for the sources
+  the archive was made of: an archive and its checksum put beside
+  the sources an earlier `make dist` left, of a revision without
+  `adapters/llamaserver.aiw`, passed with four programs though its
+  `BUILD` named a revision that has five. `tools/dist.sh` writes the
+  commit of the sources into `build/dist/src.revision` when it takes
+  them out of git, and `tools/dist-check.sh` and
+  `tools/dist-check-windows.sh` end with 1, before anything is run,
+  unless that file names the commit the `BUILD` of the archive
+  names; the check for Windows verifies the checksum before it reads
+  the archive for that. Run on 2026-11-30 with AIL 0.2.5: what
+  `tools/dist.sh` left of `a252cbe` (five programs) and of `d2f16df`
+  (four) passes both checks; the archives of `a252cbe` with
+  `aildb-llama-server` taken out, beside the sources of `d2f16df`,
+  passed both checks as they were and end with 1 now, with the two
+  commits said, and with 1 too with no `src.revision`; beside the
+  sources of `a252cbe` they end with 1 for the program that is
+  missing, as before. The check for Windows from WSL on Windows 11
+  Pro build 26300 and, for the first two cases, from the bash of Git
+  for Windows 2.54.0; the check for Linux under bubblewrap in the
+  place of Docker, as before.

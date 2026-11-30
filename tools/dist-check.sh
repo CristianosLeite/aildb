@@ -25,7 +25,11 @@
 # archive: aildb alone for a revision without adapters/, and else the
 # two providers, aildb-mcp and, for a revision that has
 # adapters/llamaserver.aiw, the provider for a llama-server. An archive
-# without a program its revision has fails the check.
+# without a program its revision has fails the check. The sources are
+# taken for those of the archive only if build/dist/src.revision, which
+# tools/dist.sh writes when it takes them out of git, names the commit
+# that the file BUILD of the archive names: an archive put beside the
+# sources of another revision fails the check before anything is run.
 set -eu
 image=${1:-debian:stable-slim}
 d=build/dist
@@ -34,6 +38,10 @@ set -- "$d"/aildb-*-x86_64-linux.tar.gz
 archive=$(basename "$1")
 src=$d/src
 [ -f "$src/Ailfile" ] || { echo "dist-check: $src has not the sources the archive was made of: run make dist" >&2; exit 1; }
+built=$(tar -xzOf "$d/$archive" "${archive%.tar.gz}/BUILD" 2>/dev/null | sed -n 's/^aildb: \([0-9a-f][0-9a-f]*\) .*/\1/p')
+staged=$(cat "$d/src.revision" 2>/dev/null) || staged=
+[ -n "$built" ] && [ "$built" = "$staged" ] || {
+	echo "dist-check: $src is not the sources of $archive, whose BUILD names ${built:-no commit}, where $d/src.revision names ${staged:-none}: run make dist" >&2; exit 1; }
 providers=
 [ ! -d "$src/adapters" ] || providers='aildb-llama aildb-ollama'
 [ ! -f "$src/adapters/llamaserver.aiw" ] || providers="$providers aildb-llama-server"
