@@ -1,0 +1,16 @@
+# aildb index in a directory that is in no work tree of git, for what
+# only Linux has in one, a symbolic link to a file outside, one to a
+# directory of it and a named pipe: none of them is in the index, nor
+# what a link leads to, and the two regular files are. The test is not
+# for Windows (tests/windows-x86_64.skip).
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+use "tests/lib/sh.aiw"
+call shrun "mkdir -p p/sub\nprintf 'alpha\n' > p/a.txt\nprintf 'gamma\n' > p/sub/b.txt\nprintf 'outside\n' > out.txt\nln -s ../out.txt p/link.txt\nln -s sub p/dir\nmkfifo p/pipe\n"
+call dirrun "index p -i m1 -d 3 -- FAKE"
+call dirasked
+call dirhits "p"

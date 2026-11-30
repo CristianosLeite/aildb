@@ -27,7 +27,7 @@ buf dirlist 24          # the names of a directory, a NUL after each
 buf dirfound 24         # the paths dirnewer found, a NUL after each
 buf dirone 24           # the bytes of a file
 buf dirtwo 24           # and of another
-var dirstops direnvok dirfoundn
+var dirstops direnvok dirfoundn dirbutp dirbutn
 
 # Add the dirn bytes at dirp to dirline, with the path of
 # build/provider-fake in the place of each "FAKE".
@@ -208,19 +208,29 @@ fn dirrunin dirp dirn dird dirdn
 	dirs=-2000
 	call dirargs dirp dirn as dirav
 	if dirav
-		call dirstart dirav dird dirdn "cmd.out" "cmd.err" as dirpid
-		ifsge dirpid 0
-			call procwait dirpid 0 as dirs
-			call bycut cmdso 0
-			call bycut cmdse 0
-			call fileread "cmd.out" cmdso as dirx
-			call fileread "cmd.err" cmdse as diry
-			ifslt dirx|diry 0
-				dirs=-2000
-			end
-		end
+		call dirgo dirav dird dirdn as dirs
 	end
 	tail cmdtold dirs
+end
+
+# Run the program whose arguments are at dirav as dirstart starts it,
+# in the directory dird dirdn of the directory of the test or in that
+# directory itself, until it ends: its result as cmdrun gives one, with
+# what it wrote in cmdso and cmdse, for cmdtold.
+fn dirgo dirav dird dirdn
+	call dirstart dirav dird dirdn "cmd.out" "cmd.err" as dirpid
+	ifslt dirpid 0
+		ret -2000
+	end
+	call procwait dirpid 0 as dirs
+	call bycut cmdso 0
+	call bycut cmdse 0
+	call fileread "cmd.out" cmdso as dirx
+	call fileread "cmd.err" cmdse as diry
+	ifslt dirx|diry 0
+		ret -2000
+	end
+	ret dirs
 end
 
 # print the records of the index of the directory dirp dirn, each with
@@ -358,7 +368,8 @@ end
 # Print the dirk strings at dirq, each ended by a NUL byte and none
 # there twice, in the order of their bytes, one a line, which is the
 # order of ls and of sort where no language is set; without those that
-# start with a dot unless dirall is 1. The number printed.
+# start with a dot unless dirall is 1, and without the name of
+# dirlsbut. The number printed.
 fn dirsorted dirq dirk dirall
 	dirlast=0
 	dircount=0
@@ -369,6 +380,12 @@ fn dirsorted dirq dirk dirall
 	while diri<dirk
 		loadb dirs as dirc
 		dirok=(dirc!=46)|dirall
+		call strlen dirs as dirl
+		if dirok&(dirbutn!=0)&(dirl==dirbutn)
+			# the name that dirlsbut leaves out
+			call dirhas dirs dirbutp dirbutn as dirx
+			dirok=dirx==0
+		end
 		if dirok&(dirlast!=0)
 			call dirless dirlast dirs as dirok
 		end
@@ -408,24 +425,20 @@ end
 # system has a name that the other has not: .aildb has the directory
 # scratch on Windows alone, where a request has a file (docs/provider.md).
 fn dirlsbut dirp dirn dirq dirm
-	call dirnames dirp dirn as dirk
-	ifslt dirk 0
-		ret 0
-	end
-	load dirlist as dirs
-	diri=0
-	while diri<dirk
-		call strlen dirs as dirl
-		call dirhas dirs dirq dirm as dirx
-		if dirx&(dirl==dirm)
-			# a name that starts with a dot is not printed
-			storeb dirs 46
-		end
-		dirs+=dirl+1
-		diri+=1
-	end
-	load dirlist as dirs
-	tail dirsorted dirs dirk 0
+	dirbutp=dirq
+	dirbutn=dirm
+	call dirls dirp dirn as dirr
+	dirbutn=0
+	ret dirr
+end
+
+# and with the names that start with a dot
+fn dirlsabut dirp dirn dirq dirm
+	dirbutp=dirq
+	dirbutn=dirm
+	call dirlsa dirp dirn as dirr
+	dirbutn=0
+	ret dirr
 end
 
 # the same with the names that start with a dot, as ls -A does
@@ -750,7 +763,13 @@ fn dirwalk dirp dirn dirt
 	load dirb as dirq
 	while dirk
 		call strlen dirq as dirl
-		if dirn+1+dirl<4096
+		dirok=dirn+1+dirl<4096
+		if dirok&(dirbutn!=0)&(dirl==dirbutn)
+			# the name that dirnewerbut leaves out
+			call dirhas dirq dirbutp dirbutn as dirx
+			dirok=dirx==0
+		end
+		if dirok
 			call bycopy dirsub dirp dirn
 			storeb dirsub+dirn 47
 			call bycopy dirsub+dirn+1 dirq dirl
@@ -779,5 +798,118 @@ fn dirnewer dirp dirn dirq dirm
 	call dirwalk dirp dirn dirt
 	load dirfound as dirs
 	call dirsorted dirs dirfoundn 1
+	ret 1
+end
+
+# The same without what has the name dirx dirxn and what is below it,
+# as dirlsbut leaves a name out.
+fn dirnewerbut dirp dirn dirq dirm dirx dirxn
+	dirbutp=dirx
+	dirbutn=dirxn
+	call dirnewer dirp dirn dirq dirm as dirr
+	dirbutn=0
+	ret dirr
+end
+
+# What a run left in the directory at the path, an .aildb: the number of
+# names that end in "tmp", the temporary files of a snapshot, on a line,
+# and, unless dironly is 1, the other names as dirlsbut prints them
+# without "scratch". It is what ls gave grep -c 'tmp$' and grep -v
+# 'tmp$'. 1, or 0 with the line of dirbad.
+fn dirleft dirp dirn dironly
+	call dirnames dirp dirn as dirk
+	ifslt dirk 0
+		ret 0
+	end
+	load dirlist as dirq
+	dirc=0
+	diri=0
+	while diri<dirk
+		call strlen dirq as dirl
+		if dirl>=3
+			call dirhas dirq+dirl-3 "tmp" as dirx
+			if dirx
+				dirc+=1
+				# a name that starts with a dot is not printed
+				storeb dirq 46
+			end
+		end
+		dirq+=dirl+1
+		diri+=1
+	end
+	call putn dirc
+	call print "\n"
+	if dironly
+		ret 1
+	end
+	set "scratch" as dirbutp
+	dirbutn=7
+	load dirlist as dirq
+	call dirsorted dirq dirk 0
+	dirbutn=0
+	ret 1
+end
+
+# Print the lines of the file at the path dirp dirn that have the dirm
+# bytes at dirq in them, as grep does, each after the path and a colon
+# if dirnamed is 1, as grep prints them for more than one file. The
+# number of lines printed, or -1 with the line of dirbad.
+fn dirgrep dirp dirn dirq dirm dirnamed
+	call bycut dirone 0
+	call fileread dirp dirn dirone as dirr
+	ifslt dirr 0
+		call dirbad
+		ret -1
+	end
+	load dirone as dirs
+	load dirone+8 as dirl
+	dirc=0
+	diri=0
+	while diri<dirl
+		# the line from diri to dire
+		dire=diri
+		label end
+		if dire<dirl
+			loadb dirs+dire as dirx
+			if dirx!=10
+				dire+=1
+				jmp end
+			end
+		end
+		dirj=diri
+		dirhit=0
+		label at
+		if dirj+dirm<=dire
+			call dirsameb dirs+dirj dirq dirm as dirhit
+			ifz dirhit
+				dirj+=1
+				jmp at
+			end
+		end
+		if dirhit
+			if dirnamed
+				call print dirp dirn
+				call print ":"
+			end
+			call print dirs+diri dire-diri
+			call print "\n"
+			dirc+=1
+		end
+		diri=dire+1
+	end
+	ret dirc
+end
+
+# 1 if the dirn bytes at dira and at dirb are the same
+fn dirsameb dira dirb dirn
+	diri=0
+	while diri<dirn
+		loadb dira+diri as dirc
+		loadb dirb+diri as dird
+		if dirc!=dird
+			ret 0
+		end
+		diri+=1
+	end
 	ret 1
 end
