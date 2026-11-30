@@ -1957,3 +1957,15 @@ chosen.
   slash at the end; both pass on Linux and, compiled for Windows, on
   Windows 11 Pro build 26300. Before the change the adapter answered
   the request of no texts for that endpoint with the status 0.
+- [x] `tools/search-time.sh` prints the median of an even number of
+  runs (the third review, of `7b87a86`, 2026-11-30). It printed the
+  lower of the two times in the middle: 100 for runs of 100 and 300
+  milliseconds. It prints their mean, with `.5` where that is no
+  whole number, and ends with 2 and a line for a `RUNS` that is no
+  number of 1 or more (agent: 0 ended in an error of `sed`). The
+  five runs it makes if none is said, and so the figures of
+  `docs/provider.md`, are what they were. Run with a `date` whose
+  clock is a file and a command that does nothing: 100 and 300 gave
+  100 before the change and 200 after it; 100 and 201 give 150.5;
+  400, 100, 300 and 200 gave 200 and give 250; one run and five give
+  what they gave.

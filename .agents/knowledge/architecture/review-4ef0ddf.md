@@ -73,6 +73,16 @@ path (`878bb1e`).
   asks `/api/embed` at the host and port whatever the path. The review named
   the one adapter; this is noted beside its port 80 for the user.
 
+- **The median of an even number of runs is the mean of the two in the
+  middle** (a third review, of `a5c087d` and `7b87a86`, user, 2026-11-30, which
+  found the five findings above answered, passed all 40 and 42 tests with the
+  native AIL 0.2.5, and had this one finding, for `tools/search-time.sh` of the
+  pull request 38). The script prints `.5` where the mean is no whole number
+  of milliseconds, and refuses a `RUNS` that is no number of 1 or more with
+  the status 2 (agent, both). Tried with a `date` whose clock is a file: 100
+  and 300 gave 100 and give 200. The figures of `docs/provider.md` are of five
+  runs each and stand.
+
 ## What was run
 
 Windows 11 Pro build 26300 on an Intel Core i7-12700H, NTFS, and Ubuntu under
