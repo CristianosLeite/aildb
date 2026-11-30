@@ -246,6 +246,15 @@ mapped pages contribute to reported peak resident memory.
   0.1.1, the tag whose library it builds. `make test` passes with the
   command of the release of AIL 0.1.2: 49 tests, the one of the
   consumer and three of `mcp/`.
+- [x] The version 0.2.1 of aildb (user, 2026-11-30, after the pull
+  requests 36, 37 and 38 were merged at the user's word: "Pode fazer
+  o merge dos PR e publicar a versão v0.2.1 do aildb"). `Ailfile` and
+  `mcp/Ailfile` say 0.2.1, `aildb-mcp` names it to a client, and the
+  README names its archive. It is the first version with
+  `aildb-llama-server`, so its two archives have five programs, and
+  the first whose tests run for Windows. `example/consumer` stays at
+  0.1.1. The tag `v0.2.1` is to name the merge of the branch
+  `version-0.2.1`, and the line `ail` stays 0.2.5.
 
 ## 12. aildb as a package
 

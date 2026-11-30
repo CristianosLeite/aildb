@@ -1,6 +1,6 @@
 ---
 title: aildb as a package
-last-verified: 2026-11-24
+last-verified: 2026-11-30
 sources: [conversation 2026-11-22, Ailfile, Makefile, src/lib/search.aiw, example/consumer, docs/packages.md and docs/cli.md of AIL at 9b94a9b]
 status: current
 ---
@@ -117,3 +117,15 @@ cloned AIL and the two test scripts are gone.
   archive for Linux, as far as it needs no shell, and an index and two searches in
   words with the Ollama of the machine. `make dist-check` itself was not run: Docker
   does not run there.
+
+## 0.2.1 (user, 2026-11-30)
+- The number is the user's: after four reviews of the pull requests 36, 37 and 38 the
+  user asked for them to be merged and for the version 0.2.1 to be published, in one
+  message. The agent merged them at that word (`97aa90f`, `5ec384f`, `66192ac`), and
+  the pull request 2 of aildb-bench with them (`892e531`).
+- The branch `version-0.2.1` has the number in `Ailfile`, in `mcp/Ailfile` and in the
+  name `aildb-mcp` gives a client, and nothing else: the line `ail` stays 0.2.5, and
+  `example/consumer` stays at 0.1.1, as before. The tag `v0.2.1` names the merge of
+  that branch, which the agent makes at the same word.
+- It is the first version whose archives have `aildb-llama-server`, five programs each,
+  and the first with `make dist-check-windows`, which is run for its release.
