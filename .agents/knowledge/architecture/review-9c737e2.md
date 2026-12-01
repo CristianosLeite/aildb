@@ -42,9 +42,21 @@ What was chosen for each waits for review.
   The text says that it is of what the server is sent, a prefix
   with it, for both operations.
 
+## The second review
+
+A second review of the same day found the five answered and had two
+findings more for 48, at `4b03621`, both of the recovery, fixed in
+one commit on `index-groups` ([groups](groups.md) has the reasons):
+a snapshot of the same bytes as the one before made `manifest.new`
+a proof before the rename, so a run now removes the manifest of the
+snapshot before once its own has its name, and `manifest.new` counts
+only without it; and what a version up to 0.2.3 left between its two
+last renames, the manifest in its name and `config.new` beside it,
+is taken again when `config` is of another identity.
+
 ## What was checked
 
-`make test` on `build-groups-faster` with the four fixes: 76, 1 and 3
-tests; `make test-windows` under Wine: 51 passed, 25 skipped. The
+`make test` on `build-groups-faster` with the fixes of both reviews:
+76, 1 and 3 tests; `make test-windows` under Wine: 51 passed, 25 skipped. The
 pull requests 47, 48 and 50 run no workflow on GitHub, since they are
 not to `main`.
