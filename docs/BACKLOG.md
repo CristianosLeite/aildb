@@ -2142,6 +2142,13 @@ chosen.
   and `10` give 55 for ten runs of 10 to 100; `0005` gives 30; `0`,
   `00`, `000`, `x` and `0x` end with 2.
 
+- [x] `aildb-llama-server` on Linux and on a card with a real server
+  (2026-12-01). `make pod-check` runs it so, on the processor and on
+  a card ([container.md](container.md)); what was left was a text
+  longer than the model reads, which the server refuses with its
+  status 500, so that the command ends with 7
+  ([provider.md](provider.md#aildb-llama-server-a-model-that-a-llama-server-holds-loaded)).
+
 ## 20. Containers
 - [x] The check of the archive in a container of podman (user,
   2026-11-30: aildb in containers of podman). `tools/dist-check.sh`
