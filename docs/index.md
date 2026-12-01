@@ -229,12 +229,12 @@ made of changed, no snapshot is written.
 The line that is printed says what the run did: `embedded` is the number
 of texts the provider was asked for, and `published` whether a snapshot
 was given the name `index`. It is `false` too for a run that made a
-snapshot of the size and the two sums of the one that is there: that
-file is removed, and the snapshot that is there stays the file it is.
-Only those three numbers are compared, so a snapshot whose vectors were
-damaged where its header was not is not written again by such a run;
-`aildb check` finds it, and `index` removed makes the next run write
-it.
+snapshot of the size and the two sums of the one that is there, when
+that one is whole: it is read once and checked as `aildb check` checks
+it, the file of the run is removed, and the snapshot that is there
+stays the file it is. One that was damaged, in its records, its tree
+or its vectors, has those numbers still, in its header; it fails that
+check and the file of the run takes its place.
 
 A snapshot of a version that wrote the records in the order of the
 paths, 0.2.2 and before, has another state than this version computes
@@ -390,10 +390,14 @@ vectors that no chunk used, when a run ends that had such.
   manifest, to `manifest.new`; then the snapshot gets its name; then
   `config.new` and `manifest.new` get theirs, in that order. A
   snapshot that would have the bytes of the one that is there, by its
-  size and its two sums, is not published: its file is removed with
+  size and its two sums, and that is whole, is not published: its file
+  is removed with
   no `manifest.new` written, `config.new` gets its name, and the
   manifest is written after. So a `manifest.new` beside `config.new`
-  is of a snapshot that was not there when it was written. While
+  is of a snapshot that was not there, or not whole, when it was
+  written, and it counts for the next run only if the snapshot that is
+  there is whole too, which that run checks: the sums of a header
+  alone are those of a damaged file as well. While
   `config.new` waits, `manifest.new` is what says whether its snapshot
   was published: it has the size and the sums of that snapshot. The
   file named `manifest` does not say it, since it may name the same
@@ -516,6 +520,9 @@ before its snapshot is written, after the snapshot has its name and after
 `config.new` has its own; one whose snapshot has the bytes of the one
 that is there, killed at three places, with the manifest and without
 it; and what a version of the other order left.
+`tests/cli_index_damaged.aiw` is a snapshot with a byte of a record or of
+a vector changed: the next run that makes it writes it again, and a run
+killed before its rename is not taken for a published one.
 
 On 2026-11-24, with the two indexes of the clones above, `aildb search .
 --text "compute the CRC-32 of a run of bytes" -k 3` printed from both
