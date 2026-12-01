@@ -393,6 +393,15 @@ fn finish r c pk pv pn lk lv ln bp bn
 		call failed r "the command of aildb printed what is no result" ""
 		ret 0
 	end
+	# the snapshot that the command opened, which may have taken the
+	# place of the one the server was started with: a hit is a place in
+	# a source file, as the tool says it is, and a snapshot of names and
+	# fields has none, whether this search found a record or not
+	call jsonget a an "named" as c cn ck
+	if ck
+		call failed r "the snapshot has records of names and fields, which this server does not serve" ""
+		ret 0
+	end
 	call byadd r+24 "{\"model\":"
 	call byadd r+24 v vn
 	call byadd r+24 ",\"source_revision\":"
@@ -416,15 +425,6 @@ fn finish r c pk pv pn lk lv ln bp bn
 		if ak!=7
 			call bycut r+24 0
 			call failed r "the command of aildb printed what is no result" ""
-			ret 0
-		end
-		# a hit is a place in a source file, as the tool says it is: a
-		# snapshot that took the place of the one the server was started
-		# with may have records of a name and fields
-		call jsonget a an "path" as v vn vk
-		ifz vk
-			call bycut r+24 0
-			call failed r "the snapshot has records of names and fields, which this server does not serve" ""
 			ret 0
 		end
 		if count

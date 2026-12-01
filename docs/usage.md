@@ -267,8 +267,17 @@ each result:
 | `path` | the path of the record |
 | `start_line`, `end_line` | its first and last line, counted from 1, as the metadata had them; for a record that `make index` made of a PDF file, the number of its page |
 
-A result of a snapshot of names and fields has the name and the fields
-of its record where the path and the lines are:
+For a snapshot of names and fields, which `build -n` made, the first
+line has `"named":true` after the model, whether a record is found or
+not, so that a program that reads places in source files knows what
+the lines after it are:
+
+```
+{"source_revision":null,"model":"clip","named":true}
+```
+
+A result of such a snapshot has the name and the fields of its record
+where the path and the lines are:
 
 ```
 {"rank":1,"score":0.812346,"score_bits":"3fe9febd1a2b3c4d","name":"img/cat.png","fields":{"kind":"image","year":"2026"}}

@@ -68,8 +68,9 @@ query itself. It reads the snapshot and writes nothing.
   that are places in source files. A snapshot of names and fields,
   which `build -n` made, is refused, since the tool describes a
   result as a path and two lines: at the start with status 3, and
-  for a snapshot that took the place of the other afterwards by the
-  call whose results are of it, which is an error of the tool.
+  for a snapshot that took the place of the other afterwards by every
+  call that searches it, which is an error of the tool, whether the
+  search finds a record or not.
 - `-i MODEL`: the identifier of the embedding model the snapshot was built
   with. It is sent to the model's service as the model to ask and given
   to `aildb search -i`, which searches nothing if the snapshot is of

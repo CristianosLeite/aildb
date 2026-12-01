@@ -227,6 +227,8 @@ call mkdone b
 call mksave b -1 "s.idx.new"
 rt rename "s.idx.new" "s.idx" as r
 call ask "{\"jsonrpc\":\"2.0\",\"id\":21,\"method\":\"tools/call\",\"params\":{\"name\":\"search\",\"arguments\":{\"query\":\"three\"}}}"
+# and a search of it that finds no record is refused all the same
+call ask "{\"jsonrpc\":\"2.0\",\"id\":22,\"method\":\"tools/call\",\"params\":{\"name\":\"search\",\"arguments\":{\"query\":\"three\",\"path_prefix\":\"wide.aiw\"}}}"
 call print "\n# the snapshot is gone\n"
 call fileunlink "s.idx"
 call ask "{\"jsonrpc\":\"2.0\",\"id\":18,\"method\":\"tools/call\",\"params\":{\"name\":\"search\",\"arguments\":{\"query\":\"alpha\"}}}"

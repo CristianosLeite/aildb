@@ -1013,9 +1013,14 @@ fn results
 	load snap+64 as p
 	load snap+72 as n
 	call fmtjson msg p n
+	# the results that follow are of names and fields: said of the
+	# snapshot that was opened, also when there is none
+	call snapver snap as ver
+	if ver==3
+		call byadd msg ",\"named\":true"
+	end
 	call byadd msg "}\n"
 	call searchcount sel as count
-	call snapver snap as ver
 	i=0
 	while i<count
 		call searchhit snap sel i as s p n first last ok

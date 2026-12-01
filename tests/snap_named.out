@@ -5,7 +5,7 @@ $ aildb check x.idx
 --- status 0
 $ aildb search x.idx -k 3 -q q.bin
 --- stdout
-{"source_revision":null,"model":"m"}
+{"source_revision":null,"model":"m","named":true}
 {"rank":1,"score":1.000000,"score_bits":"3ff0000000000000","name":"img/cat.png","fields":{"kind":"image","language":""}}
 {"rank":2,"score":1.000000,"score_bits":"3ff0000000000000","name":"row 3","fields":{}}
 {"rank":3,"score":0.000000,"score_bits":"0000000000000000","name":"../doc one","fields":{"kind":"text","language":"en","title":"a \"q\" = b"}}
@@ -125,7 +125,7 @@ a key that is no UTF-8
 64 fields
   aildb check x.idx: status 0, stdout 76
     
-  aildb search x.idx -k 1 -q q.bin: status 0, stdout 131
+  aildb search x.idx -k 1 -q q.bin: status 0, stdout 144
     
 65 fields
   aildb check x.idx: status 3, stdout 0

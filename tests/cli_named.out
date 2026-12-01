@@ -10,7 +10,7 @@ $ aildb check x.idx
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":1.000000,"score_bits":"3feffffffbf99184","name":"row 3","fields":{}}
 {"rank":2,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
 {"rank":3,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
@@ -22,14 +22,14 @@ $ aildb search x.idx -k 9 -q q.bin
 # a prefix of the name, the field language, and fields
 $ aildb search x.idx -k 9 -q q.bin -p img/
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
 {"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -l en
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
 {"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
 {"rank":3,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","name":"docs/one","fields":{"kind":"text","language":"en","title":"a \"q\" = b"}}
@@ -37,55 +37,55 @@ $ aildb search x.idx -k 9 -q q.bin -l en
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -l ''
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -f kind=image
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
 {"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -f year=2026 -f kind=text
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -f year=2026 -l en -p img
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -f language=
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -f 'title=a "q" = b'
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","name":"docs/one","fields":{"kind":"text","language":"en","title":"a \"q\" = b"}}
 --- stderr
 --- status 0
 # a key that no record has, a value that none has, a key that is a part of one
 $ aildb search x.idx -k 9 -q q.bin -f size=1
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -f kind=imag
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin -f kin=image
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 --- stderr
 --- status 0
 # with a tree: the same results, and -a with a filter
@@ -101,7 +101,7 @@ $ aildb check g.idx
 --- status 0
 $ aildb search g.idx -k 9 -q q.bin
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":1.000000,"score_bits":"3feffffffbf99184","name":"row 3","fields":{}}
 {"rank":2,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
 {"rank":3,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
@@ -112,14 +112,14 @@ $ aildb search g.idx -k 9 -q q.bin
 --- status 0
 $ aildb search g.idx -k 9 -q q.bin -f year=2026
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 {"rank":1,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
 {"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
 --- stderr
 --- status 0
 $ aildb search g.idx -k 9 -q q.bin -f year=2026 -a 1
 --- stdout
-{"source_revision":"r1","model":"m"}
+{"source_revision":"r1","model":"m","named":true}
 --- stderr
 --- status 0
 # lines of Windows, and no record
@@ -130,7 +130,7 @@ $ aildb build -o w.idx -v q.bin -n w.tsv -d 1 -i m
 --- status 0
 $ aildb search w.idx -k 9 -q q1.bin
 --- stdout
-{"source_revision":null,"model":"m"}
+{"source_revision":null,"model":"m","named":true}
 {"rank":1,"score":1.000000,"score_bits":"3ff0000000000000","name":"a","fields":{"k":"v"}}
 {"rank":2,"score":1.000000,"score_bits":"3ff0000000000000","name":"b","fields":{}}
 --- stderr
@@ -142,7 +142,7 @@ $ aildb build -o e.idx -v e.bin -n e.tsv -d 2 -i m -g 4
 --- status 0
 $ aildb search e.idx -k 9 -q q.bin -f k=v
 --- stdout
-{"source_revision":null,"model":"m"}
+{"source_revision":null,"model":"m","named":true}
 --- stderr
 --- status 0
 # what is refused

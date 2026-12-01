@@ -102,6 +102,18 @@ All of 2026-12-01, and all waiting for review.
   said version 2 for every snapshot with groups, and `build -n -g`
   writes version 3, which a reader of version 2 refuses.
 
+## After the second review, of `6d59623`
+
+2026-12-01, one finding, one commit.
+
+- **The first line of a search says `"named":true`**, as the line
+  of `check` does. The server looked for a hit without `path`, so a
+  search of a snapshot of version 3 that found no record, an empty
+  one or a filter that took none, was a result without an error,
+  where `docs/mcp.md` says an error. The server now reads the mark
+  from the first line, which is of the file the command opened, and
+  no longer looks at the hits for it.
+
 ## What is not known
 
 - Whether a filter by a field that few records have is to leave

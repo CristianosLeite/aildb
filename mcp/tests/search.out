@@ -72,6 +72,8 @@ $ aildb search s.idx -k 10 -p lib/ -l ail
 # replaced by one of names and fields: no hit of it is a place in a file
 > {"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"search","arguments":{"query":"three"}}}
 < {"jsonrpc":"2.0","id":21,"result":{"content":[{"type":"text","text":"the snapshot has records of names and fields, which this server does not serve"}],"isError":true}}
+> {"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"search","arguments":{"query":"three","path_prefix":"wide.aiw"}}}
+< {"jsonrpc":"2.0","id":22,"result":{"content":[{"type":"text","text":"the snapshot has records of names and fields, which this server does not serve"}],"isError":true}}
 
 # the snapshot is gone
 > {"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"search","arguments":{"query":"alpha"}}}
