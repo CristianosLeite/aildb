@@ -36,7 +36,6 @@ config
 config.new
 index
 index.lock
-manifest
 manifest.new
 $ aildb check p/.aildb/index
 --- stdout
@@ -59,7 +58,6 @@ cache
 config
 index
 index.lock
-manifest
 manifest.new
 $ aildb check p/.aildb/index
 --- stdout
@@ -76,3 +74,62 @@ config
 index
 index.lock
 manifest
+# another number that gives a snapshot of the same bytes, killed before the rename: the number stays
+$ aildb index q -i m1 -d 3 -g 2 -- FAKE spread
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":2,"published":true}
+--- stderr
+--- status 0
+$ aildb index q
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+cache
+config
+index
+index.lock
+manifest
+groups	2
+# and killed after it: the number is the new one
+cache
+config
+config.new
+index
+index.lock
+manifest.new
+$ aildb index q
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+cache
+config
+index
+index.lock
+manifest
+groups	3
+the snapshot has the bytes it had with the other number
+# what a version that gave the manifest its name first left: the configuration of the snapshot is taken
+$ aildb index r -i old -d 3 -- FAKE spread
+--- stdout
+{"records":1,"dimension":3,"model":"old","source_revision":null,"files":1,"embedded":1,"published":true}
+--- stderr
+--- status 0
+cache
+config
+config.new
+index
+index.lock
+manifest
+$ aildb index r
+--- stdout
+{"records":1,"dimension":3,"model":"new","source_revision":null,"files":1,"embedded":0,"published":false}
+--- stderr
+--- status 0
+cache
+config
+index
+index.lock
+manifest
+model	new

@@ -15,7 +15,6 @@ config
 config.new
 index
 index.lock
-manifest
 manifest.new
 p/.aildb/config:model	m1
 p/.aildb/config.new:model	m2
