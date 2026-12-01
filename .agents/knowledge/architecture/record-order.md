@@ -50,6 +50,10 @@ below wait for review.
   changed where two languages tie (`tests/cli_index_refresh.out`).
 
 ## What is not done
+- No promise of what is read from a drive: the order makes the vectors of a
+  language one run, and how much less the kernel then reads was measured for one
+  layout, one record of four, on Linux. The documents say the first and give the
+  second as a measurement.
 - On Windows a reader reads the whole snapshot into memory (`snapopen`), so the
   order spares no reading there; that waits for the item of step 19 that maps a
   snapshot on Windows. The figures are of Linux alone.
