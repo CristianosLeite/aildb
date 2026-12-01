@@ -115,6 +115,33 @@ All of 2026-12-01, and all waiting for review.
   the usual one: without `-g` an index has no groups, until it is
   known for which sizes they are worth it.
 
+- **A killed change of the records of a group is not taken for a
+  published one** (2026-12-01, after a review of `3c87a31`). The
+  number is outside the identity of a configuration, so that another
+  number keeps the vectors. Recovery took `config.new` when the
+  manifest was of the snapshot there and named its identity
+  ([the review of cb9285a](review-cb9285a.md)), and with the number
+  changed alone the manifest of the run before does: a run with
+  `-g 1` killed before its snapshot was written left `config.new`,
+  and the next plain `aildb index` gave it its name and printed
+  `"groups":2,"published":true` with no vector asked for. What says
+  that the snapshot of `config.new` was published is now
+  `manifest.new`, which has the size and the sums of that snapshot:
+  a run gives `config.new` its name before `manifest.new`, so the one
+  waits only beside the other, and `ixrecover` takes `config.new`
+  only with a `manifest.new` that is of the snapshot there and names
+  its identity, the configuration first. `config.new` alone is
+  removed. That is also so for a run that found nothing to publish
+  and ended between `config.new` and its name, which was taken
+  before: its options are given again. Left as it was: an index that
+  a version before this one left between its two last renames, with
+  the manifest in its name and `config.new` beside it, loses that
+  `config.new`, and the next run with the old configuration takes the
+  manifest for none. Rejected: a line of the manifest with a sum of
+  the whole configuration, which every manifest written before would
+  lack. The stop 6 of the tests is between the two renames
+  (`tests/cli_index_groups_killed.aiw`).
+
 ## Rejected
 
 - **Groups by a k-d tree with boxes**, as the proof of concept of

@@ -221,8 +221,8 @@ made of changed, no snapshot is written.
    `build` does it ([durability.md](durability.md)); then the manifest is
    written, to `manifest.new`, which is renamed. A configuration of the
    options is written here, to `config.new`, which is renamed to
-   `config`: after the snapshot has its name and before the manifest, or
-   when the snapshot is left as it is.
+   `config`: after the snapshot has its name and before `manifest.new`
+   is renamed, or when the snapshot is left as it is.
 7. The vectors that no chunk of this run used are taken out of the file
    of kept vectors, and the files of other identities are removed.
 
@@ -382,7 +382,12 @@ vectors that no chunk used, when a run ends that had such.
   text, the configuration is written whole to `config.new`, and the
   command is noted as allowed; then the snapshot is written and its
   manifest, to `manifest.new`; then the snapshot gets its name; then
-  `manifest.new` and `config.new` get theirs, in that order. So:
+  `config.new` and `manifest.new` get theirs, in that order. While
+  `config.new` waits, `manifest.new` is what says whether its snapshot
+  was published: it has the size and the sums of that snapshot. The
+  file named `manifest` does not say it, since it may name the same
+  provider and be of a run before, when the options changed the
+  records of a group alone. So:
   - a provider that fails, and a configuration or a manifest that cannot
     be written, end the run before anything is published: `config` and
     `index` are what they were, and a search by text goes on with the
@@ -390,19 +395,22 @@ vectors that no chunk used, when a run ends that had such.
     same options given again ask for the rest;
   - a run that ends after the snapshot has its name and before the last
     rename, killed or because a rename failed, leaves the new snapshot,
-    the old `config`, and `config.new` with or without `manifest.new`.
-    The next run that takes the lock, a search by text among them, ends
-    what was begun: a `manifest.new` that is of the snapshot which is
-    there takes the name `manifest`, and `config.new` takes the name
-    `config` because the manifest is then of that snapshot and names
-    its identity. Nothing is embedded and nothing is published for it:
-    the snapshot is the file the killed run published;
+    `manifest.new`, and either the old `config` with `config.new` or
+    the new `config`. The next run that takes the lock, a search by
+    text among them, ends what was begun: a `manifest.new` that is of
+    the snapshot which is there says that the snapshot was published,
+    so `config.new` takes the name `config` if that manifest names its
+    identity, and then `manifest.new` the name `manifest`. Nothing is
+    embedded and nothing is published for it: the snapshot is the file
+    the killed run published;
   - a run that ends before the snapshot has its name leaves
     `config.new`, perhaps `manifest.new` and the temporary file, with
-    the old snapshot. No manifest of the snapshot that is there names
-    the identity of `config.new`, so the next run that takes the lock
-    removes them: the index is what it was before the run, and the
-    options are to be given again.
+    the old snapshot. No `manifest.new` is of the snapshot that is
+    there, so the next run that takes the lock removes them: the index
+    is what it was before the run, and the options are to be given
+    again. That holds for options that change the records of a group
+    and nothing of the provider too, and for a run that found nothing
+    to publish and ended between `config.new` and its name.
 
   A search by text that finds `config.new` or `manifest.new` does this
   before it looks at the configuration: it takes the lock if no run
@@ -481,7 +489,10 @@ has: `tests/cli_search_text_wait.aiw` (an index held by a run that is
 stopped, and a search that waits for a run which changes the provider),
 `tests/cli_search_text_change.aiw` (a change of the provider that fails or
 is killed before it publishes) and `tests/cli_search_text_killed.aiw` (one
-killed after its snapshot is written).
+killed after its snapshot is written). `tests/cli_index_groups_killed.aiw`
+(2026-12-01) is a run that changes the records of a group alone, killed
+before its snapshot is written, after the snapshot has its name and after
+`config.new` has its own.
 
 On 2026-11-24, with the two indexes of the clones above, `aildb search .
 --text "compute the CRC-32 of a run of bytes" -k 3` printed from both

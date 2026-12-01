@@ -1,0 +1,78 @@
+$ aildb index p -i m1 -d 3 -- FAKE spread
+--- stdout
+{"records":2,"dimension":3,"model":"m1","source_revision":null,"files":2,"embedded":2,"published":true}
+--- stderr
+--- status 0
+# killed before its snapshot is written: the index is what it was
+cache
+config
+config.new
+index
+index.lock
+manifest
+$ aildb check p/.aildb/index
+--- stdout
+{"records":2,"dimension":3,"model":"m1","source_revision":null}
+--- stderr
+--- status 0
+$ aildb index p
+--- stdout
+{"records":2,"dimension":3,"model":"m1","source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+cache
+config
+index
+index.lock
+manifest
+$ aildb check p/.aildb/index
+--- stdout
+{"records":2,"dimension":3,"model":"m1","source_revision":null}
+--- stderr
+--- status 0
+# killed after its snapshot has its name: the next run ends it
+cache
+config
+config.new
+index
+index.lock
+manifest
+manifest.new
+$ aildb check p/.aildb/index
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":2,"source_revision":null}
+--- stderr
+--- status 0
+$ aildb index p
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":2,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+cache
+config
+index
+index.lock
+manifest
+groups	1
+# killed after its configuration has its name: the manifest is left
+cache
+config
+index
+index.lock
+manifest
+manifest.new
+$ aildb check p/.aildb/index
+--- stdout
+{"records":2,"dimension":3,"model":"m1","source_revision":null}
+--- stderr
+--- status 0
+$ aildb index p
+--- stdout
+{"records":2,"dimension":3,"model":"m1","source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+cache
+config
+index
+index.lock
+manifest
