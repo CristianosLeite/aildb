@@ -126,8 +126,11 @@ so a record of the language `pdf` has the number of its page as both
   of a result.
 - `-g RECORDS`: cut the records into groups of at most `RECORDS`
   records, 1 to 4294967295, whose vectors lie near each other, and
-  write a snapshot of version 2, with a tree over the groups
-  ([format.md](format.md#version-2-a-tree-of-groups)). A `search` of it
+  write a snapshot with a tree over the groups: of version 2 with
+  `-m` ([format.md](format.md#version-2-a-tree-of-groups)) and of
+  version 3 with `-n`, which has the same tree
+  ([format.md](format.md#version-3-records-with-a-name-and-fields)).
+  A reader of version 2 refuses the second. A `search` of it
   prints what a search of every record prints and leaves out the
   groups that cannot hold a result; how many those are depends on the
   vectors and on the query, and for a query that is far from every
@@ -149,7 +152,8 @@ so a record of the language `pdf` has the number of its page as both
   is the same bytes with any number of them. `build -g` holds the
   vectors in memory, all of them, and reads them several times for
   each level of the tree; at most 2147483647 records are cut into groups. Without
-  records it writes a snapshot of version 1, as without `-g`. The line
+  records it writes the snapshot it writes without `-g`, of version 1
+  with `-m` and of version 3 with `-n`. The line
   that `build` and `check` print has the number of groups then:
 
   ```

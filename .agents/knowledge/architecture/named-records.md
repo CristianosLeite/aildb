@@ -98,6 +98,9 @@ All of 2026-12-01, and all waiting for review.
   searchnear`). The filters are the two last arguments of a new
   function, `searchby`, and `searchnear` calls it with none;
   `tests/cli_groups.aiw` calls it with nine again.
+- **The entry of `-g` in `docs/usage.md` says both versions.** It
+  said version 2 for every snapshot with groups, and `build -n -g`
+  writes version 3, which a reader of version 2 refuses.
 
 ## What is not known
 
