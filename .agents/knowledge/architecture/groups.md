@@ -1,0 +1,87 @@
+---
+title: Groups of records and the tree of a snapshot
+last-verified: 2026-12-01
+sources: [src/lib/split.aiw, src/lib/search.aiw, src/lib/snap.aiw, src/lib/pack.aiw, src/main.aiw, docs/format.md, docs/usage.md, docs/BACKLOG.md step 13, tests/cli_groups.aiw, tests/snap_tree.aiw, tests/lib_split.aiw]
+status: current
+---
+# Groups of records and the tree of a snapshot
+
+**Summary.** Since 2026-12-01 `build -g RECORDS` writes a snapshot of
+version 2: the records cut into groups of vectors that lie near each
+other, and a tree whose nodes have a mean, a radius and the square of
+the length of the mean. `search` leaves out the nodes that cannot hold a
+result and prints what a search of every record prints; `search -a`
+scores a limited number of groups and may miss records. It was written
+after a submission to a contest of nearest neighbours was compared with
+aildb, which scored 3,000,000 vectors a query where the submission
+scored a few hundred. What the choices below were for that contest's
+vectors and for embeddings is in `docs/BACKLOG.md`, step 13.
+
+## Decisions
+
+All of 2026-12-01, and all waiting for review.
+
+- **Exact unless asked.** A search without `-a` gives the records, the
+  bits and the order of a search of every record of the same file. The
+  version 1 of aildb was built on results that an independent
+  implementation reproduces, and a tree that changed them without
+  being asked would have given that up. The approximate search is an
+  option of `search`, not a property of the snapshot.
+- **In the snapshot, as version 2.** The index stays one file that is
+  published at once. A reader of version 1 refuses it by its version;
+  `build` without `-g` writes version 1 as before, so nothing that
+  exists changes.
+- **A tree, not a list of groups.** With groups small enough to gain
+  in few dimensions, 3,000,000 records are tens of thousands of
+  groups, and scoring the mean of each for every query costs more than
+  the search is to take. A tree reaches a group in as many steps as it
+  has levels.
+- **Cut by two means.** A group that is too large is cut by k-means
+  with two centres, which start at the records with the least and the
+  greatest element in the widest dimension, so nothing is drawn at
+  random and a build gives the same file twice. K-means over all
+  groups at once costs the records times the groups for each round,
+  which was too slow for the sizes above.
+- **The bound is of a distance.** For vectors of the norm 1 a score is
+  1 less half the square of the distance. The node keeps a radius about
+  its mean, and no record of it is nearer to the query than the
+  distance of the mean less that radius. Two other bounds were written
+  first and replaced (`docs/BACKLOG.md`): a box of least and greatest
+  elements, and the score of the mean with the radius added, which is
+  loose by the radius where this one is loose by its square.
+- **The bound is verified by `check`, not by `search`**, as the
+  vectors are. `check` computes every distance again with the sums in
+  the order the format gives, and that no vector is longer than
+  1.000001 in its square, which the bound assumes. The radius and the
+  square of the length of the mean are binary64 so that they are the
+  bits of those sums and need no tolerance.
+- **The records are stored in the order of the groups.** The vectors
+  of a group are then one run of memory, which is what makes a group
+  cheap to score. The ordinal of a record is its place in the file and
+  no longer the number of its line of metadata, so equal scores may
+  come in another order than from a snapshot without groups.
+- **With `-a` the groups are taken nearest first over the whole
+  tree**, from a heap of the nodes that wait, by the distance of the
+  query from their means. Going down to the nearer half and back, as
+  the exact search does, found fewer of the records for the same
+  number of groups on the corpus `ail`.
+- **`aildb index` has no groups.** Its records are in the order of
+  their languages (`record-order.md`), which the groups would undo.
+  It is an item of `docs/TODO.md`.
+
+## Rejected
+
+- **Groups by a k-d tree with boxes**, as the proof of concept of
+  2026-11-29 had: it leaves out next to nothing at 768 dimensions, and
+  its bound for a cosine, the greatest product in a box, was loose.
+- **A bound that assumes nothing of the lengths of the vectors.** The
+  score of the mean with the radius added holds for any vectors, and
+  was too loose to use.
+
+## What is not known
+
+- How many records `-a` finds on embeddings of real text, beyond ten
+  queries of one corpus.
+- Whether a search without `-a` ever leaves a group out at 768
+  dimensions. It did not on the corpus `ail` nor on vectors drawn
+  about centres.

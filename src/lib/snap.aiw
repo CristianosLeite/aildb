@@ -22,7 +22,10 @@
 #    80  the address of the source revision
 #    88  its length, 0 for none
 #    96  after the results 11, 12, 14 and 15, the ordinal of the record
-#        at fault
+#        at fault (19 too), and after 18 the number of the node
+#
+# The nodes and the bounds of a snapshot of version 2 are not among
+# them: snaptree says where they are.
 #
 # The functions return what they found and print nothing. A result below
 # zero is the error of the kernel, negated; one above zero is a reason
@@ -53,7 +56,7 @@ use "src/lib/os.aiw"
 
 const snapshort 1       # shorter than a header
 const snapmagic 2       # not the magic of a snapshot
-const snapversion 3     # a format version that is not 1
+const snapversion 3     # a format version that is not 1 or 2
 const snapflags 4       # flags or reserved bytes of no meaning
 const snapsize 5        # the size in the header is not that of the file
 const snaplimit 6       # dimension, records or strings beyond the limits
@@ -66,6 +69,10 @@ const snaptext 12       # a record: a string that is no valid text
 const snapvcrc 13       # the checksum of the vectors
 const snapvalue 14      # a vector: an element that is not finite
 const snapoutside 15    # a record: a path that is absolute or leads out
+const snapnode 16       # the nodes of the groups do not fit each other
+const snapbcrc 17       # the checksum of the means of the nodes
+const snapbound 18      # a node: its mean, the square of its length or its radius
+const snaplong 19       # a vector of a snapshot with a tree: longer than 1
 
 data snapzero 0 0 0 0
 
@@ -78,15 +85,21 @@ fn snaphead snaps
 	if snapx!=0x58444942444c4941
 		ret snapmagic
 	end
-	load4 snapb+8 as snapx
-	if snapx!=1
+	load4 snapb+8 as snapver
+	if (snapver!=1)&(snapver!=2)
 		ret snapversion
 	end
+	# version 2 has the number of its nodes, the checksum of their
+	# bounds and the number of levels where version 1 has zeros
 	load4 snapb+12 as snapx
-	load snapb+104 as snapa
+	load snapb+104 as snapnn
 	load snapb+112 as snapc
 	load snapb+120 as snapd
-	if (snapx!=1)|((snapa|snapc|snapd)!=0)
+	if snapver==1
+		snapd=snapd|snapnn|snapc
+		snapnn=0
+	end
+	if (snapx!=1)|(snapd!=0)
 		ret snapflags
 	end
 	load snapb+16 as snapx
@@ -106,13 +119,24 @@ fn snaphead snaps
 	load snapb+72 as snapvs
 	snapc=128+24*snapn
 	snapd=(snapc+snapss+4095)&0xfffffffffffff000
+	# where the first checksum ends: at the vectors, or at the bounds
+	snapce=snapd
+	if snapver==2
+		# a tree has a node at least, and at most two for a record less one
+		if (snapnn==0)|(snapnn>0xffffffff)|(snapnn+1>snapn*2)
+			ret snaplimit
+		end
+		snapce=(((snapc+snapss+7)&0xfffffffffffffff8)+32*snapnn+4095)&0xfffffffffffff000
+		snapd=(snapce+4*snapdim*snapnn+4095)&0xfffffffffffff000
+	end
 	if (snapa!=128)|(snapso!=snapc)|(snapvo!=snapd)|(snapvs!=4*snapdim*snapn)|(snapz!=snapvo+snapvs)
 		ret snaplayout
 	end
-	# everything before the vectors, the four bytes of the field as zeros
+	# everything before the vectors, or before the bounds, the four bytes
+	# of the field as zeros
 	call crc32 0 snapb 100 as snapx
 	call crc32 snapx snapzero 4 as snapx
-	call crc32 snapx snapb+104 snapvo-104 as snapx
+	call crc32 snapx snapb+104 snapce-104 as snapx
 	load4 snapb+100 as snapa
 	if snapx!=snapa
 		ret snapcrc
@@ -145,6 +169,88 @@ fn snaphead snaps
 	store snaps+40 snapb+snapso
 	store snaps+48 snapss
 	store snaps+56 snapb+snapvo
+	ret 0
+end
+
+# The tree of the open snapshot snaps: the number of its nodes, the
+# address of node 0, the address of the mean of node 0 and the number
+# of its levels; four zeros for a snapshot of version 1, which has no
+# tree. A node is 32 bytes and its mean 4 bytes a dimension
+# (docs/format.md).
+fn snaptree snaps
+	load snaps as snapb
+	load4 snapb+8 as snapx
+	if snapx!=2
+		ret 0 0 0 0
+	end
+	load snapb+104 as snapnn
+	load4 snapb+116 as snapl
+	load snapb+48 as snapa
+	load snapb+56 as snapc
+	snapa=(snapa+snapc+7)&0xfffffffffffffff8
+	snapc=(snapa+32*snapnn+4095)&0xfffffffffffff000
+	ret snapnn snapb+snapa snapb+snapc snapl
+end
+
+# validate the nodes of snaps, whose header and records are valid: 0,
+# or snapnode. Node 0 is every record; a node that is cut names its two
+# halves, which are the next two nodes that no node before it named and
+# are its records, the first of them first; a radius and the square
+# of the length of a mean are numbers that are not below zero; and the
+# levels are as many as the header says.
+fn snapnodes snaps
+	call snaptree snaps as snapnn snapp snapq snaplv
+	ifz snapnn
+		ret 0
+	end
+	load snaps+16 as snapn
+	load4 snapp as snapa
+	load4 snapp+4 as snapc
+	if (snapa!=0)|(snapc!=snapn)
+		ret snapnode
+	end
+	snapnext=1
+	snapend=1
+	snaplevels=1
+	snapi=0
+	while snapi<snapnn
+		# a node that no node named
+		if snapi>=snapnext
+			ret snapnode
+		end
+		if snapi==snapend
+			snaplevels+=1
+			snapend=snapnext
+		end
+		load4 snapp+snapi*32 as snapa
+		load4 snapp+snapi*32+4 as snapc
+		load4 snapp+snapi*32+8 as snapd
+		load4 snapp+snapi*32+12 as snape
+		load snapp+snapi*32+16 as snapf
+		load snapp+snapi*32+24 as snapg
+		# a radius and a square: no sign, and an exponent that is not all
+		# ones
+		if (snapc==0)|(snape!=0)|(snapf>>52>=2047)|(snapg>>52>=2047)
+			ret snapnode
+		end
+		if snapd
+			if (snapd!=snapnext)|(snapnext+2>snapnn)
+				ret snapnode
+			end
+			load4 snapp+snapd*32 as snape
+			load4 snapp+snapd*32+4 as snapf
+			load4 snapp+snapd*32+32 as snapg
+			load4 snapp+snapd*32+36 as snaph
+			if (snape!=snapa)|(snapf==0)|(snaph==0)|(snapg!=snapa+snapf)|(snapf+snaph!=snapc)
+				ret snapnode
+			end
+			snapnext+=2
+		end
+		snapi+=1
+	end
+	if (snapnext!=snapnn)|(snaplevels!=snaplv)
+		ret snapnode
+	end
 	ret 0
 end
 
@@ -301,6 +407,9 @@ fn snapopen snaps snapp snapn
 	ifz snapr
 		call snaprecs snaps as snapr
 	end
+	ifz snapr
+		call snapnodes snaps as snapr
+	end
 	if snapr
 		call snapclose snaps
 	end
@@ -308,8 +417,9 @@ fn snapopen snaps snapp snapn
 end
 
 # verify the checksum of the vectors of the open snapshot snaps and that
-# every element of them is finite, which reads every vector twice: 0,
-# snapvcrc or snapvalue. The snapshot stays open either way.
+# every element of them is finite, which reads every vector twice, and
+# then the bounds of its tree, if it has one (snapbounds): 0, snapvcrc,
+# snapvalue, snapbcrc or snapbound. The snapshot stays open either way.
 fn snapcheck snaps
 	load snaps as snapb
 	load snaps+56 as snapv
@@ -329,6 +439,107 @@ fn snapcheck snaps
 			ret snapvalue
 		end
 		snapi+=4
+	end
+	tail snapbounds snaps
+end
+
+# verify the bounds of the open snapshot snaps, whose vectors are
+# valid: the checksum of the means, that every element of them is
+# finite, that the square of the length of a mean is the one its node
+# has, that no vector of a node is farther from the mean of the node
+# than its radius, with the distance that docs/format.md defines, and
+# that the squares of the elements of no vector add up to more than
+# 1.000001. 0, snapbcrc, snapbound with the number of the node at 96,
+# or snaplong with the ordinal of the record there; 0 for a snapshot
+# without a tree. It reads the vectors once for each level of the
+# tree, and once more.
+fn snapbounds snaps
+	call snaptree snaps as snapnn snapp snapq snaplv
+	ifz snapnn
+		ret 0
+	end
+	load snaps as snapb
+	load snaps+24 as snapdim
+	load snaps+56 as snapv
+	call crc32 0 snapq snapv-snapq as snapx
+	load4 snapb+112 as snapa
+	if snapx!=snapa
+		ret snapbcrc
+	end
+	snapstep=snapdim*4
+	snapi=0
+	while snapi<snapnn
+		store snaps+96 snapi
+		snapm=snapq+snapi*snapstep
+		snape=0
+		while snape<snapdim
+			load4 snapm+snape*4 as snapx
+			if snapx&0x7f800000==0x7f800000
+				ret snapbound
+			end
+			snape+=1
+		end
+		# the square of the length of the mean, the bits of it
+		snapy=0.0
+		snape=0
+		while snape<snapdim
+			load4 snapm+snape*4 as snapx
+			f4to8 snapx as snapx
+			fmul snapx snapx as snapx
+			fadd snapy snapx as snapy
+			snape+=1
+		end
+		load snapp+snapi*32+24 as snapx
+		if snapx!=snapy
+			ret snapbound
+		end
+		load4 snapp+snapi*32 as snapf
+		load4 snapp+snapi*32+4 as snapc
+		load snapp+snapi*32+16 as snapr
+		snapw=snapv+snapf*snapstep
+		snapk=0
+		while snapk<snapc
+			snapy=0.0
+			snape=0
+			while snape<snapdim
+				load4 snapw+snape*4 as snapx
+				f4to8 snapx as snapx
+				load4 snapm+snape*4 as snapa
+				f4to8 snapa as snapa
+				fsub snapx snapa as snapx
+				fmul snapx snapx as snapx
+				fadd snapy snapx as snapy
+				snape+=1
+			end
+			fsqrt snapy as snapy
+			flt snapr snapy as snapo
+			if snapo
+				ret snapbound
+			end
+			snapw+=snapstep
+			snapk+=1
+		end
+		snapi+=1
+	end
+	load snaps+16 as snapc
+	snapk=0
+	while snapk<snapc
+		snapy=0.0
+		snape=0
+		while snape<snapdim
+			load4 snapv+snape*4 as snapx
+			f4to8 snapx as snapx
+			fmul snapx snapx as snapx
+			fadd snapy snapx as snapy
+			snape+=1
+		end
+		flt 1.000001 snapy as snapo
+		if snapo
+			store snaps+96 snapk
+			ret snaplong
+		end
+		snapv+=snapstep
+		snapk+=1
 	end
 	ret 0
 end
@@ -370,6 +581,18 @@ fn snapwhy snapb snaps snapr
 	if snapr==snapvcrc
 		tail byadd snapb "invalid snapshot: the checksum of the vectors differs"
 	end
+	if snapr==snapnode
+		tail byadd snapb "invalid snapshot: the nodes of its groups do not fit each other"
+	end
+	if snapr==snapbcrc
+		tail byadd snapb "invalid snapshot: the checksum of the means of its nodes differs"
+	end
+	if snapr==snapbound
+		call byadd snapb "invalid snapshot: a mean, the square of its length or a radius that is not right in node " as snapx
+		load snaps+96 as snapi
+		call byaddn snapb snapi as snapy
+		ret snapx&snapy
+	end
 	if snapr==snaprecord
 		call byadd snapb "invalid snapshot: a string out of bounds or a line number in record " as snapx
 	else
@@ -379,7 +602,11 @@ fn snapwhy snapb snaps snapr
 			if snapr==snapvalue
 				call byadd snapb "invalid snapshot: an element that is not finite in the vector of record " as snapx
 			else
-				call byadd snapb "invalid snapshot: a path that is absolute or leads out of the repository in record " as snapx
+				if snapr==snaplong
+					call byadd snapb "invalid snapshot: a vector that is longer than 1 in record " as snapx
+				else
+					call byadd snapb "invalid snapshot: a path that is absolute or leads out of the repository in record " as snapx
+				end
 			end
 		end
 	end

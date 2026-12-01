@@ -377,6 +377,16 @@ review:
   divide. Cold, two thirds of the time is waiting for the drive, which
   threads do not shorten. A scan on several threads also has to merge
   its selections in a way that keeps the order of equal scores.
+- **Since 2026-12-01 a snapshot can have groups.** `build -g` cuts the
+  records into groups and `search` leaves out those that cannot hold a
+  result, or with `-a` scores a limited number of them
+  ([format.md](format.md#version-2-a-tree-of-groups)). The two
+  decisions above stand for a snapshot without groups, which is what
+  `build` writes unless it is asked, and what the figures of this page
+  are of. A search without `-a` still gives the bits that an
+  independent implementation reproduces. No figure of a snapshot with
+  groups is on this page: they are to be measured in aildb-bench
+  ([TODO.md](TODO.md)).
 - **When to look again.** If the time keeps growing with the records as
   it did between the two sizes, a million vectors would be about 0.4
   seconds warm and 1.8 seconds cold in a file of 3.1 GB. That was not

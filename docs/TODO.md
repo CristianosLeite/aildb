@@ -32,8 +32,34 @@ The programs are in the repository
   0.2.1 on a machine that was left alone (`BACKLOG.md`; the figures
   are in `docs/performance.md` of aildb-bench). Left: state a latency
   target, and decide with it and those figures whether to prototype a
-  parallel scan or an approximate index (user, 2026-11-29: the
-  measurements, with no latency target and nothing in the engine).
+  parallel scan; the measurements were made with no latency target
+  and with nothing changed in the engine. A snapshot with groups and an
+  approximate search of it are written since 2026-12-01
+  (`BACKLOG.md`), and their items are below.
+- [ ] The measurements of a snapshot with groups, in aildb-bench:
+  `build -g` and `check` against those without groups, a search
+  without `-a` and with it, warm and cold, and for `-a` how many of
+  the records of the exact result it prints. Its generator draws
+  vectors that have no groups in them, of which a tree leaves nothing
+  out; it needs vectors that lie about centres, and queries near them
+  and far from them. The figures in `BACKLOG.md` are of a program
+  that is in no repository.
+- [ ] How many records `search -a` finds on the corpora of
+  `make eval`, for the sizes of a group and the numbers of groups
+  that are worth it, before `-a` is recommended for anything. On the
+  3,266 records of the corpus `ail` an exact search left no group
+  out, and the figures of `-a` in `BACKLOG.md` are of ten queries.
+- [ ] Groups in the index of a directory: `aildb index` writes its
+  snapshot without them, so `search --text` and `aildb-mcp -d` score
+  every record. It has its records in the order of their languages
+  ([index.md](index.md)), and the groups of `build -g` are another
+  order, so the two are to be weighed, or the groups made within a
+  language.
+- [ ] `build -g` in less memory and time. It holds every vector in
+  memory beside the mapping of its input, and it reads the vectors
+  about eighteen times for each level of the tree, on one thread:
+  the two means could be taken of a sample of a large node, and the
+  nodes of a level cut on several threads.
 - [ ] The measurement of a language filter on records in the order of
   their languages, in aildb-bench: its generator gives every fourth
   record the language `markdown`, the order that made a cold search
@@ -46,20 +72,8 @@ The programs are in the repository
 
 A proof of concept of 2026-11-29, in the AIL repository's session and
 not kept, searched 3,000,000 vectors of 14 dimensions for the five
-nearest by Euclidean distance. Its figures are for the decision of the
-item above; nothing of the items below was asked for by the user yet.
+nearest by Euclidean distance. The items below are not planned yet.
 
-- [ ] A bound that leaves records out, for the decision above. aildb
-  took 124 ms a query over those vectors, each with two dimensions
-  more so that the cosine gives the Euclidean order, in an index of
-  270 MB. A k-d tree with a box for each node, leaves of 64 points
-  and a scan that leaves a point at the first coordinates whose sum
-  is too large took 13 microseconds at the median and 98 at the 99th
-  percentile, with the same five records for every query that was
-  checked. That is 14 dimensions: at 768 a k-d tree leaves out next
-  to nothing, so what may carry over is a cheap lower bound and a
-  scan that ends early, which is to be measured on embeddings before
-  anything is written.
 - [ ] Vectors kept as integers of 8 or 16 bits for the scan, with the
   score of the best computed again from binary32. The proof of
   concept kept 16 bits a coordinate, 96 MB with its tree against 270
@@ -68,9 +82,17 @@ item above; nothing of the items below was asked for by the user yet.
   with `make eval`. The gain would be in the cold search, where the
   process waits for the file (65 of 182 ms at 100,000 records,
   [performance.md](performance.md)).
-- [ ] The Euclidean distance as a measure of an index, if a use other
-  than that proof of concept wants it: the two dimensions added there
-  are a way round.
+- [ ] The Euclidean distance as a measure of an index. The two
+  dimensions added in that proof of concept are a way round that the
+  groups of `build -g` do not help: the query then lies far from
+  every vector, on the other side of the sphere from where its
+  nearest are near, and the bound of a mean and a radius leaves no
+  group out, so a search of those vectors is as slow with groups as
+  without (`BACKLOG.md`). A k-d tree with a box for each node,
+  leaves of 64 points, took 13 microseconds at the median and 98 at
+  the 99th percentile there. What that use needs is the distance
+  itself as the score of a snapshot, vectors that are stored as they
+  are given, and a bound of a box for it.
 
 ## 16. MCP server for coding agents
 

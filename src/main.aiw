@@ -17,6 +17,7 @@ use "src/lib/snap.aiw"
 use "src/lib/meta.aiw"
 use "src/lib/norm.aiw"
 use "src/lib/pack.aiw"
+use "src/lib/split.aiw"
 use "src/lib/topk.aiw"
 use "src/lib/search.aiw"
 
@@ -40,13 +41,20 @@ buf dst 24              # the path of the destination, with a NUL byte
 buf lck 24              # the path of the lock file, with a NUL byte
 var qvec                # search: the doubles of the query, normalized
 buf sel 24              # the best records so far
+var amax                # search: how many groups are scored at most, 0 for all
+var gsize               # build: how many records a group has at most, 0 for no groups
+var gvec                # its vectors as they are stored, when it makes groups
+var gorder              # for each place of the snapshot the line its record had
+var glevels             # the levels of its tree
+buf gnodes 24           # the nodes of the tree
+buf gbounds 24          # and their bounds
 # the command index, which names the constants and the buffers above
 use "src/index.aiw"
 
 # print the usage on stderr and end the program
 fn usage
-	call eprint "usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
-       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL]
+	call eprint "usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
        aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-w MILLISECONDS]
        aildb check INDEX
        aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
@@ -150,6 +158,14 @@ fn summary
 	load snap+64 as p
 	load snap+72 as n
 	call fmtjson msg p n
+	# a snapshot with a tree: a group is a node that is not cut, and a
+	# node that is cut has two halves, so the groups are one more than
+	# half the nodes
+	call snaptree snap as x
+	if x
+		call byadd msg ",\"groups\":"
+		call byaddn msg (x+1)/2
+	end
 	call byadd msg ",\"source_revision\":"
 	load snap+80 as p
 	load snap+88 as n
@@ -438,11 +454,87 @@ fn lock
 	end
 end
 
+# build: end the program for the vector of the line i, counted from 0,
+# of the file at the path vp vn, which normwide answered with r
+fn badvec vp vn i r
+	call about vp vn
+	call byadd msg "the vector of line "
+	call byaddn msg i+1
+	if r==normnan
+		call byadd msg " has an element that is not finite"
+	else
+		call byadd msg " is all zeros"
+	end
+	call giveup stinvalid
+end
+
+# build -g: make the count vectors of dim binary32 at vec the vectors a
+# snapshot stores, cut them into groups of at most gsize records
+# (src/lib/split.aiw) and put the records of recs in the order of the
+# groups. gvec, gorder, glevels, gnodes and gbounds are what publish
+# and packtree need of it. The vectors are held in memory, all of
+# them, until the snapshot is written.
+fn grouped vec count dim vp vn
+	if count>0x7fffffff
+		call bycut msg 0
+		call byadd msg "aildb: groups are made of at most 2147483647 records"
+		call fail stinvalid
+	end
+	alloc count*dim*4 as nv
+	alloc dim*8 as q
+	alloc count*24 as nr
+	ok=0
+	order=0
+	levels=0
+	if (nv!=0)&(q!=0)&(nr!=0)
+		i=0
+		while i<count
+			call normwide vec+i*dim*4 q dim as r
+			if r
+				call badvec vp vn i r
+			end
+			call normround q nv+i*dim*4 dim
+			i+=1
+		end
+		call splitbuild nv count dim gsize gnodes gbounds as ok order levels
+	end
+	ifz ok
+		call bycut msg 0
+		call byadd msg "aildb: out of memory"
+		call fail stio
+	end
+	load recs as rp
+	i=0
+	while i<count
+		load4 order+i*4 as j
+		load rp+j*24 as x
+		store nr+i*24 x
+		load rp+j*24+8 as x
+		store nr+i*24+8 x
+		load rp+j*24+16 as x
+		store nr+i*24+16 x
+		i+=1
+	end
+	i=0
+	while i<count*3
+		load nr+i*8 as x
+		store rp+i*8 x
+		i+=1
+	end
+	free q
+	free nr
+	gvec=nv
+	gorder=order
+	glevels=levels
+end
+
 # Write the snapshot of build to a temporary file, flush it, validate
 # it, put it in the place of the destination and flush the directory.
-# block is everything before the vectors, vec the address of the count
-# vectors of dim binary32 as they were given, and vp vn the path they
-# came from, for the line of an error. Returns when the destination is
+# block is everything before the vectors, or before the bounds of a
+# tree, vec the address of the count vectors of dim binary32 as they
+# were given, and vp vn the path they came from, for the line of an
+# error. After grouped the vectors are those it made, in its order,
+# and the bounds of its nodes are written before them. Returns when the destination is
 # the new snapshot, which snap then is, and its directory was flushed;
 # the lock is held by the caller.
 fn publish vec count dim vp vn
@@ -469,23 +561,49 @@ fn publish vec count dim vp vn
 	if (q==0)|(w==0)
 		call tmperr "cannot write the temporary file: " -12
 	end
+	if gorder
+		# the means of the nodes and the zeros up to the vectors
+		load gbounds as p
+		load gbounds+8 as n
+		alloc 4096 as z
+		ifz z
+			call tmperr "cannot write the temporary file: " -12
+		end
+		call crc32 0 p n as crc
+		call writeall fd p n as r
+		ifz r
+			n=(4096-n%4096)%4096
+			call crc32 crc z n as crc
+			call writeall fd z n as r
+		end
+		if r
+			call tmperr "cannot write the temporary file: " r
+		end
+		free z
+		call packbounds block crc
+		load block as bp
+	end
 	crc=0
 	fill=0
 	i=0
 	while i<count
-		call normwide vec+i*dim*4 q dim as r
-		if r
-			call about vp vn
-			call byadd msg "the vector of line "
-			call byaddn msg i+1
-			if r==normnan
-				call byadd msg " has an element that is not finite"
-			else
-				call byadd msg " is all zeros"
+		if gorder
+			# a vector that grouped made, in its new place
+			load4 gorder+i*4 as j
+			p=gvec+j*dim*4
+			j=0
+			while j<dim
+				load4 p+j*4 as x
+				store4 w+fill+j*4 x
+				j+=1
 			end
-			call giveup stinvalid
+		else
+			call normwide vec+i*dim*4 q dim as r
+			if r
+				call badvec vp vn i r
+			end
+			call normround q w+fill dim
 		end
-		call normround q w+fill dim
 		fill+=dim*4
 		if fill==room
 			call crc32 crc w fill as crc
@@ -553,9 +671,9 @@ fn publish vec count dim vp vn
 	end
 end
 
-# aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+# aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 fn build
-	call options 2 "ovmdir"
+	call options 2 "ovmdirg"
 	call opt 111 as op on
 	call opt 118 as vp vn
 	call opt 109 as mp mn
@@ -568,6 +686,13 @@ fn build
 	call textnum dp dn as dim ok
 	if (ok==0)|(dim-1>65535)
 		call usage
+	end
+	call opt 103 as gp gn
+	if gp
+		call textnum gp gn as gsize ok
+		if (ok==0)|(gsize-1>0xfffffffe)
+			call usage
+		end
 	end
 	call byadd dst op on as a
 	call byaddb dst 0 as b
@@ -646,7 +771,13 @@ fn build
 		call byaddn msg count*dim*4
 		call fail stinvalid
 	end
-	call packmeta block dim recs strs 0 in ro rn as ok
+	# a snapshot without a record has no tree
+	if (gsize!=0)&(count!=0)
+		call grouped vec count dim vp vn
+		call packtree block dim recs strs 0 in ro rn gnodes glevels as ok
+	else
+		call packmeta block dim recs strs 0 in ro rn as ok
+	end
 	ifz ok
 		call byadd msg "aildb: out of memory"
 		call fail stio
@@ -773,7 +904,7 @@ end
 # that is not, which check would have found; ip in is the path for that
 # line.
 fn scan k pp pn lp ln ip in
-	call searchrun snap sel qvec k pp pn lp ln as r i
+	call searchnear snap sel qvec k pp pn lp ln amax as r i
 	if r==searchnomem
 		call bycut msg 0
 		call byadd msg "aildb: out of memory"
@@ -836,7 +967,7 @@ fn results
 	call say
 end
 
-# aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL]
+# aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
 fn search
 	call argc as n
 	if n<3
@@ -852,7 +983,7 @@ fn search
 		end
 		i+=1
 	end
-	call options 3 "kqpli"
+	call options 3 "kqplia"
 	call opt 107 as kp kn
 	ifz kp
 		call usage
@@ -860,6 +991,13 @@ fn search
 	call textnum kp kn as k ok
 	if (ok==0)|(k-1>0xfffffffe)
 		call usage
+	end
+	call opt 97 as ap an
+	if ap
+		call textnum ap an as amax ok
+		if (ok==0)|(amax-1>0xfffffffe)
+			call usage
+		end
 	end
 	call argv 2 as ip in
 	call opt 113 as qp qn

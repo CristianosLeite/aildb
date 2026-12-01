@@ -298,6 +298,54 @@ mapped pages contribute to reported peak resident memory.
 
 ## 13. The measurements in a repository of their own
 
+- [x] A snapshot with groups, and a search that leaves groups out
+  (2026-12-01). `build -g RECORDS` cuts the records into groups of at
+  most that many, a group that is larger in two by the two means of
+  its vectors, and writes the format's version 2: a tree of the
+  groups, and for each node the mean of its vectors, a radius and the
+  square of the length of the mean ([format.md](format.md#version-2-a-tree-of-groups),
+  `src/lib/split.aiw`). `search` goes down the tree and leaves a node
+  out when no record of it can score as high as the worst of its
+  selection, so it prints what a search of every record prints, the
+  bits of the scores too (`tests/cli_groups.aiw`); `search -a GROUPS`
+  scores that many groups at most, the nearest first, and may miss
+  records. `check` verifies the bounds (`tests/snap_tree.aiw`). A
+  snapshot is of version 1 unless `-g` is given.
+
+  What it gains depends on where a query lies. The figures are of a
+  program in no repository that calls `src/lib/search.aiw` in one
+  process, the mean of its queries, warm, on 2026-12-01 on an Intel
+  Core i7-12700H with AIL at `b5d5df9`:
+
+  | Vectors | Queries | Every record | With groups | With `-a` |
+  |---|---|---|---|---|
+  | 3,000,000 of 16 dimensions, groups of 64 | 200, each a stored vector moved a little, the best 5 | 30.0 ms | 0.043 ms, the same results | |
+  | 100,000 of 768 dimensions drawn about 300 centres, groups of 256 | 50 drawn the same way, the best 10 | 34.9 ms | 35.5 ms, the same results | 16 groups of 777: 1.1 ms and 486 of the 500 records; 64 groups: 3.4 ms and 499 |
+  | 3,266 of 768 dimensions, the corpus `ail` of `make eval`, groups of 64 | its 10 queries, the best 10 | 1.2 ms | 1.1 ms, the same results | 16 groups of 84: 0.25 ms and 86 of the 100 records; 32 groups: 0.47 ms and 99 |
+
+  So a search without `-a` gains where the vectors have few
+  dimensions and the query lies among them, and nothing at 768
+  dimensions, where no group was left out; there the gain is that of
+  `-a`, at the cost of records, which is to be measured on more than
+  ten queries (`TODO.md`). `build -g 64` of the 3,000,000 vectors
+  took 34 seconds and of the 100,000 took 17, where `build` takes
+  under one, and `check` 2.3 and 2.6 seconds.
+
+  Two bounds were tried before the one that is written. A box of the
+  least and greatest elements of a node, with the greatest product
+  the query can have in it, cost three times the bytes and left the
+  99th percentile of the searches of the proof of concept at 52 ms.
+  The score of the mean and the radius added to it is right but
+  loose by the radius itself where the true bound is loose by its
+  square, and was slower than the box. The one that is written takes
+  the distance of the query from the mean, and the radius off it.
+
+  The searches of the proof of concept of 2026-11-29, 3,000,000
+  vectors with two dimensions more so that the cosine gives the
+  Euclidean order, gain nothing from the groups: its queries lie far
+  from every vector, and the service that answers them with aildb
+  still ran out of time under the load of its test (`TODO.md`, the
+  Euclidean distance).
 - [x] `bench/`, `make bench` and the tests `bench_stat` and `bench_tools`
   moved to the repository aildb-bench (user, 2026-11-22), a package of
   AIL that names aildb as a dependency; `src/hook.aiw` and the moments of

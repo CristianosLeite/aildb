@@ -75,6 +75,8 @@ the score printed.
 | `searchdim s` | the dimension: the number of binary32 of a query |
 | `searchquery s p q` | makes the doubles at `q` the query of binary32 at `p`, divided by its norm: 0, `normnan` or `normzero` |
 | `searchrun s t q k pp pn lp ln` | scores every record that passes the filters and keeps the best `k` in the selection `t`, the best first; `pp pn` is a prefix of the path and `lp ln` a language, each left out with 0 for its address |
+| `searchnear s t q k pp pn lp ln g` | `searchrun` that scores at most `g` groups of a snapshot with a tree, the nearest first, so that its result may lack records; with `g` 0 it is `searchrun` |
+| `searchall s t q k pp pn lp ln` | `searchrun` that scores every record, whatever tree the snapshot has |
 | `searchcount t` | the number of results |
 | `searchhit s t i` | the result at the rank `i`, from 0: the score, the path (address and length), the first and the last line, and 1 |
 | `topkfree t` | gives the memory of the selection back; a selection is all zero before `searchrun`, or freed |
@@ -83,6 +85,12 @@ the score printed.
   `searchvalue` and the ordinal of a record whose vector has an element
   that is not finite, which makes the file no valid snapshot. After an
   error the selection is not read.
+- **A snapshot with a tree**, which `build -g` wrote
+  ([format.md](format.md#version-2-a-tree-of-groups)), is searched by
+  `searchrun` without the groups that cannot hold a result. Its
+  selection is the one `searchall` gives. `snaptree s` gives the
+  number of nodes, the address of the nodes, that of their means and
+  the number of levels, four zeros for a snapshot without one.
 - **A score** is the double that [format.md](format.md#scores) defines,
   the same bits the command prints as `score_bits`;
   `aildb:src/lib/fmt.aiw` has `fmtfix` and `fmthex`, which the command
@@ -94,7 +102,8 @@ the score printed.
   snapshot is open.
 - **Names.** A file of aildb owns the names that start with its own:
   `search`, `snap`, `topk`, `norm`, `text`, `crc`, `fmt`, `meta`, `pack`,
-  `chunk`, `conf`, `prov`, `run`, `below`, `tree`, `cache`, `man`, `trust`.
+  `chunk`, `conf`, `prov`, `run`, `below`, `tree`, `cache`, `man`, `trust`,
+  `group`, `split`.
   A program has no `var` and no function of such a name.
 
 ## The chunker
