@@ -342,7 +342,8 @@ mapped pages contribute to reported peak resident memory.
   written again by the first run, with nothing asked of the provider:
   seen with the `aildb` of the archive of 0.2.2 and the one of this
   branch on one directory, each writing the snapshot of the other
-  again with `"embedded":0`; no test has an older program to show it.
+  again with `"embedded":0`, and `tests/cli_index_upgrade.aiw` makes
+  such a snapshot and its manifest of an index of this version.
 
 ## 14. Snapshot input handling
 
