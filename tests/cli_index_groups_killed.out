@@ -36,6 +36,7 @@ config
 config.new
 index
 index.lock
+manifest
 manifest.new
 $ aildb check p/.aildb/index
 --- stdout
@@ -58,6 +59,7 @@ cache
 config
 index
 index.lock
+manifest
 manifest.new
 $ aildb check p/.aildb/index
 --- stdout
@@ -74,12 +76,13 @@ config
 index
 index.lock
 manifest
-# another number that gives a snapshot of the same bytes, killed before the rename: the number stays
+# another number that gives a snapshot of the same bytes: nothing is published
 $ aildb index q -i m1 -d 3 -g 2 -- FAKE spread
 --- stdout
 {"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":2,"published":true}
 --- stderr
 --- status 0
+# killed when its snapshot is written, and after: the number stays
 $ aildb index q
 --- stdout
 {"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
@@ -91,13 +94,19 @@ index
 index.lock
 manifest
 groups	2
-# and killed after it: the number is the new one
 cache
 config
 config.new
 index
 index.lock
-manifest.new
+manifest
+$ aildb index q
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+groups	2
+# the same with no manifest, which may be removed
 $ aildb index q
 --- stdout
 {"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
@@ -108,8 +117,53 @@ config
 index
 index.lock
 manifest
+groups	2
+cache
+config
+config.new
+index
+index.lock
+$ aildb index q
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+groups	2
+# killed after its configuration has its name: the number is the new one, and the next run writes the manifest
+cache
+config
+index
+index.lock
+manifest
 groups	3
-the snapshot has the bytes it had with the other number
+$ aildb index q
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+$ aildb index q
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+# and a run that is not killed
+$ aildb index q -i m1 -d 3 -g 2 -- FAKE spread
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+groups	2
+cache
+config
+index
+index.lock
+manifest
+$ aildb index q
+--- stdout
+{"records":2,"dimension":3,"model":"m1","groups":1,"source_revision":null,"files":2,"embedded":0,"published":false}
+--- stderr
+--- status 0
+the snapshot is the file it was throughout
 # what a version that gave the manifest its name first left: the configuration of the snapshot is taken
 $ aildb index r -i old -d 3 -- FAKE spread
 --- stdout

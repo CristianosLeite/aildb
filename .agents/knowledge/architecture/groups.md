@@ -135,20 +135,27 @@ All of 2026-12-01, and all waiting for review.
   and ended between `config.new` and its name, which was taken
   before: its options are given again. The stop 6 of the tests is
   between the two renames (`tests/cli_index_groups_killed.aiw`).
-- **A snapshot of the same bytes proves no rename** (2026-12-01,
-  after a second review, of `4b03621`). `-g 2` and `-g 3` of two
-  records give one file, so `manifest.new` was of the snapshot there
-  before the rename, and a run killed at the stop 2 had its number
-  committed. A run now removes the manifest of the snapshot before
-  as soon as its own snapshot has its name (`ixafter`, called by
-  `publish`), and `manifest.new` counts only when the file named
-  `manifest` is not of the snapshot there too. Killed between the
-  rename and that removal, a run with the same bytes is taken for
-  one that did not publish, which leaves an index of the old
-  configuration that is whole. Rejected: the inode or the time of
+- **A snapshot of the same bytes is not published** (2026-12-01,
+  after a second and a third review, of `4b03621` and `2253207`).
+  `-g 2` and `-g 3` of two records give one file, so `manifest.new`
+  was of the snapshot there before the rename, and a run killed at
+  the stop 2 had its number committed. The first answer, the manifest
+  of the snapshot before removed after the rename and `manifest.new`
+  counted only without it, failed when that manifest was not there
+  to begin with, and it may be removed. Now a run that has written a
+  file of the size and the two sums of the snapshot there
+  (`ixasdst`) removes it, writes no `manifest.new`, gives
+  `config.new` its name and then writes the manifest. So a
+  `manifest.new` beside `config.new` is always of a snapshot that
+  was not there when it was written, and that it is of the snapshot
+  there says that the rename was done, with nothing else in the
+  directory asked. Such a run prints `"published":false`, and killed
+  before `config.new` has its name it loses its options, as a run
+  with nothing to publish does. Rejected: the inode or the time of
   the file in the manifest, a new line of its format and a thing of
-  one file system; and a file of a new name in `.aildb`, which the
-  versions before refuse as no file of an index.
+  one file system; a file of a new name in `.aildb`, which the
+  versions before refuse as no file of an index; and to look for the
+  temporary file, which may be removed as the manifest may.
 - **What a version of the other order left is still ended** (the
   same review). Up to 0.2.3 `manifest.new` got its name first, and a
   run killed before `config.new` got its own left a published
