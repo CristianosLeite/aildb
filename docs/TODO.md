@@ -223,3 +223,50 @@ was asked and did not choose it.
   a card given by podman; and a search in a container of
   its own waits a second for the container, which a wrapper that keeps
   one running would spare.
+
+## 21. A vector database of general use
+
+aildb is to be a vector database of general use (2026-12-01): it
+turns data into embeddings, stores them and gives them back for a
+query, and the data are documents, image files and whatever else has
+an embedding, not the files of a source repository alone. What is
+written serves that first use. The items are in the order they are to
+be taken, and none is begun; each is to be cut into items of one
+commit when it is.
+
+- [ ] An approximate search that can be relied on. A collection of
+  general use has more records than a search of every one of them
+  serves, and at 768 dimensions the tree of `build -g` leaves no
+  group out, so the gain is that of `search -a`. Step 13 has the two
+  items it starts with: its measurements in aildb-bench, and how many
+  records it finds on the corpora of `make eval`. After them, the
+  groups made better where it finds too few: more than two means at a
+  cut, or groups that are not a tree.
+- [ ] Groups in the index of a directory, the item of step 13, so that
+  `search --text` and `aildb-mcp -d` use them.
+- [ ] A record that is no place in a source file. A record is a path,
+  two line numbers and a language, and the two filters are of those.
+  An image or a document needs a name of the producer's choosing and
+  fields of its own to filter by; what stays of the path, which is
+  validated as one that does not leave a repository, is to be
+  decided, and it is a version of the format.
+- [ ] The data of a record given back. A snapshot has the vector of a
+  record and where its source is, and a result names that place: the
+  text or the file is read by whoever asked. To be decided: whether
+  aildb keeps the data, in the snapshot or beside it, or keeps naming
+  it.
+- [ ] Providers for data that is no text. A request of the protocol
+  has texts ([provider.md](provider.md)), and the chunker cuts files
+  into lines or pages. An image is given to a provider as a file or
+  as bytes, and a query in words is embedded by the same model, which
+  the protocol is to say.
+- [ ] A change of a large collection without writing all of it. A
+  snapshot is written whole and replaced, and `aildb index` embeds
+  only what changed but writes every vector again. At millions of
+  records that is the whole file for one record. It touches what a
+  snapshot is, a file that nothing changes, and
+  [durability.md](durability.md).
+- [ ] Other measures than the cosine: the Euclidean distance, the
+  item of step 13, and the product of vectors that are not
+  normalized. Embeddings of text and of images are compared by the
+  cosine, so this serves vectors that are no embeddings, and is last.
