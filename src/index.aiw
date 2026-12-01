@@ -31,6 +31,7 @@ buf ixerr 24            # what the provider said
 buf ixrev 24            # the revision of git
 buf ixcache cachesize   # the vectors that are kept
 buf ixman mansize       # the manifest of the snapshot that is there
+buf ixdsnap 104         # the snapshot that is there, beside the one a run wrote
 buf ixnew 24            # the lines of the files of the new manifest
 buf ixkeys 24           # for each chunk the 32 bytes of the key of its vector
 buf ixtoff 24           # and where its text is in ixtext, from 1, or 0 for a chunk that was not cut again
@@ -959,6 +960,25 @@ fn ixofsnap
 	ret (x==size)&(y==msum)&(z==vsum)
 end
 
+# 1 if the snapshot at its name is one that check accepts: every sum of
+# it is of the bytes it has. snap is not left open.
+fn ixwhole
+	if ixopen
+		call snapclose snap
+	end
+	ixopen=0
+	ixmanok=0
+	load dst as p
+	load dst+8 as n
+	call snapopen snap p n-1 as r
+	if r
+		ret 0
+	end
+	call snapcheck snap as r
+	call snapclose snap
+	ret r==0
+end
+
 # End what a run began that left .aildb/manifest.new or
 # .aildb/config.new: the lock is held, so no run is between two steps.
 # A run writes config.new, then the snapshot to its temporary file. If
@@ -967,17 +987,21 @@ end
 # gets its name, and then the manifest is written. Else the run writes
 # manifest.new, which says of which snapshot it is; then the snapshot
 # gets its name, and after that config.new and manifest.new get
-# theirs, in that order. So a manifest.new beside config.new is of a
-# snapshot that was not there when it was written, and manifest.new is
+# theirs, in that order. A snapshot that is there counts as having
+# those bytes only if it is whole, as check has it: one that was
+# damaged keeps the sums of its header, and the file of the run takes
+# its place. So a manifest.new beside config.new is of a snapshot that
+# was not there whole when it was written, and manifest.new is
 # there for as long as config.new waits after the snapshot has its
 # name. It is what says that the snapshot of config.new was published,
 # whatever else is in the directory:
 #
-# - manifest.new that is of the snapshot which is there: the snapshot
-#   was published. config.new, if it is there and of the identity that
+# - manifest.new that is of the snapshot which is there, and that
+#   snapshot whole: the snapshot was published. config.new, if it is there and of the identity that
 #   manifest.new names, takes the name config, and then manifest.new
 #   the name manifest: nothing has to be published again.
-# - manifest.new that is of another snapshot, or none: the run ended
+# - manifest.new that is of another snapshot or of one that is not
+#   whole, or none: the run ended
 #   before its snapshot had its name, or before it wrote one, or it had
 #   none to publish. Both files are removed: the index is what it was
 #   before the run.
@@ -1013,6 +1037,11 @@ fn ixrecover
 			call bycopy mid h 64
 		end
 		call manfree ixman
+		if pub
+			# the sums of a header are still there in a file that was
+			# damaged, which a run does write manifest.new beside
+			call ixwhole as pub
+		end
 	end
 	call ixin ixother "config.new" as q m
 	call bycut ixcfg 0
@@ -1986,9 +2015,11 @@ fn ixmancommit
 end
 
 # 1 if the snapshot at its name has the size and the two sums of the
-# one that snap is, the temporary file read back: the file that would be
-# published is then the one that is there. 0 for no file there, one that
-# cannot be read and one that is shorter than a header.
+# one that snap is, the temporary file read back, and is a snapshot
+# that check accepts, so that those sums are of the bytes it has: the
+# file that would be published is then the one that is there. 0 for no
+# file there, one that cannot be read, and one that was damaged, which
+# the file of the run is to take the place of.
 fn ixasdst
 	local st 32
 	local head 104
@@ -2021,7 +2052,18 @@ fn ixasdst
 	load snap+8 as x
 	load4 a+96 as y
 	load4 a+100 as z
-	ret (size==x)&(vsum==y)&(msum==z)
+	ifz (size==x)&(vsum==y)&(msum==z)
+		ret 0
+	end
+	# and it is whole: those numbers are of its header, and a file that
+	# was damaged after them still has them
+	call snapopen ixdsnap p n-1 as r
+	if r
+		ret 0
+	end
+	call snapcheck ixdsnap as r
+	call snapclose ixdsnap
+	ret r==0
 end
 
 # What publish of src/main.aiw calls when the snapshot is whole in its

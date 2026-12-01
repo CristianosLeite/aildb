@@ -181,6 +181,20 @@ All of 2026-12-01, and all waiting for review.
   one file system; a file of a new name in `.aildb`, which the
   versions before refuse as no file of an index; and to look for the
   temporary file, which may be removed as the manifest may.
+- **The snapshot there must be whole to stand for the one a run
+  wrote** (2026-12-01, after a fourth review, of `4eacffe`). The
+  size and the two sums are fields of the header, and a file with a
+  byte of a record or of a vector changed has them still: a run
+  that made the same snapshot threw its own away and left the
+  damaged one, where it had written it again before. `ixasdst` now
+  opens the snapshot there and checks it as `check` does, one read
+  of the file, only when the three numbers are the same; and
+  `ixrecover` checks it too before `manifest.new` counts
+  (`ixwhole`), since a run beside a damaged file does write
+  `manifest.new` with those numbers before its rename
+  (`tests/cli_index_damaged.aiw`). The cost is one reading of the
+  snapshot in a run that makes the same one again, and in the run
+  after a killed one.
 - **What a version of the other order left is still ended** (the
   same review). Up to 0.2.3 `manifest.new` got its name first, and a
   run killed before `config.new` got its own left a published
