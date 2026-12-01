@@ -116,7 +116,9 @@ so a record of the language `pdf` has the number of its page as both
   groups, and a group that has come to more than `RECORDS` records is
   cut as before. For a node of 8192 records or more the two means
   are found from some of them, every so many, at least 4096, and
-  every record then goes to the nearer of the two. The work is done
+  every record then goes to the nearer of the two; if those that
+  were taken are all on one side, every record is asked at once. The
+  work is done
   on as many threads as the process has processors, and the snapshot
   is the same bytes with any number of them. `build -g` holds the
   vectors in memory, all of them, and reads them several times for

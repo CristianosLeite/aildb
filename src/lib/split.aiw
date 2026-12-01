@@ -251,7 +251,10 @@ end
 # For a node of twice splitsample records or more that is done with
 # some of them, every so many from the first, that splitsample or
 # more are taken and fewer than twice that; then every record goes to
-# the centre it is nearer to, once.
+# the centre it is nearer to, once. When the records taken are all on
+# one side of the centres, every record is asked with the centres as
+# they are, and the middle of the places is for a half that is empty
+# then too.
 fn splittwo splitx splitf splitn
 	local splitarg 48
 	load splitx as splitv
@@ -339,7 +342,13 @@ fn splittwo splitx splitf splitn
 		splitmoved=splitn1>>32
 		splitn1=splitn1&0xffffffff
 		if (splitn1==0)|(splitn1==splitsn)
-			jmp half
+			# some of the records may all be on one side of centres
+			# that part the others: every record is asked before the
+			# node is cut in the middle
+			if splitstride==1
+				jmp half
+			end
+			jmp last
 		end
 		ifz splitmoved
 			jmp last

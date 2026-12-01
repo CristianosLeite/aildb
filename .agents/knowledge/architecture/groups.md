@@ -113,7 +113,19 @@ All of 2026-12-01, and all waiting for review.
   8192 records or more are those of a sample, every so many records,
   which changes the groups of such a node and not what a search
   without `-a` prints; on `cpython` a tenth of the groups gave 0.951
-  of the records where it gave 0.957.
+  of the records where it gave 0.957. A sample that is all on one
+  side of the centres is no reason to cut the node in the middle of
+  its places (2026-12-01, after a review of `bafc451`): every second
+  record of 8192 that are of two kinds in turn is of one kind, and
+  the two groups each had both. Every record is then asked with the
+  centres as they are, those the node began with if it was the first
+  turn, and the middle is for when that leaves a half empty too
+  (`tests/lib_split_sample.aiw`). The snapshot of `cpython` is the
+  same bytes with and without it (`cmp`, by hand). Left as it is: a
+  sample of every so many records is still a poor one for records
+  that come in turns, where it may find centres that are worse
+  without being on one side; a sample that the order of the records
+  says nothing of was not written.
 - **`aildb index -g` makes groups of one language each**
   (2026-12-01). Its records are in the order of their languages
   (`record-order.md`), which groups over all records would undo. So
