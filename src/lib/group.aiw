@@ -32,15 +32,62 @@ fn groupbefore groupp groupn groupq groupm
 	ret groupn<groupm
 end
 
+# the language of the line of metadata that starts at groupp, without
+# its line feed groupl bytes: its address and its length, which is 0
+# for a line without its four fields
+fn groupof groupp groupl
+	groupt=0
+	while groupt<3
+		call textfield groupp groupl as groupf groupok2
+		ifz groupok2
+			ret groupp 0
+		end
+		groupp+=groupf+1
+		groupl-=groupf+1
+		groupt+=1
+	end
+	ret groupp groupl
+end
+
+# 1 if the groupc lines of metadata at groupp are in the order of their
+# languages already: no line has a language that stands before that of
+# the line before it. Nothing is allocated for the answer.
+fn groupdone groupp groupc
+	groupo=0
+	groupx=0
+	groupy=0
+	groupi=0
+	while groupi<groupc
+		call textline groupp+groupo 4294967296 as groupl groupok2
+		call groupof groupp+groupo groupl as groupa groupz
+		call groupbefore groupa groupz groupx groupy as groupback
+		if groupback
+			ret 0
+		end
+		groupx=groupa
+		groupy=groupz
+		groupo+=groupl+1
+		groupi+=1
+	end
+	ret 1
+end
+
 # Add to the buffers groupom and groupok the groupc lines of metadata
 # that the buffer groupm has, and their keys, 32 bytes each in the
 # buffer groupk, in the order of the languages: 1, or 0 when there is no
-# memory, after which the two buffers are not to be read. A line
-# without its four fields has the language of no bytes. The buffers
-# that are read are not changed.
+# memory, after which the two buffers are not to be read; or 2 if the
+# lines are in that order as they are, as those of one language always
+# are, and then nothing is added and nothing allocated. A line without
+# its four fields has the language of no bytes. The buffers that are
+# read are not changed.
 fn grouplang groupm groupk groupc groupom groupok
 	local groupd 24
 	local groupw 32
+	load groupm as groupp
+	call groupdone groupp groupc as groupsame
+	if groupsame
+		ret 2
+	end
 	# of each record where its line starts, its bytes with the line
 	# feed, and which language it has; then the records in their order
 	alloc groupc*32+8 as groupr
@@ -59,20 +106,7 @@ fn grouplang groupm groupk groupc groupom groupok
 	groupi=0
 	while groupi<groupc
 		call textline groupp+groupo 4294967296 as groupl groupok2
-		groupa=groupp+groupo
-		groupz=groupl
-		groupt=0
-		while groupt<3
-			call textfield groupa groupz as groupf groupok2
-			if groupok2
-				groupa+=groupf+1
-				groupz-=groupf+1
-				groupt+=1
-			else
-				groupz=0
-				groupt=3
-			end
-		end
+		call groupof groupp+groupo groupl as groupa groupz
 		# the language of the record before, or one that was seen, or a
 		# new one
 		load groupd as groupb

@@ -1,7 +1,8 @@
 # grouplang puts the records of an index in the order of the bytes of
 # their languages, those of one language as they came, each with its
-# key: a language before one it starts, a record without a language
-# first, one language alone left as it is, and no record at all
+# key: a language before one it starts and a record without a language
+# first. Records that are in the order already, one language alone, no
+# record at all, are answered with 2 and nothing is added
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "src/lib/group.aiw"
@@ -64,13 +65,18 @@ call show
 call rec "a.md" "markdown" 97
 call rec "b.md" "markdown" 98
 call show
+call rec "a" "c" 97
+call rec "b" "c" 98
+call rec "c" "cpp" 99
+call rec "d" "go" 100
+call show
 call rec "a" "b" 97
 call rec "b" "" 98
 call rec "c" "a" 99
 call show
 # a line that has no four fields is a record without a language
+call rec "y" "a" 121
 call byadd m "x\x091\x0a"
 call byadd k "0123456789abcdef0123456789abcdef"
 count+=1
-call rec "y" "a" 121
 call show

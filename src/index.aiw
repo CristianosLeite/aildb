@@ -33,8 +33,6 @@ buf ixcache cachesize   # the vectors that are kept
 buf ixman mansize       # the manifest of the snapshot that is there
 buf ixnew 24            # the lines of the files of the new manifest
 buf ixkeys 24           # for each chunk the 32 bytes of the key of its vector
-buf ixgmeta 24          # the metadata and the keys in the order of the languages, while they are made
-buf ixgkeys 24
 buf ixtoff 24           # and where its text is in ixtext, from 1, or 0 for a chunk that was not cut again
 buf ixid 32             # the identity of the configuration
 buf ixidhex 64          # and its digits
@@ -1827,24 +1825,35 @@ end
 # Put the records of the run, ixmeta and ixkeys, in the order of their
 # languages (src/lib/group.aiw): the snapshot has the records of one
 # language together, in the order of their paths. The manifest and the
-# state keep the order of the paths.
+# state keep the order of the paths. Records that are in that order
+# already, those of a directory of one language among them, are left
+# where they are, with nothing allocated; else the two buffers are
+# made again and those they were are given back before the vectors
+# are gathered.
 fn ixgroup
-	call bycut ixgmeta 0
-	call bycut ixgkeys 0
-	call grouplang ixmeta ixkeys ixcount ixgmeta ixgkeys as ok
-	ifz ok
+	local gm 24
+	local gk 24
+	store gm 0
+	store gm+8 0
+	store gm+16 0
+	store gk 0
+	store gk+8 0
+	store gk+16 0
+	call grouplang ixmeta ixkeys ixcount gm gk as r
+	ifz r
 		call nomem
 	end
+	if r==2
+		ret 0
+	end
+	call byfree ixmeta
+	call byfree ixkeys
 	i=0
 	while i<24
-		load ixmeta+i as a
-		load ixgmeta+i as b
-		store ixmeta+i b
-		store ixgmeta+i a
-		load ixkeys+i as a
-		load ixgkeys+i as b
-		store ixkeys+i b
-		store ixgkeys+i a
+		load gm+i as a
+		store ixmeta+i a
+		load gk+i as a
+		store ixkeys+i a
 		i+=8
 	end
 end
