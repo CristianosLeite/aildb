@@ -9,17 +9,18 @@ d.cpp	1	2	cpp
 a.md	1	2	markdown
 c.md	1	2	markdown
 f.md	1	2	markdown
-256 gg bb ee hh dd aa cc ff
+8 gg bb ee hh dd aa cc ff
 2
-0
 2
-0
+2
+4
 1
 b	1	2	
 c	1	2	a
 a	1	2	b
-96 bb cc aa
+3 bb cc aa
 1
 x	1
 y	1	2	a
-64 0f yy
+2 0f yy
+1 1 0

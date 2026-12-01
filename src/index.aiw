@@ -69,6 +69,9 @@ var ixmanok ixoldstart ixstarted ixshap ixopen
 # 1 while the configuration of the options is not yet the one of the
 # index, .aildb/config
 var ixstaged
+# for each record of the snapshot the place its key has in ixkeys, or 0
+# if the records are in the order the run made them in
+var ixorder
 # the descriptor of the directory .aildb plus 1, or 0 while it is not
 # open: every file of the index is then reached through it
 var ixroot
@@ -1822,43 +1825,40 @@ fn ixembed
 	end
 end
 
-# Put the records of the run, ixmeta and ixkeys, in the order of their
-# languages (src/lib/group.aiw): the snapshot has the records of one
-# language together, in the order of their paths. The manifest and the
-# state keep the order of the paths. Records that are in that order
-# already, those of a directory of one language among them, are left
-# where they are, with nothing allocated; else the two buffers are
-# made again and those they were are given back before the vectors
-# are gathered.
+# Put the records of the run in the order of their languages
+# (src/lib/group.aiw): the snapshot has the records of one language
+# together, in the order of their paths. The manifest and the state
+# keep the order of the paths. Records that are in that order already,
+# those of a directory of one language among them, are left where they
+# are, with nothing allocated. Else ixmeta is made again, in room of
+# its own size, and what it was is given back; the keys stay where
+# they are, and ixorder says for each record of the new order which
+# key is its own.
 fn ixgroup
 	local gm 24
-	local gk 24
 	store gm 0
 	store gm+8 0
 	store gm+16 0
-	store gk 0
-	store gk+8 0
-	store gk+16 0
-	call grouplang ixmeta ixkeys ixcount gm gk as r
+	ixorder=0
+	call grouplang ixmeta ixcount gm as r order
 	ifz r
 		call nomem
 	end
 	if r==2
 		ret 0
 	end
+	ixorder=order
 	call byfree ixmeta
-	call byfree ixkeys
 	i=0
 	while i<24
 		load gm+i as a
 		store ixmeta+i a
-		load gk+i as a
-		store ixkeys+i a
 		i+=8
 	end
 end
 
-# make ixvec the vectors of the chunks, in their order, from those kept
+# make ixvec the vectors of the chunks, in the order of the records of
+# the snapshot, from those kept
 fn ixgather
 	load ixconf+confdim as dim
 	call bycut ixvec 0
@@ -1869,7 +1869,11 @@ fn ixgather
 	i=0
 	while i<ixcount
 		load ixkeys as kb
-		call cacheget ixcache kb+i*32 as v
+		k=i
+		if ixorder
+			load ixorder+i*8 as k
+		end
+		call cacheget ixcache kb+k*32 as v
 		ifz v
 			call about ixdp ixdn
 			call byadd msg "a vector that was kept is gone"
@@ -1880,6 +1884,8 @@ fn ixgather
 		i+=1
 	end
 	store ixvec+8 ixcount*dim*4
+	free ixorder
+	ixorder=0
 end
 
 # Write the manifest of the snapshot that snap is, with the lines of

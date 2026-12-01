@@ -5,12 +5,13 @@
 # depends on the files and on the system (docs/index.md).
 #
 # The records come as build takes them, a line of metadata each, a
-# path, two numbers and a language with tabs between them, and beside
-# them the 32 bytes of a key for each. The order that is made is that
+# path, two numbers and a language with tabs between them. What else
+# a caller has of each record, the key of its vector, stays where it
+# is and is read through the order that is given back. The order that is made is that
 # of the bytes of the languages, a language standing before one it
 # starts, and records of one language stay in the order they came in.
 #
-# The function returns what it did and prints nothing. Every name of
+# The functions return what they did and prints nothing. Every name of
 # this file starts with "group"; a program has no var of such a name.
 use "lib/std/bytes.aiw"
 use "src/lib/text.aiw"
@@ -70,34 +71,46 @@ fn groupdone groupp groupc
 	ret 1
 end
 
-# Add to the buffers groupom and groupok the groupc lines of metadata
-# that the buffer groupm has, and their keys, 32 bytes each in the
-# buffer groupk, in the order of the languages: 1, or 0 when there is no
-# memory, after which the two buffers are not to be read; or 2 if the
+# Put the groupc lines of metadata that the buffer groupm has in the
+# order of the languages. The results are 1 and the address of groupc
+# numbers of 8 bytes, for each place of the new order the place the
+# record had, which the caller gives back with free; the lines are then
+# added to the buffer groupom in that order, which is to be empty so
+# that it gets the room of the lines and no more. Or 2 and 0 if the
 # lines are in that order as they are, as those of one language always
-# are, and then nothing is added and nothing allocated. A line without
-# its four fields has the language of no bytes. The buffers that are
-# read are not changed.
-fn grouplang groupm groupk groupc groupom groupok
+# are, and then nothing is added and nothing allocated; or 0 and 0 when
+# there is no memory, after which groupom is not to be read. A line
+# without its four fields has the language of no bytes. The buffer that
+# is read is not changed.
+#
+# While it works the function holds 20 bytes a record besides the
+# lines it adds: where each line starts, which language it has, and
+# the order.
+fn grouplang groupm groupc groupom
 	local groupd 24
 	local groupw 32
 	load groupm as groupp
 	call groupdone groupp groupc as groupsame
 	if groupsame
-		ret 2
+		ret 2 0
 	end
-	# of each record where its line starts, its bytes with the line
-	# feed, and which language it has; then the records in their order
-	alloc groupc*32+8 as groupr
-	ifz groupr
-		ret 0
+	# where the line of each record starts, and where the last ends
+	alloc groupc*8+8 as groupr
+	# which language each has, a number of 4 bytes
+	alloc groupc*4 as groupv
+	# the order
+	alloc groupc*8 as groupu
+	ifz (groupr!=0)&(groupv!=0)&(groupu!=0)
+		free groupr
+		free groupv
+		free groupu
+		ret 0 0
 	end
 	# of each language its address, its length, how many records have it
 	# and where the next of them goes
 	store groupd 0
 	store groupd+8 0
 	store groupd+16 0
-	load groupm as groupp
 	groupo=0
 	grouplast=0
 	groupn=0
@@ -140,8 +153,10 @@ fn grouplang groupm groupk groupc groupom groupok
 			call byadd groupd groupw 32 as groupok2
 			ifz groupok2
 				free groupr
+				free groupv
+				free groupu
 				call byfree groupd
-				ret 0
+				ret 0 0
 			end
 			groupn+=1
 			load groupd as groupb
@@ -150,13 +165,12 @@ fn grouplang groupm groupk groupc groupom groupok
 		groupq=groupb+groupe*32
 		load groupq+16 as groupx
 		store groupq+16 groupx+1
-		groupq=groupr+groupi*32
-		store groupq groupo
-		store groupq+8 groupl+1
-		store groupq+16 groupe
+		store groupr+groupi*8 groupo
+		store4 groupv+groupi*4 groupe
 		groupo+=groupl+1
 		groupi+=1
 	end
+	store groupr+groupc*8 groupo
 	# a language starts after the records of every language before it
 	load groupd as groupb
 	groupe=0
@@ -167,12 +181,12 @@ fn grouplang groupm groupk groupc groupom groupok
 		groups=0
 		groupt=0
 		while groupt<groupn
-			groupu=groupb+groupt*32
-			load groupu as groupx
-			load groupu+8 as groupy
+			groupk=groupb+groupt*32
+			load groupk as groupx
+			load groupk+8 as groupy
 			call groupbefore groupx groupy groupa groupz as groupsame
 			if groupsame
-				load groupu+16 as groupx
+				load groupk+16 as groupx
 				groups+=groupx
 			end
 			groupt+=1
@@ -182,29 +196,30 @@ fn grouplang groupm groupk groupc groupom groupok
 	end
 	groupi=0
 	while groupi<groupc
-		load groupr+groupi*32+16 as groupe
+		load4 groupv+groupi*4 as groupe
 		groupq=groupb+groupe*32
 		load groupq+24 as groups
 		store groupq+24 groups+1
-		store groupr+groups*32+24 groupi
+		store groupu+groups*8 groupi
 		groupi+=1
 	end
 	call byfree groupd
-	load groupk as groupb
+	free groupv
+	# the lines, in room that is theirs from the start: groupo bytes
+	call byneed groupom groupo as groupok2
+	ifz groupok2
+		free groupr
+		free groupu
+		ret 0 0
+	end
 	groupi=0
 	while groupi<groupc
-		load groupr+groupi*32+24 as groupe
-		groupq=groupr+groupe*32
-		load groupq as groupo
-		load groupq+8 as groupl
-		call byadd groupom groupp+groupo groupl as groupx
-		call byadd groupok groupb+groupe*32 32 as groupy
-		ifz groupx&groupy
-			free groupr
-			ret 0
-		end
+		load groupu+groupi*8 as groupe
+		load groupr+groupe*8 as groupa
+		load groupr+groupe*8+8 as groupz
+		call byadd groupom groupp+groupa groupz-groupa
 		groupi+=1
 	end
 	free groupr
-	ret 1
+	ret 1 groupu
 end

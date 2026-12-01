@@ -1,6 +1,6 @@
 # grouplang puts the records of an index in the order of the bytes of
-# their languages, those of one language as they came, each with its
-# key: a language before one it starts and a record without a language
+# their languages, those of one language as they came, and says which
+# key is of each: a language before one it starts and a record without a language
 # first. Records that are in the order already, one language alone, no
 # record at all, are answered with 2 and nothing is added
 use "lib/std/io.aiw"
@@ -9,7 +9,6 @@ use "src/lib/group.aiw"
 buf m 24
 buf k 24
 buf om 24
-buf ok 24
 buf key 32
 var count
 # a record of the path p with the language l, whose key is the byte c
@@ -26,28 +25,30 @@ fn rec p pn l ln c
 	call byadd k key 32
 	count+=1
 end
-# the records in their new order, each with the first and the last
-# byte of its key
+# the records in their new order, and the first and the last byte of
+# the key of each, read from where the keys are through the order
 fn show
 	call bycut om 0
-	call bycut ok 0
-	call grouplang m k count om ok as r
+	call grouplang m count om as r order
 	call putn r
 	call print "\n"
 	load om as p
 	load om+8 as n
 	call print p n
-	load ok as p
-	load ok+8 as n
-	call putn n
-	i=0
-	while i<n
-		call print " "
-		call print p+i 1
-		call print p+i+31 1
-		i+=32
+	call putn count
+	if order
+		load k as p
+		i=0
+		while i<count
+			load order+i*8 as j
+			call print " "
+			call print p+j*32 1
+			call print p+j*32+31 1
+			i+=1
+		end
 	end
 	call print "\n"
+	free order
 	call bycut m 0
 	call bycut k 0
 	count=0
@@ -80,3 +81,37 @@ call byadd m "x\x091\x0a"
 call byadd k "0123456789abcdef0123456789abcdef"
 count+=1
 call show
+# 400 records of two languages in turn, more bytes than a buffer has
+# room for at first: the lines are added to room of their own size,
+# with nothing left of it, and each half is in the order it came in
+i=0
+while i<400
+	if i&1
+		call rec "a-path-of-some-length/and-more-of-it/file.py" "python" 65+i%26
+	else
+		call rec "a-path-of-some-length/and-more-of-it/file.txt" "text" 65+i%26
+	end
+	i+=1
+end
+call byfree om
+call grouplang m count om as r order
+call putn r
+call print " "
+load m+8 as n
+load om+8 as x
+load om+16 as room
+call putn (x==n)&(room==n)
+bad=0
+i=0
+while i<400
+	load order+i*8 as j
+	if i<200
+		bad+=j!=i*2+1
+	else
+		bad+=j!=(i-200)*2
+	end
+	i+=1
+end
+call print " "
+call putn bad
+call print "\n"
