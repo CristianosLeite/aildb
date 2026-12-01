@@ -42,6 +42,23 @@ All of 2026-12-01, and all waiting for review.
   random and a build gives the same file twice. K-means over all
   groups at once costs the records times the groups for each round,
   which was too slow for the sizes above.
+- **Each record is then put in the group whose mean is nearest**
+  (2026-12-01). The cuts alone leave records beside a cut in a group
+  that is not the nearest, and a query near them needs both groups.
+  After the first tree a record is compared with sixteen groups, the
+  first that a walk of that tree by the distance of the means comes
+  to, and put in the nearest; the means are taken again, three times
+  in all. A tree is then made of the means of the groups, as the
+  first was of the records, and the tree of the records after it; a
+  group over the limit is cut again. It is k-means over all groups
+  with the records times sixteen products a round and not the
+  records times the groups. Tried with a program in no repository,
+  on 69,495 chunks of CPython and a hundred queries in words, a
+  tenth of the records scored: 0.90 of the ten best records without
+  this step, 0.955 with it, and 0.97 with every record compared
+  with every group, which is not affordable; four groups for a
+  record gave 0.925. `docs/evaluation.md` has the figures of the
+  repository's own command.
 - **The bound is of a distance.** For vectors of the norm 1 a score is
   1 less half the square of the distance. The node keeps a radius about
   its mean, and no record of it is nearer to the query than the
@@ -60,11 +77,17 @@ All of 2026-12-01, and all waiting for review.
   cheap to score. The ordinal of a record is its place in the file and
   no longer the number of its line of metadata, so equal scores may
   come in another order than from a snapshot without groups.
-- **With `-a` the groups are taken nearest first over the whole
-  tree**, from a heap of the nodes that wait, by the distance of the
-  query from their means. Going down to the nearer half and back, as
-  the exact search does, found fewer of the records for the same
-  number of groups on the corpus `ail`.
+- **With `-a` the groups are taken in the order of the distance of
+  the query from the mean of each**, the distance taken of every
+  group. Until 2026-12-01 they came from a heap of the nodes that
+  waited, a node giving its two halves when it was the nearest; on
+  69,495 chunks of CPython with a hundred queries in words that found
+  0.83 of the ten best records from a tenth of the records, and the
+  order of the groups themselves 0.90 (a program in no repository;
+  `docs/evaluation.md` has the figures of `make eval-groups` after
+  the change). It costs a product for each group, about one for
+  every forty records with groups of 64. Going down to the nearer
+  half and back, as the exact search does, found fewer still.
 - **`aildb index` has no groups.** Its records are in the order of
   their languages (`record-order.md`), which the groups would undo.
   It is an item of `docs/TODO.md`.

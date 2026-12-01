@@ -275,52 +275,77 @@ groups too: for each corpus and each number of `GROUPS` (16, 64 and
 (`example/recall.aiw`, with `tests/example_recall.aiw`), which searches
 for the ten best records of a query without `-a` and then with it, for
 each number of groups in `NEAR`, and says how many of the records of
-the first search the second prints. It does so for the ten queries of
-the corpus, and then with every sixteenth chunk as a query, which is
+the first search the second prints. It does so for the queries of the
+corpus, and then with every sixteenth chunk as a query, which is
 among the records and finds itself.
 
-The run of 2026-12-01 (aildb at `9c737e2` with the changes of this
-evaluation, AIL 0.2.7, Ollama 0.40.17 with nomic-embed-text, a 12th
-Gen Intel Core i7-12700H). A row is a corpus, the most records of a
-group, how many groups that made, and the part of the records found
-with `-a` 1, 2, 4, 8, 16, 32 and 64:
+A fourth corpus is for this alone, `cpython`: CPython at its tag
+`v3.13.0`, every text file, 69,495 chunks, with a hundred queries in
+words that name no lines to find, so no places are printed for it.
+It is not among the corpora of `make eval`, since its embeddings
+take some twenty minutes on a graphics card:
+
+```
+make eval-groups CORPORA=cpython GROUPS=64 NEAR="10 20 39 98 196 393"
+```
+
+The runs of 2026-12-01 (aildb at `303122f` with the changes of the
+commit that has this text, AIL 0.2.7, Ollama 0.40.17 with
+nomic-embed-text, a 12th Gen Intel Core i7-12700H). A row is a
+corpus, the most records of a group, how many groups that made, and
+the part of the records found with `-a` 1, 2, 4, 8, 16, 32 and 64:
 
 | corpus | `-g` | groups | queries | 1 | 2 | 4 | 8 | 16 | 32 | 64 |
 |---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| `ail` | 16 | 368 | its own | 0.130 | 0.250 | 0.400 | 0.590 | 0.730 | 0.800 | 0.970 |
-| `ail` | 16 | 368 | chunks | 0.382 | 0.544 | 0.677 | 0.807 | 0.891 | 0.951 | 0.985 |
-| `ail` | 64 | 84 | its own | 0.220 | 0.350 | 0.500 | 0.670 | 0.860 | 0.990 | 1.000 |
-| `ail` | 64 | 84 | chunks | 0.571 | 0.702 | 0.827 | 0.903 | 0.959 | 0.991 | 1.000 |
-| `ail` | 256 | 21 | its own | 0.360 | 0.490 | 0.780 | 0.950 | 1.000 | 1.000 | 1.000 |
-| `ail` | 256 | 21 | chunks | 0.717 | 0.848 | 0.928 | 0.986 | 1.000 | 1.000 | 1.000 |
-| `aildb` | 16 | 59 | its own | 0.340 | 0.460 | 0.670 | 0.840 | 0.920 | 0.980 | 1.000 |
-| `aildb` | 16 | 59 | chunks | 0.426 | 0.649 | 0.771 | 0.911 | 0.971 | 1.000 | 1.000 |
-| `aildb` | 64 | 13 | its own | 0.410 | 0.640 | 0.850 | 0.970 | 1.000 | 1.000 | 1.000 |
-| `aildb` | 64 | 13 | chunks | 0.609 | 0.826 | 0.943 | 0.991 | 1.000 | 1.000 | 1.000 |
-| `aildb` | 256 | 4 | its own | 0.720 | 0.940 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
-| `aildb` | 256 | 4 | chunks | 0.851 | 0.974 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
-| `hiredis` | 16 | 58 | its own | 0.260 | 0.300 | 0.520 | 0.780 | 0.910 | 0.970 | 1.000 |
-| `hiredis` | 16 | 58 | chunks | 0.441 | 0.626 | 0.776 | 0.903 | 0.974 | 0.997 | 1.000 |
-| `hiredis` | 64 | 13 | its own | 0.320 | 0.600 | 0.740 | 0.910 | 1.000 | 1.000 | 1.000 |
-| `hiredis` | 64 | 13 | chunks | 0.635 | 0.829 | 0.950 | 0.988 | 1.000 | 1.000 | 1.000 |
+| `ail` | 16 | 384 | its own | 0.150 | 0.290 | 0.490 | 0.720 | 0.810 | 0.880 | 0.970 |
+| `ail` | 16 | 384 | chunks | 0.446 | 0.624 | 0.784 | 0.888 | 0.947 | 0.974 | 0.993 |
+| `ail` | 64 | 85 | its own | 0.250 | 0.440 | 0.610 | 0.730 | 0.880 | 1.000 | 1.000 |
+| `ail` | 64 | 85 | chunks | 0.649 | 0.790 | 0.877 | 0.940 | 0.970 | 0.994 | 1.000 |
+| `ail` | 256 | 22 | its own | 0.350 | 0.470 | 0.760 | 0.980 | 1.000 | 1.000 | 1.000 |
+| `ail` | 256 | 22 | chunks | 0.756 | 0.873 | 0.935 | 0.980 | 1.000 | 1.000 | 1.000 |
+| `aildb` | 16 | 62 | its own | 0.290 | 0.530 | 0.680 | 0.860 | 0.970 | 0.990 | 1.000 |
+| `aildb` | 16 | 62 | chunks | 0.460 | 0.654 | 0.820 | 0.929 | 0.977 | 1.000 | 1.000 |
+| `aildb` | 64 | 14 | its own | 0.470 | 0.710 | 0.860 | 0.970 | 1.000 | 1.000 | 1.000 |
+| `aildb` | 64 | 14 | chunks | 0.651 | 0.831 | 0.946 | 0.994 | 1.000 | 1.000 | 1.000 |
+| `aildb` | 256 | 4 | its own | 0.690 | 0.950 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| `aildb` | 256 | 4 | chunks | 0.871 | 0.974 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| `hiredis` | 16 | 62 | its own | 0.240 | 0.350 | 0.520 | 0.810 | 0.930 | 0.990 | 1.000 |
+| `hiredis` | 16 | 62 | chunks | 0.500 | 0.694 | 0.806 | 0.924 | 0.976 | 0.997 | 1.000 |
+| `hiredis` | 64 | 13 | its own | 0.320 | 0.650 | 0.860 | 0.970 | 1.000 | 1.000 | 1.000 |
+| `hiredis` | 64 | 13 | chunks | 0.697 | 0.856 | 0.965 | 0.985 | 1.000 | 1.000 | 1.000 |
 | `hiredis` | 256 | 3 | its own | 0.680 | 0.900 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
-| `hiredis` | 256 | 3 | chunks | 0.847 | 0.956 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| `hiredis` | 256 | 3 | chunks | 0.868 | 0.959 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+
+And `cpython` with groups of at most 64 records, 2,028 groups (the
+command above with `EVAL_STEP=256` in the environment, so 272 chunks
+are queries), for `-a` 10, 20, 39, 98, 196 and 393, which are a
+half, one, two, five, ten and twenty of a hundred groups:
+
+| queries | 10 | 20 | 39 | 98 | 196 | 393 |
+|---|---:|---:|---:|---:|---:|---:|
+| its own | 0.740 | 0.815 | 0.853 | 0.919 | 0.957 | 0.977 |
+| chunks | 0.848 | 0.903 | 0.936 | 0.975 | 0.989 | 0.996 |
 
 What it shows:
 
-- **A query in words needs far more groups than a chunk does.** On
-  `ail` with groups of 64, sixteen groups of 84 give 0.860 of the
-  records for the queries and 0.959 for chunks. The queries of a
-  corpus are what a search is for, so a figure from vectors that are
-  among the records says too much for `-a`.
-- **No size of a group gets 0.95 of the records from a tenth of the
-  groups.** For the queries of `ail` it takes 64 groups of 368 (a
-  sixth), 32 of 84 and 8 of 21 (more than a third each); the two
-  smaller corpora have too few groups to say more.
-- So `-a` is recommended for nothing yet: on these corpora it spares
-  at most two thirds of a search that takes a millisecond, and loses
-  records for it. The groups are to be made better first
-  (`TODO.md`).
+- **A tenth of the groups gives 0.957 of the ten best records** of a
+  query in words on `cpython`, and a twentieth 0.919. For 74 of the
+  hundred queries the tenth gives all ten.
+- **A query in words needs more groups than a chunk does**: 0.957
+  against 0.989 for that tenth. The queries of a corpus are what a
+  search is for, so a figure from vectors that are among the records
+  says too much for `-a`.
+- **The three small corpora say little.** With some hundreds or
+  thousands of records a group is a large part of them, and a search
+  of every record takes a millisecond.
+- **How the groups are made and taken decided it.** The first run of
+  the day, at `303122f`, took the groups by the nearest node of the
+  tree that waited and made them by cuts alone: sixteen groups of 64
+  records gave 0.860 on `ail`, where they give 0.880 now. On
+  `cpython` the groups taken by the distance of their own means, but
+  still made by cuts alone, gave 0.913 for 196 of 1,932 groups (a run
+  of the same script between the two changes); with each record put
+  in the group whose mean is nearest they give 0.957.
 
 ## What was not measured
 

@@ -355,6 +355,18 @@ mapped pages contribute to reported peak resident memory.
   records on `ail` and more than a third of those of 64 and of 256,
   so `-a` is recommended for nothing yet
   ([evaluation.md](evaluation.md#groups-and-search--a)).
+- [x] The groups of `build -g` made better for `search -a`
+  (2026-12-01). `search -a` takes the groups by the distance of the
+  query from the mean of each, and no longer by the nearest node of
+  the tree that waits; and `build -g` puts each record in the group
+  whose mean is nearest, among sixteen groups near it, three times,
+  and makes the tree of the means of those groups. On 69,495 chunks
+  of CPython with a hundred queries in words, 196 of 2,028 groups
+  give 0.957 of the ten best records; with the groups made by cuts
+  alone 196 of 1,932 gave 0.913
+  ([evaluation.md](evaluation.md#groups-and-search--a)). `build -g
+  64` of those records took 23.5 seconds where it took 13.6 (one run
+  each by hand, the same machine).
 - [x] `bench/`, `make bench` and the tests `bench_stat` and `bench_tools`
   moved to the repository aildb-bench (user, 2026-11-22), a package of
   AIL that names aildb as a dependency; `src/hook.aiw` and the moments of

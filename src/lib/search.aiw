@@ -167,26 +167,51 @@ end
 
 # What searchnear does with a limit, for the selection searcht that it
 # made: the groups are scored in the order of the distance of the
-# query from the mean of the nearest node above each that was not yet
-# opened. The nodes that wait are kept by that distance, node 0 first;
-# the nearest is taken, a node that is cut gives its two halves to
-# wait, and a group is scored, until searchmax groups were scored or
-# no node waits. Nothing is left out by its bounds. 0 and 0,
-# searchnomem and 0, or searchvalue and an ordinal, as searchrun.
+# query from the mean of each, the nearest first, until searchmax
+# groups were scored or none is left. The distance is taken of every
+# group, whatever is above it in the tree, and nothing is left out by
+# its bounds. 0 and 0, searchnomem and 0, or searchvalue and an
+# ordinal, as searchrun.
 fn searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searchmax
 	call snaptree searchs as searchnn searchnp searchnb searchlv
 	load searchs+24 as searchd
 	searchstep=searchd*4
-	# the nodes that wait, a heap with the nearest at 0: the square of
-	# the distance and the node. No more wait than there are groups.
-	alloc searchnn*8+16 as searchh
+	# the groups, a heap with the nearest at 0: the square of the
+	# distance and the node
+	alloc searchnn*16+16 as searchh
 	ifz searchh
 		call topkfree searcht
 		ret searchnomem 0
 	end
-	store searchh 0
-	store searchh+8 0
-	searchc=1
+	searchc=0
+	searchk=0
+	while searchk<searchnn
+		load4 searchnp+searchk*32+8 as searchl
+		ifz searchl
+			searchp=searchnb+searchk*searchstep
+			fdot4 0 searchp searchq searchd as searchx
+			call searchbound searchx searchnp+searchk*32 as searchx searchy
+			# up from the end, while it is nearer than the one above it
+			searchi=searchc
+			searchc+=1
+			label up
+			if searchi
+				searchj=(searchi-1)/2
+				load searchh+searchj*16 as searcha
+				flt searchx searcha as searchok
+				if searchok
+					load searchh+searchj*16+8 as searchb
+					store searchh+searchi*16 searcha
+					store searchh+searchi*16+8 searchb
+					searchi=searchj
+					jmp up
+				end
+			end
+			store searchh+searchi*16 searchx
+			store searchh+searchi*16+8 searchk
+		end
+		searchk+=1
+	end
 	while (searchc!=0)&(searchmax!=0)
 		load searchh+8 as searchj
 		# the last in the place of the first, and down
@@ -219,41 +244,12 @@ fn searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searc
 		store searchh+searchi*16+8 searchy
 		load4 searchnp+searchj*32 as searchf
 		load4 searchnp+searchj*32+4 as searchn
-		load4 searchnp+searchj*32+8 as searchl
-		ifz searchl
-			call searchsome searchs searcht searchq searchf searchn searchpp searchpn searchlp searchln as searchr searchi
-			if searchr
-				free searchh
-				ret searchr searchi
-			end
-			searchmax-=1
-		else
-			searchk=0
-			while searchk<2
-				searchp=searchnb+(searchl+searchk)*searchstep
-				fdot4 0 searchp searchq searchd as searchx
-				call searchbound searchx searchnp+(searchl+searchk)*32 as searchx searchy
-				# up from the end, while it is nearer than the one above it
-				searchi=searchc
-				searchc+=1
-				label up
-				if searchi
-					searchj=(searchi-1)/2
-					load searchh+searchj*16 as searcha
-					flt searchx searcha as searchok
-					if searchok
-						load searchh+searchj*16+8 as searchb
-						store searchh+searchi*16 searcha
-						store searchh+searchi*16+8 searchb
-						searchi=searchj
-						jmp up
-					end
-				end
-				store searchh+searchi*16 searchx
-				store searchh+searchi*16+8 searchl+searchk
-				searchk+=1
-			end
+		call searchsome searchs searcht searchq searchf searchn searchpp searchpn searchlp searchln as searchr searchi
+		if searchr
+			free searchh
+			ret searchr searchi
 		end
+		searchmax-=1
 	end
 	free searchh
 	call topksort searcht

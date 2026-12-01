@@ -107,9 +107,14 @@ so a record of the language `pdf` has the number of its page as both
   vectors and on the query, and for a query that is far from every
   vector they may be none. The records of a group are stored one
   after the other, so records of equal scores may come in another
-  order than without `-g`. A group that is larger than `RECORDS` is
-  cut in two by the two means of its vectors, at most eight rounds of
-  them, and each half again. `build -g` holds the vectors in memory,
+  order than without `-g`. The groups are made in two steps. First the
+  records are cut in two by the two means of their vectors, at most
+  eight rounds of them, and each half again, down to groups within
+  `RECORDS`. Then each record is put in the group whose mean is
+  nearest to it, among sixteen groups near it, and the means are
+  taken again, three times; the tree is made of the means of those
+  groups, and a group that has come to more than `RECORDS` records is
+  cut as before. `build -g` holds the vectors in memory,
   all of them, and reads them several times for each level of the
   tree; at most 2147483647 records are cut into groups. Without
   records it writes a snapshot of version 1, as without `-g`. The line
@@ -178,9 +183,8 @@ the query, best first.
   records. The result is approximate: it may lack records that a
   search without `-a` prints, and it is that search's result when
   `GROUPS` is not below the number of groups. The groups are taken in
-  the order of the distance of the query from the means of the nodes
-  of the tree: the nearest node that waits is opened, its two halves
-  wait in its place, and a node that is a group is scored. A filter
+  the order of the distance of the query from the mean of each, the
+  nearest first, whatever is above a group in the tree. A filter
   takes records out of the groups that are scored and does not change
   which those are, so a search with a filter and `-a` may print fewer
   than `LIMIT` records where more are eligible. For a snapshot

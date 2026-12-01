@@ -22,7 +22,7 @@ queries with other results 0, scores above 0, results 120
 queries with other results 0, scores above 0, results 0
 queries with other results 0, scores above 0, results 120
 queries with other results 0, scores above 0, results 120
-one group: queries with other results 22, scores above 0, results 120
+one group: queries with other results 23, scores above 0, results 120
 four groups: queries with other results 1, scores above 0, results 120
 $ aildb search plain.idx -k 3 -q q.bin
 --- stdout

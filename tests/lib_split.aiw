@@ -128,6 +128,16 @@ call vec 4 4
 call vec 4 4
 call vec 4 4
 call show 2
+# a record that is put again: the first tree has the groups 0, 3 4
+# and 5 9, and 5 is nearer to the mean of the second than of its own,
+# so the groups come to be 0, 3 4 5 and 9, the second of which is
+# over the limit and cut in 3 4 and 5
+call vec 0 0
+call vec 3 0
+call vec 4 0
+call vec 5 0
+call vec 9 0
+call show 2
 # no record is no tree
 load v as p
 call splitbuild p 0 2 2 nodes bounds as ok order levels

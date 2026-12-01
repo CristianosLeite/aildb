@@ -232,15 +232,14 @@ commit when it is.
 - [ ] An approximate search that can be relied on. A collection of
   general use has more records than a search of every one of them
   serves, and at 768 dimensions the tree of `build -g` leaves no
-  group out, so the gain is that of `search -a`. On the corpora of
-  `make eval-groups` it needs a sixth to more than a third of the
-  groups for 0.95 of the ten best records of a query in words
-  ([evaluation.md](evaluation.md#groups-and-search--a)). Left: the
-  groups made better, so that a tenth of them gives as much: more
-  than two means at a cut, a record put again in the group whose
-  mean is nearest, or groups that are not a tree; and its
-  measurements in aildb-bench, the item of step 13, for a collection
-  of a size where it matters.
+  group out, so the gain is that of `search -a`. On 69,495 chunks a
+  tenth of the groups gives 0.957 of the ten best records of a query
+  in words ([evaluation.md](evaluation.md#groups-and-search--a),
+  `BACKLOG.md`). Left: its measurements in aildb-bench, the item of
+  step 13, with what a search then takes; a collection of a million
+  records of real text, which nothing here has; and a way to say how
+  many groups a search is to take that is no number of them, since
+  what a number finds depends on how many there are.
 - [ ] Groups in the index of a directory, the item of step 13, so that
   `search --text` and `aildb-mcp -d` use them.
 - [ ] A record that is no place in a source file. A record is a path,

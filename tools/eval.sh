@@ -29,6 +29,9 @@
 # number of groups in EVAL_NEAR: first for the queries of the corpus,
 # and then with every EVAL_STEP-th chunk (16 if not set) as a query,
 # which finds itself (make eval-groups).
+#
+# A corpus whose queries are a text alone, with no path and line, is
+# one for EVAL_GROUPS: its places are not asked for.
 set -eu
 ail=$1
 shift
@@ -80,14 +83,20 @@ embed() {
 		printf '\n%s: %s at %s' "$c" "$url" "$pin"
 		[ -n "$mode" ] || printf ', every text file'
 		printf '\n'
-		git clone -q --no-checkout "$url" "$d/repo"
+		git init -q "$d/repo"
+		git -C "$d/repo" fetch -q --depth 1 "$url" "$pin"
 		git -C "$d/repo" archive "$pin" | tar -x -C "$d/src"
 		git -C "$d/repo" ls-tree -r --name-only "$pin" > "$d/list"
 		$b/chunk $mode $chunkopts "$d/src" "$d/meta.tsv" "$d/text.jsonl" < "$d/list"
 		embed document "$d/text.jsonl" "$d/vectors.bin" >/dev/null
 		embed query "example/eval/$c.tsv" "$d/queries.bin" >/dev/null
 		$b/aildb build -o "$d/$c.idx" -v "$d/vectors.bin" -m "$d/meta.tsv" -d "$dim" -i "$model" -r "$pin"
-		$b/example-eval $b/aildb "$d/$c.idx" "example/eval/$c.tsv" "$d/queries.bin"
+		# queries that say no lines to find have no places
+		if grep -q "$(printf '\t')" "example/eval/$c.tsv"; then
+			$b/example-eval $b/aildb "$d/$c.idx" "example/eval/$c.tsv" "$d/queries.bin"
+		else
+			printf '%s queries without lines to find\n' "$(grep -c . "example/eval/$c.tsv")"
+		fi
 		for g in ${EVAL_GROUPS:-}; do
 			printf 'groups of at most %s records\n' "$g"
 			$b/aildb build -o "$d/$c.g$g.idx" -v "$d/vectors.bin" -m "$d/meta.tsv" -d "$dim" -i "$model" -r "$pin" -g "$g"
