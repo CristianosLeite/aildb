@@ -79,3 +79,28 @@ call run " none.idx q.bin 2 1 6 1"
 call run " g.idx q.bin 2 0 6 1"
 call run " g.idx q.bin 2 1 6 0"
 call run " g.idx q.bin 2 1 6"
+# two records of one path and one range of lines: the two best of the
+# query (1, 1) are the records (3, 1) and (0, 1), both of the path b
+# and the line 1, and a search of one group prints the first of them
+# alone. That one line is one record found, not both
+call bycut vb 0
+call vec -1000 -1000
+call vec 3000 1000
+call vec 0 1000
+call vec 1000 -1000
+call vec 0 -1000
+call vec -3000 1000
+call vec -1000 1000
+load vb as p
+load vb+8 as n
+call filewrite "v2.bin" p n
+call filewrite "m2.tsv" "b\t1\t1\ta\nb\t1\t1\ta\nb\t1\t1\ta\na\t1\t1\ta\na\t1\t1\ta\na\t1\t1\ta\nc\t1\t1\ta\n"
+call cmdshow "aildb build -o g2.idx -v v2.bin -m m2.tsv -d 2 -i m -g 2"
+call bycut vb 0
+call vec 1000 1000
+load vb as p
+load vb+8 as n
+call filewrite "q2.bin" p n
+call cmdshow "aildb search g2.idx -q q2.bin -k 2"
+call cmdshow "aildb search g2.idx -q q2.bin -k 2 -a 1"
+call run " g2.idx q2.bin 2 1 2 1 4"
