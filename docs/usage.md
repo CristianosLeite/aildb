@@ -303,7 +303,16 @@ line about it:
 {"records":1234,"dimension":768,"model":"nomic-embed-text","source_revision":"7dea612a7f6e"}
 ```
 
-`source_revision` is `null` when there is none. An invalid snapshot is one
+`source_revision` is `null` when there is none. For a snapshot of
+names and fields, which `build -n` made, the line has `"named":true`
+after the model, in the line of `build` too, so that a program that
+reads places in source files knows before it searches:
+
+```
+{"records":1234,"dimension":768,"model":"clip","named":true,"source_revision":null}
+```
+
+An invalid snapshot is one
 line on standard error and status 3; a file that cannot be read, status 4:
 
 ```

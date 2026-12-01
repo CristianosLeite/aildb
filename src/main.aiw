@@ -162,6 +162,12 @@ fn summary
 	load snap+64 as p
 	load snap+72 as n
 	call fmtjson msg p n
+	# records of a name and fields, which a reader of places in source
+	# files is to know before it searches
+	call snapver snap as x
+	if x==3
+		call byadd msg ",\"named\":true"
+	end
 	# a snapshot with a tree: a group is a node that is not cut, and a
 	# node that is cut has two halves, so the groups are one more than
 	# half the nodes

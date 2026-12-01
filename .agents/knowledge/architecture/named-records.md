@@ -77,6 +77,22 @@ All of 2026-12-01, and all waiting for review.
   decided with the providers of data that is no text, when a record
   of it may be an image.
 
+## After the review of `04f7ea9`
+
+2026-12-01, three findings, one commit each.
+
+- **`aildb-mcp -s` refuses a snapshot of version 3.** It took one,
+  since `aildb check` accepted it, and gave hits of `name` and
+  `fields` under a schema that requires `path` and the two lines.
+  The line of `check` and of `build` now has `"named":true` for
+  version 3, by which the server ends at its start with status 3;
+  the server reads no file of the engine, so the command had to say
+  it. A snapshot may take the place of another after the start, so a
+  call also fails, as an error of the tool, when a hit has no
+  `path`. A search of such a snapshot that finds nothing is an
+  empty result, which the schema allows. Rejected: the version read
+  from the header by the server, a second reader of the format.
+
 ## What is not known
 
 - Whether a filter by a field that few records have is to leave

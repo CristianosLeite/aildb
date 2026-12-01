@@ -7,8 +7,10 @@
 # arguments that are wrong, a model that refuses, answers with what is no
 # vector or one of another dimension, an answer that comes too late, a
 # snapshot that is replaced between two calls, also by one of another
-# dimension, whose queries are then the ones taken, a model that nobody runs,
-# and a server started for another model or without a snapshot.
+# dimension, whose queries are then the ones taken, and by one of records
+# that are a name and fields, which is refused, a model that nobody runs,
+# and a server started for another model, without a snapshot or for a
+# snapshot of names and fields.
 use "lib/std/io.aiw"
 use "lib/std/bytes.aiw"
 use "lib/std/file.aiw"
@@ -218,6 +220,13 @@ call mksave b -1 "s.idx.new"
 rt rename "s.idx.new" "s.idx" as r
 call ask "{\"jsonrpc\":\"2.0\",\"id\":19,\"method\":\"tools/call\",\"params\":{\"name\":\"search\",\"arguments\":{\"query\":\"three\"}}}"
 call ask "{\"jsonrpc\":\"2.0\",\"id\":20,\"method\":\"tools/call\",\"params\":{\"name\":\"search\",\"arguments\":{\"query\":\"alpha\"}}}"
+call print "\n# replaced by one of names and fields: no hit of it is a place in a file\n"
+call mknew 3 "m" "rev4"
+call mkrow "cat.png" "kind=image" wide
+call mkdone b
+call mksave b -1 "s.idx.new"
+rt rename "s.idx.new" "s.idx" as r
+call ask "{\"jsonrpc\":\"2.0\",\"id\":21,\"method\":\"tools/call\",\"params\":{\"name\":\"search\",\"arguments\":{\"query\":\"three\"}}}"
 call print "\n# the snapshot is gone\n"
 call fileunlink "s.idx"
 call ask "{\"jsonrpc\":\"2.0\",\"id\":18,\"method\":\"tools/call\",\"params\":{\"name\":\"search\",\"arguments\":{\"query\":\"alpha\"}}}"
@@ -277,3 +286,8 @@ call refused "-s s.idx"
 call refused "-s s.idx -i m -t 0"
 call filewrite "junk.idx" "this is no snapshot of anything, only some bytes that are long enough to be read as a header of one hundred and twenty-eight bytes, and more"
 call refused "-s junk.idx -i m"
+call mknew 3 "m" "rev4"
+call mkrow "cat.png" "kind=image" wide
+call mkdone b
+call mksave b -1 "named.idx"
+call refused "-s named.idx -i m"

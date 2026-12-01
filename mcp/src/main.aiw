@@ -418,6 +418,15 @@ fn finish r c pk pv pn lk lv ln bp bn
 			call failed r "the command of aildb printed what is no result" ""
 			ret 0
 		end
+		# a hit is a place in a source file, as the tool says it is: a
+		# snapshot that took the place of the one the server was started
+		# with may have records of a name and fields
+		call jsonget a an "path" as v vn vk
+		ifz vk
+			call bycut r+24 0
+			call failed r "the snapshot has records of names and fields, which this server does not serve" ""
+			ret 0
+		end
 		if count
 			call byaddb r+24 44
 		end
@@ -538,6 +547,12 @@ if (k!=7)|(vk!=5)
 end
 ifz same
 	call fail 3 "the snapshot is of the model " v vn
+end
+# its records are places in source files, which is what the tool
+# describes
+call jsonget a an "named" as v vn vk
+if vk
+	call fail 3 "the snapshot has records of names and fields, which this server does not serve: " snapp snapn
 end
 label serve
 store server "aildb-mcp"

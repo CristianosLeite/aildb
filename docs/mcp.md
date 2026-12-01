@@ -64,7 +64,12 @@ With `-s` the server searches a snapshot that was built elsewhere, by
 `aildb build` or `make index`, and asks an endpoint for the vector of a
 query itself. It reads the snapshot and writes nothing.
 
-- `-s SNAPSHOT`: the file that `aildb build` publishes.
+- `-s SNAPSHOT`: the file that `aildb build` publishes, of records
+  that are places in source files. A snapshot of names and fields,
+  which `build -n` made, is refused, since the tool describes a
+  result as a path and two lines: at the start with status 3, and
+  for a snapshot that took the place of the other afterwards by the
+  call whose results are of it, which is an error of the tool.
 - `-i MODEL`: the identifier of the embedding model the snapshot was built
   with. It is sent to the model's service as the model to ask and given
   to `aildb search -i`, which searches nothing if the snapshot is of

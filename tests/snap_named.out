@@ -1,6 +1,6 @@
 $ aildb check x.idx
 --- stdout
-{"records":3,"dimension":2,"model":"m","source_revision":null}
+{"records":3,"dimension":2,"model":"m","named":true,"source_revision":null}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 3 -q q.bin
@@ -13,7 +13,7 @@ $ aildb search x.idx -k 3 -q q.bin
 --- status 0
 $ aildb build -o y.idx -v v.bin -n n.tsv -d 2 -i m
 --- stdout
-{"records":3,"dimension":2,"model":"m","source_revision":null}
+{"records":3,"dimension":2,"model":"m","named":true,"source_revision":null}
 --- stderr
 --- status 0
 build -n wrote the bytes of the test
@@ -123,7 +123,7 @@ a key that is no UTF-8
   aildb search x.idx -k 1 -q q.bin: status 3, stdout 0
     aildb: x.idx: invalid snapshot: fields that are no keys and values in record 1
 64 fields
-  aildb check x.idx: status 0, stdout 63
+  aildb check x.idx: status 0, stdout 76
     
   aildb search x.idx -k 1 -q q.bin: status 0, stdout 131
     

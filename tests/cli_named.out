@@ -1,11 +1,11 @@
 $ aildb build -o x.idx -v v.bin -n n.tsv -d 2 -i m -r r1
 --- stdout
-{"records":6,"dimension":2,"model":"m","source_revision":"r1"}
+{"records":6,"dimension":2,"model":"m","named":true,"source_revision":"r1"}
 --- stderr
 --- status 0
 $ aildb check x.idx
 --- stdout
-{"records":6,"dimension":2,"model":"m","source_revision":"r1"}
+{"records":6,"dimension":2,"model":"m","named":true,"source_revision":"r1"}
 --- stderr
 --- status 0
 $ aildb search x.idx -k 9 -q q.bin
@@ -91,12 +91,12 @@ $ aildb search x.idx -k 9 -q q.bin -f kin=image
 # with a tree: the same results, and -a with a filter
 $ aildb build -o g.idx -v v.bin -n n.tsv -d 2 -i m -r r1 -g 2
 --- stdout
-{"records":6,"dimension":2,"model":"m","groups":4,"source_revision":"r1"}
+{"records":6,"dimension":2,"model":"m","named":true,"groups":4,"source_revision":"r1"}
 --- stderr
 --- status 0
 $ aildb check g.idx
 --- stdout
-{"records":6,"dimension":2,"model":"m","groups":4,"source_revision":"r1"}
+{"records":6,"dimension":2,"model":"m","named":true,"groups":4,"source_revision":"r1"}
 --- stderr
 --- status 0
 $ aildb search g.idx -k 9 -q q.bin
@@ -125,7 +125,7 @@ $ aildb search g.idx -k 9 -q q.bin -f year=2026 -a 1
 # lines of Windows, and no record
 $ aildb build -o w.idx -v q.bin -n w.tsv -d 1 -i m
 --- stdout
-{"records":2,"dimension":1,"model":"m","source_revision":null}
+{"records":2,"dimension":1,"model":"m","named":true,"source_revision":null}
 --- stderr
 --- status 0
 $ aildb search w.idx -k 9 -q q1.bin
@@ -137,7 +137,7 @@ $ aildb search w.idx -k 9 -q q1.bin
 --- status 0
 $ aildb build -o e.idx -v e.bin -n e.tsv -d 2 -i m -g 4
 --- stdout
-{"records":0,"dimension":2,"model":"m","source_revision":null}
+{"records":0,"dimension":2,"model":"m","named":true,"source_revision":null}
 --- stderr
 --- status 0
 $ aildb search e.idx -k 9 -q q.bin -f k=v

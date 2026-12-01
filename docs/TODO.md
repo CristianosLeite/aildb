@@ -238,8 +238,8 @@ commit when it is.
   (`BACKLOG.md`): `aildb index` writes places in source files, and
   whether it writes names and fields waits for the providers of data
   that is no text, below; `aildb-mcp` describes a result as a path
-  and two lines and forwards no filter of fields, so a snapshot of
-  `build -n` is not served by it; a filter is the equality of one
+  and two lines and forwards no filter of fields, and refuses a
+  snapshot of `build -n`; a filter is the equality of one
   value, and nothing compares a number or a range; and the corpora
   of the evaluation are of source files alone.
 - [ ] The data of a record given back. A snapshot has the vector of a
