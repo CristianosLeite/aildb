@@ -321,9 +321,9 @@ mapped pages contribute to reported peak resident memory.
 - [x] aildb-bench published (2026-11-22, at the user's word): https://github.com/CristianosLeite/aildb-bench,
   public, its `main` pushed as it was.
 - [x] Why a cold search with the language filter was slower than one
-  without a filter, looked into on 2026-11-30 (user: the item of the
-  filter, after a proof of concept showed what an order of the records
-  by what is discrete is worth), and the records of `aildb index` in
+  without a filter, looked into on 2026-11-30, after a proof of concept
+  showed what an order of the records by what is discrete is worth,
+  and the records of `aildb index` in
   the order of their languages for it (`src/lib/group.aiw`,
   `tests/lib_group.aiw`; [index.md](index.md)). The search skipped the
   score of a record of another language and still read every vector

@@ -1,21 +1,17 @@
 ---
 title: The order of the records of an index
 last-verified: 2026-11-30
-sources: [conversation 2026-11-30, src/lib/group.aiw, src/index.aiw, src/lib/search.aiw, docs/index.md, docs/BACKLOG.md step 13, docs/performance.md of aildb-bench]
+sources: [src/lib/group.aiw, src/index.aiw, src/lib/search.aiw, docs/index.md, docs/BACKLOG.md step 13, docs/performance.md of aildb-bench]
 status: current
 ---
 # The order of the records of an index
 
 **Summary.** `aildb index` writes the records of a snapshot in the order of their
 languages since 2026-11-30, so that a search with a language filter reads one run
-of the file. The user asked for the item to be followed; what was done for it is
-the agent's and waits for review.
-
-## What the user decided (2026-11-30)
-- After a proof of concept of that day (a server for a contest, kept nowhere)
-  reached the first place's latency by another order of its records and not by
-  faster instructions, the agent named the language filter of step 13 as what
-  carries over to aildb, and the user said "Siga com o item do aildb".
+of the file. A proof of concept of that day, kept nowhere, had reached the latency
+it was after by another order of its records and not by faster instructions, and
+the language filter of step 13 was what of it carries over to aildb. The choices
+below wait for review.
 
 ## What was found
 - `searchrun` already skips the score of a record whose language is another, so
@@ -30,7 +26,7 @@ the agent's and waits for review.
   file after the search and the time was a fifth (`docs/BACKLOG.md` has the
   figures and the command).
 
-## What was chosen (agent, for review)
+## What was chosen
 - **The order is made by `index`, at the moment a snapshot is written**
   (`ixgroup`), and the run itself, the manifest and the state keep the order of the
   paths. Nothing else of a run knows the order of the records, so nothing else
