@@ -116,7 +116,7 @@ fn both k pp pn lp ln g
 	while i<24
 		call searchquery plain q+i*32 qd as r
 		call searchrun plain sp qd k pp pn lp ln as r o
-		call searchnear tree st qd k pp pn lp ln g as r2 o
+		call searchnear tree st qd k pp pn lp ln g 0 0 as r2 o
 		if r|r2
 			call print "a search failed\n"
 		end

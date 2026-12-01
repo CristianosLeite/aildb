@@ -9,6 +9,11 @@
 #   call mkrec "a.aiw" "ail" 1 9 v      # path, language, lines, vector
 #   call mkdone b                       # the file, in the bytes buffer b
 #
+# A snapshot of version 3 has its records added by mkrow, each a name
+# and its fields, which are written as they are given:
+#
+#   call mkrow "cat.png" "kind=image" v # name, fields, vector
+#
 # The vector of a record is as many binary32 as the dimension, at the
 # address given, and is stored as it is: nothing is normalized. Every
 # string is written anew, none shared. A revision of no bytes is none.
@@ -20,6 +25,7 @@ buf mkrecs 24           # the records, the strings and the vectors so far
 buf mkstrs 24
 buf mkvecs 24
 var mkdim mkmo mkml mkro mkrl
+var mkrs                # the bytes of a record: 16 after mkrow, and else 24
 
 # the CRC-32 of the mkn bytes at mkp after those that mkc is the CRC-32
 # of, a bit at a time
@@ -57,6 +63,7 @@ fn mknew mkd mkp mkn mkq mkm
 	call bycut mkstrs 0
 	call bycut mkvecs 0
 	mkdim=mkd
+	mkrs=24
 	call mkstr mkp mkn as mkmo
 	mkml=mkn
 	mkro=0
@@ -79,6 +86,21 @@ fn mkrec mkp mkn mkq mkm mkf mkl mkv
 	store4 mkr+16 mkf
 	store4 mkr+20 mkl
 	call byadd mkrecs mkr 24
+	call byadd mkvecs mkv mkdim*4
+end
+
+# add a record of a snapshot of version 3: the name, the fields and
+# the address of its vector
+fn mkrow mkp mkn mkq mkm mkv
+	local mkr 16
+	mkrs=16
+	call mkstr mkp mkn as mko
+	store4 mkr mko
+	store4 mkr+4 mkn
+	call mkstr mkq mkm as mko
+	store4 mkr+8 mko
+	store4 mkr+12 mkm
+	call byadd mkrecs mkr 16
 	call byadd mkvecs mkv mkdim*4
 end
 
@@ -110,9 +132,12 @@ fn mkdone mkb
 	end
 	call bycopy mkh "AILDBIDX"
 	store4 mkh+8 1
+	if mkrs==16
+		store4 mkh+8 3
+	end
 	store4 mkh+12 1
 	store mkh+16 mkvo+mkvn
-	store mkh+24 mkrn/24
+	store mkh+24 mkrn/mkrs
 	store mkh+32 mkdim
 	store mkh+40 128
 	store mkh+48 mkso

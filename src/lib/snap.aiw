@@ -13,7 +13,8 @@
 #     8  the size of the file
 #    16  the number of records
 #    24  the dimension
-#    32  the address of record 0; a record is 24 bytes (docs/format.md)
+#    32  the address of record 0; a record is 24 bytes, and 16 in a
+#        snapshot of version 3 (docs/format.md, snaprsize)
 #    40  the address of the strings
 #    48  the size of the strings
 #    56  the address of vector 0; a vector is 4 bytes a dimension
@@ -22,9 +23,9 @@
 #    80  the address of the source revision
 #    88  its length, 0 for none
 #    96  after the results 11, 12, 14 and 15, the ordinal of the record
-#        at fault (19 too), and after 18 the number of the node
+#        at fault (19 and 20 too), and after 18 the number of the node
 #
-# The nodes and the bounds of a snapshot of version 2 are not among
+# The nodes and the bounds of a snapshot with a tree are not among
 # them: snaptree says where they are.
 #
 # The functions return what they found and print nothing. A result below
@@ -56,7 +57,7 @@ use "src/lib/os.aiw"
 
 const snapshort 1       # shorter than a header
 const snapmagic 2       # not the magic of a snapshot
-const snapversion 3     # a format version that is not 1 or 2
+const snapversion 3     # a format version that is not 1, 2 or 3
 const snapflags 4       # flags or reserved bytes of no meaning
 const snapsize 5        # the size in the header is not that of the file
 const snaplimit 6       # dimension, records or strings beyond the limits
@@ -73,6 +74,7 @@ const snapnode 16       # the nodes of the groups do not fit each other
 const snapbcrc 17       # the checksum of the means of the nodes
 const snapbound 18      # a node: its mean, the square of its length or its radius
 const snaplong 19       # a vector of a snapshot with a tree: longer than 1
+const snapfields 20     # a record of version 3: fields that are none
 
 data snapzero 0 0 0 0
 
@@ -86,11 +88,12 @@ fn snaphead snaps
 		ret snapmagic
 	end
 	load4 snapb+8 as snapver
-	if (snapver!=1)&(snapver!=2)
+	if snapver-1>2
 		ret snapversion
 	end
 	# version 2 has the number of its nodes, the checksum of their
-	# bounds and the number of levels where version 1 has zeros
+	# bounds and the number of levels where version 1 has zeros, and
+	# version 3 has them if that number is not 0
 	load4 snapb+12 as snapx
 	load snapb+104 as snapnn
 	load snapb+112 as snapc
@@ -98,6 +101,14 @@ fn snaphead snaps
 	if snapver==1
 		snapd=snapd|snapnn|snapc
 		snapnn=0
+	end
+	if (snapver==3)&(snapnn==0)
+		snapd=snapd|snapc
+	end
+	# a record of version 3 is 16 bytes
+	snaprs=24
+	if snapver==3
+		snaprs=16
 	end
 	if (snapx!=1)|(snapd!=0)
 		ret snapflags
@@ -117,11 +128,11 @@ fn snaphead snaps
 	load snapb+48 as snapso
 	load snapb+64 as snapvo
 	load snapb+72 as snapvs
-	snapc=128+24*snapn
+	snapc=128+snaprs*snapn
 	snapd=(snapc+snapss+4095)&0xfffffffffffff000
 	# where the first checksum ends: at the vectors, or at the bounds
 	snapce=snapd
-	if snapver==2
+	if (snapver==2)|(snapnn!=0)
 		# a tree has a node at least, and at most two for a record less one
 		if (snapnn==0)|(snapnn>0xffffffff)|(snapnn+1>snapn*2)
 			ret snaplimit
@@ -174,16 +185,19 @@ end
 
 # The tree of the open snapshot snaps: the number of its nodes, the
 # address of node 0, the address of the mean of node 0 and the number
-# of its levels; four zeros for a snapshot of version 1, which has no
-# tree. A node is 32 bytes and its mean 4 bytes a dimension
-# (docs/format.md).
+# of its levels; four zeros for a snapshot that has no tree, one of
+# version 1 or one of version 3 without nodes. A node is 32 bytes and
+# its mean 4 bytes a dimension (docs/format.md).
 fn snaptree snaps
 	load snaps as snapb
 	load4 snapb+8 as snapx
-	if snapx!=2
+	if snapx==1
 		ret 0 0 0 0
 	end
 	load snapb+104 as snapnn
+	ifz snapnn
+		ret 0 0 0 0
+	end
 	load4 snapb+116 as snapl
 	load snapb+48 as snapa
 	load snapb+56 as snapc
@@ -254,10 +268,79 @@ fn snapnodes snaps
 	ret 0
 end
 
+# the format version of the open snapshot snaps: 1, 2 or 3
+fn snapver snaps
+	load snaps as snapb
+	load4 snapb+8 as snapx
+	ret snapx
+end
+
+# the bytes a record of the open snapshot snaps takes: 16 in a snapshot
+# of version 3, whose records are a name and fields, and else 24
+fn snaprsize snaps
+	load snaps as snapb
+	load4 snapb+8 as snapx
+	if snapx==3
+		ret 16
+	end
+	ret 24
+end
+
+# snaprecs for a snapshot of version 3: the name of every record is a
+# string of 1 to 4095 bytes, and its fields are at most 4095 bytes that
+# textpairs of src/lib/text.aiw takes
+fn snapnamed snaps
+	load snaps+16 as snapn
+	load snaps+32 as snapr
+	load snaps+40 as snapst
+	load snaps+48 as snapss
+	snappo=-1
+	snappl=-1
+	snaplo=-1
+	snapll=-1
+	snapi=0
+	while snapi<snapn
+		load4 snapr as snapa
+		load4 snapr+4 as snapc
+		load4 snapr+8 as snapd
+		load4 snapr+12 as snape
+		if (snapc-1>4094)|(snapa+snapc>snapss)|(snape>4095)|(snapd+snape>snapss)
+			store snaps+96 snapi
+			ret snaprecord
+		end
+		if (snapa!=snappo)|(snapc!=snappl)
+			call textvalid snapst+snapa snapc as snapx
+			ifz snapx
+				store snaps+96 snapi
+				ret snaptext
+			end
+			snappo=snapa
+			snappl=snapc
+		end
+		if (snapd!=snaplo)|(snape!=snapll)
+			call textpairs snapst+snapd snape as snapf snapx
+			ifz snapx
+				store snaps+96 snapi
+				ret snapfields
+			end
+			snaplo=snapd
+			snapll=snape
+		end
+		snapr+=16
+		snapi+=1
+	end
+	ret 0
+end
+
 # validate every record of snaps, whose header is valid: 0, or the
 # reason, with the ordinal of the record at 96. A string that the record
 # before named with the same offset and length was looked at there.
 fn snaprecs snaps
+	load snaps as snapb
+	load4 snapb+8 as snapx
+	if snapx==3
+		tail snapnamed snaps
+	end
 	load snaps+16 as snapn
 	load snaps+32 as snapr
 	load snaps+40 as snapst
@@ -605,7 +688,11 @@ fn snapwhy snapb snaps snapr
 				if snapr==snaplong
 					call byadd snapb "invalid snapshot: a vector that is longer than 1 in record " as snapx
 				else
-					call byadd snapb "invalid snapshot: a path that is absolute or leads out of the repository in record " as snapx
+					if snapr==snapfields
+						call byadd snapb "invalid snapshot: fields that are no keys and values in record " as snapx
+					else
+						call byadd snapb "invalid snapshot: a path that is absolute or leads out of the repository in record " as snapx
+					end
 				end
 			end
 		end

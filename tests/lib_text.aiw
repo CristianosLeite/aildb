@@ -231,3 +231,46 @@ call inside "a/b/../../../c"
 call inside "a//../../b"
 call inside "a/./../../b"
 call inside "x/../y/../../z"
+# the fields of a record of a snapshot of version 3: how many they are
+# and whether they are fields, and the value of a key among them
+fn pairs p n
+	call textpairs p n as c ok
+	call putn c
+	call print " "
+	call putn ok
+	call print "\n"
+end
+fn pair p n q m
+	call textpair p n q m as a l ok
+	call print "["
+	call print a l
+	call print "] "
+	call putn ok
+	call print "\n"
+end
+call pairs ""
+call pairs "a=1"
+call pairs "a="
+call pairs "a=1\tb=2\tc=3"
+call pairs "key=a=b = c\tcaf\xc3\xa9=\xe6\x97\xa5"
+call pairs "a"
+call pairs "=1"
+call pairs "a=1\t"
+call pairs "\ta=1"
+call pairs "a=1\t\tb=2"
+call pairs "a=1\tb"
+call pairs "a=1\tb=2\ta=3"
+call pairs "a=1\tab=2\tabc=3"
+call pairs "a=\x01"
+call pairs "a\x7f=1"
+call pairs "a\xff=1"
+call pairs "a=\xc3"
+call pairs "a=1\nb=2"
+call pair "a=1\tb=2\tc=3" "b"
+call pair "a=1\tb=2\tc=" "c"
+call pair "a=1\tab=2" "ab"
+call pair "ab=1\ta=2" "a"
+call pair "a=x=y" "a"
+call pair "a=1" "b"
+call pair "a=1" ""
+call pair "" "a"

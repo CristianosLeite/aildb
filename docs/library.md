@@ -75,10 +75,12 @@ the score printed.
 | `searchdim s` | the dimension: the number of binary32 of a query |
 | `searchquery s p q` | makes the doubles at `q` the query of binary32 at `p`, divided by its norm: 0, `normnan` or `normzero` |
 | `searchrun s t q k pp pn lp ln` | scores every record that passes the filters and keeps the best `k` in the selection `t`, the best first; `pp pn` is a prefix of the path and `lp ln` a language, each left out with 0 for its address |
-| `searchnear s t q k pp pn lp ln g` | `searchrun` that scores at most `g` groups of a snapshot with a tree, the nearest first, so that its result may lack records; with `g` 0 it is `searchrun` |
+| `searchnear s t q k pp pn lp ln g fp fc` | `searchrun` that scores at most `g` groups of a snapshot with a tree, the nearest first, so that its result may lack records, and that takes `fc` filters of fields at `fp`; with three zeros it is `searchrun` |
 | `searchall s t q k pp pn lp ln` | `searchrun` that scores every record, whatever tree the snapshot has |
 | `searchcount t` | the number of results |
 | `searchhit s t i` | the result at the rank `i`, from 0: the score, the path (address and length), the first and the last line, and 1 |
+| `searchrec s t i` | the same result of a snapshot of version 3: the score, the name (address and length), the fields (address and length), and 1 |
+| `snapver s` | the format version of the snapshot, 1, 2 or 3 |
 | `topkfree t` | gives the memory of the selection back; a selection is all zero before `searchrun`, or freed |
 
 - **`searchrun` returns two values**: 0 and 0; `searchnomem` and 0; or
@@ -91,6 +93,21 @@ the score printed.
   selection is the one `searchall` gives. `snaptree s` gives the
   number of nodes, the address of the nodes, that of their means and
   the number of levels, four zeros for a snapshot without one.
+- **A snapshot of version 3**, which `build -n` wrote
+  ([format.md](format.md#version-3-records-with-a-name-and-fields)),
+  has records of a name and fields. `searchrun` takes its prefix for
+  one of the name and its language for the field `language`;
+  `searchhit` gives the name for the path and 0 for both lines, and
+  `searchrec` the name and the fields, one run of bytes with a tab
+  between two fields, in which `textpair p n kp kn` of
+  `aildb:src/lib/text.aiw` finds the value of a key. `snaprsize s`
+  is the size of a record, 16 bytes there and 24 before.
+- **A filter of fields** of `searchnear` is 32 bytes: the address and
+  the length of a key, and the address and the length of the value
+  that the field of that key must have. A record passes all of them.
+  A record of the versions 1 and 2 has the fields `path`, `language`,
+  `start_line` and `end_line` for it
+  ([usage.md](usage.md#search)).
 - **A score** is the double that [format.md](format.md#scores) defines,
   the same bits the command prints as `score_bits`;
   `aildb:src/lib/fmt.aiw` has `fmtfix` and `fmthex`, which the command

@@ -1,0 +1,37 @@
+0 records, 5 bytes of strings
+1 records, 12 bytes of strings
+5 [cat.png] 12 [] 
+1 records, 22 bytes of strings
+5 [cat.png] 12 [kind=image] 
+4 records, 56 bytes of strings
+5 [../a b] 11 [kind=text|title=x = y] 
+5 [../a b] 11 [kind=text|title=x = y] 
+32 [row] 35 [] 
+32 [row] 35 [kind=text|title=x = y] 
+1 records, 23 bytes of strings
+5 [café] 10 [日=é|empty=] 
+1 records, 4100 bytes of strings
+5 [4095 bytes] 4100 [] 
+1 records, 4101 bytes of strings
+5 [p] 6 [4095 bytes] 
+1 records, 315 bytes of strings
+5 [p] 6 [309 bytes] 
+2 records, 10 bytes of strings
+5 [a] 6 [k=v] 
+9 [b] 10 [] 
+line 1: no line feed at the end of the line
+line 1: the name is empty, longer than 4095 bytes or not valid text
+line 1: the name is empty, longer than 4095 bytes or not valid text
+line 1: the name is empty, longer than 4095 bytes or not valid text
+line 1: the name is empty, longer than 4095 bytes or not valid text
+line 1: the name is empty, longer than 4095 bytes or not valid text
+line 2: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+line 1: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice

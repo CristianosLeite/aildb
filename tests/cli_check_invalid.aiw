@@ -86,9 +86,9 @@ call pokeb 0 97
 call seal
 call try "magic" -1
 call fresh
-call poke4 8 3
+call poke4 8 4
 call seal
-call try "version 3" -1
+call try "version 4" -1
 call fresh
 call poke4 8 0
 call seal

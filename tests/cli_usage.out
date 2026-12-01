@@ -2,7 +2,8 @@ $ aildb
 --- stdout
 --- stderr
 usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
-       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
        aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
        aildb check INDEX
        aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
@@ -11,7 +12,8 @@ $ aildb frob
 --- stdout
 --- stderr
 usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
-       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
        aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
        aildb check INDEX
        aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
@@ -20,7 +22,8 @@ $ aildb frob a b
 --- stdout
 --- stderr
 usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
-       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
        aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
        aildb check INDEX
        aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
@@ -29,7 +32,8 @@ $ aildb 'frob a' '' b
 --- stdout
 --- stderr
 usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
-       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
        aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
        aildb check INDEX
        aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]

@@ -42,18 +42,106 @@ fn searchquery searchs searchp searchq
 	tail normwide searchp searchq searchn
 end
 
+# 1 if the record at searchr of a snapshot whose strings are at
+# searchst passes the searchfc filters of fields at searchfp, as
+# searchnear has them, and has the language of the searchln bytes at
+# searchlp if searchlp is not 0. searchrs is the size of a record, by
+# which it is one of version 3 or not.
+fn searchpass searchr searchst searchrs searchlp searchln searchfp searchfc
+	if searchrs==16
+		# the fields of the record, one run of bytes
+		load4 searchr+8 as searcho
+		load4 searchr+12 as searchl
+		if searchlp
+			call textpair searchst+searcho searchl "language" as searchp searchn searchok
+			ifz searchok
+				ret 0
+			end
+			call texteq searchp searchn searchlp searchln as searchok
+			ifz searchok
+				ret 0
+			end
+		end
+		while searchfc
+			load searchfp as searcha
+			load searchfp+8 as searchb
+			call textpair searchst+searcho searchl searcha searchb as searchp searchn searchok
+			ifz searchok
+				ret 0
+			end
+			load searchfp+16 as searcha
+			load searchfp+24 as searchb
+			call texteq searchp searchn searcha searchb as searchok
+			ifz searchok
+				ret 0
+			end
+			searchfp+=32
+			searchfc-=1
+		end
+		ret 1
+	end
+	# a place in a source file: the four things it is, by their names
+	while searchfc
+		load searchfp as searcha
+		load searchfp+8 as searchb
+		load searchfp+16 as searchp
+		load searchfp+24 as searchn
+		searchok=0
+		call texteq searcha searchb "path" as searchx
+		if searchx
+			load4 searchr as searcho
+			load4 searchr+4 as searchl
+			call texteq searchst+searcho searchl searchp searchn as searchok
+		end
+		call texteq searcha searchb "language" as searchx
+		if searchx
+			load4 searchr+8 as searcho
+			load4 searchr+12 as searchl
+			call texteq searchst+searcho searchl searchp searchn as searchok
+		end
+		call texteq searcha searchb "start_line" as searchx
+		if searchx
+			load4 searchr+16 as searcho
+			call textnum searchp searchn as searchl searchok
+			searchok=searchok&(searchl==searcho)
+		end
+		call texteq searcha searchb "end_line" as searchx
+		if searchx
+			load4 searchr+20 as searcho
+			call textnum searchp searchn as searchl searchok
+			searchok=searchok&(searchl==searcho)
+		end
+		ifz searchok
+			ret 0
+		end
+		searchfp+=32
+		searchfc-=1
+	end
+	ret 1
+end
+
 # Score the searchc records of the snapshot searchs from the ordinal
 # searchi on that pass the filters against the doubles at searchq and
 # offer each to the selection searcht, which searchrun made. The
-# filters are those of searchrun. 0 and 0, or searchvalue and the
+# filters are those of searchnear. 0 and 0, or searchvalue and the
 # ordinal of a record whose score is not finite.
-fn searchsome searchs searcht searchq searchi searchc searchpp searchpn searchlp searchln
+fn searchsome searchs searcht searchq searchi searchc searchpp searchpn searchlp searchln searchfp searchfc
 	load searchs+24 as searchd
 	load searchs+32 as searchr
 	load searchs+40 as searchst
 	load searchs+56 as searchv
+	call snaprsize searchs as searchrs
 	searchstep=searchd*4
-	searchr+=searchi*24
+	searchr+=searchi*searchrs
+	# what searchpass is asked: the language of a record of version 3,
+	# which is a field of it, and the filters of fields
+	searchfl=searchfc
+	if (searchrs==16)&(searchlp!=0)
+		searchfl=1
+	end
+	searchfo=-1
+	searchfn=0
+	searchfr=0
 	searchv+=searchi*searchstep
 	searchc+=searchi
 	# a string that the record before named was compared there
@@ -75,7 +163,7 @@ fn searchsome searchs searcht searchq searchi searchc searchpp searchpn searchlp
 			end
 			searchok=searchpr
 		end
-		if searchok&(searchlp!=0)
+		if searchok&(searchlp!=0)&(searchrs==24)
 			load4 searchr+8 as searcho
 			load4 searchr+12 as searchl
 			if (searcho!=searchlo)|(searchl!=searchll)
@@ -85,6 +173,18 @@ fn searchsome searchs searcht searchq searchi searchc searchpp searchpn searchlp
 			end
 			searchok=searchlr
 		end
+		if searchok&(searchfl!=0)
+			# the fields of a record of version 3 that the record before
+			# named were asked there
+			load4 searchr+8 as searcho
+			load4 searchr+12 as searchl
+			if (searchrs==24)|(searcho!=searchfo)|(searchl!=searchfn)
+				call searchpass searchr searchst searchrs searchlp searchln searchfp searchfc as searchfr
+				searchfo=searcho
+				searchfn=searchl
+			end
+			searchok=searchfr
+		end
 		if searchok
 			fdot4 0 searchv searchq searchd as searchs2
 			if ((searchs2>>52)&2047)==2047
@@ -92,7 +192,7 @@ fn searchsome searchs searcht searchq searchi searchc searchpp searchpn searchlp
 			end
 			call topkadd searcht searchs2 searchi
 		end
-		searchr+=24
+		searchr+=searchrs
 		searchv+=searchstep
 		searchi+=1
 	end
@@ -128,8 +228,10 @@ end
 # first; fewer if fewer records pass. The searchpn bytes at searchpp are
 # the prefix a path must start with, if searchpp is not 0, and the
 # searchln bytes at searchlp the language a record must have, if
-# searchlp is not 0. The selection is one that holds no memory: all
-# zero, or after topkfree.
+# searchlp is not 0. In a snapshot of version 3 the prefix is one of
+# the name of a record, and the language the value of its field
+# "language". The selection is one that holds no memory: all zero, or
+# after topkfree.
 #
 # The results are 0 and 0; searchnomem and 0; or searchvalue and the
 # ordinal of a record whose score is not finite, which is the case
@@ -143,12 +245,18 @@ end
 # not scored, and the selection is the one that scoring every record
 # gives, as searchnear with no limit says.
 fn searchrun searchs searcht searchq searchk searchpp searchpn searchlp searchln
-	call searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln 0 as searchr searchi
+	call searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln 0 0 0 as searchr searchi
 	ret searchr searchi
 end
 
 # searchrun without the tree of the snapshot: every record is scored
 fn searchall searchs searcht searchq searchk searchpp searchpn searchlp searchln
+	call searchflat searchs searcht searchq searchk searchpp searchpn searchlp searchln 0 0 as searchr searchi
+	ret searchr searchi
+end
+
+# searchall with the filters of fields of searchnear
+fn searchflat searchs searcht searchq searchk searchpp searchpn searchlp searchln searchfp searchfc
 	load searchs+16 as searchc
 	if searchk>searchc
 		searchk=searchc
@@ -157,7 +265,7 @@ fn searchall searchs searcht searchq searchk searchpp searchpn searchlp searchln
 	ifz searchok
 		ret searchnomem 0
 	end
-	call searchsome searchs searcht searchq 0 searchc searchpp searchpn searchlp searchln as searchr searchi
+	call searchsome searchs searcht searchq 0 searchc searchpp searchpn searchlp searchln searchfp searchfc as searchr searchi
 	if searchr
 		ret searchr searchi
 	end
@@ -172,7 +280,7 @@ end
 # group, whatever is above it in the tree, and nothing is left out by
 # its bounds. 0 and 0, searchnomem and 0, or searchvalue and an
 # ordinal, as searchrun.
-fn searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searchmax
+fn searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searchmax searchfp searchfc
 	call snaptree searchs as searchnn searchnp searchnb searchlv
 	load searchs+24 as searchd
 	searchstep=searchd*4
@@ -244,7 +352,7 @@ fn searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searc
 		store searchh+searchi*16+8 searchy
 		load4 searchnp+searchj*32 as searchf
 		load4 searchnp+searchj*32+4 as searchn
-		call searchsome searchs searcht searchq searchf searchn searchpp searchpn searchlp searchln as searchr searchi
+		call searchsome searchs searcht searchq searchf searchn searchpp searchpn searchlp searchln searchfp searchfc as searchr searchi
 		if searchr
 			free searchh
 			ret searchr searchi
@@ -261,6 +369,15 @@ end
 # is the best of the records that were scored, which need not be the
 # best of all (searchfirst says which groups those are). A snapshot
 # without a tree has every record scored, whatever the limit.
+#
+# searchfp is the address of searchfc filters of fields, which a
+# record must pass all of: each is 32 bytes, the address and the length
+# of a key and the address and the length of the value that the field
+# of that key must have, byte for byte. A record of a snapshot of
+# version 3 passes if it has such a field. A record of the versions
+# before has four: "path", "language", and "start_line" and "end_line",
+# whose value is a decimal number that is the line; no record passes a
+# filter of another key.
 #
 # Without a limit:
 #
@@ -286,10 +403,10 @@ end
 # within the radius of the query, or whose numbers are no numbers, is
 # not left out. A record that is left out has a lower score than every
 # record that is kept, so the selection is the one of all records.
-fn searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln searchmax
+fn searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln searchmax searchfp searchfc
 	call snaptree searchs as searchnn searchnp searchnb searchlv
 	ifz searchnn
-		call searchall searchs searcht searchq searchk searchpp searchpn searchlp searchln as searchr searchi
+		call searchflat searchs searcht searchq searchk searchpp searchpn searchlp searchln searchfp searchfc as searchr searchi
 		ret searchr searchi
 	end
 	load searchs+16 as searchc
@@ -305,7 +422,7 @@ fn searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchl
 		ret 0 0
 	end
 	if searchmax
-		call searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searchmax as searchr searchi
+		call searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searchmax searchfp searchfc as searchr searchi
 		ret searchr searchi
 	end
 	# a node and what its records score at most, for each level and one
@@ -337,7 +454,7 @@ fn searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchl
 		load4 searchnp+searchj*32+4 as searchn
 		load4 searchnp+searchj*32+8 as searchl
 		ifz searchl
-			call searchsome searchs searcht searchq searchf searchn searchpp searchpn searchlp searchln as searchr searchi
+			call searchsome searchs searcht searchq searchf searchn searchpp searchpn searchlp searchln searchfp searchfc as searchr searchi
 			if searchr
 				free searchst
 				ret searchr searchi
@@ -385,7 +502,9 @@ end
 # searcht over the snapshot searchs: its score, the address and the
 # length of its path, its first and its last line, and 1; or six zeros
 # if the selection holds no such result. The path is bytes of the
-# mapped file, good while the snapshot is open.
+# mapped file, good while the snapshot is open. A record of a snapshot
+# of version 3 has its name for the path and 0 for both lines
+# (searchrec).
 fn searchhit searchs searcht searchi
 	call topkget searcht searchi as searchx searcho searchok
 	ifz searchok
@@ -393,10 +512,39 @@ fn searchhit searchs searcht searchi
 	end
 	load searchs+32 as searchr
 	load searchs+40 as searchst
-	searchr+=searcho*24
+	call snaprsize searchs as searchrs
+	searchr+=searcho*searchrs
 	load4 searchr as searchp
 	load4 searchr+4 as searchn
+	if searchrs==16
+		ret searchx searchst+searchp searchn 0 0 1
+	end
 	load4 searchr+16 as searcha
 	load4 searchr+20 as searchb
 	ret searchx searchst+searchp searchn searcha searchb 1
+end
+
+# The result at the rank searchi of a snapshot of version 3, as
+# searchhit gives one: its score, the address and the length of its
+# name, the address and the length of its fields, which are as
+# textpairs of src/lib/text.aiw has them and no bytes for a record
+# without one, and 1; or six zeros. A record of the versions before
+# has its path for the name and no fields.
+fn searchrec searchs searcht searchi
+	call topkget searcht searchi as searchx searcho searchok
+	ifz searchok
+		ret 0 0 0 0 0 0
+	end
+	load searchs+32 as searchr
+	load searchs+40 as searchst
+	call snaprsize searchs as searchrs
+	searchr+=searcho*searchrs
+	load4 searchr as searchp
+	load4 searchr+4 as searchn
+	if searchrs!=16
+		ret searchx searchst+searchp searchn 0 0 1
+	end
+	load4 searchr+8 as searcha
+	load4 searchr+12 as searchb
+	ret searchx searchst+searchp searchn searchst+searcha searchb 1
 end

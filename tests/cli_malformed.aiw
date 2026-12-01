@@ -174,8 +174,8 @@ call try "aildb search h.idx -k 1 -q q.bin"
 # cut in the vectors
 call mksave b 4100 "h.idx"
 call try "aildb search h.idx -k 3 -q q.bin"
-# of version 3
-store4 p+8 3
+# of version 4
+store4 p+8 4
 call mkseal p n
 call mksave b -1 "h.idx"
 call try "aildb search h.idx -k 3 -q q.bin"

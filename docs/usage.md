@@ -11,14 +11,15 @@ for a query in words, and makes its index what the files are now first. [format.
 
 ```
 aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
-aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
 aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
 aildb check INDEX
 aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
 ```
 
 An option is a letter and its value, two arguments; the options of a command
-may come in any order, each at most once. Without a command, with an unknown
+may come in any order, each at most once but for `-f` of `search`. Without a command, with an unknown
 one, with an option the command has not got, an option twice, a value
 missing, a required option missing or a number that is not one, `aildb`
 prints the usage above on standard error and ends with status 2.
@@ -51,10 +52,13 @@ snapshot was published: see below.
 
 ```
 aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 ```
 
 Makes the snapshot `INDEX` from the vectors and the metadata, replacing a
-snapshot that is there. `INDEX` is any path whose name does not end in
+snapshot that is there. The records are places in source files, given
+with `-m`, or names with fields, given with `-n`; one of the two is
+given and not both. `INDEX` is any path whose name does not end in
 `.lock`, which is the name of the lock of another destination.
 
 - `-d DIMENSION`: the number of elements of every vector, 1 to 65536.
@@ -98,6 +102,28 @@ so a record of the language `pdf` has the number of its page as both
   UTF-8 and hold no control character, so a path with a tab or a line end
   in it cannot be given. A file without lines makes a snapshot without
   records, which is valid.
+- `-n RECORDS`: in the place of `-m`, for records that are no place
+  in a source file: a document, an image, a row of a table. A text
+  file with one line for each record, ended as the lines of `-m` are:
+  the name of the record and then, for each field it has, a tab and
+  the field, which is its key, `=` and its value:
+
+  ```
+  name<TAB>key=value<TAB>key=value
+  ```
+
+  The name is of the producer's choosing, 1 to 4095 bytes; it is not
+  read as a path and may be the same in two records. A key has one
+  byte at least and no `=`; a value may be empty and may have `=` in
+  it. A record has at most 64 fields, 4095 bytes with their tabs, and
+  no key twice, and it may have none, which is a line of its name
+  alone. Names, keys and values are well-formed UTF-8 without control
+  characters. What a key means is the producer's to say; `search`
+  filters by any of them with `-f`, and its `-l` is the field
+  `language`. The snapshot is of version 3
+  ([format.md](format.md#version-3-records-with-a-name-and-fields)),
+  with `-g` too, and a `search` of it prints the name and the fields
+  of a result.
 - `-g RECORDS`: cut the records into groups of at most `RECORDS`
   records, 1 to 4294967295, whose vectors lie near each other, and
   write a snapshot of version 2, with a tree over the groups
@@ -161,7 +187,7 @@ one.
 ## `search`
 
 ```
-aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
 ```
 
 Prints the `LIMIT` records of the snapshot `INDEX` that are most similar to
@@ -180,7 +206,18 @@ the query, best first.
   Bytes are compared, nothing is made of `/`, `.` or case: `-p lib/std`
   takes `lib/std/io.aiw` and also `lib/stdx.aiw`.
 - `-l LANGUAGE`: only records whose language is `LANGUAGE`, byte for byte.
-  An empty value takes the records without a language.
+  An empty value takes the records without a language. In a snapshot
+  of names and fields, which `build -n` made, `-p` is a prefix of the
+  name, and `-l LANGUAGE` is `-f language=LANGUAGE`.
+- `-f KEY=VALUE`: only records whose field `KEY` has the value
+  `VALUE`, byte for byte; what is before the first `=` is the key,
+  which is not empty. It may be given more than once, and a record
+  then passes every one. In a snapshot of names and fields a record
+  without a field of that key does not pass, whatever the value, an
+  empty one too. A record of a snapshot that `build -m` made has four
+  fields for it: `path`, `language`, and `start_line` and `end_line`,
+  for which `VALUE` is a decimal number that is the line; no record
+  of it passes another key.
 - `-i MODEL`: the identifier of the model the query was made with. If it
   is not the one of the snapshot, nothing is searched: status 3. Without
   `-i` nothing is compared.
@@ -225,6 +262,18 @@ each result:
 | `score_bits` | the 64 bits of the score, an IEEE 754 binary64, as sixteen hexadecimal digits in lower case, the sign bit first; for comparing |
 | `path` | the path of the record |
 | `start_line`, `end_line` | its first and last line, counted from 1, as the metadata had them; for a record that `make index` made of a PDF file, the number of its page |
+
+A result of a snapshot of names and fields has the name and the fields
+of its record where the path and the lines are:
+
+```
+{"rank":1,"score":0.812346,"score_bits":"3fe9febd1a2b3c4d","name":"img/cat.png","fields":{"kind":"image","year":"2026"}}
+```
+
+| Field | Is |
+|---|---|
+| `name` | the name of the record |
+| `fields` | an object with a string for each field of the record, in the order they were given to `build`; `{}` for a record without one |
 
 In a string, `"` and `\` are written `\"` and `\\`; no other byte needs an
 escape, since a snapshot has no control character in a string, and bytes

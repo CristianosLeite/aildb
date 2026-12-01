@@ -49,13 +49,16 @@ var glevels             # the levels of its tree
 var gclass              # the class of each record, 4 bytes, for groups of one class each; 0 for none
 buf gnodes 24           # the nodes of the tree
 buf gbounds 24          # and their bounds
+var rsize               # build: the bytes of a record, 16 with -n and else 24
+buf flts 24             # search: the filters of -f, 32 bytes each
 # the command index, which names the constants and the buffers above
 use "src/index.aiw"
 
 # print the usage on stderr and end the program
 fn usage
 	call eprint "usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
-       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
        aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
        aildb check INDEX
        aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
@@ -181,8 +184,11 @@ end
 # Read the options of a command from the argument first on: each a "-"
 # with one of the letters of the an bytes at ap, then its value. An
 # argument that is no such option, a letter twice and a value that is
-# missing are wrong usage.
+# missing are wrong usage. The letter f may come more than once: each
+# value is a key, "=" and a value, a filter of fields added to flts,
+# and one without a key is wrong usage too.
 fn options first ap an
+	local flt 32
 	i=0
 	while i<416
 		store optv+i 0
@@ -202,10 +208,26 @@ fn options first ap an
 			call usage
 		end
 		load optv+(y-97)*16 as x
-		if x
+		if (x!=0)&(y!=102)
 			call usage
 		end
 		call argv i+1 as p n
+		if y==102
+			call textfind p n 61 as k ok
+			if (ok==0)|(k==0)
+				call usage
+			end
+			store flt p
+			store flt+8 k
+			store flt+16 p+k+1
+			store flt+24 n-k-1
+			call byadd flts flt 32 as ok
+			ifz ok
+				call bycut msg 0
+				call byadd msg "aildb: out of memory"
+				call fail stio
+			end
+		end
 		store optv+(y-97)*16 p
 		store optv+(y-97)*16+8 n
 		i+=2
@@ -483,7 +505,7 @@ fn grouped vec count dim vp vn
 	end
 	alloc count*dim*4 as nv
 	alloc dim*8 as q
-	alloc count*24 as nr
+	alloc count*rsize as nr
 	ok=0
 	order=0
 	levels=0
@@ -508,16 +530,16 @@ fn grouped vec count dim vp vn
 	i=0
 	while i<count
 		load4 order+i*4 as j
-		load rp+j*24 as x
-		store nr+i*24 x
-		load rp+j*24+8 as x
-		store nr+i*24+8 x
-		load rp+j*24+16 as x
-		store nr+i*24+16 x
+		k=0
+		while k<rsize
+			load rp+j*rsize+k as x
+			store nr+i*rsize+k x
+			k+=8
+		end
 		i+=1
 	end
 	i=0
-	while i<count*3
+	while i<count*rsize/8
 		load nr+i*8 as x
 		store rp+i*8 x
 		i+=1
@@ -680,14 +702,25 @@ fn publish vec count dim vp vn
 end
 
 # aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+# and with -n RECORDS in the place of -m METADATA
 fn build
-	call options 2 "ovmdirg"
+	call options 2 "ovmdirgn"
 	call opt 111 as op on
 	call opt 118 as vp vn
 	call opt 109 as mp mn
 	call opt 100 as dp dn
 	call opt 105 as ip in
 	call opt 114 as rp rn
+	# the records as names and fields, in the place of the metadata
+	call opt 110 as np nn
+	if np
+		if mp
+			call usage
+		end
+		rsize=16
+		mp=np
+		mn=nn
+	end
 	if (op==0)|(vp==0)|(mp==0)|(dp==0)|(ip==0)
 		call usage
 	end
@@ -748,7 +781,11 @@ fn build
 	end
 	load text as p
 	load text+8 as n
-	call metaparse p n recs strs as count why
+	if rsize==16
+		call metanamed p n recs strs as count why
+	else
+		call metaparse p n recs strs as count why
+	end
 	if why
 		call about mp mn
 		call byadd msg "line "
@@ -782,9 +819,9 @@ fn build
 	# a snapshot without a record has no tree
 	if (gsize!=0)&(count!=0)
 		call grouped vec count dim vp vn
-		call packtree block dim recs strs 0 in ro rn gnodes glevels as ok
+		call packany block dim recs strs 0 in ro rn gnodes glevels rsize as ok
 	else
-		call packmeta block dim recs strs 0 in ro rn as ok
+		call packany block dim recs strs 0 in ro rn 0 0 rsize as ok
 	end
 	ifz ok
 		call byadd msg "aildb: out of memory"
@@ -907,12 +944,14 @@ end
 # against qvec and keep the best k in sel, in order, as searchrun of
 # src/lib/search.aiw does it. pp pn is the prefix a path must start
 # with, if pp is not 0, and lp ln the language a record must have, if
-# lp is not 0. A score that is not finite ends the program before a
+# lp is not 0; flts has the filters of fields. A score that is not finite ends the program before a
 # result is printed: the query is finite, so the vector has an element
 # that is not, which check would have found; ip in is the path for that
 # line.
 fn scan k pp pn lp ln ip in
-	call searchnear snap sel qvec k pp pn lp ln amax as r i
+	load flts as fp
+	load flts+8 as fc
+	call searchnear snap sel qvec k pp pn lp ln amax fp fc/32 as r i
 	if r==searchnomem
 		call bycut msg 0
 		call byadd msg "aildb: out of memory"
@@ -924,13 +963,34 @@ fn scan k pp pn lp ln ip in
 	end
 end
 
+# search: add to msg the fields of the n bytes at p, those of a record
+# of a snapshot of version 3, as an object of JSON with a string for
+# each value
+fn fields p n
+	call byadd msg "{"
+	i=0
+	while i<n
+		call textfind p+i n-i 9 as f ok
+		call textfind p+i f 61 as k ok
+		if i
+			call byadd msg ","
+		end
+		call fmtjson msg p+i k
+		call byadd msg ":"
+		call fmtjson msg p+i+k+1 f-k-1
+		i+=f+1
+	end
+	call byadd msg "}"
+end
+
 # search: print the line about the snapshot and a line for each record
 # of sel, 60000 bytes or so at a time
 fn results
 	call bycut msg 0
-	# the longest line is below 9000 bytes, so nothing is added to a
-	# buffer that cannot take it
-	call byneed msg 72000 as ok
+	# the longest line is below 9000 bytes, and below 18000 for a record
+	# of a name and fields, so nothing is added to a buffer that cannot
+	# take it
+	call byneed msg 80000 as ok
 	ifz ok
 		call byadd msg "aildb: out of memory"
 		call fail stio
@@ -949,6 +1009,7 @@ fn results
 	call fmtjson msg p n
 	call byadd msg "}\n"
 	call searchcount sel as count
+	call snapver snap as ver
 	i=0
 	while i<count
 		call searchhit snap sel i as s p n first last ok
@@ -958,12 +1019,20 @@ fn results
 		call fmtfix msg s 6
 		call byadd msg ",\"score_bits\":\""
 		call fmthex msg s
-		call byadd msg "\",\"path\":"
-		call fmtjson msg p n
-		call byadd msg ",\"start_line\":"
-		call byaddn msg first
-		call byadd msg ",\"end_line\":"
-		call byaddn msg last
+		if ver==3
+			call searchrec snap sel i as s p n q m ok
+			call byadd msg "\",\"name\":"
+			call fmtjson msg p n
+			call byadd msg ",\"fields\":"
+			call fields q m
+		else
+			call byadd msg "\",\"path\":"
+			call fmtjson msg p n
+			call byadd msg ",\"start_line\":"
+			call byaddn msg first
+			call byadd msg ",\"end_line\":"
+			call byaddn msg last
+		end
 		call byadd msg "}\n"
 		load msg+8 as n
 		if n>60000
@@ -975,7 +1044,7 @@ fn results
 	call say
 end
 
-# aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+# aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
 fn search
 	call argc as n
 	if n<3
@@ -991,7 +1060,7 @@ fn search
 		end
 		i+=1
 	end
-	call options 3 "kqplia"
+	call options 3 "kqpliaf"
 	call opt 107 as kp kn
 	ifz kp
 		call usage
@@ -1040,6 +1109,8 @@ fn check
 	rt exit 0
 end
 
+# a record is a place in a source file unless build is given names
+rsize=24
 call hookmark 1
 # A pipe that nobody reads is to be an error of the write, which has a
 # line and the status of an I/O failure, and not the signal SIGPIPE,
