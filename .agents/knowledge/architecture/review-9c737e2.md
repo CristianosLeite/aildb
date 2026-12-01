@@ -54,9 +54,18 @@ only without it; and what a version up to 0.2.3 left between its two
 last renames, the manifest in its name and `config.new` beside it,
 is taken again when `config` is of another identity.
 
+## The third review
+
+A third review of the same day, of `2253207`, found that answer to
+the snapshot of the same bytes wrong when the manifest was removed
+before the run. One commit on `index-groups` takes it back and does
+another thing: a run whose snapshot has the size and the sums of the
+one that is there publishes nothing, so no `manifest.new` of such a
+snapshot is written before a rename ([groups](groups.md)).
+
 ## What was checked
 
-`make test` on `build-groups-faster` with the fixes of both reviews:
+`make test` on `build-groups-faster` with the fixes of the three reviews:
 76, 1 and 3 tests; `make test-windows` under Wine: 51 passed, 25 skipped. The
 pull requests 47, 48 and 50 run no workflow on GitHub, since they are
 not to `main`.
