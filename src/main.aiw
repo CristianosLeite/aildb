@@ -46,6 +46,7 @@ var gsize               # build: how many records a group has at most, 0 for no 
 var gvec                # its vectors as they are stored, when it makes groups
 var gorder              # for each place of the snapshot the line its record had
 var glevels             # the levels of its tree
+var gclass              # the class of each record, 4 bytes, for groups of one class each; 0 for none
 buf gnodes 24           # the nodes of the tree
 buf gbounds 24          # and their bounds
 # the command index, which names the constants and the buffers above
@@ -55,9 +56,9 @@ use "src/index.aiw"
 fn usage
 	call eprint "usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
        aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
-       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-w MILLISECONDS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
        aildb check INDEX
-       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
 "
 	rt exit stusage
 end
@@ -496,7 +497,7 @@ fn grouped vec count dim vp vn
 			call normround q nv+i*dim*4 dim
 			i+=1
 		end
-		call splitbuild nv count dim gsize gnodes gbounds as ok order levels
+		call splitbuild nv count dim gsize gclass gnodes gbounds as ok order levels
 	end
 	ifz ok
 		call bycut msg 0

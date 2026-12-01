@@ -550,7 +550,7 @@ fn ixoptions i
 			end
 			jmp option
 		end
-		call textfind "idnrtb" y as k ok
+		call textfind "idnrtbg" y as k ok
 		ifz ok
 			call usage
 		end
@@ -569,11 +569,14 @@ fn ixoptions i
 		if y==114
 			call confput ixconf confrev q m as ok
 		end
-		if (y==100)|(y==116)|(y==98)
+		if (y==100)|(y==116)|(y==98)|(y==103)
 			call textnum q m as v ok
 			ifz ok
 				# what the check below refuses
 				v=0
+				if y==103
+					v=0-1
+				end
 			end
 			ok=1
 			if y==100
@@ -584,6 +587,9 @@ fn ixoptions i
 			end
 			if y==98
 				store ixconf+confbatch v
+			end
+			if y==103
+				store ixconf+confgroups v
 			end
 		end
 		ifz ok
@@ -2053,6 +2059,19 @@ fn ixrefresh
 	# and the order of its records: a snapshot of a run that had them
 	# in the order of the paths is written again, with no vector asked for
 	call shaadd ixstate "\x0alanguages"
+	# and its groups, if it has them
+	load ixconf+confgroups as p
+	if p
+		call bycut ixhex 0
+		call byadd ixhex "\x0agroups "
+		call byaddn ixhex p as ok
+		ifz ok
+			call nomem
+		end
+		load ixhex as p
+		load ixhex+8 as n
+		call shaadd ixstate p n
+	end
 	call shaend ixstate ixsha
 	call bycut ixhex 0
 	call shahex ixhex ixsha as ok
@@ -2101,7 +2120,40 @@ fn ixrefresh
 		if rn
 			ro=mn
 		end
-		call packmeta block dim recs strs 0 mn ro rn as ok
+		load ixvec as vec
+		load ixconf+confgroups as gsize
+		if (gsize!=0)&(count!=0)
+			# groups of one language each: the class of a record is
+			# how many languages come before its own
+			alloc count*4 as gclass
+			ifz gclass
+				call nomem
+			end
+			load recs as p
+			load strs as q
+			k=0
+			i=0
+			while i<count
+				if i
+					load4 p+i*24+8 as a
+					load4 p+i*24+12 as an
+					load4 p+i*24-16 as b
+					load4 p+i*24-12 as bn
+					call texteq q+a an q+b bn as same
+					ifz same
+						k+=1
+					end
+				end
+				store4 gclass+i*4 k
+				i+=1
+			end
+			call grouped vec count dim "the provider"
+			free gclass
+			gclass=0
+			call packtree block dim recs strs 0 mn ro rn gnodes glevels as ok
+		else
+			call packmeta block dim recs strs 0 mn ro rn as ok
+		end
 		ifz ok
 			call nomem
 		end
@@ -2118,6 +2170,13 @@ fn ixrefresh
 		ixrun=1
 		call publish vec count dim "the provider"
 		ixrun=0
+		if gorder
+			free gvec
+			free gorder
+			gvec=0
+			gorder=0
+		end
+		gsize=0
 		call hookstop 5
 		ixpublished=1
 		call ixmancommit as r
@@ -2204,6 +2263,7 @@ fn textsearch
 	ln=0
 	wp=0
 	wn=0
+	seena=0
 	while i<c
 		call argv i as p n
 		if i+1>=c
@@ -2252,7 +2312,17 @@ fn textsearch
 				wp=q
 				wn=m
 			end
-			if (y!=107)&(y!=112)&(y!=108)&(y!=119)
+			if y==97
+				if seena
+					call usage
+				end
+				seena=1
+				call textnum q m as amax ok
+				if (ok==0)|(amax-1>0xfffffffe)
+					call usage
+				end
+			end
+			if (y!=107)&(y!=112)&(y!=108)&(y!=119)&(y!=97)
 				call usage
 			end
 		end

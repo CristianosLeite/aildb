@@ -44,12 +44,6 @@ The programs are in the repository
   out; it needs vectors that lie about centres, and queries near them
   and far from them. The figures in `BACKLOG.md` are of a program
   that is in no repository.
-- [ ] Groups in the index of a directory: `aildb index` writes its
-  snapshot without them, so `search --text` and `aildb-mcp -d` score
-  every record. It has its records in the order of their languages
-  ([index.md](index.md)), and the groups of `build -g` are another
-  order, so the two are to be weighed, or the groups made within a
-  language.
 - [ ] `build -g` in less memory and time. It holds every vector in
   memory beside the mapping of its input, and it reads the vectors
   about eighteen times for each level of the tree, on one thread:
@@ -240,8 +234,11 @@ commit when it is.
   records of real text, which nothing here has; and a way to say how
   many groups a search is to take that is no number of them, since
   what a number finds depends on how many there are.
-- [ ] Groups in the index of a directory, the item of step 13, so that
-  `search --text` and `aildb-mcp -d` use them.
+- [ ] What is left of groups in the index of a directory
+  (`BACKLOG.md`): `aildb-mcp -d` has no option for the groups a search
+  scores at most, so its searches score what a search without `-a`
+  scores; and no number of records of a group is the usual one, which
+  waits for the measurements of the item above.
 - [ ] A record that is no place in a source file. A record is a path,
   two line numbers and a language, and the two filters are of those.
   An image or a document needs a name of the producer's choosing and

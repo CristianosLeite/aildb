@@ -367,6 +367,14 @@ mapped pages contribute to reported peak resident memory.
   ([evaluation.md](evaluation.md#groups-and-search--a)). `build -g
   64` of those records took 23.5 seconds where it took 13.6 (one run
   each by hand, the same machine).
+- [x] Groups in the index of a directory (2026-12-01): `aildb index
+  -g RECORDS`, kept as the line `groups` of the configuration, writes
+  a snapshot of version 2 whose groups are of one language each, so
+  the records of a language are still one run of the file, and
+  `search --text` takes `-a`. `splitbuild` takes a class for each
+  record for it. `tests/cli_index_groups.aiw` has the searches of the
+  same files with groups and without, which print the same
+  ([index.md](index.md#which-files-are-taken)).
 - [x] `bench/`, `make bench` and the tests `bench_stat` and `bench_tools`
   moved to the repository aildb-bench (user, 2026-11-22), a package of
   AIL that names aildb as a dependency; `src/hook.aiw` and the moments of

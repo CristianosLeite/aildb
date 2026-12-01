@@ -12,9 +12,9 @@ for a query in words, and makes its index what the files are now first. [format.
 ```
 aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
-aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-w MILLISECONDS]
+aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
 aildb check INDEX
-aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
 ```
 
 An option is a letter and its value, two arguments; the options of a command
@@ -263,7 +263,7 @@ do not wait for a writer of a named pipe.
 ## `index`
 
 ```
-aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
 ```
 
 Makes the index of `DIRECTORY`, or of the current directory if none is
@@ -289,6 +289,7 @@ whose provider fails leaves the configuration that was there.
 | `-s NAME=VALUE` | a setting, sent to the provider with every request; any number of times, each name once |
 | `-t MILLISECONDS` | how long one request may take, 1 to 3600000; 120000 without it |
 | `-b TEXTS` | the most texts of one request, 1 to 1024; 32 without it |
+| `-g RECORDS` | the snapshot has groups of at most `RECORDS` records, as `build -g` makes them, each of records of one language; 0 to 4294967295, and 0 or no option is a snapshot without groups ([index.md](index.md#which-files-are-taken)) |
 | `-f FILE` | a file that `COMMAND` depends on, a script given to an interpreter or a model file: it is found now, from this directory if it is no path from the root, and kept as a path from the root in a line `file` of the configuration. An argument of `COMMAND` that is `FILE`, byte for byte, becomes that path. The command is allowed with the file, and with its bytes if it lies in `DIRECTORY` ([provider.md](provider.md#which-commands-are-run)). Any number of times, 64 files at most; one that is no regular file that can be read is status 2 |
 | `-x PROGRAM` | the same for a program that `COMMAND` runs, found now as `COMMAND` itself is, in `PATH` if it has no slash: `-x llama-embedding -- aildb-llama -m FILE -x llama-embedding` |
 
@@ -327,7 +328,7 @@ provider that failed.
 ## `search --text`
 
 ```
-aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-w MILLISECONDS]
+aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
 ```
 
 Searches the index of `DIRECTORY`, or of the current directory if none is
@@ -358,6 +359,7 @@ sizes and the times in the manifest ([index.md](index.md#searching-by-text)).
 | `--text QUERY` | the query, well-formed UTF-8, not empty. Required |
 | `-k LIMIT` | the most results, as for `search`. Required |
 | `-p PREFIX`, `-l LANGUAGE` | the filters of `search` |
+| `-a GROUPS` | as for `search`: at most so many groups are scored, of an index that was made with `-g`, and the result may lack records |
 | `-w MILLISECONDS` | how long to wait for another run that is refreshing the index, 0 to 3600000; without it, the time the configuration gives a request of the provider |
 
 The statuses: 2 for wrong usage, for a directory that was never

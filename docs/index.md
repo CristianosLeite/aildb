@@ -145,6 +145,19 @@ The manifest keeps the order of the paths. `build` writes the records
 in the order of its metadata, as it did, so a snapshot made with it
 has the order its maker chose.
 
+With `-g RECORDS` (2026-12-01), which the configuration keeps as its
+line `groups`, the snapshot is one of version 2
+([format.md](format.md#version-2-a-tree-of-groups)): the records are
+cut into groups of at most so many, as `build -g` cuts them
+([usage.md](usage.md)), but no group has records of two languages.
+The languages stay in their order and the records of each one after
+the other; within a language the records are in the order of the
+groups and no longer of the paths. A search then leaves out the
+groups that cannot hold a result, and `search --text -a` scores a
+limited number of them. The number is no part of the identity of the
+configuration, so no vector is asked for when it changes; it is a
+part of the state, so the snapshot is written again.
+
 On Windows a path of 260 bytes or more below the directory ends the
 run, and a file whose name is not ASCII is not in the index, with a
 line or without one ([usage.md](usage.md#on-windows)).
@@ -302,7 +315,7 @@ file	a.md	30	1795535999000000000	1795535999000000000	8f434346648f6b96df89dda901c
 | `identity` | the identity of the configuration whose vectors the snapshot has |
 | `snapshot` | the size of the snapshot in bytes, the CRC-32 of its header and metadata and that of its vectors, as its header has them ([format.md](format.md)) |
 | `started` | when the run that wrote the manifest began, in nanoseconds since 1970 |
-| `state` | the SHA-256 of what the snapshot is made of: for each file its path and the lines of its chunks, then the identity, the revision, and since the records are in the order of their languages a line feed and the word `languages` |
+| `state` | the SHA-256 of what the snapshot is made of: for each file its path and the lines of its chunks, then the identity, the revision, and since the records are in the order of their languages a line feed and the word `languages`, and for a snapshot with groups a line feed, the word `groups`, a blank and the number of the configuration |
 | `file` | a path, the size of the file, the nanoseconds of its last change of contents and of its last change of anything, the SHA-256 of its bytes or `-` for a file of more bytes than are ever read, 0 or the reason why it gave no chunk, and the number of its chunks |
 | a chunk | its first line, its last line, its language and its key |
 
