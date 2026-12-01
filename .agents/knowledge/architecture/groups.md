@@ -72,6 +72,19 @@ All of 2026-12-01, and all waiting for review.
   1.000001 in its square, which the bound assumes. The radius and the
   square of the length of the mean are binary64 so that they are the
   bits of those sums and need no tolerance.
+- **The order of the sum of a mean is no part of the format**
+  (2026-12-01, after a review of `9c737e2`). The format said that a
+  mean is the sum of the vectors in the order of the records, and
+  `splitbuild` takes the mean of a node before the nodes below it put
+  its records in another order: for `(1,0)`, `(-1,0)`, `(2^-70,1)` and
+  `build -g 1` the stored mean of the first node has about 2.8e-22
+  where the sum in the order of the file gives 0 (a run by hand of
+  that day, the mean read out of the file). Nothing reads those
+  bits: `check` and a search take the mean as it is stored, and the
+  radius is computed around the stored mean. So `docs/format.md` now
+  says that the order is the writer's. Rejected: the means computed
+  again after the last cut, one more pass over the vectors for each
+  level of the tree, for bits that no reader uses.
 - **The records are stored in the order of the groups.** The vectors
   of a group are then one run of memory, which is what makes a group
   cheap to score. The ordinal of a record is its place in the file and
@@ -114,6 +127,33 @@ All of 2026-12-01, and all waiting for review.
   identity and a part of the state of the snapshot. No number is
   the usual one: without `-g` an index has no groups, until it is
   known for which sizes they are worth it.
+
+- **A killed change of the records of a group is not taken for a
+  published one** (2026-12-01, after a review of `3c87a31`). The
+  number is outside the identity of a configuration, so that another
+  number keeps the vectors. Recovery took `config.new` when the
+  manifest was of the snapshot there and named its identity
+  ([the review of cb9285a](review-cb9285a.md)), and with the number
+  changed alone the manifest of the run before does: a run with
+  `-g 1` killed before its snapshot was written left `config.new`,
+  and the next plain `aildb index` gave it its name and printed
+  `"groups":2,"published":true` with no vector asked for. What says
+  that the snapshot of `config.new` was published is now
+  `manifest.new`, which has the size and the sums of that snapshot:
+  a run gives `config.new` its name before `manifest.new`, so the one
+  waits only beside the other, and `ixrecover` takes `config.new`
+  only with a `manifest.new` that is of the snapshot there and names
+  its identity, the configuration first. `config.new` alone is
+  removed. That is also so for a run that found nothing to publish
+  and ended between `config.new` and its name, which was taken
+  before: its options are given again. Left as it was: an index that
+  a version before this one left between its two last renames, with
+  the manifest in its name and `config.new` beside it, loses that
+  `config.new`, and the next run with the old configuration takes the
+  manifest for none. Rejected: a line of the manifest with a sum of
+  the whole configuration, which every manifest written before would
+  lack. The stop 6 of the tests is between the two renames
+  (`tests/cli_index_groups_killed.aiw`).
 
 ## Rejected
 

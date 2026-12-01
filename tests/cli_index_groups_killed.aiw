@@ -1,0 +1,55 @@
+# A run of aildb index that changes the records of a group alone and
+# is killed. That number is no part of the identity of a configuration,
+# so the manifest of the snapshot that was there names the identity of
+# the configuration the killed run wrote to config.new, and says nothing
+# of whether its snapshot was published: manifest.new does. Killed
+# before its snapshot is written, the next run removes config.new, and
+# the index is what it was, with no groups. Killed after its snapshot
+# has its name, with config.new and manifest.new left, and killed after
+# config.new has its name, with manifest.new left, the next run gives
+# them their names and publishes nothing: the snapshot has the groups.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+# run aildb index with the line of the n bytes at p until the stop of
+# the digit d bytes at s, and kill it there
+fn killed p n s d
+	call filewrite "aildb.hook" s d
+	call dirhooks 1
+	call dirspawn p n as pid
+	call dirawait "aildb.stopped" 5000 pid
+	call fileunlink "aildb.hook"
+	call dirhooks 0
+	call cmdkill pid
+	call procwait pid 0 as x
+	call fileunlink "aildb.stopped"
+end
+call dirmk "p"
+call dirput "p/a.txt" "one\n"
+call dirput "p/b.txt" "two\n"
+call dirrun "index p -i m1 -d 3 -- FAKE spread"
+call print "# killed before its snapshot is written: the index is what it was\n"
+call killed "index p -i m1 -d 3 -g 1 -- FAKE spread" "stop 4"
+call dirlsbut "p/.aildb" "scratch"
+call dirrun "check p/.aildb/index"
+call dirrun "index p"
+call dirlsbut "p/.aildb" "scratch"
+call dirgrep "p/.aildb/config" "groups" 0
+call dirrun "check p/.aildb/index"
+call print "# killed after its snapshot has its name: the next run ends it\n"
+call killed "index p -i m1 -d 3 -g 1 -- FAKE spread" "stop 5"
+call dirlsbut "p/.aildb" "scratch"
+call dirrun "check p/.aildb/index"
+call dirrun "index p"
+call dirlsbut "p/.aildb" "scratch"
+call dirgrep "p/.aildb/config" "groups" 0
+call print "# killed after its configuration has its name: the manifest is left\n"
+call killed "index p -i m1 -d 3 -- FAKE spread" "stop 6"
+call dirlsbut "p/.aildb" "scratch"
+call dirgrep "p/.aildb/config" "groups" 0
+call dirrun "check p/.aildb/index"
+call dirrun "index p"
+call dirlsbut "p/.aildb" "scratch"

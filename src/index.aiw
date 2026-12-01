@@ -961,36 +961,69 @@ end
 # .aildb/config.new: the lock is held, so no run is between two steps.
 # A run writes config.new, then the snapshot to its temporary file, then
 # manifest.new, which says of which snapshot it is; then the snapshot
-# gets its name, and after that manifest.new and config.new get theirs,
-# in that order. So what was left says how far the run came:
+# gets its name, and after that config.new and manifest.new get theirs,
+# in that order. So manifest.new is there for as long as config.new
+# waits after the snapshot has its name, and it is what says that the
+# snapshot of config.new was published:
 #
 # - manifest.new that is of the snapshot which is there: the snapshot
-#   was published. It takes the name manifest, and nothing has to be
-#   published again.
-# - manifest.new that is of another snapshot, or no manifest: the run
-#   ended before its snapshot had its name. It is removed.
-# - config.new, after that: if the manifest is of the snapshot that is
-#   there and names the identity of config.new, the snapshot is of that
-#   configuration, and config.new takes the name config. Else the
-#   snapshot is of the old one, or there is none, and config.new is
-#   removed: the index is what it was before the run.
+#   was published. config.new, if it is there and of the identity that
+#   manifest.new names, takes the name config, and then manifest.new
+#   the name manifest: nothing has to be published again.
+# - manifest.new that is of another snapshot, or none: the run ended
+#   before its snapshot had its name, or before it wrote one. Both
+#   files are removed: the index is what it was before the run.
+#
+# The manifest that is there says nothing of config.new: it is of the
+# snapshot that is there and may name the identity of config.new, and
+# still be of a run before, since what a configuration says besides
+# its provider, the records of a group, is no part of that identity.
 fn ixrecover
 	local id 32
+	local mid 64
 	call ixin ixother "manifest.new" as q m
 	# a link at the name is not one
 	call ixopen q m 0 0 as fd
+	had=0
+	pub=0
 	ifsge fd 0
 		rt close fd
+		had=1
 		call manfree ixman
 		call manopen ixman q m as r
-		take=0
 		ifz r
-			call ixofsnap as take
+			call ixofsnap as pub
+		end
+		if pub
+			load ixman+64 as h
+			call bycopy mid h 64
 		end
 		call manfree ixman
-		call ixin ixother "manifest.new" as q m
+	end
+	call ixin ixother "config.new" as q m
+	call bycut ixcfg 0
+	call fileread q m ixcfg as r
+	ifsge r 0
+		take=0
+		if pub
+			load ixcfg as a
+			load ixcfg+8 as an
+			call confparse ixconf2 a an as w line
+			ifz w
+				call confident ixconf2 id as ok
+				call bycut ixhex 0
+				call shahex ixhex id as x
+				ifz ok&x
+					call nomem
+				end
+				load ixhex as x
+				call texteq mid 64 x 64 as take
+			end
+			call conffree ixconf2
+		end
+		call ixin ixother "config.new" as q m
 		if take
-			call ixin ixpath "manifest" as p n
+			call ixin ixpath "config" as p n
 			rt rename q m p n as r
 			if r
 				call about p n
@@ -1002,49 +1035,20 @@ fn ixrecover
 			call fileunlink q m
 		end
 	end
-	call ixin ixother "config.new" as q m
-	call bycut ixcfg 0
-	call fileread q m ixcfg as r
-	ifslt r 0
-		ret 0
-	end
-	load ixcfg as a
-	load ixcfg+8 as an
-	call confparse ixconf2 a an as w line
-	take=0
-	ifz w
-		call confident ixconf2 id as ok
-		call bycut ixhex 0
-		call shahex ixhex id as x
-		ifz ok&x
-			call nomem
+	if had
+		call ixin ixother "manifest.new" as q m
+		if pub
+			call ixin ixpath "manifest" as p n
+			rt rename q m p n as r
+			if r
+				call about p n
+				call byadd msg "cannot write: "
+				call oserr r
+				call fail stio
+			end
+		else
+			call fileunlink q m
 		end
-		call ixin ixpath "manifest" as p n
-		call manfree ixman
-		call manopen ixman p n as r
-		ifz r
-			call ixofsnap as take
-		end
-		if take
-			load ixman+64 as h
-			load ixhex as x
-			call texteq h 64 x 64 as take
-		end
-		call manfree ixman
-	end
-	call conffree ixconf2
-	call ixin ixother "config.new" as q m
-	if take
-		call ixin ixpath "config" as p n
-		rt rename q m p n as r
-		if r
-			call about p n
-			call byadd msg "cannot write: "
-			call oserr r
-			call fail stio
-		end
-	else
-		call fileunlink q m
 	end
 end
 
@@ -2179,11 +2183,15 @@ fn ixrefresh
 		gsize=0
 		call hookstop 5
 		ixpublished=1
+		# config.new before manifest.new: while the configuration waits,
+		# the manifest that says its snapshot was published is beside it
+		# (ixrecover)
+		call ixcommit
+		call hookstop 6
 		call ixmancommit as r
 		if r
 			call ixwarn "the manifest could not be written: " r
 		end
-		call ixcommit
 	end
 	call cacheclose ixcache as r
 	if r
