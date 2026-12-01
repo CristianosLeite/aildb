@@ -251,11 +251,18 @@ records of equal scores may come in another order than from a snapshot
 of version 1 of the same input.
 
 **Means.** The mean of node `j` is the `4*dimension` bytes at the start
-of the means plus `4*dimension*j`: binary32, finite. They are the means
-of the stored vectors of the node, each element the sum of the elements
-of the vectors in the order of the records, divided by their number and
-rounded to binary32. A reader does not compute them again: what it
-checks is what a search relies on, the next three.
+of the means plus `4*dimension*j`: binary32, finite. `build -g` writes
+the mean of the stored vectors of the node: each element is a sum in
+binary64 of the elements of the vectors, divided by their number and
+rounded to binary32. The order of that sum is not a part of the format.
+`build -g` adds the vectors in the order the records of the node had
+when it took the mean, which is not the order they are stored in once
+the nodes below it are cut, and a sum in binary64 depends on its order,
+so the sum of the vectors in the order of the file may give a mean
+that differs from the stored one in its last bits. A reader does not compute the means again
+and relies on none of their bits: the mean of a node is whatever is
+stored, and what a reader checks is what a search relies on, the next
+three, which are stated for the mean as it is stored.
 
 **Bounds.** For a node, with every sum from +0 and in the order of the
 elements, in binary64:
