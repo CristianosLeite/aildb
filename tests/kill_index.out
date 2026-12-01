@@ -77,7 +77,6 @@ cache
 config
 index
 index.lock
-manifest
 manifest.new
 $ aildb check p/.aildb/index
 --- stdout
@@ -105,7 +104,6 @@ cache
 config
 index
 index.lock
-manifest
 manifest.new
 $ aildb check p/.aildb/index
 --- stdout

@@ -158,14 +158,33 @@ All of 2026-12-01, and all waiting for review.
   its identity, the configuration first. `config.new` alone is
   removed. That is also so for a run that found nothing to publish
   and ended between `config.new` and its name, which was taken
-  before: its options are given again. Left as it was: an index that
-  a version before this one left between its two last renames, with
-  the manifest in its name and `config.new` beside it, loses that
-  `config.new`, and the next run with the old configuration takes the
-  manifest for none. Rejected: a line of the manifest with a sum of
-  the whole configuration, which every manifest written before would
-  lack. The stop 6 of the tests is between the two renames
-  (`tests/cli_index_groups_killed.aiw`).
+  before: its options are given again. The stop 6 of the tests is
+  between the two renames (`tests/cli_index_groups_killed.aiw`).
+- **A snapshot of the same bytes proves no rename** (2026-12-01,
+  after a second review, of `4b03621`). `-g 2` and `-g 3` of two
+  records give one file, so `manifest.new` was of the snapshot there
+  before the rename, and a run killed at the stop 2 had its number
+  committed. A run now removes the manifest of the snapshot before
+  as soon as its own snapshot has its name (`ixafter`, called by
+  `publish`), and `manifest.new` counts only when the file named
+  `manifest` is not of the snapshot there too. Killed between the
+  rename and that removal, a run with the same bytes is taken for
+  one that did not publish, which leaves an index of the old
+  configuration that is whole. Rejected: the inode or the time of
+  the file in the manifest, a new line of its format and a thing of
+  one file system; and a file of a new name in `.aildb`, which the
+  versions before refuse as no file of an index.
+- **What a version of the other order left is still ended** (the
+  same review). Up to 0.2.3 `manifest.new` got its name first, and a
+  run killed before `config.new` got its own left a published
+  snapshot of a new provider that the recovery of `4b03621` undid by
+  removing `config.new`. With no `manifest.new`, `config.new` is
+  taken when the manifest is of the snapshot there and names its
+  identity and `config` has another identity or is not there. This
+  order leaves no such state, and with the same identity, the case
+  of the first review, the manifest proves nothing. Rejected: a
+  line of the manifest with a sum of the whole configuration, which
+  every manifest written before would lack.
 
 ## Rejected
 

@@ -961,23 +961,37 @@ end
 # .aildb/config.new: the lock is held, so no run is between two steps.
 # A run writes config.new, then the snapshot to its temporary file, then
 # manifest.new, which says of which snapshot it is; then the snapshot
-# gets its name, and after that config.new and manifest.new get theirs,
-# in that order. So manifest.new is there for as long as config.new
-# waits after the snapshot has its name, and it is what says that the
-# snapshot of config.new was published:
+# gets its name and the manifest of the one before is removed, and
+# after that config.new and manifest.new get their names, in that
+# order. So manifest.new is there for as long as config.new waits after
+# the snapshot has its name, and it is what says that the snapshot of
+# config.new was published:
 #
-# - manifest.new that is of the snapshot which is there: the snapshot
-#   was published. config.new, if it is there and of the identity that
-#   manifest.new names, takes the name config, and then manifest.new
-#   the name manifest: nothing has to be published again.
+# - manifest.new that is of the snapshot which is there, and no
+#   manifest that is of it too: the snapshot was published. config.new,
+#   if it is there and of the identity that manifest.new names, takes
+#   the name config, and then manifest.new the name manifest: nothing
+#   has to be published again.
+# - manifest.new and the manifest both of the snapshot that is there:
+#   the snapshot of the run has the bytes of the one before, and the
+#   manifest of that one was not removed, so the run ended before its
+#   snapshot had its name, or right after. Either way the snapshot that
+#   is there is the one of the configuration and of the manifest that
+#   are there: both new files are removed.
 # - manifest.new that is of another snapshot, or none: the run ended
 #   before its snapshot had its name, or before it wrote one. Both
 #   files are removed: the index is what it was before the run.
 #
-# The manifest that is there says nothing of config.new: it is of the
-# snapshot that is there and may name the identity of config.new, and
-# still be of a run before, since what a configuration says besides
-# its provider, the records of a group, is no part of that identity.
+# The manifest that is there says nothing of config.new when both are
+# of one identity: what a configuration says besides its provider, the
+# records of a group, is no part of it, and the manifest may be of a
+# run before. One case is left where it does say it, of a version that
+# gave manifest.new its name first (0.2.3 and before): config.new with
+# no manifest.new, and a manifest that is of the snapshot there and
+# names the identity of config.new, which is not the identity of the
+# configuration that is there. No run of this order leaves that, and a
+# run of the other one left it only between its two last renames, with
+# its snapshot published: config.new takes its name.
 fn ixrecover
 	local id 32
 	local mid 64
@@ -999,27 +1013,81 @@ fn ixrecover
 			call bycopy mid h 64
 		end
 		call manfree ixman
+		if pub
+			call ixin ixother "manifest" as q m
+			call manopen ixman q m as r
+			ifz r
+				call ixofsnap as old
+				if old
+					pub=0
+				end
+			end
+			call manfree ixman
+		end
 	end
 	call ixin ixother "config.new" as q m
 	call bycut ixcfg 0
 	call fileread q m ixcfg as r
 	ifsge r 0
 		take=0
-		if pub
-			load ixcfg as a
-			load ixcfg+8 as an
-			call confparse ixconf2 a an as w line
-			ifz w
-				call confident ixconf2 id as ok
-				call bycut ixhex 0
-				call shahex ixhex id as x
-				ifz ok&x
-					call nomem
-				end
-				load ixhex as x
-				call texteq mid 64 x 64 as take
+		known=0
+		load ixcfg as a
+		load ixcfg+8 as an
+		call confparse ixconf2 a an as w line
+		ifz w
+			call confident ixconf2 id as ok
+			call bycut ixhex 0
+			call shahex ixhex id as x
+			ifz ok&x
+				call nomem
 			end
-			call conffree ixconf2
+			known=1
+		end
+		call conffree ixconf2
+		if pub&known
+			load ixhex as x
+			call texteq mid 64 x 64 as take
+		end
+		if (had==0)&known
+			# what a version before this order left
+			call ixin ixother "manifest" as q m
+			call manfree ixman
+			call manopen ixman q m as r
+			ifz r
+				call ixofsnap as take
+			end
+			if take
+				load ixman+64 as h
+				load ixhex as x
+				call texteq h 64 x 64 as take
+			end
+			call manfree ixman
+			if take
+				load ixhex as x
+				call bycopy mid x 64
+				call ixin ixother "config" as q m
+				call bycut ixcfg 0
+				call fileread q m ixcfg as r
+				ifsge r 0
+					load ixcfg as a
+					load ixcfg+8 as an
+					call confparse ixconf2 a an as w line
+					ifz w
+						call confident ixconf2 id as ok
+						call bycut ixhex 0
+						call shahex ixhex id as x
+						ifz ok&x
+							call nomem
+						end
+						load ixhex as x
+						call texteq mid 64 x 64 as same
+						if same
+							take=0
+						end
+					end
+					call conffree ixconf2
+				end
+			end
 		end
 		call ixin ixother "config.new" as q m
 		if take
@@ -1948,6 +2016,19 @@ fn ixbefore
 		call giveup stio
 	end
 	ixmanstaged=1
+end
+
+# What publish calls when the snapshot has its name: in a run of index
+# the manifest of the snapshot that was there is removed. It is of no
+# snapshot any more, and while it is there, a manifest.new of a snapshot
+# of the same bytes as the one before does not say that its own got its
+# name (ixrecover).
+fn ixafter
+	ifz ixrun
+		ret 0
+	end
+	call ixin ixother "manifest" as q m
+	call fileunlink q m
 end
 
 # The snapshot that is there has no new name, and the lines of ixnew are

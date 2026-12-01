@@ -326,7 +326,8 @@ line: it is passed over by every run.
 A run believes a manifest only when its line `snapshot` is the snapshot
 that is there. The manifest of a new snapshot is written to
 `manifest.new` when the snapshot is whole in its temporary file, before
-it has its name, and gets the name `manifest` after. So a run that ends
+it has its name, and gets the name `manifest` after; the manifest of the
+snapshot before is removed as soon as the new one has its name. So a run that ends
 between the two, killed, has left what says that its snapshot was
 published: the next run that takes the lock gives `manifest.new` its
 name and publishes nothing. A `manifest.new` of a snapshot that never
@@ -381,8 +382,9 @@ vectors that no chunk used, when a run ends that had such.
   snapshot of it has its name. When the provider has answered for every
   text, the configuration is written whole to `config.new`, and the
   command is noted as allowed; then the snapshot is written and its
-  manifest, to `manifest.new`; then the snapshot gets its name; then
-  `config.new` and `manifest.new` get theirs, in that order. While
+  manifest, to `manifest.new`; then the snapshot gets its name and the
+  manifest of the one before is removed; then `config.new` and
+  `manifest.new` get their names, in that order. While
   `config.new` waits, `manifest.new` is what says whether its snapshot
   was published: it has the size and the sums of that snapshot. The
   file named `manifest` does not say it, since it may name the same
@@ -408,9 +410,26 @@ vectors that no chunk used, when a run ends that had such.
     the old snapshot. No `manifest.new` is of the snapshot that is
     there, so the next run that takes the lock removes them: the index
     is what it was before the run, and the options are to be given
-    again. That holds for options that change the records of a group
+    again. Options that change the records of a group may give a
+    snapshot of the very bytes of the one before, and then
+    `manifest.new` is of the snapshot that is there before the rename
+    too. So it counts only when the file named `manifest` is not of
+    that snapshot as well: a run removes that file once its snapshot
+    has its name, and while both are of the snapshot there, the run
+    is taken to have ended before the rename. If it ended in the
+    moment after it, the snapshot is the same bytes, and the index is
+    still one of the configuration that is there. That holds for options that change the records of a group
     and nothing of the provider too, and for a run that found nothing
     to publish and ended between `config.new` and its name.
+
+  The versions up to 0.2.3 gave `manifest.new` its name before
+  `config.new`, and one of them that ended between the two left a
+  published snapshot, its manifest and `config.new`. That is still
+  ended as it was: with no `manifest.new`, `config.new` takes its
+  name if the manifest is of the snapshot that is there and names its
+  identity, and that identity is not the one of `config`. With the
+  same identity as `config` the manifest may be of the run before, and
+  `config.new` is removed.
 
   A search by text that finds `config.new` or `manifest.new` does this
   before it looks at the configuration: it takes the lock if no run
@@ -492,7 +511,9 @@ is killed before it publishes) and `tests/cli_search_text_killed.aiw` (one
 killed after its snapshot is written). `tests/cli_index_groups_killed.aiw`
 (2026-12-01) is a run that changes the records of a group alone, killed
 before its snapshot is written, after the snapshot has its name and after
-`config.new` has its own.
+`config.new` has its own; one whose snapshot has the bytes of the one
+before, killed before and after the rename; and what a version of the
+other order left.
 
 On 2026-11-24, with the two indexes of the clones above, `aildb search .
 --text "compute the CRC-32 of a run of bytes" -k 3` printed from both

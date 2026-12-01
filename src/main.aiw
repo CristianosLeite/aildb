@@ -660,6 +660,8 @@ fn publish vec count dim vp vn
 	if r
 		call tmperr "cannot rename the temporary file to it: " r
 	end
+	# and what it does once the snapshot has its name
+	call ixafter
 	call hookstop 3
 	# the new name is durable when its directory is: until then a loss of
 	# power may bring the old snapshot back
