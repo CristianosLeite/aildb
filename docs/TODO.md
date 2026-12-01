@@ -32,8 +32,24 @@ The programs are in the repository
   0.2.1 on a machine that was left alone (`BACKLOG.md`; the figures
   are in `docs/performance.md` of aildb-bench). Left: state a latency
   target, and decide with it and those figures whether to prototype a
-  parallel scan or an approximate index (user, 2026-11-29: the
-  measurements, with no latency target and nothing in the engine).
+  parallel scan; the measurements were made with no latency target
+  and with nothing changed in the engine. A snapshot with groups and an
+  approximate search of it are written since 2026-12-01
+  (`BACKLOG.md`), and their items are below.
+- [ ] The measurements of a snapshot with groups, in aildb-bench:
+  `build -g` and `check` against those without groups, a search
+  without `-a` and with it, warm and cold, and for `-a` how many of
+  the records of the exact result it prints. Its generator draws
+  vectors that have no groups in them, of which a tree leaves nothing
+  out; it needs vectors that lie about centres, and queries near them
+  and far from them. The figures in `BACKLOG.md` are of a program
+  that is in no repository.
+- [ ] `build -g` in less memory. It holds every vector in memory
+  beside the mapping of its input, 658,568 KiB at the most for
+  69,495 records of 768 dimensions (`BACKLOG.md`), and for each
+  record sixteen numbers of 4 bytes while the records are put again.
+  The top of the tree is still made on one thread for the node it is
+  in: the mean and the radius of a node of many records.
 - [ ] The measurement of a language filter on records in the order of
   their languages, in aildb-bench: its generator gives every fourth
   record the language `markdown`, the order that made a cold search
@@ -46,20 +62,8 @@ The programs are in the repository
 
 A proof of concept of 2026-11-29, in the AIL repository's session and
 not kept, searched 3,000,000 vectors of 14 dimensions for the five
-nearest by Euclidean distance. Its figures are for the decision of the
-item above; nothing of the items below was asked for by the user yet.
+nearest by Euclidean distance. The items below are not planned yet.
 
-- [ ] A bound that leaves records out, for the decision above. aildb
-  took 124 ms a query over those vectors, each with two dimensions
-  more so that the cosine gives the Euclidean order, in an index of
-  270 MB. A k-d tree with a box for each node, leaves of 64 points
-  and a scan that leaves a point at the first coordinates whose sum
-  is too large took 13 microseconds at the median and 98 at the 99th
-  percentile, with the same five records for every query that was
-  checked. That is 14 dimensions: at 768 a k-d tree leaves out next
-  to nothing, so what may carry over is a cheap lower bound and a
-  scan that ends early, which is to be measured on embeddings before
-  anything is written.
 - [ ] Vectors kept as integers of 8 or 16 bits for the scan, with the
   score of the best computed again from binary32. The proof of
   concept kept 16 bits a coordinate, 96 MB with its tree against 270
@@ -68,9 +72,17 @@ item above; nothing of the items below was asked for by the user yet.
   with `make eval`. The gain would be in the cold search, where the
   process waits for the file (65 of 182 ms at 100,000 records,
   [performance.md](performance.md)).
-- [ ] The Euclidean distance as a measure of an index, if a use other
-  than that proof of concept wants it: the two dimensions added there
-  are a way round.
+- [ ] The Euclidean distance as a measure of an index. The two
+  dimensions added in that proof of concept are a way round that the
+  groups of `build -g` do not help: the query then lies far from
+  every vector, on the other side of the sphere from where its
+  nearest are near, and the bound of a mean and a radius leaves no
+  group out, so a search of those vectors is as slow with groups as
+  without (`BACKLOG.md`). A k-d tree with a box for each node,
+  leaves of 64 points, took 13 microseconds at the median and 98 at
+  the 99th percentile there. What that use needs is the distance
+  itself as the score of a snapshot, vectors that are stored as they
+  are given, and a bound of a box for it.
 
 ## 16. MCP server for coding agents
 
@@ -201,3 +213,56 @@ was asked and did not choose it.
   a card given by podman; and a search in a container of
   its own waits a second for the container, which a wrapper that keeps
   one running would spare.
+
+## 21. A vector database of general use
+
+aildb is to be a vector database of general use (2026-12-01): it
+turns data into embeddings, stores them and gives them back for a
+query, and the data are documents, image files and whatever else has
+an embedding, not the files of a source repository alone. What is
+written serves that first use. The items are in the order they are to
+be taken, and none is begun; each is to be cut into items of one
+commit when it is.
+
+- [ ] An approximate search that can be relied on. A collection of
+  general use has more records than a search of every one of them
+  serves, and at 768 dimensions the tree of `build -g` leaves no
+  group out, so the gain is that of `search -a`. On 69,495 chunks a
+  tenth of the groups gives 0.951 of the ten best records of a query
+  in words ([evaluation.md](evaluation.md#groups-and-search--a),
+  `BACKLOG.md`). Left: its measurements in aildb-bench, the item of
+  step 13, with what a search then takes; a collection of a million
+  records of real text, which nothing here has; and a way to say how
+  many groups a search is to take that is no number of them, since
+  what a number finds depends on how many there are.
+- [ ] What is left of groups in the index of a directory
+  (`BACKLOG.md`): `aildb-mcp -d` has no option for the groups a search
+  scores at most, so its searches score what a search without `-a`
+  scores; and no number of records of a group is the usual one, which
+  waits for the measurements of the item above.
+- [ ] A record that is no place in a source file. A record is a path,
+  two line numbers and a language, and the two filters are of those.
+  An image or a document needs a name of the producer's choosing and
+  fields of its own to filter by; what stays of the path, which is
+  validated as one that does not leave a repository, is to be
+  decided, and it is a version of the format.
+- [ ] The data of a record given back. A snapshot has the vector of a
+  record and where its source is, and a result names that place: the
+  text or the file is read by whoever asked. To be decided: whether
+  aildb keeps the data, in the snapshot or beside it, or keeps naming
+  it.
+- [ ] Providers for data that is no text. A request of the protocol
+  has texts ([provider.md](provider.md)), and the chunker cuts files
+  into lines or pages. An image is given to a provider as a file or
+  as bytes, and a query in words is embedded by the same model, which
+  the protocol is to say.
+- [ ] A change of a large collection without writing all of it. A
+  snapshot is written whole and replaced, and `aildb index` embeds
+  only what changed but writes every vector again. At millions of
+  records that is the whole file for one record. It touches what a
+  snapshot is, a file that nothing changes, and
+  [durability.md](durability.md).
+- [ ] Other measures than the cosine: the Euclidean distance, the
+  item of step 13, and the product of vectors that are not
+  normalized. Embeddings of text and of images are compared by the
+  cosine, so this serves vectors that are no embeddings, and is last.

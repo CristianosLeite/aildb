@@ -1,0 +1,1269 @@
+# src/lib/split.aiw -- the vectors of a snapshot cut into groups of
+# vectors that lie near each other, and the tree of those groups that
+# docs/format.md has in a snapshot of version 2. A group of more
+# records than the limit is cut in two by the two means of its vectors
+# (k-means with two centres), and each half is cut again until it is
+# within the limit. Every node of the tree, a group or what was cut
+# into groups, has its bounds: the mean of its vectors, a radius, the
+# distance from that mean within which all of them lie, and the square
+# of the length of that mean.
+#
+# The functions return what they did and print nothing. Every name of
+# this file starts with "split"; a program has no var of such a name.
+use "lib/std/bytes.aiw"
+use "lib/std/task.aiw"
+
+# what the functions below share, 64 bytes of splitbuild:
+#
+#     0  the address of the vectors
+#     8  the dimension
+#    16  the order: for each place the ordinal of its record, 4 bytes
+#    24  as many bytes again, where a node is put in its two halves
+#    32  a byte a record of a node: the half it goes to
+#    40  seven runs of doubles, a dimension each: the least and the
+#        greatest elements of a node, their sums and then their mean,
+#        the two centres and the sums of the two halves
+#    48  nothing
+#    56  the class of each record, 4 bytes for its ordinal, or 0 for
+#        records that have no classes
+
+# Write at splitb the mean of the vectors of the node of the splitn
+# records from the place splitf on, as it is stored, 4 bytes a
+# dimension, and leave their least and greatest elements in the
+# doubles. The results are the radius of the node and the square of
+# the length of its stored mean, two doubles.
+#
+# The distance of a vector is the square root of the sum, from +0 and
+# in the order of the elements, of the squares of its elements less
+# those of the stored mean, and the radius is the greatest of them.
+# The square of the length of the mean is the sum, from +0 and in that
+# order, of the squares of its stored elements.
+fn splitbox splitx splitf splitn splitb
+	load splitx as splitv
+	load splitx+8 as splitd
+	load splitx+16 as splito
+	load splitx+40 as splitm
+	splithi=splitm+splitd*8
+	splitsum=splithi+splitd*8
+	splitstep=splitd*4
+	load4 splito+splitf*4 as splitk
+	splitp=splitv+splitk*splitstep
+	splite=0
+	while splite<splitd
+		load4 splitp+splite*4 as splity
+		f4to8 splity as splity
+		store splitm+splite*8 splity
+		store splithi+splite*8 splity
+		store splitsum+splite*8 splity
+		splite+=1
+	end
+	spliti=1
+	while spliti<splitn
+		load4 splito+(splitf+spliti)*4 as splitk
+		splitp=splitv+splitk*splitstep
+		splite=0
+		while splite<splitd
+			load4 splitp+splite*4 as splity
+			f4to8 splity as splity
+			load splitm+splite*8 as splita
+			flt splity splita as splitc
+			if splitc
+				store splitm+splite*8 splity
+			end
+			load splithi+splite*8 as splita
+			flt splita splity as splitc
+			if splitc
+				store splithi+splite*8 splity
+			end
+			load splitsum+splite*8 as splita
+			fadd splita splity as splita
+			store splitsum+splite*8 splita
+			splite+=1
+		end
+		spliti+=1
+	end
+	# the mean as it is stored, and in the place of the sums as doubles
+	itof splitn as splitq
+	splite=0
+	while splite<splitd
+		load splitsum+splite*8 as splita
+		fdiv splita splitq as splita
+		f8to4 splita as splita
+		store4 splitb+splite*4 splita
+		f4to8 splita as splita
+		store splitsum+splite*8 splita
+		splite+=1
+	end
+	splitfar=0.0
+	spliti=0
+	while spliti<splitn
+		load4 splito+(splitf+spliti)*4 as splitk
+		splitp=splitv+splitk*splitstep
+		splitq=0.0
+		splite=0
+		while splite<splitd
+			load4 splitp+splite*4 as splity
+			f4to8 splity as splity
+			load splitsum+splite*8 as splita
+			fsub splity splita as splity
+			fmul splity splity as splity
+			fadd splitq splity as splitq
+			splite+=1
+		end
+		flt splitfar splitq as splitc
+		if splitc
+			splitfar=splitq
+		end
+		spliti+=1
+	end
+	fsqrt splitfar as splitfar
+	fdot 0 splitsum splitsum splitd as splitq
+	ret splitfar splitq
+end
+
+# how many records a task is given, of the work that is done on
+# several threads
+const splitpiece 2048
+
+# of how many records the two centres of a cut are found at most,
+# twice that number less one
+const splitsample 4096
+
+# Run the work splitk on the records from 0 to splitn, in tasks of
+# splitm records each, with splitw for what the work needs, and
+# return the sum of what the tasks returned. The work 0 is
+# splittwosome, 1 splitcandsome and 2 splitsettlesome; each returns
+# a number that does not depend on how the records were shared out,
+# so neither does the sum. Without memory for the tasks the work is
+# done here, one piece after the other.
+fn splitfan splitk splitw splitn splitm
+	if splitn<=splitm
+		call splitone splitk splitw 0 splitn as splitr
+		ret splitr
+	end
+	splitc=(splitn+splitm-1)/splitm
+	alloc splitc*8 as splith
+	splitr=0
+	spliti=0
+	while spliti<splitc
+		splitlo=spliti*splitm
+		splithi=splitlo+splitm
+		if splithi>splitn
+			splithi=splitn
+		end
+		splitt=0
+		if splith
+			spawn splitone splitk splitw splitlo splithi as splitt
+			store splith+spliti*8 splitt
+		end
+		ifz splitt
+			call splitone splitk splitw splitlo splithi as splitq
+			splitr+=splitq
+		end
+		spliti+=1
+	end
+	if splith
+		spliti=0
+		while spliti<splitc
+			load splith+spliti*8 as splitt
+			if splitt
+				join splitt as splitq
+				splitr+=splitq
+			end
+			spliti+=1
+		end
+		free splith
+	end
+	ret splitr
+end
+
+# the work splitk on the records from splitlo to splithi
+fn splitone splitk splitw splitlo splithi
+	if splitk==1
+		call splitcandsome splitw splitlo splithi as splitr
+		ret splitr
+	end
+	if splitk==2
+		call splitsettlesome splitw splitlo splithi as splitr
+		ret splitr
+	end
+	call splittwosome splitw splitlo splithi as splitr
+	ret splitr
+end
+
+# For the records of a node from the place splitlo to splithi of it,
+# the half each goes to, as splittwo says: the byte of each, and the
+# result is how many go to the second half, with 4294967296 added if
+# a byte changed. splitw has the 56 bytes that the functions share,
+# the place of the first record of the node, the doubles of the
+# first centre, with those of the second after them, and half the
+# squares of the lengths of the two, and how many records of the
+# node a place is: the place i is the record i times that number.
+fn splittwosome splitw splitlo splithi
+	load splitw as splitx
+	load splitw+8 as splitf
+	load splitw+16 as splitc0
+	load splitw+24 as splith0
+	load splitw+32 as splith1
+	load splitx as splitv
+	load splitx+8 as splitd
+	load splitx+16 as splito
+	load splitx+32 as splitside
+	splitc1=splitc0+splitd*8
+	splitstep=splitd*4
+	splitmoved=0
+	splitn1=0
+	load splitw+40 as splitstride
+	spliti=splitlo
+	while spliti<splithi
+		splitj=spliti*splitstride
+		load4 splito+(splitf+splitj)*4 as splitk
+		splitp=splitv+splitk*splitstep
+		fdot4 0 splitp splitc0 splitd as splita
+		fsub splita splith0 as splita
+		fdot4 0 splitp splitc1 splitd as splitb
+		fsub splitb splith1 as splitb
+		flt splita splitb as splitc
+		loadb splitside+splitj as splity
+		if splity!=splitc
+			storeb splitside+splitj splitc
+			splitmoved=4294967296
+		end
+		splitn1+=splitc
+		spliti+=1
+	end
+	ret splitn1|splitmoved
+end
+
+# Say for each of the splitn records from the place splitf on which
+# half of its node it goes to, a byte each that is 0 or 1, and return
+# how many go to the first: at least one, and not all. The least and
+# the greatest elements of the node are in the doubles, as splitbox
+# left them.
+#
+# The two centres start as the records with the least and the greatest
+# element in the dimension the box is widest in. A record goes to the
+# centre it is nearer to, each centre is then made the mean of its
+# records, and that is done again until no record changes its half, at
+# most eight times. Vectors that are all the same, and centres that
+# would leave a half empty, are cut in the middle of their places.
+#
+# For a node of twice splitsample records or more that is done with
+# some of them, every so many from the first, that splitsample or
+# more are taken and fewer than twice that; then every record goes to
+# the centre it is nearer to, once. When the records taken are all on
+# one side of the centres, every record is asked with the centres as
+# they are, and the middle of the places is for a half that is empty
+# then too.
+fn splittwo splitx splitf splitn
+	local splitarg 48
+	load splitx as splitv
+	load splitx+8 as splitd
+	load splitx+16 as splito
+	load splitx+32 as splitside
+	load splitx+40 as splitm
+	splithi=splitm+splitd*8
+	splitc0=splitm+splitd*24
+	splitc1=splitm+splitd*32
+	splits0=splitm+splitd*40
+	splitstep=splitd*4
+	# the dimension the box is widest in
+	splitw=0
+	splitbest=0.0
+	splite=0
+	while splite<splitd
+		load splitm+splite*8 as splita
+		load splithi+splite*8 as splitb
+		fsub splitb splita as splita
+		flt splitbest splita as splitc
+		if splitc
+			splitbest=splita
+			splitw=splite
+		end
+		splite+=1
+	end
+	flt 0.0 splitbest as splitc
+	jz splitc half
+	# the first record with the least element there, and with the greatest
+	load splitm+splitw*8 as splita
+	load splithi+splitw*8 as splitb
+	splitp0=0
+	splitp1=0
+	spliti=0
+	while spliti<splitn
+		load4 splito+(splitf+spliti)*4 as splitk
+		splitp=splitv+splitk*splitstep
+		load4 splitp+splitw*4 as splity
+		f4to8 splity as splity
+		feq splity splita as splitc
+		if splitc&(splitp0==0)
+			splitp0=splitp
+		end
+		feq splity splitb as splitc
+		if splitc&(splitp1==0)
+			splitp1=splitp
+		end
+		storeb splitside+spliti 2
+		spliti+=1
+	end
+	splite=0
+	while splite<splitd
+		load4 splitp0+splite*4 as splity
+		f4to8 splity as splity
+		store splitc0+splite*8 splity
+		load4 splitp1+splite*4 as splity
+		f4to8 splity as splity
+		store splitc1+splite*8 splity
+		splite+=1
+	end
+	store splitarg splitx
+	store splitarg+8 splitf
+	store splitarg+16 splitc0
+	# of a node of many records, the centres are those of some of
+	# them: every so many, from the first
+	splitstride=1
+	if splitn>=splitsample*2
+		splitstride=splitn/splitsample
+	end
+	splitsn=(splitn+splitstride-1)/splitstride
+	store splitarg+40 splitstride
+	splitn1=0
+	splitt=0
+	while splitt<8
+		# the nearer centre is the one of the greater product less half
+		# its own square
+		fdot 0 splitc0 splitc0 splitd as splith0
+		fmul splith0 0.5 as splith0
+		fdot 0 splitc1 splitc1 splitd as splith1
+		fmul splith1 0.5 as splith1
+		store splitarg+24 splith0
+		store splitarg+32 splith1
+		call splitfan 0 splitarg splitsn splitpiece as splitn1
+		splitmoved=splitn1>>32
+		splitn1=splitn1&0xffffffff
+		if (splitn1==0)|(splitn1==splitsn)
+			# some of the records may all be on one side of centres
+			# that part the others: every record is asked before the
+			# node is cut in the middle
+			if splitstride==1
+				jmp half
+			end
+			jmp last
+		end
+		ifz splitmoved
+			jmp last
+		end
+		splite=0
+		while splite<splitd*2
+			store splits0+splite*8 0
+			splite+=1
+		end
+		spliti=0
+		while spliti<splitn
+			load4 splito+(splitf+spliti)*4 as splitk
+			splitp=splitv+splitk*splitstep
+			loadb splitside+spliti as splitc
+			splitq=splits0+splitc*splitd*8
+			spliti+=splitstride-1
+			splite=0
+			while splite<splitd
+				load4 splitp+splite*4 as splity
+				f4to8 splity as splity
+				load splitq+splite*8 as splita
+				fadd splita splity as splita
+				store splitq+splite*8 splita
+				splite+=1
+			end
+			spliti+=1
+		end
+		itof splitsn-splitn1 as splita
+		itof splitn1 as splitb
+		splite=0
+		while splite<splitd
+			load splits0+splite*8 as splity
+			fdiv splity splita as splity
+			store splitc0+splite*8 splity
+			load splits0+(splitd+splite)*8 as splity
+			fdiv splity splitb as splity
+			store splitc1+splite*8 splity
+			splite+=1
+		end
+		splitt+=1
+	end
+	label last
+	if splitstride==1
+		ret splitn-splitn1
+	end
+	# every record to the nearer of the centres that were found
+	fdot 0 splitc0 splitc0 splitd as splith0
+	fmul splith0 0.5 as splith0
+	fdot 0 splitc1 splitc1 splitd as splith1
+	fmul splith1 0.5 as splith1
+	store splitarg+24 splith0
+	store splitarg+32 splith1
+	store splitarg+40 1
+	call splitfan 0 splitarg splitn splitpiece as splitn1
+	splitn1=splitn1&0xffffffff
+	if (splitn1!=0)&(splitn1!=splitn)
+		ret splitn-splitn1
+	end
+	label half
+	spliti=0
+	while spliti<splitn
+		storeb splitside+spliti spliti>=splitn/2
+		spliti+=1
+	end
+	ret splitn/2
+end
+
+# Make the tree of the splitc records of the order of splitx: node 0
+# is all of them, a node of more than splits records is cut in two by
+# splittwo, and the nodes are added to the bytes buffer splitn and
+# their means to splitb as splitbuild says. The results are 1 and the
+# number of levels, or two zeros without memory.
+#
+# With splitsk not 0 the top of the tree is given: splitsk is the
+# address of the nodes of a tree whose records are runs of the
+# records, in their order, and the 4 bytes at splitpre+p*4 are the
+# place of the first record of the run p, with the number of records
+# after the last run. A node that is a node of that tree is cut as
+# that one is, and a run of more than splits records as any node.
+#
+# Records with classes come in the order of their classes, and a node
+# that has records of more than one class is cut between two classes,
+# where that is nearest to its middle, whatever its size: no group has
+# records of two classes.
+#
+# The nodes of a level are done by tasks, some nodes each
+# (splitlevel), and the halves of all of them are added after, in the
+# order of the nodes, so the tree does not depend on the tasks.
+fn splitgrow splitx splitc splits splitn splitb splitsk splitpre
+	local splitw 32
+	local splitarg 64
+	load splitx+8 as splitd
+	splitstep=splitd*4
+	store4 splitw 0
+	store4 splitw+4 splitc
+	store splitw+8 0
+	store splitw+16 0
+	store splitw+24 0
+	if splitsk
+		store4 splitw+12 1
+	end
+	call byadd splitn splitw 32 as splitok
+	ifz splitok
+		ret 0 0
+	end
+	store splitarg splitx
+	store splitarg+8 splits
+	store splitarg+32 splitsk
+	store splitarg+40 splitpre
+	splitstart=0
+	splitnext=1
+	splitlevels=0
+	while splitstart<splitnext
+		splitlevels+=1
+		splitend=splitnext
+		# room for the means of the nodes of the level
+		load splitb+8 as splita
+		call byneed splitb splitend*splitstep-splita as splitok
+		ifz splitok
+			ret 0 0
+		end
+		store splitb+8 splitend*splitstep
+		load splitn as splitp
+		load splitb as splita
+		store splitarg+16 splitp
+		store splitarg+24 splita
+		# a task for some nodes after each other that have splitpiece
+		# records or more together
+		alloc (splitend-splitstart)*8 as splith
+		splitt=0
+		splitbad=0
+		spliti=splitstart
+		while spliti<splitend
+			splitj=spliti
+			splitk=0
+			while (splitj<splitend)&(splitk<splitpiece)
+				load4 splitp+splitj*32+4 as splita
+				splitk+=splita
+				splitj+=1
+			end
+			splitq=0
+			if splith
+				spawn splitlevel splitarg spliti splitj as splitq
+				store splith+splitt*8 splitq
+				splitt+=1
+			end
+			ifz splitq
+				call splitlevel splitarg spliti splitj as splita
+				splitbad+=splita
+			end
+			spliti=splitj
+		end
+		spliti=0
+		while spliti<splitt
+			load splith+spliti*8 as splitq
+			if splitq
+				join splitq as splita
+				splitbad+=splita
+			end
+			spliti+=1
+		end
+		free splith
+		if splitbad
+			ret 0 0
+		end
+		# the halves of the nodes that were cut
+		spliti=splitstart
+		while spliti<splitend
+			load splitn as splitp
+			load4 splitp+spliti*32 as splitf
+			load4 splitp+spliti*32+4 as splitk
+			load4 splitp+spliti*32+8 as splitl
+			load4 splitp+spliti*32+12 as splitg
+			store4 splitp+spliti*32+12 0
+			if splitl
+				store4 splitp+spliti*32+8 splitnext
+				store4 splitw splitf
+				store4 splitw+4 splitl
+				store4 splitw+12 splitg
+				call byadd splitn splitw 32 as splitok
+				ifz splitok
+					ret 0 0
+				end
+				store4 splitw splitf+splitl
+				store4 splitw+4 splitk-splitl
+				if splitg
+					store4 splitw+12 splitg+1
+				end
+				call byadd splitn splitw 32 as splitok
+				ifz splitok
+					ret 0 0
+				end
+				splitnext+=2
+			end
+			spliti+=1
+		end
+		splitstart=splitend
+	end
+	ret 1 splitlevels
+end
+
+# What splitgrow does for the nodes from splitlo to splithi of a
+# level, in memory of its own: the mean of each, written where the
+# means are, its radius and the square of the length of its mean in
+# the node, and for a node that is cut its records put in their two
+# halves, with the number of records of the first half where the
+# node is to have the place of its halves, and after it, where the
+# node has zeros in the end, the node of the given tree that the
+# first half is, and 1, or 0. splitw has the 64 bytes that the
+# functions share, the most records of a group, the addresses of the
+# nodes and of the means, and the given tree and its places. 0, or 1
+# without memory.
+fn splitlevel splitw splitlo splithi
+	local splitx 64
+	load splitw as splitfrom
+	load splitw+8 as splits
+	load splitw+16 as splitnp
+	load splitw+24 as splitbp
+	load splitw+32 as splitsk
+	load splitw+40 as splitpre
+	load splitfrom+8 as splitd
+	load splitfrom+16 as splito
+	load splitfrom+24 as splitu0
+	load splitfrom+32 as splitside0
+	load splitfrom+56 as splitcl
+	splitstep=splitd*4
+	alloc splitd*56 as splitm
+	ifz splitm
+		ret 1
+	end
+	load splitfrom as splita
+	store splitx splita
+	store splitx+8 splitd
+	store splitx+16 splito
+	store splitx+40 splitm
+	store splitx+48 0
+	store splitx+56 splitcl
+	splitbest=0
+	spliti=splitlo
+	while spliti<splithi
+		load4 splitnp+spliti*32 as splitf
+		load4 splitnp+spliti*32+4 as splitk
+		load4 splitnp+spliti*32+12 as splitg
+		# the room of this node for its records as they are moved
+		splitu=splitu0+splitf*4
+		splitside=splitside0+splitf
+		store splitx+24 splitu
+		store splitx+32 splitside
+		call splitbox splitx splitf splitk splitbp+spliti*splitstep as splity splitq
+		store splitnp+spliti*32+16 splity
+		store splitnp+spliti*32+24 splitq
+		splitl=0
+		splith=0
+		if splitg
+			load4 splitsk+(splitg-1)*32+8 as splith
+		end
+		if splith
+			# as the given tree cuts it: the runs of its first half
+			load4 splitsk+splith*32 as splita
+			load4 splitsk+splith*32+4 as splitz
+			load4 splitpre+splita*4 as splity
+			load4 splitpre+(splita+splitz)*4 as splitl
+			splitl-=splity
+			splith+=1
+		else
+			if splitcl
+				# the place between two classes that is nearest to the middle
+				load4 splito+splitf*4 as splity
+				load4 splitcl+splity*4 as splita
+				splitj=1
+				while splitj<splitk
+					load4 splito+(splitf+splitj)*4 as splity
+					load4 splitcl+splity*4 as splitz
+					if splitz!=splita
+						splita=splitz
+						splity=splitj*2-splitk
+						ifslt splity 0
+							splity=0-splity
+						end
+						if (splitl==0)|(splity<splitbest)
+							splitl=splitj
+							splitbest=splity
+						end
+					end
+					splitj+=1
+				end
+			end
+			if (splitl==0)&(splitk>splits)
+				call splittwo splitx splitf splitk as splitl
+				# the first half and then the second, each as it came
+				splita=0
+				splitz=splitl
+				splitj=0
+				while splitj<splitk
+					load4 splito+(splitf+splitj)*4 as splity
+					loadb splitside+splitj as splitq
+					if splitq
+						store4 splitu+splitz*4 splity
+						splitz+=1
+					else
+						store4 splitu+splita*4 splity
+						splita+=1
+					end
+					splitj+=1
+				end
+				splitj=0
+				while splitj<splitk
+					load4 splitu+splitj*4 as splity
+					store4 splito+(splitf+splitj)*4 splity
+					splitj+=1
+				end
+			end
+		end
+		store4 splitnp+spliti*32+8 splitl
+		store4 splitnp+spliti*32+12 splith
+		spliti+=1
+	end
+	free splitm
+	ret 0
+end
+
+# Put the pair of the double splity and the number splitj among the
+# splitc pairs of the heap at splith, whose least double is first,
+# and return splitc+1.
+fn splitpush splith splitc splity splitj
+	spliti=splitc
+	label up
+	if spliti
+		splitk=(spliti-1)/2
+		load splith+splitk*16 as splita
+		flt splity splita as splitok
+		if splitok
+			load splith+splitk*16+8 as splitb
+			store splith+spliti*16 splita
+			store splith+spliti*16+8 splitb
+			spliti=splitk
+			jmp up
+		end
+	end
+	store splith+spliti*16 splity
+	store splith+spliti*16+8 splitj
+	ret splitc+1
+end
+
+# Take the pair of the least double out of the splitc pairs of the
+# heap at splith, which is not empty, and return splitc-1 and its
+# number.
+fn splitpop splith splitc
+	load splith+8 as splitj
+	splitc-=1
+	load splith+splitc*16 as splitx
+	load splith+splitc*16+8 as splity
+	spliti=0
+	label down
+	splitl=spliti*2+1
+	if splitl<splitc
+		load splith+splitl*16 as splita
+		if splitl+1<splitc
+			load splith+splitl*16+16 as splitb
+			flt splitb splita as splitok
+			if splitok
+				splitl+=1
+				splita=splitb
+			end
+		end
+		flt splita splitx as splitok
+		if splitok
+			load splith+splitl*16+8 as splitb
+			store splith+spliti*16 splita
+			store splith+spliti*16+8 splitb
+			spliti=splitl
+			jmp down
+		end
+	end
+	store splith+spliti*16 splitx
+	store splith+spliti*16+8 splity
+	ret splitc splitj
+end
+
+# how many groups a record is compared with when it is put again,
+# and how many times all records are
+const splitnear 16
+const splitturns 3
+
+# For each of the splitc records, the groups of the tree of the
+# splitnn nodes at splitnp, with their means at splitbp, that it may
+# be put in: splitnear numbers of 4 bytes a record at splitcand, the
+# places of groups among the groups, or 0xffffffff where there are
+# fewer. They are the groups that come first when the nearest node
+# that waits is opened, its two halves wait in its place and a node
+# that is a group is taken, with the group the record is in, whose
+# place is the 4 bytes at splitcell for its ordinal, among them. The
+# 4 bytes at splitrank for a node are the place of a group. A record
+# with a class is given groups of its class alone. 1, or 0 without
+# memory.
+fn splitcands splitx splitc splitnp splitnn splitbp splitrank splitcand splitcell
+	local splitw 56
+	store splitw splitx
+	store splitw+8 splitnp
+	store splitw+16 splitnn
+	store splitw+24 splitbp
+	store splitw+32 splitrank
+	store splitw+40 splitcand
+	store splitw+48 splitcell
+	call splitfan 1 splitw splitc splitpiece/8 as splitr
+	ret splitr==0
+end
+
+# What splitcands does for the records from splitlo to splithi, with
+# its values in splitw, in memory of its own: 0, or 1 without memory.
+fn splitcandsome splitw splitlo splithi
+	load splitw as splitx
+	load splitw+8 as splitnp
+	load splitw+16 as splitnn
+	load splitw+24 as splitbp
+	load splitw+32 as splitrank
+	load splitw+40 as splitcand
+	load splitw+48 as splitcell
+	load splitx as splitv
+	load splitx+8 as splitd
+	load splitx+16 as splito
+	load splitx+56 as splitcl
+	splitstep=splitd*4
+	alloc splitnn*16+16 as splith
+	alloc splitd*8 as splitm
+	if (splith==0)|(splitm==0)
+		free splith
+		free splitm
+		ret 1
+	end
+	splitk=splitlo
+	while splitk<splithi
+		splitp=splitv+splitk*splitstep
+		splite=0
+		while splite<splitd
+			load4 splitp+splite*4 as splity
+			f4to8 splity as splity
+			store splitm+splite*8 splity
+			splite+=1
+		end
+		load4 splitcell+splitk*4 as splitown
+		splitq=splitcand+splitk*splitnear*4
+		splitseen=0
+		splitt=0
+		call splitpush splith 0 0.0 0 as splitn
+		while (splitn!=0)&(splitt<splitnear)
+			call splitpop splith splitn as splitn splitj
+			load4 splitnp+splitj*32+8 as splitl
+			if splitcl
+				# a node whose classes do not have that of the record
+				load4 splitnp+splitj*32 as splita
+				load4 splitnp+splitj*32+4 as splitb
+				load4 splito+(splita+splitb-1)*4 as splitb
+				load4 splitcl+splitb*4 as splitb
+				load4 splito+splita*4 as splita
+				load4 splitcl+splita*4 as splita
+				load4 splitcl+splitk*4 as splity
+				if (splity<splita)|(splity>splitb)
+					splitl=0xffffffff
+				end
+			end
+			if splitl==0xffffffff
+				splitl=0
+			else
+				if splitl
+					spliti=0
+					while spliti<2
+						# the square of the distance less that of the
+						# length of the record, the same for every node
+						fdot4 0 splitbp+(splitl+spliti)*splitstep splitm splitd as splity
+						fadd splity splity as splity
+						load splitnp+(splitl+spliti)*32+24 as splita
+						fsub splita splity as splity
+						call splitpush splith splitn splity splitl+spliti as splitn
+						spliti+=1
+					end
+				else
+					load4 splitrank+splitj*4 as splitl
+					store4 splitq+splitt*4 splitl
+					if splitl==splitown
+						splitseen=1
+					end
+					splitt+=1
+				end
+			end
+		end
+		ifz splitseen
+			if splitt==splitnear
+				splitt-=1
+			end
+			store4 splitq+splitt*4 splitown
+			splitt+=1
+		end
+		while splitt<splitnear
+			store4 splitq+splitt*4 0xffffffff
+			splitt+=1
+		end
+		splitk+=1
+	end
+	free splith
+	free splitm
+	ret 0
+end
+
+# Put each of the splitc records in the group whose mean is nearest
+# to it among those splitcand has for it, make the mean of each
+# group that of its records, and do so splitturns times. The means
+# of the splitg groups are doubles at splitcm, a dimension each, and
+# the 4 bytes at splitcell for a record are its group; splitsum has
+# room for the doubles of the means again, and splitcn for a number
+# of 8 bytes a group, which is in the end how many records it has. A
+# record that is as near to two means stays with the first of them
+# in splitcand, and a group without records keeps its mean. 1, or 0
+# without memory.
+fn splitsettle splitx splitc splitg splitcand splitcell splitcm splitsum splitcn
+	local splitw 40
+	load splitx as splitv
+	load splitx+8 as splitd
+	load splitx+40 as splitm
+	splitstep=splitd*4
+	splitwide=splitd*8
+	# half the square of the length of each mean, after the sums
+	splitsq=splitsum+splitg*splitwide
+	store splitw splitx
+	store splitw+8 splitcand
+	store splitw+16 splitcell
+	store splitw+24 splitcm
+	store splitw+32 splitsq
+	splitt=0
+	while splitt<splitturns
+		spliti=0
+		while spliti<splitg
+			fdot 0 splitcm+spliti*splitwide splitcm+spliti*splitwide splitd as splity
+			fmul splity 0.5 as splity
+			store splitsq+spliti*8 splity
+			store splitcn+spliti*8 0
+			spliti+=1
+		end
+		spliti=0
+		while spliti<splitg*splitd
+			store splitsum+spliti*8 0
+			spliti+=1
+		end
+		call splitfan 2 splitw splitc splitpiece as splitr
+		if splitr
+			ret 0
+		end
+		# the sums of each group, the records in their order
+		splitk=0
+		while splitk<splitc
+			splitp=splitv+splitk*splitstep
+			load4 splitcell+splitk*4 as splitbest
+			load splitcn+splitbest*8 as splita
+			store splitcn+splitbest*8 splita+1
+			splitq=splitsum+splitbest*splitwide
+			splite=0
+			while splite<splitd
+				load4 splitp+splite*4 as splity
+				f4to8 splity as splity
+				load splitq+splite*8 as splita
+				fadd splita splity as splita
+				store splitq+splite*8 splita
+				splite+=1
+			end
+			splitk+=1
+		end
+		spliti=0
+		while spliti<splitg
+			load splitcn+spliti*8 as splita
+			if splita
+				itof splita as splita
+				splite=0
+				while splite<splitd
+					load splitsum+(spliti*splitd+splite)*8 as splity
+					fdiv splity splita as splity
+					store splitcm+(spliti*splitd+splite)*8 splity
+					splite+=1
+				end
+			end
+			spliti+=1
+		end
+		splitt+=1
+	end
+	ret 1
+end
+
+# What splitsettle does for the records from splitlo to splithi in
+# one of its turns, with its values in splitw, in memory of its own:
+# the group of each. 0, or 1 without memory.
+fn splitsettlesome splitw splitlo splithi
+	load splitw as splitx
+	load splitw+8 as splitcand
+	load splitw+16 as splitcell
+	load splitw+24 as splitcm
+	load splitw+32 as splitsq
+	load splitx as splitv
+	load splitx+8 as splitd
+	splitstep=splitd*4
+	splitwide=splitd*8
+	alloc splitwide as splitm
+	ifz splitm
+		ret 1
+	end
+	splitk=splitlo
+	while splitk<splithi
+		splitp=splitv+splitk*splitstep
+		splite=0
+		while splite<splitd
+			load4 splitp+splite*4 as splity
+			f4to8 splity as splity
+			store splitm+splite*8 splity
+			splite+=1
+		end
+		splitq=splitcand+splitk*splitnear*4
+		load4 splitq as splitbest
+		splitfar=0.0
+		spliti=0
+		while spliti<splitnear
+			load4 splitq+spliti*4 as splitj
+			if splitj==0xffffffff
+				spliti=splitnear
+			else
+				fdot 0 splitm splitcm+splitj*splitwide splitd as splity
+				load splitsq+splitj*8 as splita
+				fsub splity splita as splity
+				flt splitfar splity as splitok
+				if splitok|(spliti==0)
+					splitfar=splity
+					splitbest=splitj
+				end
+				spliti+=1
+			end
+		end
+		store4 splitcell+splitk*4 splitbest
+		splitk+=1
+	end
+	free splitm
+	ret 0
+end
+
+# What splitbuild does after the first tree, whose nodes are in
+# splitn and whose means in splitb: the records put again in the
+# groups whose means are nearest (splitcands, splitsettle), a tree
+# made of the means of the groups that have records, and the tree of
+# the records made after it, in splitn and splitb again. 1 and the
+# levels, or two zeros without memory.
+fn splitagain splitx splitc splits splitn splitb
+	local splity 64
+	local splitn2 24
+	local splitb2 24
+	load splitx+8 as splitd
+	load splitx+16 as splito
+	load splitn as splitnp
+	load splitn+8 as splitnn
+	splitnn/=32
+	load splitb as splitbp
+	splitstep=splitd*4
+	splitwide=splitd*8
+	store splitn2 0
+	store splitn2+8 0
+	store splitn2+16 0
+	store splitb2 0
+	store splitb2+8 0
+	store splitb2+16 0
+	splitlevels=0
+	splitcm=0
+	splitsum=0
+	splitcn=0
+	splitcand=0
+	splitmv=0
+	splito2=0
+	splitu2=0
+	splitside2=0
+	splitpre=0
+	splitcl2=0
+	load splitx+56 as splitcl
+	splitg=(splitnn+1)/2
+	alloc splitnn*4 as splitrank
+	alloc splitc*4 as splitcell
+	splitok=(splitrank!=0)&(splitcell!=0)
+	jz splitok out
+	alloc splitg*splitwide as splitcm
+	alloc splitg*splitwide+splitg*8 as splitsum
+	alloc splitg*8 as splitcn
+	alloc splitc*splitnear*4 as splitcand
+	splitok=(splitcm!=0)&(splitsum!=0)&(splitcn!=0)&(splitcand!=0)
+	jz splitok out
+	# the groups in the order of their nodes, the group of each
+	# record, and the means as doubles
+	splitg=0
+	spliti=0
+	while spliti<splitnn
+		load4 splitnp+spliti*32+8 as splitl
+		ifz splitl
+			store4 splitrank+spliti*4 splitg
+			load4 splitnp+spliti*32 as splitf
+			load4 splitnp+spliti*32+4 as splitk
+			splitj=0
+			while splitj<splitk
+				load4 splito+(splitf+splitj)*4 as splita
+				store4 splitcell+splita*4 splitg
+				splitj+=1
+			end
+			splite=0
+			while splite<splitd
+				load4 splitbp+spliti*splitstep+splite*4 as splita
+				f4to8 splita as splita
+				store splitcm+(splitg*splitd+splite)*8 splita
+				splite+=1
+			end
+			splitg+=1
+		end
+		spliti+=1
+	end
+	call splitcands splitx splitc splitnp splitnn splitbp splitrank splitcand splitcell as splitok
+	jz splitok out
+	call splitsettle splitx splitc splitg splitcand splitcell splitcm splitsum splitcn as splitok
+	jz splitok out
+	# the groups that have records, numbered again in splitrank, and
+	# their means as they are stored
+	splith=0
+	spliti=0
+	while spliti<splitg
+		load splitcn+spliti*8 as splita
+		if splita
+			splith+=1
+		end
+		spliti+=1
+	end
+	alloc splith*splitstep as splitmv
+	alloc splith*4 as splito2
+	alloc splith*4 as splitu2
+	alloc splith as splitside2
+	alloc splith*4+4 as splitpre
+	alloc splith*4+4 as splitcl2
+	splitok=(splitmv!=0)&(splito2!=0)&(splitu2!=0)&(splitside2!=0)&(splitpre!=0)&(splitcl2!=0)
+	jz splitok out
+	free splitrank
+	alloc splitg*4 as splitrank
+	splitok=splitrank!=0
+	jz splitok out
+	splith=0
+	spliti=0
+	while spliti<splitg
+		load splitcn+spliti*8 as splita
+		if splita
+			store4 splitrank+spliti*4 splith
+			store4 splito2+splith*4 splith
+			splite=0
+			while splite<splitd
+				load splitcm+(spliti*splitd+splite)*8 as splita
+				f8to4 splita as splita
+				store4 splitmv+splith*splitstep+splite*4 splita
+				splite+=1
+			end
+			# how many records, where the mean was
+			load splitcn+spliti*8 as splita
+			store splitcn+splith*8 splita
+			splith+=1
+		end
+		spliti+=1
+	end
+	# with classes, the groups in the order of their first records,
+	# which is that of their classes, and the class of each
+	store splity+56 0
+	if splitcl
+		spliti=0
+		while spliti<splith
+			store4 splitu2+spliti*4 0
+			spliti+=1
+		end
+		splitf=0
+		splitk=0
+		while splitk<splitc
+			load4 splitcell+splitk*4 as splitj
+			load4 splitrank+splitj*4 as splitj
+			load4 splitu2+splitj*4 as splita
+			ifz splita
+				store4 splitu2+splitj*4 1
+				store4 splito2+splitf*4 splitj
+				load4 splitcl+splitk*4 as splita
+				store4 splitcl2+splitj*4 splita
+				splitf+=1
+			end
+			splitk+=1
+		end
+		store splity+56 splitcl2
+	end
+	# the tree of the means, a mean a group of it
+	load splitx+40 as splita
+	load splitx+48 as splitz
+	store splity splitmv
+	store splity+8 splitd
+	store splity+16 splito2
+	store splity+24 splitu2
+	store splity+32 splitside2
+	store splity+40 splita
+	store splity+48 splitz
+	call splitgrow splity splith 1 splitn2 splitb2 0 0 as splitok splitl
+	jz splitok out
+	# where the records of each group start, the groups in the order
+	# of that tree, and the records put there as they came
+	splitf=0
+	spliti=0
+	while spliti<splith
+		load4 splito2+spliti*4 as splitj
+		store4 splitpre+spliti*4 splitf
+		store4 splitu2+splitj*4 splitf
+		load splitcn+splitj*8 as splita
+		splitf+=splita
+		spliti+=1
+	end
+	store4 splitpre+splith*4 splitf
+	splitk=0
+	while splitk<splitc
+		load4 splitcell+splitk*4 as splitj
+		load4 splitrank+splitj*4 as splitj
+		load4 splitu2+splitj*4 as splitf
+		store4 splito+splitf*4 splitk
+		store4 splitu2+splitj*4 splitf+1
+		splitk+=1
+	end
+	call bycut splitn 0
+	call bycut splitb 0
+	load splitn2 as splita
+	call splitgrow splitx splitc splits splitn splitb splita splitpre as splitok splitlevels
+	label out
+	free splitrank
+	free splitcell
+	free splitcm
+	free splitsum
+	free splitcn
+	free splitcand
+	free splitmv
+	free splito2
+	free splitu2
+	free splitside2
+	free splitpre
+	free splitcl2
+	call byfree splitn2
+	call byfree splitb2
+	ret splitok splitlevels
+end
+
+# Cut the splitc vectors of splitd binary32 at splitv, at least one
+# and at most 2147483647, into groups of at most splits records, which
+# is 1 or more. The results are 1, the address of splitc numbers of 4
+# bytes, for each place of the new order the ordinal the record had,
+# which the caller gives back with free, and the number of levels the
+# tree has; or three zeros without memory. The records of a node are
+# the places from its first on, and those of a group stay in the order
+# they came in.
+#
+# With splitcl not 0 the records have classes: the 4 bytes at
+# splitcl+i*4 are the class of the record i, a number that is not
+# below that of the record before it. The records of a class are then
+# one after the other in the new order too, the classes in their
+# order, and no group has records of two classes.
+#
+# The bytes buffer splitn gets the nodes, 32 bytes each as
+# docs/format.md has them, the radius of each among them, and the
+# bytes buffer splitb their means, 4 bytes a dimension each; both are
+# emptied first. A node that was cut
+# stands before its halves, which are two nodes one after the other,
+# and the halves of a node stand before those of a later one.
+#
+# The groups are made in two steps. First the records are cut in two
+# by splittwo, and each half again, down to groups within the limit.
+# Then each record is put in the group whose mean is nearest to it,
+# among the groups near it in that tree, the means are taken again,
+# and that is done splitturns times; a tree is made of the means of
+# those groups as the first was of the records, and a group that has
+# come to more records than the limit is cut as before.
+fn splitbuild splitv splitc splitd splits splitcl splitn splitb
+	local splitx 64
+	call bycut splitn 0
+	call bycut splitb 0
+	if (splitc==0)|(splitc>0x7fffffff)
+		ret 0 0 0
+	end
+	alloc splitc*4 as splito
+	alloc splitc*4 as splitu
+	alloc splitc as splitside
+	alloc splitd*56 as splitm
+	store splitx splitv
+	store splitx+8 splitd
+	store splitx+16 splito
+	store splitx+24 splitu
+	store splitx+32 splitside
+	store splitx+40 splitm
+	store splitx+48 0
+	store splitx+56 splitcl
+	splitlevels=0
+	splitok=(splito!=0)&(splitu!=0)&(splitside!=0)&(splitm!=0)
+	jz splitok out
+	spliti=0
+	while spliti<splitc
+		store4 splito+spliti*4 spliti
+		spliti+=1
+	end
+	call splitgrow splitx splitc splits splitn splitb 0 0 as splitok splitlevels
+	jz splitok out
+	load splitn+8 as spliti
+	if spliti>32
+		call splitagain splitx splitc splits splitn splitb as splitok splitlevels
+	end
+	label out
+	free splitu
+	free splitside
+	free splitm
+	ifz splitok
+		free splito
+		call bycut splitn 0
+		call bycut splitb 0
+		ret 0 0 0
+	end
+	ret 1 splito splitlevels
+end

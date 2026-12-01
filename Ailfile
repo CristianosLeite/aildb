@@ -23,4 +23,5 @@ testbin provider-fake tests/lib/provfake.aiw
 testbin llama-fake tests/lib/llamafake.aiw
 testbin example-check example/check.aiw
 testbin example-eval example/eval.aiw
+testbin example-recall example/recall.aiw
 dep ail-extensions 0.1.2 https://github.com/CristianosLeite/ail-extensions.git

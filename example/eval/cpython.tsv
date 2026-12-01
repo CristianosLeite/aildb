@@ -1,0 +1,100 @@
+how does the garbage collector find reference cycles
+resize a dictionary when it is too full
+parse a JSON string into Python objects
+acquire the global interpreter lock
+compute the hash of a string object
+convert a float to its shortest decimal representation
+open a TCP socket and connect to a host
+encode text as UTF-8 bytes
+decode base64 data
+sort a list with timsort and merge runs
+create a new thread and start running it
+schedule a coroutine on the asyncio event loop
+match a regular expression against a string
+compile the abstract syntax tree to bytecode
+evaluate a bytecode instruction in the interpreter loop
+import a module and cache it in sys.modules
+read a zip archive member
+compress data with zlib deflate
+write rows to a CSV file
+parse command line arguments and print the help text
+format a date and time with strftime
+convert between time zones
+copy a file and preserve its metadata
+walk a directory tree recursively
+create a temporary file that is deleted on close
+run a subprocess and capture its output
+send an HTTP request and read the response headers
+verify a TLS certificate when connecting
+serialize an object with pickle
+deep copy a nested data structure
+define a dataclass and generate its __init__ method
+enumerate members of an Enum class
+implement a context manager with a generator
+cache function results with least recently used eviction
+count the occurrences of elements in an iterable
+push and pop items from a heap priority queue
+binary search in a sorted list
+format a string with f-string replacement fields
+big integer multiplication with the Karatsuba algorithm
+convert an integer to a decimal string
+decimal arithmetic with rounding modes and context precision
+compute the greatest common divisor
+generate a random number with the Mersenne Twister
+compute the SHA-256 digest of a message
+compare two sequences and produce a unified diff
+parse an XML document into an element tree
+escape special characters for HTML
+parse a URL into its components
+send an email message over SMTP
+log a message to a rotating file handler
+configure the logging level from a dictionary
+write a unit test case and assert that an exception is raised
+mock an attribute of an object during a test
+discover and run tests from the command line
+trace memory allocations to find a leak
+profile a function and print the call statistics
+set a breakpoint and step through code in the debugger
+print a traceback for the current exception
+raise an exception group and catch it with except star
+resolve the method resolution order of a class
+look up an attribute through the descriptor protocol
+allocate small objects with the arena allocator
+increment and decrement the reference count of an object
+intern a string so that equal strings share one object
+create a generator object and resume its frame
+specialize an instruction with an inline cache
+the just in time compiler copies and patches machine code stencils
+free threaded build without the global interpreter lock
+per interpreter state and subinterpreters
+handle a signal in the main thread
+lock a mutex and wait on a condition variable
+share memory between processes
+put items on a queue between worker processes
+map a function over a pool of worker processes
+submit a task to a thread pool executor and wait for the future
+read a line from a buffered text stream
+memory map a file
+pack binary data into a struct with a format string
+manipulate file system paths as objects
+match file names against a shell glob pattern
+get the value of an environment variable
+internationalize messages with gettext
+draw a window with a button in tkinter
+store rows in an SQLite database and query them
+parse an INI configuration file
+type hints for generic classes and type variables
+structural pattern matching with match and case statements
+tokenize Python source code into tokens
+the PEG parser grammar rule for an if statement
+print the disassembly of a function's bytecode
+build an extension module written in C
+parse the arguments of a C function with PyArg_ParseTuple
+convert a Python integer to a C long and check for overflow
+build instructions for compiling Python on Windows
+configure options for building on macOS
+what is new in this release
+how to install packages with pip in a virtual environment
+create a virtual environment
+call a function in a shared library with ctypes
+calculate the mean and standard deviation of data

@@ -62,6 +62,7 @@ arg	/usr/local/bin/aildb-ollama
 | `dimension` | the elements of a vector, 1 to 65536 |
 | `timeout` | the milliseconds one request may take, 1 to 3600000; 120000 if the line is left out |
 | `batch` | the most texts of one request for documents, 1 to 1024; 32 if the line is left out |
+| `groups` | the most records of a group of the snapshot, 0 to 4294967295 (`aildb index -g`); the line is left out for a snapshot without groups. It is of the snapshot and not of the provider, and no part of the identity |
 | `fingerprint` | 64 digits for the bytes of the program of the command and of the files it depends on, as they were when `aildb index` was given the options; written for a provider that was given no name with `-n`, and left out for one that was |
 | `set` | a setting: a name, a tab and a value. The name is 1 to 255 bytes and is there once; the value is up to 4095 bytes and may be empty. Any number of lines |
 | `arg` | an argument of the command that is the provider, up to 4095 bytes; the first is the program, a path from the root. At least one line, in their order |

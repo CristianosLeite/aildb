@@ -10,11 +10,11 @@ publishes the snapshot in the directory `.aildb` of it
 for a query in words, and makes its index what the files are now first. [format.md](format.md) is the format of the file.
 
 ```
-aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
-aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL]
-aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-w MILLISECONDS]
+aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
 aildb check INDEX
-aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
 ```
 
 An option is a letter and its value, two arguments; the options of a command
@@ -50,7 +50,7 @@ snapshot was published: see below.
 ## `build`
 
 ```
-aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 ```
 
 Makes the snapshot `INDEX` from the vectors and the metadata, replacing a
@@ -98,6 +98,37 @@ so a record of the language `pdf` has the number of its page as both
   UTF-8 and hold no control character, so a path with a tab or a line end
   in it cannot be given. A file without lines makes a snapshot without
   records, which is valid.
+- `-g RECORDS`: cut the records into groups of at most `RECORDS`
+  records, 1 to 4294967295, whose vectors lie near each other, and
+  write a snapshot of version 2, with a tree over the groups
+  ([format.md](format.md#version-2-a-tree-of-groups)). A `search` of it
+  prints what a search of every record prints and leaves out the
+  groups that cannot hold a result; how many those are depends on the
+  vectors and on the query, and for a query that is far from every
+  vector they may be none. The records of a group are stored one
+  after the other, so records of equal scores may come in another
+  order than without `-g`. The groups are made in two steps. First the
+  records are cut in two by the two means of their vectors, at most
+  eight rounds of them, and each half again, down to groups within
+  `RECORDS`. Then each record is put in the group whose mean is
+  nearest to it, among sixteen groups near it, and the means are
+  taken again, three times; the tree is made of the means of those
+  groups, and a group that has come to more than `RECORDS` records is
+  cut as before. For a node of 8192 records or more the two means
+  are found from some of them, every so many, at least 4096, and
+  every record then goes to the nearer of the two; if those that
+  were taken are all on one side, every record is asked at once. The
+  work is done
+  on as many threads as the process has processors, and the snapshot
+  is the same bytes with any number of them. `build -g` holds the
+  vectors in memory, all of them, and reads them several times for
+  each level of the tree; at most 2147483647 records are cut into groups. Without
+  records it writes a snapshot of version 1, as without `-g`. The line
+  that `build` and `check` print has the number of groups then:
+
+  ```
+  {"records":100000,"dimension":768,"model":"nomic-embed-text","groups":2757,"source_revision":null}
+  ```
 
 The model identifier and the revision follow the rule of the fields.
 
@@ -130,7 +161,7 @@ one.
 ## `search`
 
 ```
-aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL]
+aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
 ```
 
 Prints the `LIMIT` records of the snapshot `INDEX` that are most similar to
@@ -153,6 +184,17 @@ the query, best first.
 - `-i MODEL`: the identifier of the model the query was made with. If it
   is not the one of the snapshot, nothing is searched: status 3. Without
   `-i` nothing is compared.
+- `-a GROUPS`: score at most `GROUPS` groups of a snapshot that
+  `build -g` made, 1 to 4294967295, and print the best of their
+  records. The result is approximate: it may lack records that a
+  search without `-a` prints, and it is that search's result when
+  `GROUPS` is not below the number of groups. The groups are taken in
+  the order of the distance of the query from the mean of each, the
+  nearest first, whatever is above a group in the tree. A filter
+  takes records out of the groups that are scored and does not change
+  which those are, so a search with a filter and `-a` may print fewer
+  than `LIMIT` records where more are eligible. For a snapshot
+  without groups `-a` changes nothing.
 
 Records that pass the filters are eligible; only they are scored. The score
 is the cosine similarity as [format.md](format.md#scores) defines it. The
@@ -203,7 +245,10 @@ aildb check INDEX
 
 Validates the snapshot `INDEX` in full, the checksum of the vectors and
 that every element of them is finite included
-([format.md](format.md#validation)), and prints one line about it:
+([format.md](format.md#validation)), and for a snapshot with groups
+the means of its nodes and the bounds a search relies on
+([format.md](format.md#version-2-a-tree-of-groups)), and prints one
+line about it:
 
 ```
 {"records":1234,"dimension":768,"model":"nomic-embed-text","source_revision":"7dea612a7f6e"}
@@ -224,7 +269,7 @@ do not wait for a writer of a named pipe.
 ## `index`
 
 ```
-aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
 ```
 
 Makes the index of `DIRECTORY`, or of the current directory if none is
@@ -250,6 +295,7 @@ whose provider fails leaves the configuration that was there.
 | `-s NAME=VALUE` | a setting, sent to the provider with every request; any number of times, each name once |
 | `-t MILLISECONDS` | how long one request may take, 1 to 3600000; 120000 without it |
 | `-b TEXTS` | the most texts of one request, 1 to 1024; 32 without it |
+| `-g RECORDS` | the snapshot has groups of at most `RECORDS` records, as `build -g` makes them, each of records of one language; 0 to 4294967295, and 0 or no option is a snapshot without groups ([index.md](index.md#which-files-are-taken)) |
 | `-f FILE` | a file that `COMMAND` depends on, a script given to an interpreter or a model file: it is found now, from this directory if it is no path from the root, and kept as a path from the root in a line `file` of the configuration. An argument of `COMMAND` that is `FILE`, byte for byte, becomes that path. The command is allowed with the file, and with its bytes if it lies in `DIRECTORY` ([provider.md](provider.md#which-commands-are-run)). Any number of times, 64 files at most; one that is no regular file that can be read is status 2 |
 | `-x PROGRAM` | the same for a program that `COMMAND` runs, found now as `COMMAND` itself is, in `PATH` if it has no slash: `-x llama-embedding -- aildb-llama -m FILE -x llama-embedding` |
 
@@ -261,8 +307,9 @@ configuration does not take, with a line that says which.
 On success one line of JSON is printed: that of `build`, and after its
 members `files`, the number of files the records are of, `embedded`, the
 number of texts whose vectors the provider was asked for, and `published`,
-whether a snapshot was written: a run that finds nothing changed writes
-none.
+whether a snapshot was published: a run that finds nothing changed
+publishes none, and neither does one whose snapshot would be the bytes
+of the one that is there ([index.md](index.md)).
 
 ```
 {"records":4,"dimension":3,"model":"m1","source_revision":"c0faccd7364870d24a192b3a835eab0f74a7612c","files":3,"embedded":4,"published":true}
@@ -288,7 +335,7 @@ provider that failed.
 ## `search --text`
 
 ```
-aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-w MILLISECONDS]
+aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
 ```
 
 Searches the index of `DIRECTORY`, or of the current directory if none is
@@ -319,6 +366,7 @@ sizes and the times in the manifest ([index.md](index.md#searching-by-text)).
 | `--text QUERY` | the query, well-formed UTF-8, not empty. Required |
 | `-k LIMIT` | the most results, as for `search`. Required |
 | `-p PREFIX`, `-l LANGUAGE` | the filters of `search` |
+| `-a GROUPS` | as for `search`: at most so many groups are scored, of an index that was made with `-g`, and the result may lack records |
 | `-w MILLISECONDS` | how long to wait for another run that is refreshing the index, 0 to 3600000; without it, the time the configuration gives a request of the provider |
 
 The statuses: 2 for wrong usage, for a directory that was never

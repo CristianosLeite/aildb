@@ -1,0 +1,73 @@
+# aildb index -g: the snapshot of an indexed directory has groups, of
+# one language each, and a search of it by text prints what the search
+# of the same files indexed without groups prints, with a filter too.
+# The number of records of a group is a line of the configuration: a
+# run without options keeps it and writes nothing, another number
+# writes the snapshot again and asks the provider for no vector, and
+# with -a a search by text scores so many groups at most. A number
+# that is none is wrong usage.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+buf name 24
+buf text 24
+# the same twelve files in the directory of the n bytes at p: six of
+# text and six of Markdown, their names among each other
+fn files p n
+	i=0
+	while i<12
+		call bycut name 0
+		call byadd name p n
+		call byadd name "/f"
+		call byaddn name i
+		if i&1
+			call byadd name ".md"
+		else
+			call byadd name ".txt"
+		end
+		load name as q
+		load name+8 as m
+		if i&1
+			call dirput q m "# heading\n"
+		else
+			call dirput q m "words of a text\n"
+		end
+		call bycut text 0
+		call byadd text "line "
+		call byaddn text i*7919
+		call byadd text "\n"
+		load text as a
+		load text+8 as an
+		call diradd q m a an
+		i+=1
+	end
+end
+call dirmk "p"
+call dirmk "q"
+call files "p"
+call files "q"
+call dirrun "index p -i m1 -d 3 -g 2 -- FAKE spread"
+call dirrun "check p/.aildb/index"
+call dirrun "index q -i m1 -d 3 -- FAKE spread"
+call print "# the same results with groups and without\n"
+call dirrun "search p --text heading -k 12"
+call dirrun "search q --text heading -k 12"
+call dirrun "search p --text heading -k 3 -l markdown"
+call dirrun "search q --text heading -k 3 -l markdown"
+call print "# one group\n"
+call dirrun "search p --text heading -k 12 -a 1"
+call print "# no option: nothing is written\n"
+call dirrunin "index" "p"
+call print "# another number: the snapshot again, no vector asked for\n"
+call dirrun "index p -i m1 -d 3 -g 4 -- FAKE spread"
+call dirrun "check p/.aildb/index"
+call print "# no groups any more\n"
+call dirrun "index p -i m1 -d 3 -- FAKE spread"
+call print "# numbers that are none\n"
+call dirrun "index p -i m1 -d 3 -g x -- FAKE spread"
+call dirrun "index p -i m1 -d 3 -g 4294967296 -- FAKE spread"
+call dirrun "search p --text heading -k 3 -a 0"
+call dirrun "search p --text heading -k 3 -a 1 -a 2"

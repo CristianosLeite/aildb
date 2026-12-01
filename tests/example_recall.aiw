@@ -1,0 +1,106 @@
+# example/recall.aiw on a snapshot whose groups are known: eight
+# records of two elements, four about (1, 0) and four about (0, 1),
+# in groups of two, which are the pairs of the lines below. Of three
+# queries the first and the third are taken, (1, 0) and (0, 1). The
+# six best of the first are the four records about it and the two of
+# the others that lean most to it, f7 and f8, one group; so a search
+# of one group prints 2 of the 6, of two groups 4 and of three all 6,
+# and the same for the other query: 4, 8 and 12 of 12.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+buf b 24
+buf vb 24
+buf exe 4200
+buf w 8
+# a vector of the elements x and y thousandths
+fn vec x y
+	itof x as a
+	fdiv a 1000.0 as a
+	f8to4 a as a
+	store4 w a
+	itof y as a
+	fdiv a 1000.0 as a
+	f8to4 a as a
+	store4 w+4 a
+	call byadd vb w 8
+end
+# run example-recall with the arguments of the n bytes at p after the
+# program aildb, and print what it wrote and its status
+fn run p n
+	call bycut b 0
+	call byadd b "example-recall "
+	call cmdpath exe "aildb" as exen
+	call byadd b exe exen
+	call byadd b p n
+	load b as q
+	load b+8 as m
+	call cmdargs q m as av
+	call cmdrun av -1 cmdso cmdse as st
+	load cmdso as q
+	load cmdso+8 as m
+	call print q m
+	load cmdse as q
+	load cmdse+8 as m
+	call print q m
+	call print "status "
+	call putn st
+	call print "\n"
+end
+call vec 1000 0
+call vec 1000 10
+call vec 1000 100
+call vec 1000 110
+call vec 0 1000
+call vec 10 1000
+call vec 100 1000
+call vec 110 1000
+load vb as p
+load vb+8 as n
+call filewrite "v.bin" p n
+call filewrite "m.tsv" "f1\t1\t1\ta\nf2\t1\t1\ta\nf3\t1\t1\ta\nf4\t1\t1\ta\nf5\t1\t1\ta\nf6\t1\t1\ta\nf7\t1\t1\ta\nf8\t1\t1\ta\n"
+call cmdshow "aildb build -o g.idx -v v.bin -m m.tsv -d 2 -i m -g 2"
+call bycut vb 0
+call vec 1000 0
+call vec 1000 1000
+call vec 0 1000
+load vb as p
+load vb+8 as n
+call filewrite "q.bin" p n
+call run " g.idx q.bin 2 2 6 1 2 3 4"
+# every query, with the one between the two groups
+call run " g.idx q.bin 2 1 4 1 4"
+# vectors of another dimension, a snapshot that is not there, and
+# numbers that are none
+call run " g.idx q.bin 5 1 6 1"
+call run " none.idx q.bin 2 1 6 1"
+call run " g.idx q.bin 2 0 6 1"
+call run " g.idx q.bin 2 1 6 0"
+call run " g.idx q.bin 2 1 6"
+# two records of one path and one range of lines: the two best of the
+# query (1, 1) are the records (3, 1) and (0, 1), both of the path b
+# and the line 1, and a search of one group prints the first of them
+# alone. That one line is one record found, not both
+call bycut vb 0
+call vec -1000 -1000
+call vec 3000 1000
+call vec 0 1000
+call vec 1000 -1000
+call vec 0 -1000
+call vec -3000 1000
+call vec -1000 1000
+load vb as p
+load vb+8 as n
+call filewrite "v2.bin" p n
+call filewrite "m2.tsv" "b\t1\t1\ta\nb\t1\t1\ta\nb\t1\t1\ta\na\t1\t1\ta\na\t1\t1\ta\na\t1\t1\ta\nc\t1\t1\ta\n"
+call cmdshow "aildb build -o g2.idx -v v2.bin -m m2.tsv -d 2 -i m -g 2"
+call bycut vb 0
+call vec 1000 1000
+load vb as p
+load vb+8 as n
+call filewrite "q2.bin" p n
+call cmdshow "aildb search g2.idx -q q2.bin -k 2"
+call cmdshow "aildb search g2.idx -q q2.bin -k 2 -a 1"
+call run " g2.idx q2.bin 2 1 2 1 4"

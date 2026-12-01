@@ -16,7 +16,7 @@ use "src/lib/text.aiw"
 use "lib/std/sha.aiw"
 use "src/lib/os.aiw"
 
-const confsize 208
+const confsize 216
 # where the configuration has what: four strings, each the offset in its
 # bytes and the length, for confstr and confput, and three numbers, for
 # load and store
@@ -26,6 +26,7 @@ const confrev 56        # the revision of the model, which may be empty
 const confdim 72        # the dimension of a vector
 const conftime 80       # the milliseconds a request may take
 const confbatch 88      # the most texts of a request
+const confgroups 208    # the most records of a group of the snapshot, 0 for a snapshot without groups
 const confprint 192     # the fingerprint: 64 digits for the bytes of the program and the files of the command, or empty
 # besides: the bytes of the strings at 0, the settings at 96 (a name, a
 # NUL byte, a value, a NUL byte) with their number at 120, and the
@@ -54,6 +55,7 @@ const confbadarg 13     # an argument of more than 4095 bytes, or no valid text
 const confnoarg 14      # no command
 const confmem 15        # no memory
 const confbadprint 17   # a fingerprint that is not 64 hexadecimal digits, the letters small
+const confbadgroups 18  # a number of records of a group that is not 0 to 4294967295
 const confbadfile 16    # a file of the command that is no path from the root, of more than 4095 bytes or no valid text, or more than 64 of them
 
 # make the confsize bytes at confc a configuration that says nothing but
@@ -286,6 +288,10 @@ fn confcheck confc
 	if (confv==0)|(confv>1024)
 		ret confbadbatch
 	end
+	load confc+confgroups as confv
+	if confv>4294967295
+		ret confbadgroups
+	end
 	load confc+152 as confv
 	ifz confv
 		ret confnoarg
@@ -342,6 +348,10 @@ fn confwrite confb confc
 	call confnum confb "timeout" confv
 	load confc+confbatch as confv
 	call confnum confb "batch" confv as confr
+	load confc+confgroups as confv
+	if confv
+		call confnum confb "groups" confv as confr
+	end
 	call confstr confc confprint as confp confn
 	if confn
 		call confline confb "fingerprint" confp confn as confr
@@ -417,6 +427,11 @@ fn confword confc confp confn confq confm confi confs
 		confbit=64
 		confk=confbatch
 	end
+	call texteq confp confn "groups" as confr
+	if confr
+		confbit=256
+		confk=confgroups
+	end
 	call texteq confp confn "fingerprint" as confr
 	if confr
 		confbit=128
@@ -437,6 +452,9 @@ fn confword confc confp confn confq confm confi confs
 		ifz confok
 			# what confcheck refuses, with the reason of this number
 			confv=0
+			if confk==confgroups
+				confv=0-1
+			end
 		end
 		store confc+confk confv
 		ret 0 confs|confbit
@@ -613,6 +631,9 @@ fn confwhy confb confw
 	end
 	if confw==confbadbatch
 		tail byadd confb "the number of texts of a request is not from 1 to 1024"
+	end
+	if confw==confbadgroups
+		tail byadd confb "the number of records of a group is not from 0 to 4294967295"
 	end
 	if confw==confbadset
 		tail byadd confb "a setting whose name is not 1 to 255 bytes of valid text, or whose value is more than 4095 bytes or no valid text"
