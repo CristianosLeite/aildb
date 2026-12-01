@@ -375,6 +375,17 @@ mapped pages contribute to reported peak resident memory.
   record for it. `tests/cli_index_groups.aiw` has the searches of the
   same files with groups and without, which print the same
   ([index.md](index.md#which-files-are-taken)).
+- [x] `build -g` in less time (2026-12-01). The two means of a node
+  of 8192 records or more are found from 4096 to 8191 of them and
+  every record then put with the nearer; the nodes of a level are
+  done by tasks, some nodes each, and so are the halves a record
+  goes to and the groups it is compared with when it is put again.
+  The snapshot is the same bytes on one thread and on twenty. `build
+  -g 64` of the 69,495 chunks of `cpython`, 768 dimensions, took 6.9
+  seconds and 658,568 KiB at the most, where it took 21.3 seconds
+  before; on one processor it took 20.3 (one run each by hand with
+  `/usr/bin/time`, the machine of the evaluation, 20 processors).
+  What is left is its memory (`TODO.md`).
 - [x] `bench/`, `make bench` and the tests `bench_stat` and `bench_tools`
   moved to the repository aildb-bench (user, 2026-11-22), a package of
   AIL that names aildb as a dependency; `src/hook.aiw` and the moments of

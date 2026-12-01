@@ -114,9 +114,13 @@ so a record of the language `pdf` has the number of its page as both
   nearest to it, among sixteen groups near it, and the means are
   taken again, three times; the tree is made of the means of those
   groups, and a group that has come to more than `RECORDS` records is
-  cut as before. `build -g` holds the vectors in memory,
-  all of them, and reads them several times for each level of the
-  tree; at most 2147483647 records are cut into groups. Without
+  cut as before. For a node of 8192 records or more the two means
+  are found from some of them, every so many, at least 4096, and
+  every record then goes to the nearer of the two. The work is done
+  on as many threads as the process has processors, and the snapshot
+  is the same bytes with any number of them. `build -g` holds the
+  vectors in memory, all of them, and reads them several times for
+  each level of the tree; at most 2147483647 records are cut into groups. Without
   records it writes a snapshot of version 1, as without `-g`. The line
   that `build` and `check` print has the number of groups then:
 

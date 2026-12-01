@@ -316,22 +316,25 @@ the part of the records found with `-a` 1, 2, 4, 8, 16, 32 and 64:
 | `hiredis` | 256 | 3 | its own | 0.680 | 0.900 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
 | `hiredis` | 256 | 3 | chunks | 0.868 | 0.959 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
 
-And `cpython` with groups of at most 64 records, 2,028 groups (the
+And `cpython` with groups of at most 64 records, 1,986 groups (a run
+at `3c87a31` with the changes of the commit that finds the two means
+of a large node from some of its records, which this corpus alone
+has nodes for; the
 command above with `EVAL_STEP=256` in the environment, so 272 chunks
 are queries), for `-a` 10, 20, 39, 98, 196 and 393, which are a
 half, one, two, five, ten and twenty of a hundred groups:
 
 | queries | 10 | 20 | 39 | 98 | 196 | 393 |
 |---|---:|---:|---:|---:|---:|---:|
-| its own | 0.740 | 0.815 | 0.853 | 0.919 | 0.957 | 0.977 |
-| chunks | 0.848 | 0.903 | 0.936 | 0.975 | 0.989 | 0.996 |
+| its own | 0.747 | 0.813 | 0.869 | 0.927 | 0.951 | 0.983 |
+| chunks | 0.842 | 0.899 | 0.933 | 0.970 | 0.989 | 0.995 |
 
 What it shows:
 
-- **A tenth of the groups gives 0.957 of the ten best records** of a
-  query in words on `cpython`, and a twentieth 0.919. For 74 of the
+- **A tenth of the groups gives 0.951 of the ten best records** of a
+  query in words on `cpython`, and a twentieth 0.927. For 72 of the
   hundred queries the tenth gives all ten.
-- **A query in words needs more groups than a chunk does**: 0.957
+- **A query in words needs more groups than a chunk does**: 0.951
   against 0.989 for that tenth. The queries of a corpus are what a
   search is for, so a figure from vectors that are among the records
   says too much for `-a`.
@@ -345,7 +348,9 @@ What it shows:
   `cpython` the groups taken by the distance of their own means, but
   still made by cuts alone, gave 0.913 for 196 of 1,932 groups (a run
   of the same script between the two changes); with each record put
-  in the group whose mean is nearest they give 0.957.
+  in the group whose mean is nearest 196 of 2,028 gave 0.957, and
+  with the two means of a large node found from some of its records,
+  which makes a build a third of the time, the 0.951 above.
 
 ## What was not measured
 

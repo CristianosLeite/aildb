@@ -88,6 +88,19 @@ All of 2026-12-01, and all waiting for review.
   the change). It costs a product for each group, about one for
   every forty records with groups of 64. Going down to the nearer
   half and back, as the exact search does, found fewer still.
+- **The work of `build -g` is shared out so that the file does not
+  depend on it** (2026-12-01). The nodes of a level are done by
+  tasks of `lib/std/task.aiw`, some nodes each with memory of their
+  own, and their halves are added afterwards in the order of the
+  nodes; within a cut and within the two steps that put records
+  again, a task has a run of records and writes a number for each,
+  and the sums are taken after, in the order of the records. Nothing
+  is summed in the order tasks end in, so one thread and twenty give
+  the same bytes, which was compared. The two means of a node of
+  8192 records or more are those of a sample, every so many records,
+  which changes the groups of such a node and not what a search
+  without `-a` prints; on `cpython` a tenth of the groups gave 0.951
+  of the records where it gave 0.957.
 - **`aildb index -g` makes groups of one language each**
   (2026-12-01). Its records are in the order of their languages
   (`record-order.md`), which groups over all records would undo. So

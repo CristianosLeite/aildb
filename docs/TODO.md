@@ -44,11 +44,12 @@ The programs are in the repository
   out; it needs vectors that lie about centres, and queries near them
   and far from them. The figures in `BACKLOG.md` are of a program
   that is in no repository.
-- [ ] `build -g` in less memory and time. It holds every vector in
-  memory beside the mapping of its input, and it reads the vectors
-  about eighteen times for each level of the tree, on one thread:
-  the two means could be taken of a sample of a large node, and the
-  nodes of a level cut on several threads.
+- [ ] `build -g` in less memory. It holds every vector in memory
+  beside the mapping of its input, 658,568 KiB at the most for
+  69,495 records of 768 dimensions (`BACKLOG.md`), and for each
+  record sixteen numbers of 4 bytes while the records are put again.
+  The top of the tree is still made on one thread for the node it is
+  in: the mean and the radius of a node of many records.
 - [ ] The measurement of a language filter on records in the order of
   their languages, in aildb-bench: its generator gives every fourth
   record the language `markdown`, the order that made a cold search
@@ -227,7 +228,7 @@ commit when it is.
   general use has more records than a search of every one of them
   serves, and at 768 dimensions the tree of `build -g` leaves no
   group out, so the gain is that of `search -a`. On 69,495 chunks a
-  tenth of the groups gives 0.957 of the ten best records of a query
+  tenth of the groups gives 0.951 of the ten best records of a query
   in words ([evaluation.md](evaluation.md#groups-and-search--a),
   `BACKLOG.md`). Left: its measurements in aildb-bench, the item of
   step 13, with what a search then takes; a collection of a million
