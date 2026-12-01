@@ -63,9 +63,18 @@ another thing: a run whose snapshot has the size and the sums of the
 one that is there publishes nothing, so no `manifest.new` of such a
 snapshot is written before a rename ([groups](groups.md)).
 
+## The fourth review
+
+A fourth review, of `4eacffe`, found that a run which makes the same
+snapshot again left a damaged one in its place, since the numbers it
+compared are of the header. One commit on `index-groups`: the
+snapshot there is checked whole before it stands for the one of the
+run, and before `manifest.new` counts in recovery
+([groups](groups.md)).
+
 ## What was checked
 
-`make test` on `build-groups-faster` with the fixes of the three reviews:
-76, 1 and 3 tests; `make test-windows` under Wine: 51 passed, 25 skipped. The
+`make test` on `build-groups-faster` with the fixes of the four reviews:
+77, 1 and 3 tests; `make test-windows` under Wine: 52 passed, 25 skipped. The
 pull requests 47, 48 and 50 run no workflow on GitHub, since they are
 not to `main`.
