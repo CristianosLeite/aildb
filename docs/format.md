@@ -1,9 +1,12 @@
 # The snapshot file
 
 An index is one file, a snapshot: `aildb build` writes it whole, and nothing
-changes it afterwards. This page is its format, version 1, and version 2,
+changes it afterwards. This page is its format, version 1, version 2,
 which is version 1 with a tree of groups of records in it
-([Version 2](#version-2-a-tree-of-groups)). A program that
+([Version 2](#version-2-a-tree-of-groups)), and version 3, whose
+records have a name and fields where those of the other two are a place
+in a source file ([Version 3](#version-3-records-with-a-name-and-fields)).
+A program that
 reads a snapshot checks everything under [Validation](#validation) before it
 uses a byte of the records, the strings or the vectors.
 
@@ -153,10 +156,12 @@ each number is known to be in range before it is used in a product or a sum,
 and none of them can wrap 64 bits within the limits below.
 
 1. The file has at least 128 bytes.
-2. The magic is `AILDBIDX` and the version is 1 or 2. Another version is
-   reported as such, apart from a file that is no snapshot. What is
+2. The magic is `AILDBIDX` and the version is 1, 2 or 3. Another version
+   is reported as such, apart from a file that is no snapshot. What is
    checked of version 2 beyond this list is under
-   [Version 2](#version-2-a-tree-of-groups).
+   [Version 2](#version-2-a-tree-of-groups), and what is checked of
+   version 3 in the place of the items 9 and 10 under
+   [Version 3](#version-3-records-with-a-name-and-fields).
 3. The flags are exactly 1, and the 24 bytes from 104 are zero.
 4. The size in the header is the size of the file.
 5. The dimension is from 1 to 65536, the number of records at most
@@ -307,6 +312,56 @@ With `-a`, `search` scores a limited number of groups and its result
 may lack records that a search without it finds
 ([usage.md](usage.md#search)).
 
+## Version 3: records with a name and fields
+
+`build -n` writes a snapshot of version 3 (2026-12-01): a record is a
+name of the producer's choosing and fields, each a key and a value,
+where a record of the versions 1 and 2 is a path, two line numbers and
+a language. It is for records that are no place in a source file: a
+document, an image, a row of a table. A reader of the versions before
+refuses the file by its version.
+
+Everything above holds for version 3 but for what this section says.
+
+**Header.** The version at 8 is 3. The field at 104 is the number of
+nodes, as in version 2, or 0 for a snapshot without a tree. With a
+number that is not 0 the layout, the fields at 112 and 116, the nodes,
+the means, the bounds and their validation are those of version 2;
+with 0 the layout is that of version 1 and the 16 bytes from 112 are
+zero. In both a record takes 16 bytes where it takes 24, so the
+strings start at `128 + 16*records`. `build -n` writes a tree with
+`-g`, and none for a snapshot without records.
+
+**Records.** Record `i` is the 16 bytes at `128 + 16*i`.
+
+| At | Bytes | Holds |
+|---:|---:|---|
+| 0 | 4 | the name: its offset in the strings |
+| 4 | 4 | and its length, 1 to 4095 |
+| 8 | 4 | the fields: their offset in the strings |
+| 12 | 4 | and their length, at most 4095; 0 says that the record has none |
+
+The name is a [string](#strings). It is not read as a path: nothing is
+made of `/` or `..` in it, and it may be the same in two records.
+
+**Fields.** The fields of a record are one run of bytes: for each
+field its key, the byte `=` and its value, and one tab, the byte 0x09,
+between two fields. A key is a string of one byte at least and has no
+`=`; a value is a string, which may be empty and may have `=` in it.
+So the run has no byte below 0x20 but the tabs, and it neither starts
+nor ends with one. A record has at most 64 fields and no key twice.
+The order of the fields is the producer's and is kept. What a key
+means is the producer's to say; `search` gives `-l` the key
+`language` ([usage.md](usage.md#search)).
+
+Two records may share the bytes of a name or of their fields: `build
+-n` writes either once when the record before has the same.
+
+**Validation.** In the place of the items 9 and 10 of the list: for
+every record the name lies within the strings, has from 1 to 4095
+bytes and is a string; the fields lie within the strings, have at most
+4095 bytes and are as said above.
+
 ## Scores
 
 The score of a record for a query is the cosine similarity of the query and
@@ -373,6 +428,8 @@ result. A score may lie outside -1 to 1 by the roundings above.
 | the model identifier | 1 to 255 bytes |
 | the source revision | none, or 1 to 255 bytes |
 | a line number | 1 to 4294967295 |
+| a name of version 3 | 1 to 4095 bytes |
+| the fields of a record of version 3 | 0 to 4095 bytes, at most 64 fields |
 | the result limit of `search` | 1 to 4294967295 |
 
 The largest file these allow is below 2^51 bytes, so no size or offset of a

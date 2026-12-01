@@ -1,0 +1,274 @@
+$ aildb build -o x.idx -v v.bin -n n.tsv -d 2 -i m -r r1
+--- stdout
+{"records":6,"dimension":2,"model":"m","named":true,"source_revision":"r1"}
+--- stderr
+--- status 0
+$ aildb check x.idx
+--- stdout
+{"records":6,"dimension":2,"model":"m","named":true,"source_revision":"r1"}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":1.000000,"score_bits":"3feffffffbf99184","name":"row 3","fields":{}}
+{"rank":2,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
+{"rank":3,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
+{"rank":4,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
+{"rank":5,"score":0.199980,"score_bits":"3fc998f02640bb98","name":"row 3","fields":{"kind":"row"}}
+{"rank":6,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","name":"docs/one","fields":{"kind":"text","language":"en","title":"a \"q\" = b"}}
+--- stderr
+--- status 0
+# a prefix of the name, the field language, and fields
+$ aildb search x.idx -k 9 -q q.bin -p img/
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
+{"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -l en
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
+{"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
+{"rank":3,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","name":"docs/one","fields":{"kind":"text","language":"en","title":"a \"q\" = b"}}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -l ''
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -f kind=image
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
+{"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -f year=2026 -f kind=text
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -f year=2026 -l en -p img
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -f language=
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -f 'title=a "q" = b'
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","name":"docs/one","fields":{"kind":"text","language":"en","title":"a \"q\" = b"}}
+--- stderr
+--- status 0
+# a key that no record has, a value that none has, a key that is a part of one
+$ aildb search x.idx -k 9 -q q.bin -f size=1
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -f kind=imag
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+--- stderr
+--- status 0
+$ aildb search x.idx -k 9 -q q.bin -f kin=image
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+--- stderr
+--- status 0
+# with a tree: the same results, and -a with a filter
+$ aildb build -o g.idx -v v.bin -n n.tsv -d 2 -i m -r r1 -g 2
+--- stdout
+{"records":6,"dimension":2,"model":"m","named":true,"groups":4,"source_revision":"r1"}
+--- stderr
+--- status 0
+$ aildb check g.idx
+--- stdout
+{"records":6,"dimension":2,"model":"m","named":true,"groups":4,"source_revision":"r1"}
+--- stderr
+--- status 0
+$ aildb search g.idx -k 9 -q q.bin
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":1.000000,"score_bits":"3feffffffbf99184","name":"row 3","fields":{}}
+{"rank":2,"score":0.994937,"score_bits":"3fefd6868406598c","name":"img/cat.png","fields":{"kind":"image","language":""}}
+{"rank":3,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
+{"rank":4,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
+{"rank":5,"score":0.199980,"score_bits":"3fc998f02640bb98","name":"row 3","fields":{"kind":"row"}}
+{"rank":6,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","name":"docs/one","fields":{"kind":"text","language":"en","title":"a \"q\" = b"}}
+--- stderr
+--- status 0
+$ aildb search g.idx -k 9 -q q.bin -f year=2026
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+{"rank":1,"score":0.783545,"score_bits":"3fe912cdca151f55","name":"docs/two","fields":{"kind":"text","language":"en","year":"2026"}}
+{"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","name":"img/dog.png","fields":{"kind":"image","language":"en","year":"2026"}}
+--- stderr
+--- status 0
+$ aildb search g.idx -k 9 -q q.bin -f year=2026 -a 1
+--- stdout
+{"source_revision":"r1","model":"m","named":true}
+--- stderr
+--- status 0
+# lines of Windows, and no record
+$ aildb build -o w.idx -v q.bin -n w.tsv -d 1 -i m
+--- stdout
+{"records":2,"dimension":1,"model":"m","named":true,"source_revision":null}
+--- stderr
+--- status 0
+$ aildb search w.idx -k 9 -q q1.bin
+--- stdout
+{"source_revision":null,"model":"m","named":true}
+{"rank":1,"score":1.000000,"score_bits":"3ff0000000000000","name":"a","fields":{"k":"v"}}
+{"rank":2,"score":1.000000,"score_bits":"3ff0000000000000","name":"b","fields":{}}
+--- stderr
+--- status 0
+$ aildb build -o e.idx -v e.bin -n e.tsv -d 2 -i m -g 4
+--- stdout
+{"records":0,"dimension":2,"model":"m","named":true,"source_revision":null}
+--- stderr
+--- status 0
+$ aildb search e.idx -k 9 -q q.bin -f k=v
+--- stdout
+{"source_revision":null,"model":"m","named":true}
+--- stderr
+--- status 0
+# what is refused
+$ aildb build -o no.idx -v v.bin -n n.tsv -m n.tsv -d 2 -i m
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2
+$ aildb build -o no.idx -v v.bin -d 2 -i m
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2
+$ aildb build -o no.idx -v v.bin -m n.tsv -d 2 -i m
+--- stdout
+--- stderr
+aildb: n.tsv: line 1: not four fields with a tab between them
+--- status 3
+$ aildb build -o no.idx -v v.bin -n b.tsv -d 2 -i m
+--- stdout
+--- stderr
+aildb: b.tsv: line 2: the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice
+--- status 3
+$ aildb build -o no.idx -v v.bin -n b.tsv -d 2 -i m
+--- stdout
+--- stderr
+aildb: b.tsv: line 2: the name is empty, longer than 4095 bytes or not valid text
+--- status 3
+$ aildb build -o no.idx -v v.bin -n b.tsv -d 2 -i m
+--- stdout
+--- stderr
+aildb: v.bin: holds 48 bytes, and 2 records of 2 dimensions are 16
+--- status 3
+$ aildb check no.idx
+--- stdout
+--- stderr
+aildb: no.idx: cannot open: no such file or directory
+--- status 4
+$ aildb search x.idx -k 9 -q q.bin -f kind
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2
+$ aildb search x.idx -k 9 -q q.bin -f =image
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb build -o INDEX -v VECTORS -n RECORDS -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-f KEY=VALUE]... [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2
+# a snapshot of places in source files: -f for what a record of it has
+$ aildb build -o o.idx -v v.bin -m m.tsv -d 2 -i m
+--- stdout
+{"records":6,"dimension":2,"model":"m","source_revision":null}
+--- stderr
+--- status 0
+$ aildb search o.idx -k 9 -q q.bin -f language=ail
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","path":"a.aiw","start_line":1,"end_line":9}
+{"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","path":"d.aiw","start_line":3,"end_line":4}
+{"rank":3,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","path":"a.aiw","start_line":10,"end_line":12}
+--- stderr
+--- status 0
+$ aildb search o.idx -k 9 -q q.bin -f path=a.aiw -f start_line=10
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","path":"a.aiw","start_line":10,"end_line":12}
+--- stderr
+--- status 0
+$ aildb search o.idx -k 9 -q q.bin -f end_line=9 -l md
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":1.000000,"score_bits":"3feffffffbf99184","path":"b.md","start_line":1,"end_line":9}
+--- stderr
+--- status 0
+$ aildb search o.idx -k 9 -q q.bin -f start_line=007
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.199980,"score_bits":"3fc998f02640bb98","path":"c","start_line":7,"end_line":7}
+--- stderr
+--- status 0
+$ aildb search o.idx -k 9 -q q.bin -f language=
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.199980,"score_bits":"3fc998f02640bb98","path":"c","start_line":7,"end_line":7}
+--- stderr
+--- status 0
+$ aildb search o.idx -k 9 -q q.bin -f start_line=x
+--- stdout
+{"source_revision":null,"model":"m"}
+--- stderr
+--- status 0
+$ aildb search o.idx -k 9 -q q.bin -f kind=text
+--- stdout
+{"source_revision":null,"model":"m"}
+--- stderr
+--- status 0
+$ aildb build -o t.idx -v v.bin -m m.tsv -d 2 -i m -g 2
+--- stdout
+{"records":6,"dimension":2,"model":"m","groups":4,"source_revision":null}
+--- stderr
+--- status 0
+$ aildb search t.idx -k 9 -q q.bin -f language=ail
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.994937,"score_bits":"3fefd6868406598c","path":"a.aiw","start_line":1,"end_line":9}
+{"rank":2,"score":0.774590,"score_bits":"3fe8c97141281e32","path":"d.aiw","start_line":3,"end_line":4}
+{"rank":3,"score":0.100499,"score_bits":"3fb9ba4881a5c1d7","path":"a.aiw","start_line":10,"end_line":12}
+--- stderr
+--- status 0

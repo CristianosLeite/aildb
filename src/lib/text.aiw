@@ -1,7 +1,7 @@
 # src/lib/text.aiw -- bytes read as text: an unsigned number, the end of
 # a line or a field, a prefix, whether bytes are a string a snapshot may
-# hold or well-formed UTF-8, and whether a path stays below the directory
-# it starts in. Text is an address and a length, with no byte after it that
+# hold or well-formed UTF-8, whether a path stays below the directory it
+# starts in, and the fields of a record of a snapshot of version 3. Text is an address and a length, with no byte after it that
 # belongs to it. The functions read and never write, need no other file
 # and cannot fail: what they did not find is a result.
 #
@@ -252,4 +252,71 @@ fn textinside textp textn
 		texti=textj+1
 	end
 	ret 1
+end
+
+# The textn bytes at textp as the fields of a record of a snapshot of
+# version 3 (docs/format.md): for each field its key, "=" and its
+# value, and a tab between two fields. The number of fields and 1, or 0
+# and 0 if they are none: a field without "=" or without a key, a key
+# or a value that is no string as textvalid has it, a key twice, more
+# than 64 fields, or a tab with no field on one side of it. No bytes
+# are no fields, which is allowed.
+fn textpairs textp textn
+	ifz textn
+		ret 0 1
+	end
+	textc=0
+	texti=0
+	label next
+	call textfind textp+texti textn-texti 9 as textf textok
+	call textfind textp+texti textf 61 as textk textok
+	if (textok==0)|(textk==0)
+		ret 0 0
+	end
+	call textvalid textp+texti textk as textok
+	ifz textok
+		ret 0 0
+	end
+	call textvalid textp+texti+textk+1 textf-textk-1 as textok
+	ifz textok
+		ret 0 0
+	end
+	# no field before it has its key
+	textj=0
+	while textj<texti
+		call textfind textp+textj texti-textj 61 as textm textok
+		call texteq textp+textj textm textp+texti textk as textok
+		if textok
+			ret 0 0
+		end
+		call textfind textp+textj textn-textj 9 as textm textok
+		textj+=textm+1
+	end
+	textc+=1
+	if textc>64
+		ret 0 0
+	end
+	texti+=textf
+	if texti<textn
+		texti+=1
+		jmp next
+	end
+	ret textc 1
+end
+
+# The value of the key of the textm bytes at textq among the fields of
+# the textn bytes at textp, which are as textpairs has them: its
+# address, its length and 1, or three zeros if no field has that key.
+fn textpair textp textn textq textm
+	texti=0
+	while texti<textn
+		call textfind textp+texti textn-texti 9 as textf textok
+		call textfind textp+texti textf 61 as textk textok
+		call texteq textp+texti textk textq textm as textok
+		if textok
+			ret textp+texti+textk+1 textf-textk-1 1
+		end
+		texti+=textf+1
+	end
+	ret 0 0 0
 end

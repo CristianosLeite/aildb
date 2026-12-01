@@ -234,12 +234,14 @@ commit when it is.
   scores at most, so its searches score what a search without `-a`
   scores; and no number of records of a group is the usual one, which
   waits for the measurements of the item above.
-- [ ] A record that is no place in a source file. A record is a path,
-  two line numbers and a language, and the two filters are of those.
-  An image or a document needs a name of the producer's choosing and
-  fields of its own to filter by; what stays of the path, which is
-  validated as one that does not leave a repository, is to be
-  decided, and it is a version of the format.
+- [ ] What is left of a record that is no place in a source file
+  (`BACKLOG.md`): `aildb index` writes places in source files, and
+  whether it writes names and fields waits for the providers of data
+  that is no text, below; `aildb-mcp` describes a result as a path
+  and two lines and forwards no filter of fields, and refuses a
+  snapshot of `build -n`; a filter is the equality of one
+  value, and nothing compares a number or a range; and the corpora
+  of the evaluation are of source files alone.
 - [ ] The data of a record given back. A snapshot has the vector of a
   record and where its source is, and a result names that place: the
   text or the file is read by whoever asked. To be decided: whether

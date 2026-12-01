@@ -4,6 +4,9 @@
 # path, the first line, the last line and the language (docs/usage.md).
 # A carriage return just before the line feed is of the end of the line,
 # as an editor of Windows writes it, and no byte of the language.
+# metanamed reads the other form, of the records of a snapshot of
+# version 3: a name, and after it a tab and a field for each field the
+# record has, its key, "=" and its value.
 # It uses lib/std/bytes.aiw and src/lib/text.aiw, with the use lines
 # below.
 #
@@ -21,6 +24,8 @@ const metalang 6        # a language over 255 bytes or no valid text
 const metamany 7        # more records or bytes of strings than 2^32-1
 const metamem 8         # no memory
 const metaoutside 9     # a path that is absolute or leads out of the root
+const metaname 10       # no name, one over 4095 bytes or no valid text
+const metapairs 11      # fields over 4095 bytes, or that are none
 
 # the string of the metan bytes at metap in the strings metastrs: the
 # offset of the bytes at metao with the length metal if they are the
@@ -135,9 +140,81 @@ fn metaparse metap metan metarecs metastrs
 	ret metaline 0
 end
 
+# Read the metan bytes at metap as the records of a snapshot of version
+# 3 (docs/format.md): a line a record, its name and, if it has fields,
+# a tab and the fields, with a tab between two of them. For each line a
+# record of 16 bytes is added to the bytes buffer metarecs and its name
+# and its fields to the strings metastrs, either only if the record
+# before has not the same. The results are those of metaparse.
+fn metanamed metap metan metarecs metastrs
+	local metar 16
+	metaline=0
+	metapo=-1
+	metapl=0
+	metalo=-1
+	metall=0
+	while metan
+		metaline+=1
+		if metaline>0xffffffff
+			ret metaline metamany
+		end
+		call textrow metap metan as metae metaw metaok
+		ifz metaok
+			ret metaline metanoend
+		end
+		# the name, and what is after its tab
+		call textfield metap metae as metaa metatab
+		call textvalid metap metaa as metaok
+		if (metaa-1>4094)|(metaok==0)
+			ret metaline metaname
+		end
+		metat=metap+metaa
+		metad=0
+		if metatab
+			metat+=1
+			metad=metae-metaa-1
+			call textpairs metat metad as metax metaok
+			if (metad-1>4094)|(metaok==0)
+				ret metaline metapairs
+			end
+		end
+		call metastr metastrs metap metaa metapo metapl as metapo
+		metapl=metaa
+		if metapo==-1
+			ret metaline metamem
+		end
+		call metastr metastrs metat metad metalo metall as metalo
+		metall=metad
+		if metalo==-1
+			ret metaline metamem
+		end
+		load metastrs+8 as metax
+		if metax>0xffffffff
+			ret metaline metamany
+		end
+		store4 metar metapo
+		store4 metar+4 metapl
+		store4 metar+8 metalo
+		store4 metar+12 metall
+		call byadd metarecs metar 16 as metaok
+		ifz metaok
+			ret metaline metamem
+		end
+		metap+=metaw
+		metan-=metaw
+	end
+	ret metaline 0
+end
+
 # add to the bytes buffer metab the words for the reason metar of
-# metaparse: 1, or 0 without memory
+# metaparse or of metanamed: 1, or 0 without memory
 fn metawhy metab metar
+	if metar==metaname
+		tail byadd metab "the name is empty, longer than 4095 bytes or not valid text"
+	end
+	if metar==metapairs
+		tail byadd metab "the fields are longer than 4095 bytes or more than 64, or one is no key, = and a value of valid text, or a key is there twice"
+	end
 	if metar==metanoend
 		tail byadd metab "no line feed at the end of the line"
 	end
@@ -157,7 +234,7 @@ fn metawhy metab metar
 		tail byadd metab "the language is longer than 255 bytes or not valid text"
 	end
 	if metar==metamany
-		tail byadd metab "more records or more bytes of paths and languages than 4294967295"
+		tail byadd metab "more records or more bytes of strings than 4294967295"
 	end
 	if metar==metaoutside
 		tail byadd metab "the path is absolute or leads out of the repository"

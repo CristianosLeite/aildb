@@ -69,6 +69,12 @@ $ aildb search s.idx -k 10 -p lib/ -l ail
 > {"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"search","arguments":{"query":"alpha"}}}
 < {"jsonrpc":"2.0","id":20,"result":{"content":[{"type":"text","text":"the search failed: aildb: standard input: holds 8 bytes, and a query of 3 dimensions is 12"}],"isError":true}}
 
+# replaced by one of names and fields: no hit of it is a place in a file
+> {"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"search","arguments":{"query":"three"}}}
+< {"jsonrpc":"2.0","id":21,"result":{"content":[{"type":"text","text":"the snapshot has records of names and fields, which this server does not serve"}],"isError":true}}
+> {"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"search","arguments":{"query":"three","path_prefix":"wide.aiw"}}}
+< {"jsonrpc":"2.0","id":22,"result":{"content":[{"type":"text","text":"the snapshot has records of names and fields, which this server does not serve"}],"isError":true}}
+
 # the snapshot is gone
 > {"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"search","arguments":{"query":"alpha"}}}
 < {"jsonrpc":"2.0","id":18,"result":{"content":[{"type":"text","text":"the search failed: aildb: s.idx: cannot open: no such file or directory"}],"isError":true}}
@@ -111,3 +117,5 @@ status 2, stdout 0 bytes: usage: aildb-mcp -d DIRECTORY [-a AILDB] [-t MS]
        aildb-mcp -s SNAPSHOT -i MODEL -e ENDPOINT [-a AILDB] [-p PREFIX] [-t MS]
 $ aildb-mcp -s junk.idx -i m
 status 3, stdout 0 bytes: aildb-mcp: aildb: junk.idx: not a snapshot
+$ aildb-mcp -s named.idx -i m
+status 3, stdout 0 bytes: aildb-mcp: the snapshot has records of names and fields, which this server does not serve: named.idx

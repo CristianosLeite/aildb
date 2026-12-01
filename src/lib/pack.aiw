@@ -38,6 +38,14 @@ end
 # packbounds gives it the checksum of those means. With packnodes 0
 # the block is that of version 1.
 fn packtree packb packdim packrecs packstrs packmo packml packro packrl packnodes packlevels
+	call packany packb packdim packrecs packstrs packmo packml packro packrl packnodes packlevels 24 as packok
+	ret packok
+end
+
+# packtree for records of packrs bytes each: 24, or 16 for the records
+# of a snapshot of version 3, a name and fields, which the block then
+# is, with a tree if packnodes is not 0
+fn packany packb packdim packrecs packstrs packmo packml packro packrl packnodes packlevels packrs
 	local packh 128
 	load packrecs as packrp
 	load packrecs+8 as packrn
@@ -71,14 +79,17 @@ fn packtree packb packdim packrecs packstrs packmo packml packro packrl packnode
 		store packh+104 packnn/32
 		store4 packh+116 packlevels
 	end
-	store packh+16 packvo+packrn/24*packdim*4
-	store packh+24 packrn/24
+	if packrs==16
+		store4 packh+8 3
+	end
+	store packh+16 packvo+packrn/packrs*packdim*4
+	store packh+24 packrn/packrs
 	store packh+32 packdim
 	store packh+40 128
 	store packh+48 packso
 	store packh+56 packsn
 	store packh+64 packvo
-	store packh+72 packrn/24*packdim*4
+	store packh+72 packrn/packrs*packdim*4
 	store4 packh+80 packmo
 	store4 packh+84 packml
 	store4 packh+88 packro

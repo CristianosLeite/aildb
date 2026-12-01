@@ -2217,3 +2217,23 @@ chosen.
 - [x] The image checked on a pull request (2026-12-01): a third job of
   the workflow runs `make image` and `make image-check` with the
   docker of the machine.
+
+## 21. A vector database of general use
+
+- [x] A record that is no place in a source file (2026-12-01).
+  Version 3 of the format: a record is a name of the producer's
+  choosing, a string that is not read as a path, and fields, each a
+  key and a value, at most 64 of them in one run of bytes with a tab
+  between two; it has a tree as version 2 has one, or none.
+  `build -n RECORDS` writes it from lines of a name and
+  `key=value`, with `-g` too. `search` prints `name` and `fields`
+  for a result of it, takes `-p` for a prefix of the name and `-l`
+  for the field `language`, and has `-f KEY=VALUE`, as often as it
+  is given, for the equality of a field; in a snapshot of the
+  versions before `-f` takes `path`, `language`, `start_line` and
+  `end_line`. The versions 1 and 2 and what is printed of them are
+  as they were. A test writes a snapshot of version 3 from
+  `docs/format.md` with no code of the engine, and `build -n` writes
+  the same bytes (`tests/snap_named.aiw`). What stays of the path:
+  nothing in version 3, where a name is no path; the records of
+  `aildb index` are still of the versions 1 and 2. Left: `TODO.md`.

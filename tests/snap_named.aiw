@@ -1,0 +1,173 @@
+# A snapshot of version 3, records of a name and fields, written from
+# docs/format.md with no code of the engine: check and search read it,
+# build -n writes the same bytes for the same records, and one whose
+# header, names or fields are not what the page says is refused by
+# both commands.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/mk.aiw"
+use "src/lib/text.aiw"
+buf b 24
+buf o 24
+buf so 24
+buf se 24
+buf t 24
+var v
+# run the line on the case and print the status, the number of bytes on
+# stdout and the line on stderr
+fn run p n
+	call cmdargs p n as av
+	call cmdrun av -1 so se as st
+	call print "  "
+	call print p n
+	call print ": status "
+	call putn st
+	call print ", stdout "
+	load so+8 as x
+	call putn x
+	call print "\n    "
+	load se as q
+	load se+8 as x
+	call print q x
+	ifz x
+		call print "\n"
+	end
+end
+# write the case and have check and search read it
+fn try p l
+	call mksave b -1 "x.idx"
+	call print p l
+	call print "\n"
+	call run "aildb check x.idx"
+	call run "aildb search x.idx -k 1 -q q.bin"
+end
+# a snapshot of a record that is right and one of the name and the
+# fields given
+fn rows p n q m
+	call mknew 2 "m" ""
+	call mkrow "first" "k=v" v
+	call mkrow p n q m v+8
+	call mkdone b
+end
+# the same, tried under the words of the wn bytes at wp
+fn bad wp wn p n q m
+	call rows p n q m
+	call try wp wn
+end
+# the valid file of three records again
+fn fresh
+	call mknew 2 "m" ""
+	call mkrow "img/cat.png" "kind=image\tlanguage=" v
+	call mkrow "../doc one" "kind=text\tlanguage=en\ttitle=a \"q\" = b" v+8
+	call mkrow "row 3" "" v+16
+	call mkdone b
+end
+fn poke4 a x
+	load b as p
+	store4 p+a x
+	load b+8 as n
+	call mkseal p n
+end
+fn poke8 a x
+	load b as p
+	store p+a x
+	load b+8 as n
+	call mkseal p n
+end
+# the vectors (1,0), (0,1) and (1,0), which have the norm 1 as they are
+alloc 24 as v
+store4 v 0x3f800000
+store4 v+4 0
+store4 v+8 0
+store4 v+12 0x3f800000
+store4 v+16 0x3f800000
+store4 v+20 0
+call filewrite "v.bin" v 24
+call filewrite "q.bin" v 8
+call fresh
+call mksave b -1 "x.idx"
+call cmdshow "aildb check x.idx"
+call cmdshow "aildb search x.idx -k 3 -q q.bin"
+# build -n, given the same records, writes the file of the page
+call filewrite "n.tsv" "img/cat.png\tkind=image\tlanguage=\n../doc one\tkind=text\tlanguage=en\ttitle=a \"q\" = b\nrow 3\n"
+call cmdshow "aildb build -o y.idx -v v.bin -n n.tsv -d 2 -i m"
+call fileread "y.idx" o
+load b as p
+load b+8 as n
+load o as q
+load o+8 as m
+call texteq p n q m as same
+if same
+	call print "build -n wrote the bytes of the test\n"
+else
+	call print "build -n wrote other bytes than the test\n"
+end
+
+# the header
+call fresh
+call poke4 8 4
+call try "version 4"
+call fresh
+call poke8 104 1
+call try "a node, and the layout of a snapshot without one"
+call fresh
+call poke4 112 1
+call try "a checksum of means, and no node"
+call fresh
+call poke4 116 1
+call try "a number of levels, and no node"
+call fresh
+call poke8 48 200
+call try "strings that start where records of 24 bytes would end"
+
+# the records
+call fresh
+call poke4 132 0
+call try "a name of no bytes"
+call fresh
+call poke4 132 4096
+call try "a name of 4096 bytes"
+call fresh
+call poke4 128+16 5000
+call try "a name that starts after the strings"
+call fresh
+call poke4 128+32+12 5000
+call try "fields that end after the strings"
+call fresh
+call poke4 128+12 4096
+call try "fields of 4096 bytes"
+
+# names and fields that are none
+call bad "a name with a tab" "a\tb" "k=v"
+call bad "a name that is no UTF-8" "a\xff" "k=v"
+call bad "a field without =" "n" "k"
+call bad "a field without a key" "n" "=v"
+call bad "a key twice" "n" "k=v\tl=w\tk=x"
+call bad "a tab after the last field" "n" "k=v\t"
+call bad "a tab before the first field" "n" "\tk=v"
+call bad "two tabs between two fields" "n" "k=v\t\tl=w"
+call bad "a control character in a value" "n" "k=\x01"
+call bad "a line feed between two fields" "n" "k=v\nl=w"
+call bad "a key that is no UTF-8" "n" "k\xc3=v"
+# 64 fields are allowed and 65 are not
+call bycut t 0
+i=0
+while i<64
+	if i
+		call byadd t "\t"
+	end
+	call byadd t "k"
+	call byaddn t i
+	call byadd t "="
+	i+=1
+end
+load t as p
+load t+8 as n
+call bad "64 fields" "n" p n
+call byadd t "\tl="
+load t as p
+load t+8 as n
+call bad "65 fields" "n" p n

@@ -1,0 +1,136 @@
+# metanamed reads lines of a name and fields into the records and the
+# strings of a snapshot of version 3, writes a name or the fields once
+# when the record before has the same, and names the line and the
+# reason for text it refuses
+use "lib/std/io.aiw"
+use "src/lib/meta.aiw"
+buf recs 24
+buf strs 24
+buf why 24
+buf long 16384
+# print a string in brackets, or its length if it is a long one
+fn str p n
+	call print " ["
+	if n>99
+		call putn n
+		call print " bytes"
+	else
+		call print p n
+	end
+	call print "] "
+end
+# read the text and print what came of it: the records with their
+# strings, a tab of the fields as "|", or the line and the reason
+fn show p n
+	call bycut recs 0
+	call bycut strs 0
+	call byadd strs "model"
+	call metanamed p n recs strs as c r
+	if r
+		call print "line "
+		call putn c
+		call print ": "
+		call bycut why 0
+		call metawhy why r
+		load why as q
+		load why+8 as m
+		call print q m
+		call print "\n"
+		ret 0
+	end
+	call putn c
+	call print " records, "
+	load strs+8 as m
+	call putn m
+	call print " bytes of strings\n"
+	load recs as q
+	load strs as s
+	i=0
+	while i<m
+		loadb s+i as x
+		if x==9
+			storeb s+i 124
+		end
+		i+=1
+	end
+	i=0
+	while i<c
+		load4 q+i*16 as o
+		load4 q+i*16+4 as l
+		call putn o
+		call str s+o l
+		load4 q+i*16+8 as o
+		load4 q+i*16+12 as l
+		call putn o
+		call str s+o l
+		call print "\n"
+		i+=1
+	end
+end
+# a line whose name is n bytes "a", in long
+fn longname n
+	i=0
+	while i<n
+		storeb long+i 97
+		i+=1
+	end
+	storeb long+n 10
+	call show long n+1
+end
+# a line whose fields are n bytes, "k=" and the rest "a"
+fn longfields n
+	call bycopy long "p\tk="
+	i=4
+	while i<n+2
+		storeb long+i 97
+		i+=1
+	end
+	storeb long+n+2 10
+	call show long n+3
+end
+# a line of n fields, each "k", its number, "=" and nothing
+fn many n
+	call bycut why 0
+	call byadd why "p"
+	i=0
+	while i<n
+		call byadd why "\tk"
+		call byaddn why i
+		call byadd why "="
+		i+=1
+	end
+	call byadd why "\n"
+	load why as p
+	load why+8 as m
+	call bycopy long p m
+	call show long m
+end
+call show ""
+call show "cat.png\n"
+call show "cat.png\tkind=image\n"
+# a name that is no path, a value with "=" and spaces, a name twice,
+# the same fields twice, a record without fields between two with them
+call show "../a b\tkind=text\ttitle=x = y\n../a b\tkind=text\ttitle=x = y\nrow\nrow\tkind=text\ttitle=x = y\n"
+call show "caf\xc3\xa9\t\xe6\x97\xa5=\xc3\xa9\tempty=\n"
+call longname 4095
+call longfields 4095
+call many 64
+# lines of Windows
+call show "a\tk=v\x0d\nb\x0d\n"
+# what is refused
+call show "a\tk=v"
+call show "\n"
+call show "\tk=v\n"
+call longname 4096
+call show "a\x01\n"
+call show "a\xff\tk=v\n"
+call show "ok\na\t\n"
+call show "a\tk\n"
+call show "a\t=v\n"
+call show "a\tk=v\t\n"
+call show "a\tk=v\t\tl=w\n"
+call show "a\tk=v\tk=w\n"
+call show "a\tk=\x01\n"
+call show "a\tk=v\x0d\tl=w\n"
+call longfields 4096
+call many 65

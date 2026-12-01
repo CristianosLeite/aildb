@@ -1,0 +1,115 @@
+# build -n makes a snapshot of records that are a name and fields, with
+# a tree if -g asks for one, and search prints the name and the fields
+# of a result and takes -p for a prefix of the name, -l for the field
+# language and -f for a field of any key, as often as it is given. A
+# snapshot of places in source files takes -f for the four things a
+# record of it has. Lines that are no records and options that do not
+# go together are refused.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "tests/lib/cmd.aiw"
+var v
+# a vector of the two elements x and y, which are hundredths
+fn vec o x y
+	itof x as a
+	fdiv a 100.0 as a
+	f8to4 a as a
+	store4 v+o a
+	itof y as a
+	fdiv a 100.0 as a
+	f8to4 a as a
+	store4 v+o+4 a
+end
+# a search of the snapshot at the path p n with one filter -f whose
+# value has spaces
+fn spaced p n q m
+	call cmdbegin
+	call cmdadd "aildb"
+	call cmdadd "search"
+	call cmdadd p n
+	call cmdadd "-k"
+	call cmdadd "9"
+	call cmdadd "-q"
+	call cmdadd "q.bin"
+	call cmdadd "-f"
+	call cmdadd q m
+	call cmdshowv
+end
+alloc 64 as v
+call vec 0 100 0
+call vec 8 0 100
+call vec 16 99 10
+call vec 24 10 99
+call vec 32 70 70
+call vec 40 71 69
+call filewrite "v.bin" v 48
+call filewrite "q.bin" v+16 8
+call filewrite "n.tsv" "img/cat.png\tkind=image\tlanguage=\ndocs/one\tkind=text\tlanguage=en\ttitle=a \"q\" = b\nrow 3\nrow 3\tkind=row\nimg/dog.png\tkind=image\tlanguage=en\tyear=2026\ndocs/two\tkind=text\tlanguage=en\tyear=2026\n"
+call cmdshow "aildb build -o x.idx -v v.bin -n n.tsv -d 2 -i m -r r1"
+call cmdshow "aildb check x.idx"
+call cmdshow "aildb search x.idx -k 9 -q q.bin"
+call print "# a prefix of the name, the field language, and fields\n"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -p img/"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -l en"
+call cmdbegin
+call cmdadd "aildb"
+call cmdadd "search"
+call cmdadd "x.idx"
+call cmdadd "-k"
+call cmdadd "9"
+call cmdadd "-q"
+call cmdadd "q.bin"
+call cmdadd "-l"
+call cmdadd ""
+call cmdshowv
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f kind=image"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f year=2026 -f kind=text"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f year=2026 -l en -p img"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f language="
+call spaced "x.idx" "title=a \"q\" = b"
+call print "# a key that no record has, a value that none has, a key that is a part of one\n"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f size=1"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f kind=imag"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f kin=image"
+call print "# with a tree: the same results, and -a with a filter\n"
+call cmdshow "aildb build -o g.idx -v v.bin -n n.tsv -d 2 -i m -r r1 -g 2"
+call cmdshow "aildb check g.idx"
+call cmdshow "aildb search g.idx -k 9 -q q.bin"
+call cmdshow "aildb search g.idx -k 9 -q q.bin -f year=2026"
+call cmdshow "aildb search g.idx -k 9 -q q.bin -f year=2026 -a 1"
+call print "# lines of Windows, and no record\n"
+call filewrite "w.tsv" "a\tk=v\x0d\nb\x0d\n"
+call cmdshow "aildb build -o w.idx -v q.bin -n w.tsv -d 1 -i m"
+call filewrite "q1.bin" v 4
+call cmdshow "aildb search w.idx -k 9 -q q1.bin"
+call filewrite "e.tsv" ""
+call filewrite "e.bin" ""
+call cmdshow "aildb build -o e.idx -v e.bin -n e.tsv -d 2 -i m -g 4"
+call cmdshow "aildb search e.idx -k 9 -q q.bin -f k=v"
+call print "# what is refused\n"
+call cmdshow "aildb build -o no.idx -v v.bin -n n.tsv -m n.tsv -d 2 -i m"
+call cmdshow "aildb build -o no.idx -v v.bin -d 2 -i m"
+call cmdshow "aildb build -o no.idx -v v.bin -m n.tsv -d 2 -i m"
+call filewrite "b.tsv" "ok\tk=v\nbad\tk=v\tk=w\n"
+call cmdshow "aildb build -o no.idx -v v.bin -n b.tsv -d 2 -i m"
+call filewrite "b.tsv" "ok\n\tk=v\n"
+call cmdshow "aildb build -o no.idx -v v.bin -n b.tsv -d 2 -i m"
+call filewrite "b.tsv" "a\nb\n"
+call cmdshow "aildb build -o no.idx -v v.bin -n b.tsv -d 2 -i m"
+call cmdshow "aildb check no.idx"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f kind"
+call cmdshow "aildb search x.idx -k 9 -q q.bin -f =image"
+call print "# a snapshot of places in source files: -f for what a record of it has\n"
+call filewrite "m.tsv" "a.aiw\t1\t9\tail\na.aiw\t10\t12\tail\nb.md\t1\t9\tmd\nc\t7\t7\t\nd.aiw\t3\t4\tail\ne.md\t5\t6\tmd\n"
+call cmdshow "aildb build -o o.idx -v v.bin -m m.tsv -d 2 -i m"
+call cmdshow "aildb search o.idx -k 9 -q q.bin -f language=ail"
+call cmdshow "aildb search o.idx -k 9 -q q.bin -f path=a.aiw -f start_line=10"
+call cmdshow "aildb search o.idx -k 9 -q q.bin -f end_line=9 -l md"
+call cmdshow "aildb search o.idx -k 9 -q q.bin -f start_line=007"
+call cmdshow "aildb search o.idx -k 9 -q q.bin -f language="
+call cmdshow "aildb search o.idx -k 9 -q q.bin -f start_line=x"
+call cmdshow "aildb search o.idx -k 9 -q q.bin -f kind=text"
+call cmdshow "aildb build -o t.idx -v v.bin -m m.tsv -d 2 -i m -g 2"
+call cmdshow "aildb search t.idx -k 9 -q q.bin -f language=ail"
