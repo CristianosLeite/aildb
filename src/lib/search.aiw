@@ -42,35 +42,20 @@ fn searchquery searchs searchp searchq
 	tail normwide searchp searchq searchn
 end
 
-# Score every record of the snapshot searchs that passes the filters
-# against the doubles at searchq, a query that searchquery made, and
-# keep the best searchk in the selection searcht, in order, the best
-# first; fewer if fewer records pass. The searchpn bytes at searchpp are
-# the prefix a path must start with, if searchpp is not 0, and the
-# searchln bytes at searchlp the language a record must have, if
-# searchlp is not 0. The selection is one that holds no memory: all
-# zero, or after topkfree.
-#
-# The results are 0 and 0; searchnomem and 0; or searchvalue and the
-# ordinal of a record whose score is not finite, which is the case
-# exactly when its vector has an element that is not, so that the file
-# is no valid snapshot (the check of the vectors, snapcheck, would have
-# found it). After an error the selection is not to be read. Nothing is
-# allocated for a record: the selection has its pairs from the start.
-fn searchrun searchs searcht searchq searchk searchpp searchpn searchlp searchln
-	load searchs+16 as searchc
+# Score the searchc records of the snapshot searchs from the ordinal
+# searchi on that pass the filters against the doubles at searchq and
+# offer each to the selection searcht, which searchrun made. The
+# filters are those of searchrun. 0 and 0, or searchvalue and the
+# ordinal of a record whose score is not finite.
+fn searchsome searchs searcht searchq searchi searchc searchpp searchpn searchlp searchln
 	load searchs+24 as searchd
 	load searchs+32 as searchr
 	load searchs+40 as searchst
 	load searchs+56 as searchv
-	if searchk>searchc
-		searchk=searchc
-	end
-	call topkinit searcht searchk as searchok
-	ifz searchok
-		ret searchnomem 0
-	end
 	searchstep=searchd*4
+	searchr+=searchi*24
+	searchv+=searchi*searchstep
+	searchc+=searchi
 	# a string that the record before named was compared there
 	searchpo=-1
 	searchpl=0
@@ -78,7 +63,6 @@ fn searchrun searchs searcht searchq searchk searchpp searchpn searchlp searchln
 	searchlo=-1
 	searchll=0
 	searchlr=0
-	searchi=0
 	while searchi<searchc
 		searchok=1
 		if searchpp
@@ -112,6 +96,281 @@ fn searchrun searchs searcht searchq searchk searchpp searchpn searchlp searchln
 		searchv+=searchstep
 		searchi+=1
 	end
+	ret 0 0
+end
+
+# For the node at searche, whose mean scores searchx: the square of
+# the distance of the query from that mean, and what a record of the
+# node scores at most, as searchnear says, which is 2 for a node that
+# is not to be left out.
+fn searchbound searchx searche
+	load searche+16 as searchr
+	load searche+24 as searchc
+	fadd searchx searchx as searchx
+	fsub 1.0 searchx as searchx
+	fadd searchx searchc as searchx
+	fmul searchr searchr as searchc
+	flt searchc searchx as searchok
+	ifz searchok
+		ret searchx 2.0
+	end
+	fsqrt searchx as searchc
+	fsub searchc searchr as searchc
+	fmul searchc searchc as searchc
+	fmul searchc 0.5 as searchc
+	fsub 1.0000015 searchc as searchc
+	ret searchx searchc
+end
+
+# Score every record of the snapshot searchs that passes the filters
+# against the doubles at searchq, a query that searchquery made, and
+# keep the best searchk in the selection searcht, in order, the best
+# first; fewer if fewer records pass. The searchpn bytes at searchpp are
+# the prefix a path must start with, if searchpp is not 0, and the
+# searchln bytes at searchlp the language a record must have, if
+# searchlp is not 0. The selection is one that holds no memory: all
+# zero, or after topkfree.
+#
+# The results are 0 and 0; searchnomem and 0; or searchvalue and the
+# ordinal of a record whose score is not finite, which is the case
+# exactly when its vector has an element that is not, so that the file
+# is no valid snapshot (the check of the vectors, snapcheck, would have
+# found it). After an error the selection is not to be read. Nothing is
+# allocated for a record: the selection has its pairs from the start.
+#
+# In a snapshot with a tree (docs/format.md, version 2) the groups
+# whose bounds show that no record of them can be among the best are
+# not scored, and the selection is the one that scoring every record
+# gives, as searchnear with no limit says.
+fn searchrun searchs searcht searchq searchk searchpp searchpn searchlp searchln
+	call searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln 0 as searchr searchi
+	ret searchr searchi
+end
+
+# searchrun without the tree of the snapshot: every record is scored
+fn searchall searchs searcht searchq searchk searchpp searchpn searchlp searchln
+	load searchs+16 as searchc
+	if searchk>searchc
+		searchk=searchc
+	end
+	call topkinit searcht searchk as searchok
+	ifz searchok
+		ret searchnomem 0
+	end
+	call searchsome searchs searcht searchq 0 searchc searchpp searchpn searchlp searchln as searchr searchi
+	if searchr
+		ret searchr searchi
+	end
+	call topksort searcht
+	ret 0 0
+end
+
+# What searchnear does with a limit, for the selection searcht that it
+# made: the groups are scored in the order of the distance of the
+# query from the mean of each, the nearest first, until searchmax
+# groups were scored or none is left. The distance is taken of every
+# group, whatever is above it in the tree, and nothing is left out by
+# its bounds. 0 and 0, searchnomem and 0, or searchvalue and an
+# ordinal, as searchrun.
+fn searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searchmax
+	call snaptree searchs as searchnn searchnp searchnb searchlv
+	load searchs+24 as searchd
+	searchstep=searchd*4
+	# the groups, a heap with the nearest at 0: the square of the
+	# distance and the node
+	alloc searchnn*16+16 as searchh
+	ifz searchh
+		call topkfree searcht
+		ret searchnomem 0
+	end
+	searchc=0
+	searchk=0
+	while searchk<searchnn
+		load4 searchnp+searchk*32+8 as searchl
+		ifz searchl
+			searchp=searchnb+searchk*searchstep
+			fdot4 0 searchp searchq searchd as searchx
+			call searchbound searchx searchnp+searchk*32 as searchx searchy
+			# up from the end, while it is nearer than the one above it
+			searchi=searchc
+			searchc+=1
+			label up
+			if searchi
+				searchj=(searchi-1)/2
+				load searchh+searchj*16 as searcha
+				flt searchx searcha as searchok
+				if searchok
+					load searchh+searchj*16+8 as searchb
+					store searchh+searchi*16 searcha
+					store searchh+searchi*16+8 searchb
+					searchi=searchj
+					jmp up
+				end
+			end
+			store searchh+searchi*16 searchx
+			store searchh+searchi*16+8 searchk
+		end
+		searchk+=1
+	end
+	while (searchc!=0)&(searchmax!=0)
+		load searchh+8 as searchj
+		# the last in the place of the first, and down
+		searchc-=1
+		load searchh+searchc*16 as searchx
+		load searchh+searchc*16+8 as searchy
+		searchi=0
+		label down
+		searchl=searchi*2+1
+		if searchl<searchc
+			load searchh+searchl*16 as searcha
+			if searchl+1<searchc
+				load searchh+searchl*16+16 as searchb
+				flt searchb searcha as searchok
+				if searchok
+					searchl+=1
+					searcha=searchb
+				end
+			end
+			flt searcha searchx as searchok
+			if searchok
+				load searchh+searchl*16+8 as searchb
+				store searchh+searchi*16 searcha
+				store searchh+searchi*16+8 searchb
+				searchi=searchl
+				jmp down
+			end
+		end
+		store searchh+searchi*16 searchx
+		store searchh+searchi*16+8 searchy
+		load4 searchnp+searchj*32 as searchf
+		load4 searchnp+searchj*32+4 as searchn
+		call searchsome searchs searcht searchq searchf searchn searchpp searchpn searchlp searchln as searchr searchi
+		if searchr
+			free searchh
+			ret searchr searchi
+		end
+		searchmax-=1
+	end
+	free searchh
+	call topksort searcht
+	ret 0 0
+end
+
+# searchrun with a limit: at most searchmax groups of the tree of the
+# snapshot are scored, and 0 is no limit. With a limit the selection
+# is the best of the records that were scored, which need not be the
+# best of all (searchfirst says which groups those are). A snapshot
+# without a tree has every record scored, whatever the limit.
+#
+# Without a limit:
+#
+# The search goes down the tree from node 0, at a node that is cut to
+# the half whose mean is nearer to the query first, and to the other
+# when it comes back. A node is left out when the selection is full
+# and the worst score in it is above what a record of the node scores
+# at most, which is so:
+#
+# - Twice the score of a vector is 1, the square of the length of the
+#   query, and the square of the length of the vector less the square
+#   of their distance.
+# - The square of the distance of the query from the mean of a node is
+#   1 less twice the score of the mean and the square of its length.
+#   No vector of the node is farther from the mean than the radius, so
+#   none is nearer to the query than that distance less the radius.
+# - No vector of a snapshot with a tree is longer than 1 by more than
+#   its square being 1.000001 (snapbounds).
+#
+# So no record of the node scores above 1.0000005 less half the
+# square of that least distance, and 0.000001 is added for the
+# roundings of the sums, which are far smaller. A node whose mean is
+# within the radius of the query, or whose numbers are no numbers, is
+# not left out. A record that is left out has a lower score than every
+# record that is kept, so the selection is the one of all records.
+fn searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln searchmax
+	call snaptree searchs as searchnn searchnp searchnb searchlv
+	ifz searchnn
+		call searchall searchs searcht searchq searchk searchpp searchpn searchlp searchln as searchr searchi
+		ret searchr searchi
+	end
+	load searchs+16 as searchc
+	load searchs+24 as searchd
+	if searchk>searchc
+		searchk=searchc
+	end
+	call topkinit searcht searchk as searchok
+	ifz searchok
+		ret searchnomem 0
+	end
+	ifz searchk
+		ret 0 0
+	end
+	if searchmax
+		call searchfirst searchs searcht searchq searchpp searchpn searchlp searchln searchmax as searchr searchi
+		ret searchr searchi
+	end
+	# a node and what its records score at most, for each level and one
+	# more
+	alloc searchlv*16+16 as searchst
+	ifz searchst
+		call topkfree searcht
+		ret searchnomem 0
+	end
+	searchstep=searchd*4
+	load searcht as searchh
+	# node 0, which nothing leaves out
+	store searchst 0
+	store searchst+8 0
+	searchsp=1
+	searchfull=0
+	while searchsp
+		searchsp-=1
+		load searchst+searchsp*16 as searchj
+		if searchfull
+			load searchst+searchsp*16+8 as searchx
+			load searchh as searchy
+			flt searchx searchy as searchok
+			if searchok
+				jmp next
+			end
+		end
+		load4 searchnp+searchj*32 as searchf
+		load4 searchnp+searchj*32+4 as searchn
+		load4 searchnp+searchj*32+8 as searchl
+		ifz searchl
+			call searchsome searchs searcht searchq searchf searchn searchpp searchpn searchlp searchln as searchr searchi
+			if searchr
+				free searchst
+				ret searchr searchi
+			end
+			load searcht+16 as searchx
+			searchfull=searchx==searchk
+			jmp next
+		end
+		# the two halves: the square of the distance of the mean of each,
+		# and what a record of it scores at most
+		searchp=searchnb+searchl*searchstep
+		searche=searchnp+searchl*32
+		fdot4 0 searchp searchq searchd as searchx
+		call searchbound searchx searche as searchx searcha
+		fdot4 0 searchp+searchstep searchq searchd as searchy
+		call searchbound searchy searche+32 as searchy searchb
+		# the half whose mean is nearer is taken off first
+		flt searchy searchx as searchok
+		if searchok
+			store searchst+searchsp*16 searchl
+			store searchst+searchsp*16+8 searcha
+			store searchst+searchsp*16+16 searchl+1
+			store searchst+searchsp*16+24 searchb
+		else
+			store searchst+searchsp*16 searchl+1
+			store searchst+searchsp*16+8 searchb
+			store searchst+searchsp*16+16 searchl
+			store searchst+searchsp*16+24 searcha
+		end
+		searchsp+=2
+		label next
+	end
+	free searchst
 	call topksort searcht
 	ret 0 0
 end

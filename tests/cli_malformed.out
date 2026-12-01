@@ -5,55 +5,55 @@ aildb build -o g.idx -v v.bin -m m.tsv -d 2 -i m
 # build: arguments
 aildb build
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -v v.bin -m m.tsv -d 2 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -m m.tsv -d 2 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -d 2 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d 2
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d 2 -i
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d 2 -i m -i n
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d 2 -i m -k 3
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d 2 -i m extra
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build x.idx -v v.bin -m m.tsv -d 2 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d 0 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d 65537 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d two -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d -2 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build -o x.idx -v v.bin -m m.tsv -d 2.0 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 aildb build --out x.idx -v v.bin -m m.tsv -d 2 -i m
   status 2, stdout 0
-  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION]
+  usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
 
 # build: the model identifier and the revision
 aildb build -o y.idx -v v.bin -m m.tsv -d 2 -i 255 bytes

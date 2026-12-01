@@ -112,7 +112,7 @@ b11252e981b7a6ee69661fdeb35a4d000d6cf43439915e5a7efa085f845713be
 # another setting: another identity, all asked, the old vectors removed
 $ aildb index p -i m1 -d 3 -n provider-fake -b 4 -s document_prefix=d: -- FAKE
 --- stdout
-{"records":9,"dimension":3,"model":"m1","source_revision":null,"files":8,"embedded":6,"published":true}
+{"records":9,"dimension":3,"model":"m1","source_revision":null,"files":8,"embedded":6,"published":false}
 --- stderr
 --- status 0
 --- provider.log
@@ -177,12 +177,12 @@ documents 3 m1 [e:]
 # the manifest lost, and one that is no manifest: nothing asked
 $ aildb index p
 --- stdout
-{"records":9,"dimension":3,"model":"m1","source_revision":null,"files":8,"embedded":0,"published":true}
+{"records":9,"dimension":3,"model":"m1","source_revision":null,"files":8,"embedded":0,"published":false}
 --- stderr
 --- status 0
 $ aildb index p
 --- stdout
-{"records":9,"dimension":3,"model":"m1","source_revision":null,"files":8,"embedded":0,"published":true}
+{"records":9,"dimension":3,"model":"m1","source_revision":null,"files":8,"embedded":0,"published":false}
 --- stderr
 --- status 0
 $ aildb index p

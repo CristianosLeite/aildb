@@ -1,7 +1,9 @@
 # The snapshot file
 
 An index is one file, a snapshot: `aildb build` writes it whole, and nothing
-changes it afterwards. This page is its format, version 1. A program that
+changes it afterwards. This page is its format, version 1, and version 2,
+which is version 1 with a tree of groups of records in it
+([Version 2](#version-2-a-tree-of-groups)). A program that
 reads a snapshot checks everything under [Validation](#validation) before it
 uses a byte of the records, the strings or the vectors.
 
@@ -151,8 +153,10 @@ each number is known to be in range before it is used in a product or a sum,
 and none of them can wrap 64 bits within the limits below.
 
 1. The file has at least 128 bytes.
-2. The magic is `AILDBIDX` and the version is 1. Another version is
-   reported as such, apart from a file that is no snapshot.
+2. The magic is `AILDBIDX` and the version is 1 or 2. Another version is
+   reported as such, apart from a file that is no snapshot. What is
+   checked of version 2 beyond this list is under
+   [Version 2](#version-2-a-tree-of-groups).
 3. The flags are exactly 1, and the 24 bytes from 104 are zero.
 4. The size in the header is the size of the file.
 5. The dimension is from 1 to 65536, the number of records at most
@@ -181,6 +185,127 @@ and none of them can wrap 64 bits within the limits below.
 
 A snapshot without records is valid: the vectors start at 4096 and have no
 bytes.
+
+## Version 2: a tree of groups
+
+`build -g` writes a snapshot of version 2 (2026-12-01): its records are
+cut into groups of records whose vectors lie near each other, and a tree
+over the groups lets a search leave out the groups that cannot hold one
+of the best records. A reader of version 1 refuses the file by its
+version. A snapshot without records is always of version 1.
+
+Everything above holds for version 2 but for what this section says.
+
+**Layout.** Two parts lie between the strings and the vectors:
+
+| Part | Starts at | Bytes |
+|---|---|---|
+| header | 0 | 128 |
+| records | 128 | 24 for each record |
+| strings | the end of the records | as the header says |
+| zeros | the end of the strings | as many as reach the next multiple of 8 |
+| nodes | that multiple of 8 | 32 for each node |
+| zeros | the end of the nodes | as many as reach the next multiple of 4096 |
+| means | that multiple of 4096 | 4 for each element of the mean of each node |
+| zeros | the end of the means | as many as reach the next multiple of 4096 |
+| vectors | that multiple of 4096 | 4 for each element of each vector |
+
+**Header.** The version at 8 is 2. Three fields are where version 1 has
+zeros:
+
+| At | Bytes | Holds |
+|---:|---:|---|
+| 104 | 8 | the number of nodes: at least 1, and at most twice the number of records less 1 |
+| 112 | 4 | the CRC-32 of the means, with the zeros after them |
+| 116 | 4 | the number of levels of the tree |
+| 120 | 8 | zeros |
+
+The CRC-32 at 100 is of all bytes from 0 up to the start of the means,
+where in version 1 it is up to the vectors.
+
+**Nodes.** Node `j`, counted from 0, is the 32 bytes at the start of the
+nodes plus `32*j`. A node is a run of records: node 0 is all of them.
+
+| At | Bytes | Holds |
+|---:|---:|---|
+| 0 | 4 | the ordinal of its first record |
+| 4 | 4 | the number of its records, at least 1 |
+| 8 | 4 | the number of the first of its two halves, or 0 for a group |
+| 12 | 4 | zeros |
+| 16 | 8 | its radius, a binary64 that is not below zero |
+| 24 | 8 | the square of the length of its mean, a binary64 that is not below zero |
+
+A node that is cut has two halves, which are two nodes one after the
+other: the first has the first records of the node and the second the
+rest, each at least one. A node that is not cut is a group. The nodes
+are numbered level by level: the halves of a node are the next two
+nodes that no node before it named, so node 0 has the halves 1 and 2,
+and every node but node 0 is a half of one node. The levels are the
+nodes on the longest way from node 0 to a group, both counted.
+
+The ordinal of a record is its place in the file, as in version 1, and
+it decides between equal scores. `build -g` puts the records of a group
+one after the other, in the order of their lines of metadata, so the
+ordinal of a record is no longer the number of its line, and two
+records of equal scores may come in another order than from a snapshot
+of version 1 of the same input.
+
+**Means.** The mean of node `j` is the `4*dimension` bytes at the start
+of the means plus `4*dimension*j`: binary32, finite. `build -g` writes
+the mean of the stored vectors of the node: each element is a sum in
+binary64 of the elements of the vectors, divided by their number and
+rounded to binary32. The order of that sum is not a part of the format.
+`build -g` adds the vectors in the order the records of the node had
+when it took the mean, which is not the order they are stored in once
+the nodes below it are cut, and a sum in binary64 depends on its order,
+so the sum of the vectors in the order of the file may give a mean
+that differs from the stored one in its last bits. A reader does not compute the means again
+and relies on none of their bits: the mean of a node is whatever is
+stored, and what a reader checks is what a search relies on, the next
+three, which are stated for the mean as it is stored.
+
+**Bounds.** For a node, with every sum from +0 and in the order of the
+elements, in binary64:
+
+- The square of the length of its mean is the sum of the squares of
+  the elements of the mean. The field at 24 has its bits.
+- The distance of a vector from the mean is the square root of the sum
+  of the squares of the elements of the vector less those of the mean.
+  No vector of the node has a distance above the radius. `build -g`
+  writes the greatest of them.
+- The squares of the elements of a vector add up to at most 1.000001,
+  for every vector of the snapshot. Normalization gives that: the sum
+  is 1 within about 1e-7.
+
+**Validation.** Every command that opens a snapshot of version 2
+checks, besides the list above with the sizes of this layout: that the
+bytes from 120 are zero; the number of nodes; that the nodes are
+numbered and have their records as said, each with zeros at 12 and with
+two numbers that are not below zero and finite; and the number of
+levels. Only `check` verifies the CRC-32 of the means, that every
+element of them is finite, and the three bounds, for which it reads the
+vectors once for each level of the tree.
+
+**What a search may leave out.** Twice the score of a record is the
+square of the length of the query, which is 1, and the square of the
+length of the vector, less the square of their distance. The square of
+the distance of the query from the mean of a node is 1, less twice the
+score of the mean, and the square of the length of the mean; no vector
+of the node is nearer to the query than that distance less the radius.
+So no record of the node scores above `1.0000005 - g*g/2`, where `g` is
+that least distance, when the mean is farther from the query than the
+radius. A search leaves a node out only when its selection is full and
+the worst score in it is above that number and 0.000001 more, which is
+far above the roundings of these sums. A record that is left out
+therefore has a lower score than every record of the result, and the
+result of a search is the one that scoring every record gives: the same
+records, the same bits of their scores, the same order. That holds for
+a snapshot that `check` accepts; a search does not verify the bounds,
+as it does not verify the vectors.
+
+With `-a`, `search` scores a limited number of groups and its result
+may lack records that a search without it finds
+([usage.md](usage.md#search)).
 
 ## Scores
 

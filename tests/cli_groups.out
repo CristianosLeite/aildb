@@ -1,0 +1,108 @@
+$ aildb build -o plain.idx -v v.bin -m m.tsv -d 8 -i m
+--- stdout
+{"records":600,"dimension":8,"model":"m","source_revision":null}
+--- stderr
+--- status 0
+$ aildb build -o tree.idx -v v.bin -m m.tsv -d 8 -i m -g 16
+--- stdout
+{"records":600,"dimension":8,"model":"m","groups":58,"source_revision":null}
+--- stderr
+--- status 0
+$ aildb check tree.idx
+--- stdout
+{"records":600,"dimension":8,"model":"m","groups":58,"source_revision":null}
+--- stderr
+--- status 0
+queries with other results 0, scores above 0, results 14400
+queries with other results 0, scores above 0, results 120
+queries with other results 0, scores above 0, results 24
+queries with other results 0, scores above 0, results 120
+queries with other results 0, scores above 0, results 120
+queries with other results 0, scores above 0, results 120
+queries with other results 0, scores above 0, results 0
+queries with other results 0, scores above 0, results 120
+queries with other results 0, scores above 0, results 120
+one group: queries with other results 23, scores above 0, results 120
+four groups: queries with other results 1, scores above 0, results 120
+$ aildb search plain.idx -k 3 -q q.bin
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.999963,"score_bits":"3fefffb27db974d7","path":"d6/f384","start_line":385,"end_line":385}
+{"rank":2,"score":0.999951,"score_bits":"3fefff99ff520aae","path":"d5/f432","start_line":433,"end_line":433}
+{"rank":3,"score":0.999938,"score_bits":"3fefff7eb1c5e108","path":"d3/f192","start_line":193,"end_line":193}
+--- stderr
+--- status 0
+$ aildb search tree.idx -k 3 -q q.bin
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.999963,"score_bits":"3fefffb27db974d7","path":"d6/f384","start_line":385,"end_line":385}
+{"rank":2,"score":0.999951,"score_bits":"3fefff99ff520aae","path":"d5/f432","start_line":433,"end_line":433}
+{"rank":3,"score":0.999938,"score_bits":"3fefff7eb1c5e108","path":"d3/f192","start_line":193,"end_line":193}
+--- stderr
+--- status 0
+$ aildb search tree.idx -k 3 -q q.bin -a 1
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.999963,"score_bits":"3fefffb27db974d7","path":"d6/f384","start_line":385,"end_line":385}
+{"rank":2,"score":0.999951,"score_bits":"3fefff99ff520aae","path":"d5/f432","start_line":433,"end_line":433}
+{"rank":3,"score":0.999938,"score_bits":"3fefff7eb1c5e108","path":"d3/f192","start_line":193,"end_line":193}
+--- stderr
+--- status 0
+$ aildb search plain.idx -k 2 -q far.bin -a 1
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.542763,"score_bits":"3fe15e512c932d3f","path":"d0/f448","start_line":449,"end_line":449}
+{"rank":2,"score":0.541745,"score_bits":"3fe155f93cffb8b4","path":"d5/f292","start_line":293,"end_line":293}
+--- stderr
+--- status 0
+$ aildb search tree.idx -k 2 -q far.bin
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.542763,"score_bits":"3fe15e512c932d3f","path":"d0/f448","start_line":449,"end_line":449}
+{"rank":2,"score":0.541745,"score_bits":"3fe155f93cffb8b4","path":"d5/f292","start_line":293,"end_line":293}
+--- stderr
+--- status 0
+$ aildb search tree.idx -k 2 -q far.bin -a 1000
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.542763,"score_bits":"3fe15e512c932d3f","path":"d0/f448","start_line":449,"end_line":449}
+{"rank":2,"score":0.541745,"score_bits":"3fe155f93cffb8b4","path":"d5/f292","start_line":293,"end_line":293}
+--- stderr
+--- status 0
+$ aildb build -o none.idx -v none.bin -m none.tsv -d 8 -i m -g 16
+--- stdout
+{"records":0,"dimension":8,"model":"m","source_revision":null}
+--- stderr
+--- status 0
+$ aildb check none.idx
+--- stdout
+{"records":0,"dimension":8,"model":"m","source_revision":null}
+--- stderr
+--- status 0
+$ aildb build -o no.idx -v v.bin -m m.tsv -d 8 -i m -g 0
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2
+$ aildb build -o no.idx -v v.bin -m m.tsv -d 8 -i m -g x
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2
+$ aildb search tree.idx -k 3 -q q.bin -a 0
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2

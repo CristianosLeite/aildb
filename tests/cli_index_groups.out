@@ -1,0 +1,126 @@
+$ aildb index p -i m1 -d 3 -g 2 -- FAKE spread
+--- stdout
+{"records":12,"dimension":3,"model":"m1","groups":8,"source_revision":null,"files":12,"embedded":12,"published":true}
+--- stderr
+--- status 0
+$ aildb check p/.aildb/index
+--- stdout
+{"records":12,"dimension":3,"model":"m1","groups":8,"source_revision":null}
+--- stderr
+--- status 0
+$ aildb index q -i m1 -d 3 -- FAKE spread
+--- stdout
+{"records":12,"dimension":3,"model":"m1","source_revision":null,"files":12,"embedded":12,"published":true}
+--- stderr
+--- status 0
+# the same results with groups and without
+$ aildb search p --text heading -k 12
+--- stdout
+{"source_revision":null,"model":"m1"}
+{"rank":1,"score":0.999371,"score_bits":"3feffad85d79d7ac","path":"f11.md","start_line":1,"end_line":2}
+{"rank":2,"score":0.996576,"score_bits":"3fefe3f2ed3c9f80","path":"f7.md","start_line":1,"end_line":2}
+{"rank":3,"score":0.996065,"score_bits":"3fefdfc2de1db708","path":"f8.txt","start_line":1,"end_line":2}
+{"rank":4,"score":0.928416,"score_bits":"3fedb594c1134bd8","path":"f9.md","start_line":1,"end_line":2}
+{"rank":5,"score":0.907492,"score_bits":"3fed0a2d1f2a26cc","path":"f6.txt","start_line":1,"end_line":2}
+{"rank":6,"score":0.890090,"score_bits":"3fec7b9e084ec573","path":"f10.txt","start_line":1,"end_line":2}
+{"rank":7,"score":0.796518,"score_bits":"3fe97d12adf84a3d","path":"f2.txt","start_line":1,"end_line":2}
+{"rank":8,"score":0.791416,"score_bits":"3fe953469f090ce8","path":"f3.md","start_line":1,"end_line":2}
+{"rank":9,"score":0.732902,"score_bits":"3fe773eed760164e","path":"f5.md","start_line":1,"end_line":2}
+{"rank":10,"score":0.656874,"score_bits":"3fe5051c4d19dea0","path":"f4.txt","start_line":1,"end_line":2}
+{"rank":11,"score":0.631138,"score_bits":"3fe43247eab353ef","path":"f0.txt","start_line":1,"end_line":2}
+{"rank":12,"score":0.568322,"score_bits":"3fe22fb2270fa422","path":"f1.md","start_line":1,"end_line":2}
+--- stderr
+--- status 0
+$ aildb search q --text heading -k 12
+--- stdout
+{"source_revision":null,"model":"m1"}
+{"rank":1,"score":0.999371,"score_bits":"3feffad85d79d7ac","path":"f11.md","start_line":1,"end_line":2}
+{"rank":2,"score":0.996576,"score_bits":"3fefe3f2ed3c9f80","path":"f7.md","start_line":1,"end_line":2}
+{"rank":3,"score":0.996065,"score_bits":"3fefdfc2de1db708","path":"f8.txt","start_line":1,"end_line":2}
+{"rank":4,"score":0.928416,"score_bits":"3fedb594c1134bd8","path":"f9.md","start_line":1,"end_line":2}
+{"rank":5,"score":0.907492,"score_bits":"3fed0a2d1f2a26cc","path":"f6.txt","start_line":1,"end_line":2}
+{"rank":6,"score":0.890090,"score_bits":"3fec7b9e084ec573","path":"f10.txt","start_line":1,"end_line":2}
+{"rank":7,"score":0.796518,"score_bits":"3fe97d12adf84a3d","path":"f2.txt","start_line":1,"end_line":2}
+{"rank":8,"score":0.791416,"score_bits":"3fe953469f090ce8","path":"f3.md","start_line":1,"end_line":2}
+{"rank":9,"score":0.732902,"score_bits":"3fe773eed760164e","path":"f5.md","start_line":1,"end_line":2}
+{"rank":10,"score":0.656874,"score_bits":"3fe5051c4d19dea0","path":"f4.txt","start_line":1,"end_line":2}
+{"rank":11,"score":0.631138,"score_bits":"3fe43247eab353ef","path":"f0.txt","start_line":1,"end_line":2}
+{"rank":12,"score":0.568322,"score_bits":"3fe22fb2270fa422","path":"f1.md","start_line":1,"end_line":2}
+--- stderr
+--- status 0
+$ aildb search p --text heading -k 3 -l markdown
+--- stdout
+{"source_revision":null,"model":"m1"}
+{"rank":1,"score":0.999371,"score_bits":"3feffad85d79d7ac","path":"f11.md","start_line":1,"end_line":2}
+{"rank":2,"score":0.996576,"score_bits":"3fefe3f2ed3c9f80","path":"f7.md","start_line":1,"end_line":2}
+{"rank":3,"score":0.928416,"score_bits":"3fedb594c1134bd8","path":"f9.md","start_line":1,"end_line":2}
+--- stderr
+--- status 0
+$ aildb search q --text heading -k 3 -l markdown
+--- stdout
+{"source_revision":null,"model":"m1"}
+{"rank":1,"score":0.999371,"score_bits":"3feffad85d79d7ac","path":"f11.md","start_line":1,"end_line":2}
+{"rank":2,"score":0.996576,"score_bits":"3fefe3f2ed3c9f80","path":"f7.md","start_line":1,"end_line":2}
+{"rank":3,"score":0.928416,"score_bits":"3fedb594c1134bd8","path":"f9.md","start_line":1,"end_line":2}
+--- stderr
+--- status 0
+# one group
+$ aildb search p --text heading -k 12 -a 1
+--- stdout
+{"source_revision":null,"model":"m1"}
+{"rank":1,"score":0.999371,"score_bits":"3feffad85d79d7ac","path":"f11.md","start_line":1,"end_line":2}
+{"rank":2,"score":0.996576,"score_bits":"3fefe3f2ed3c9f80","path":"f7.md","start_line":1,"end_line":2}
+--- stderr
+--- status 0
+# no option: nothing is written
+$ cd p; aildb index
+--- stdout
+{"records":12,"dimension":3,"model":"m1","groups":8,"source_revision":null,"files":12,"embedded":0,"published":false}
+--- stderr
+--- status 0
+# another number: the snapshot again, no vector asked for
+$ aildb index p -i m1 -d 3 -g 4 -- FAKE spread
+--- stdout
+{"records":12,"dimension":3,"model":"m1","groups":4,"source_revision":null,"files":12,"embedded":0,"published":true}
+--- stderr
+--- status 0
+$ aildb check p/.aildb/index
+--- stdout
+{"records":12,"dimension":3,"model":"m1","groups":4,"source_revision":null}
+--- stderr
+--- status 0
+# no groups any more
+$ aildb index p -i m1 -d 3 -- FAKE spread
+--- stdout
+{"records":12,"dimension":3,"model":"m1","source_revision":null,"files":12,"embedded":0,"published":true}
+--- stderr
+--- status 0
+# numbers that are none
+$ aildb index p -i m1 -d 3 -g x -- FAKE spread
+--- stdout
+--- stderr
+aildb: the number of records of a group is not from 0 to 4294967295
+--- status 2
+$ aildb index p -i m1 -d 3 -g 4294967296 -- FAKE spread
+--- stdout
+--- stderr
+aildb: the number of records of a group is not from 0 to 4294967295
+--- status 2
+$ aildb search p --text heading -k 3 -a 0
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2
+$ aildb search p --text heading -k 3 -a 1 -a 2
+--- stdout
+--- stderr
+usage: aildb build -o INDEX -v VECTORS -m METADATA -d DIMENSION -i MODEL [-r REVISION] [-g RECORDS]
+       aildb search INDEX -k LIMIT [-q QUERY] [-p PREFIX] [-l LANGUAGE] [-i MODEL] [-a GROUPS]
+       aildb search [DIRECTORY] --text QUERY -k LIMIT [-p PREFIX] [-l LANGUAGE] [-a GROUPS] [-w MILLISECONDS]
+       aildb check INDEX
+       aildb index [DIRECTORY] [-i MODEL -d DIMENSION [-n PROVIDER] [-r REVISION] [-s NAME=VALUE]... [-t MILLISECONDS] [-b TEXTS] [-g RECORDS] [-f FILE]... [-x PROGRAM]... -- COMMAND [ARGUMENT...]]
+--- status 2
