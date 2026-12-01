@@ -44,7 +44,7 @@ end
 
 # 1 if the record at searchr of a snapshot whose strings are at
 # searchst passes the searchfc filters of fields at searchfp, as
-# searchnear has them, and has the language of the searchln bytes at
+# searchby has them, and has the language of the searchln bytes at
 # searchlp if searchlp is not 0. searchrs is the size of a record, by
 # which it is one of version 3 or not.
 fn searchpass searchr searchst searchrs searchlp searchln searchfp searchfc
@@ -123,7 +123,7 @@ end
 # Score the searchc records of the snapshot searchs from the ordinal
 # searchi on that pass the filters against the doubles at searchq and
 # offer each to the selection searcht, which searchrun made. The
-# filters are those of searchnear. 0 and 0, or searchvalue and the
+# filters are those of searchby. 0 and 0, or searchvalue and the
 # ordinal of a record whose score is not finite.
 fn searchsome searchs searcht searchq searchi searchc searchpp searchpn searchlp searchln searchfp searchfc
 	load searchs+24 as searchd
@@ -201,7 +201,7 @@ end
 
 # For the node at searche, whose mean scores searchx: the square of
 # the distance of the query from that mean, and what a record of the
-# node scores at most, as searchnear says, which is 2 for a node that
+# node scores at most, as searchby says, which is 2 for a node that
 # is not to be left out.
 fn searchbound searchx searche
 	load searche+16 as searchr
@@ -243,9 +243,9 @@ end
 # In a snapshot with a tree (docs/format.md, version 2) the groups
 # whose bounds show that no record of them can be among the best are
 # not scored, and the selection is the one that scoring every record
-# gives, as searchnear with no limit says.
+# gives, as searchby with no limit says.
 fn searchrun searchs searcht searchq searchk searchpp searchpn searchlp searchln
-	call searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln 0 0 0 as searchr searchi
+	call searchby searchs searcht searchq searchk searchpp searchpn searchlp searchln 0 0 0 as searchr searchi
 	ret searchr searchi
 end
 
@@ -255,7 +255,7 @@ fn searchall searchs searcht searchq searchk searchpp searchpn searchlp searchln
 	ret searchr searchi
 end
 
-# searchall with the filters of fields of searchnear
+# searchall with the filters of fields of searchby
 fn searchflat searchs searcht searchq searchk searchpp searchpn searchlp searchln searchfp searchfc
 	load searchs+16 as searchc
 	if searchk>searchc
@@ -273,7 +273,7 @@ fn searchflat searchs searcht searchq searchk searchpp searchpn searchlp searchl
 	ret 0 0
 end
 
-# What searchnear does with a limit, for the selection searcht that it
+# What searchby does with a limit, for the selection searcht that it
 # made: the groups are scored in the order of the distance of the
 # query from the mean of each, the nearest first, until searchmax
 # groups were scored or none is left. The distance is taken of every
@@ -403,7 +403,7 @@ end
 # within the radius of the query, or whose numbers are no numbers, is
 # not left out. A record that is left out has a lower score than every
 # record that is kept, so the selection is the one of all records.
-fn searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln searchmax searchfp searchfc
+fn searchby searchs searcht searchq searchk searchpp searchpn searchlp searchln searchmax searchfp searchfc
 	call snaptree searchs as searchnn searchnp searchnb searchlv
 	ifz searchnn
 		call searchflat searchs searcht searchq searchk searchpp searchpn searchlp searchln searchfp searchfc as searchr searchi
@@ -490,6 +490,13 @@ fn searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchl
 	free searchst
 	call topksort searcht
 	ret 0 0
+end
+
+# searchrun with a limit of groups and no filter of fields: searchby
+# with none, which is what it was before a record had fields
+fn searchnear searchs searcht searchq searchk searchpp searchpn searchlp searchln searchmax
+	call searchby searchs searcht searchq searchk searchpp searchpn searchlp searchln searchmax 0 0 as searchr searchi
+	ret searchr searchi
 end
 
 # the number of results the selection searcht holds after searchrun

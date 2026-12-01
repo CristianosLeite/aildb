@@ -92,6 +92,12 @@ All of 2026-12-01, and all waiting for review.
   `path`. A search of such a snapshot that finds nothing is an
   empty result, which the schema allows. Rejected: the version read
   from the header by the server, a second reader of the format.
+- **`searchnear` keeps its nine arguments.** It had got two more for
+  the filters of fields, and a program that called it as
+  `docs/library.md` had it no longer compiled (`wrong argument count
+  searchnear`). The filters are the two last arguments of a new
+  function, `searchby`, and `searchnear` calls it with none;
+  `tests/cli_groups.aiw` calls it with nine again.
 
 ## What is not known
 

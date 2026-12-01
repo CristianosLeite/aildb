@@ -957,7 +957,7 @@ end
 fn scan k pp pn lp ln ip in
 	load flts as fp
 	load flts+8 as fc
-	call searchnear snap sel qvec k pp pn lp ln amax fp fc/32 as r i
+	call searchby snap sel qvec k pp pn lp ln amax fp fc/32 as r i
 	if r==searchnomem
 		call bycut msg 0
 		call byadd msg "aildb: out of memory"

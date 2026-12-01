@@ -75,7 +75,8 @@ the score printed.
 | `searchdim s` | the dimension: the number of binary32 of a query |
 | `searchquery s p q` | makes the doubles at `q` the query of binary32 at `p`, divided by its norm: 0, `normnan` or `normzero` |
 | `searchrun s t q k pp pn lp ln` | scores every record that passes the filters and keeps the best `k` in the selection `t`, the best first; `pp pn` is a prefix of the path and `lp ln` a language, each left out with 0 for its address |
-| `searchnear s t q k pp pn lp ln g fp fc` | `searchrun` that scores at most `g` groups of a snapshot with a tree, the nearest first, so that its result may lack records, and that takes `fc` filters of fields at `fp`; with three zeros it is `searchrun` |
+| `searchnear s t q k pp pn lp ln g` | `searchrun` that scores at most `g` groups of a snapshot with a tree, the nearest first, so that its result may lack records; with `g` 0 it is `searchrun` |
+| `searchby s t q k pp pn lp ln g fp fc` | `searchnear` that also takes `fc` filters of fields at `fp`; with two zeros for them it is `searchnear` |
 | `searchall s t q k pp pn lp ln` | `searchrun` that scores every record, whatever tree the snapshot has |
 | `searchcount t` | the number of results |
 | `searchhit s t i` | the result at the rank `i`, from 0: the score, the path (address and length), the first and the last line, and 1 |
@@ -102,7 +103,7 @@ the score printed.
   between two fields, in which `textpair p n kp kn` of
   `aildb:src/lib/text.aiw` finds the value of a key. `snaprsize s`
   is the size of a record, 16 bytes there and 24 before.
-- **A filter of fields** of `searchnear` is 32 bytes: the address and
+- **A filter of fields** of `searchby` is 32 bytes: the address and
   the length of a key, and the address and the length of the value
   that the field of that key must have. A record passes all of them.
   A record of the versions 1 and 2 has the fields `path`, `language`,
