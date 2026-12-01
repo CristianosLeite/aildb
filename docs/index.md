@@ -125,10 +125,13 @@ the paths: the records of one language are together, the languages in
 the order of the bytes of their names and the records of each in the
 order of the paths and the lines. A search with a language filter
 (`-l`) scores the records of that language alone, and with this order
-their vectors are one run of the file: the search reads that part of
-the snapshot, where records of the languages mixed have it read the
-whole file from a drive, a page of one language lying beside pages of
-the others. Results with the same score come in the order of the
+their vectors are one run of the file. On Linux, where a snapshot is
+mapped, the search then reads that part of it from a drive, where
+records of the languages mixed have it read the whole file, a page of
+one language lying beside pages of the others. On Windows a reader
+reads the whole snapshot into memory before it searches
+([durability.md](durability.md#on-windows)), so the order spares it no reading
+there, only the distance between the vectors it scores. Results with the same score come in the order of the
 snapshot ([usage.md](usage.md)), so in that of the languages first.
 The manifest keeps the order of the paths. `build` writes the records
 in the order of its metadata, as it did, so a snapshot made with it

@@ -54,6 +54,9 @@ the agent's and waits for review.
   changed where two languages tie (`tests/cli_index_refresh.out`).
 
 ## What is not done
+- On Windows a reader reads the whole snapshot into memory (`snapopen`), so the
+  order spares no reading there; that waits for the item of step 19 that maps a
+  snapshot on Windows. The figures are of Linux alone.
 - aildb-bench measures a snapshot of `build` with the languages mixed; it has no
   measurement of the order `index` writes now (`docs/TODO.md`).
 - A filter by a prefix of the path now has a run for each language. Not measured.

@@ -1,9 +1,10 @@
 # src/lib/group.aiw -- the records of an index put in the order of
 # their languages, so that the records a search with a language filter
 # scores are one run of the snapshot and their vectors one run of its
-# file: a search that takes one record of four then reads a quarter of
-# the vectors, where records of the languages mixed have it read them
-# all (docs/index.md).
+# file: where the snapshot is mapped, on Linux, a search that takes one
+# record of four then reads a quarter of the vectors, where records of
+# the languages mixed have it read them all (docs/index.md). On Windows
+# a reader reads the whole file whatever its order.
 #
 # The records come as build takes them, a line of metadata each, a
 # path, two numbers and a language with tabs between them, and beside
