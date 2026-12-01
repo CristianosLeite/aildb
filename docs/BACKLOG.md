@@ -320,6 +320,30 @@ mapped pages contribute to reported peak resident memory.
   target and no decision (user, 2026-11-29).
 - [x] aildb-bench published (2026-11-22, at the user's word): https://github.com/CristianosLeite/aildb-bench,
   public, its `main` pushed as it was.
+- [x] Why a cold search with the language filter was slower than one
+  without a filter, looked into on 2026-11-30, after a proof of concept
+  showed what an order of the records by what is discrete is worth,
+  and the records of `aildb index` in
+  the order of their languages for it (`src/lib/group.aiw`,
+  `tests/lib_group.aiw`; [index.md](index.md)). The search skipped the
+  score of a record of another language and still read every vector
+  from the drive: with one record of four taken, each page it touched
+  had the kernel read the pages around it, 4,166 faults that waited
+  for the drive where the scan of everything has 1, and the whole
+  file was in the cache afterwards. With the records of a language
+  together it reads that part alone. On 100,000 records of 768
+  dimensions, `build/bench-run 31 2` of aildb-bench with `aildb
+  search -k 10 -l markdown` of aildb 0.2.1 built by AIL 0.2.6, on a
+  Core i7-12700H with the files on ext4 of an NVMe drive, the medians
+  were 255.035 ms cold and 16.829 warm for the snapshot of the
+  measurements and 47.514 and 12.402 for the same records put in the
+  order of their languages by a script, with a peak resident memory
+  of 282,052 and 77,652 KiB cold. A snapshot of an earlier version is
+  written again by the first run, with nothing asked of the provider:
+  seen with the `aildb` of the archive of 0.2.2 and the one of this
+  branch on one directory, each writing the snapshot of the other
+  again with `"embedded":0`, and `tests/cli_index_upgrade.aiw` makes
+  such a snapshot and its manifest of an index of this version.
 
 ## 14. Snapshot input handling
 

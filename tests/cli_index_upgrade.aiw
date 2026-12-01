@@ -1,0 +1,257 @@
+# An index that a version before the order of the languages made, 0.2.2
+# or older, has its records in the order of the paths and a manifest
+# whose state ends with the revision. The first run of index writes its
+# snapshot again in the order of the languages, from the vectors that
+# are kept, with nothing asked of the provider; the second finds
+# nothing to do.
+#
+# No older program is here to make such an index, so the test makes one
+# of an index of this version: the records of its snapshot are written
+# out in the order of the paths and given to build, and the manifest
+# gets the size and the sums of that snapshot and the state as it was
+# computed then, the SHA-256 of each path with a line feed and the
+# lines of its chunks, and then the 32 bytes of the identity. That it
+# is the state of 0.2.2 was seen once against a manifest that the
+# aildb of its archive wrote.
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "lib/std/file.aiw"
+use "lib/std/proc.aiw"
+use "lib/std/sha.aiw"
+use "src/lib/snap.aiw"
+use "tests/lib/cmd.aiw"
+use "tests/lib/dir.aiw"
+buf snap 104
+buf meta 24
+buf vec 24
+buf man 24
+buf out 24
+buf hex 24
+buf sum 32
+buf id 32
+buf state shasize
+buf taken 64
+var size msum vsum
+
+# the path and the first line of the record i of the snapshot
+fn rec i
+	load snap+32 as r
+	load snap+40 as s
+	r+=i*24
+	load4 r as o
+	load4 r+4 as n
+	load4 r+16 as first
+	ret s+o n first
+end
+
+# 1 if the record i stands before the record j in the order of the
+# bytes of their paths and then of their lines
+fn before i j
+	call rec i as p n a
+	call rec j as q m b
+	k=0
+	while (k<n)&(k<m)
+		loadb p+k as x
+		loadb q+k as y
+		if x!=y
+			ret x<y
+		end
+		k+=1
+	end
+	if n!=m
+		ret n<m
+	end
+	ret a<b
+end
+
+# print the paths of the records of the snapshot, in their order
+fn paths
+	call snapopen snap "p/.aildb/index" as r
+	if r
+		tail dirbad
+	end
+	load snap+16 as c
+	i=0
+	while i<c
+		call rec i as p n a
+		call print p n
+		call print "\n"
+		i+=1
+	end
+	call snapclose snap
+end
+
+# write old.m and old.v, the metadata and the vectors of the snapshot
+# in the order of the paths, as build takes them
+fn legacy
+	call snapopen snap "p/.aildb/index" as r
+	if r
+		tail dirbad
+	end
+	load snap+16 as c
+	load snap+24 as d
+	load snap+32 as recs
+	load snap+40 as strs
+	load snap+56 as v
+	k=0
+	while k<c
+		# the first of those not taken
+		b=c
+		i=0
+		while i<c
+			loadb taken+i as x
+			ifz x
+				if b==c
+					b=i
+				else
+					call before i b as y
+					if y
+						b=i
+					end
+				end
+			end
+			i+=1
+		end
+		storeb taken+b 1
+		r=recs+b*24
+		load4 r as o
+		load4 r+4 as n
+		call byadd meta strs+o n
+		call byaddb meta 9
+		load4 r+16 as x
+		call byaddn meta x
+		call byaddb meta 9
+		load4 r+20 as x
+		call byaddn meta x
+		call byaddb meta 9
+		load4 r+8 as o
+		load4 r+12 as n
+		call byadd meta strs+o n
+		call byaddb meta 10
+		call byadd vec v+b*d*4 d*4
+		k+=1
+	end
+	call snapclose snap
+	load meta as p
+	load meta+8 as n
+	call dirput "old.m" p n
+	load vec as p
+	load vec+8 as n
+	call dirput "old.v" p n
+end
+
+# the value of a hexadecimal digit
+fn digit c
+	ret c-48-(c>57)*39
+end
+
+# Make the manifest that of the snapshot which is there now, with the
+# state of a version before the order of the languages.
+fn oldmanifest
+	call snapopen snap "p/.aildb/index" as r
+	if r
+		tail dirbad
+	end
+	load snap as a
+	load snap+8 as size
+	load4 a+96 as vsum
+	load4 a+100 as msum
+	call snapclose snap
+	call fileread "p/.aildb/manifest" man as r
+	load man as p
+	load man+8 as n
+	e=p+n
+	call shainit state
+	line=0
+	rest=e
+	while p<e
+		l=0
+		loadb p as c
+		while c!=10
+			l+=1
+			loadb p+l as c
+		end
+		if line==1
+			# identity, a tab, 64 digits
+			i=0
+			while i<32
+				loadb p+9+i*2 as x
+				loadb p+10+i*2 as y
+				call digit x as x
+				call digit y as y
+				storeb id+i x*16+y
+				i+=1
+			end
+		end
+		if line==3
+			# "aildb-manifest", the identity and "started" stay
+			call byadd out p l+1
+		end
+		if line<2
+			call byadd out p l+1
+		end
+		if line==1
+			call byadd out "snapshot\x09"
+			call byaddn out size
+			call byaddb out 9
+			call byaddn out msum
+			call byaddb out 9
+			call byaddn out vsum
+			call byaddb out 10
+		end
+		if line>4
+			load4 p as w
+			loadb p+4 as t
+			# "file" and a tab
+			if (w==0x656c6966)&(t==9)
+				k=5
+				loadb p+k as c
+				while c!=9
+					k+=1
+					loadb p+k as c
+				end
+				call shaadd state p+5 k-5
+				call shaadd state "\n"
+			else
+				call shaadd state p l+1
+			end
+		end
+		if line==4
+			rest=p+l+1
+		end
+		p+=l+1
+		line+=1
+	end
+	call shaadd state id 32
+	call shaend state sum
+	call shahex hex sum
+	call byadd out "state\x09"
+	load hex as q
+	call byadd out q 64
+	call byaddb out 10
+	call byadd out rest e-rest
+	load out as q
+	load out+8 as m
+	call dirput "p/.aildb/manifest" q m
+end
+
+call print "# an index of this version: the languages in their order\n"
+call dirmk "p"
+call dirput "p/a.rb" "x = 1\n"
+call dirput "p/b.py" "y = 2\n"
+call dirput "p/c.rb" "z = 3\n"
+call dirrun "index p -i m1 -d 3 -n provider-fake -b 4 -- FAKE"
+call dirasked
+call paths
+call print "# made the index of a version before: the paths in their order\n"
+call legacy
+call dirrun "build -o p/.aildb/index -v old.v -m old.m -d 3 -i m1"
+call oldmanifest
+call paths
+call print "# the first run writes the snapshot again and asks for nothing\n"
+call dirrun "index p"
+call dirasked
+call paths
+call print "# the second has nothing to do\n"
+call dirrun "index p"
+call dirasked
