@@ -82,7 +82,7 @@ What AIL gives this project, as of its version 0.1.0 (2026-11-22):
 
 A library function here follows the rules of the AIL libraries: every name starts with the prefix of its file, a descriptor is bytes owned by the caller, and an error is returned, not a reason to end the program. Only the entry point of a command prints and exits.
 
-A pull request to `main` runs `make test` on GitHub (`.github/workflows/test.yml`), and nothing else starts it: the command is the one of the release of AIL that the line `ail` of `Ailfile` asks for, its archive checked against its `.sha256`, so a change of that line needs the release to exist. A second job, on a machine with Windows, runs with the `ail.exe` of the same release the tests that `tests/windows-x86_64.skip` does not name (2026-11-29). The example and the evaluation, which need Ollama, and `make dist-check`, which needs podman or Docker, are not run there.
+A pull request to `main` runs `make test` on GitHub (`.github/workflows/test.yml`), and nothing else starts it: the command is the one of the release of AIL that the line `ail` of `Ailfile` asks for, its archive checked against its `.sha256`, so a change of that line needs the release to exist. A second job, on a machine with Windows, runs with the `ail.exe` of the same release the tests that `tests/windows-x86_64.skip` does not name (2026-11-29). A third job builds the image and checks it, `make image` and `make image-check` with docker (2026-12-01). The example and the evaluation, which need Ollama, and `make dist-check`, which needs podman or Docker, are not run there.
 
 ## Knowledge base
 

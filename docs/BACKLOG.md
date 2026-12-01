@@ -2119,3 +2119,6 @@ chosen.
   records in 5.0 seconds, a search a median of 154 milliseconds) and
   on the processor (122.0 seconds, 166 milliseconds). Not run again
   with podman.
+- [x] The image checked on a pull request (2026-12-01): a third job of
+  the workflow runs `make image` and `make image-check` with the
+  docker of the machine.
