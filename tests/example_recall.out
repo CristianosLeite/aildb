@@ -24,3 +24,25 @@ recall: GROUPS is a number of 1 or more
 status 2
 usage: recall AILDB INDEX VECTORS DIMENSION STEP LIMIT GROUPS...
 status 2
+$ aildb build -o g2.idx -v v2.bin -m m2.tsv -d 2 -i m -g 2
+--- stdout
+{"records":7,"dimension":2,"model":"m","groups":5,"source_revision":null}
+--- stderr
+--- status 0
+$ aildb search g2.idx -q q2.bin -k 2
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.894427,"score_bits":"3fec9f25cdd5ef24","path":"b","start_line":1,"end_line":1}
+{"rank":2,"score":0.707107,"score_bits":"3fe6a09e667f3bcc","path":"b","start_line":1,"end_line":1}
+--- stderr
+--- status 0
+$ aildb search g2.idx -q q2.bin -k 2 -a 1
+--- stdout
+{"source_revision":null,"model":"m"}
+{"rank":1,"score":0.894427,"score_bits":"3fec9f25cdd5ef24","path":"b","start_line":1,"end_line":1}
+--- stderr
+--- status 0
+1 queries, the first 2 of each: 2 records
+groups 1: 1 of 2 (0.500), every record for 0 of 1 queries
+groups 4: 2 of 2 (1.000), every record for 1 of 1 queries
+status 0

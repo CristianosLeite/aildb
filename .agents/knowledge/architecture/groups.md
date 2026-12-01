@@ -72,6 +72,19 @@ All of 2026-12-01, and all waiting for review.
   1.000001 in its square, which the bound assumes. The radius and the
   square of the length of the mean are binary64 so that they are the
   bits of those sums and need no tolerance.
+- **The order of the sum of a mean is no part of the format**
+  (2026-12-01, after a review of `9c737e2`). The format said that a
+  mean is the sum of the vectors in the order of the records, and
+  `splitbuild` takes the mean of a node before the nodes below it put
+  its records in another order: for `(1,0)`, `(-1,0)`, `(2^-70,1)` and
+  `build -g 1` the stored mean of the first node has about 2.8e-22
+  where the sum in the order of the file gives 0 (a run by hand of
+  that day, the mean read out of the file). Nothing reads those
+  bits: `check` and a search take the mean as it is stored, and the
+  radius is computed around the stored mean. So `docs/format.md` now
+  says that the order is the writer's. Rejected: the means computed
+  again after the last cut, one more pass over the vectors for each
+  level of the tree, for bits that no reader uses.
 - **The records are stored in the order of the groups.** The vectors
   of a group are then one run of memory, which is what makes a group
   cheap to score. The ordinal of a record is its place in the file and

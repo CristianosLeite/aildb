@@ -118,8 +118,19 @@ fn key p l
 end
 
 # how many results the n bytes at p have, the output of a search, and
-# how many of them are among those of the m bytes at q
+# how many of them are among those of the m bytes at q. A result of q
+# is counted for one result of p alone, so two records of one path and
+# one range of lines are found only by two; -1 -1 without memory
 fn among p n q m
+	alloc m+1 as used
+	ifz used
+		ret -1 -1
+	end
+	i=0
+	while i<=m
+		storeb used+i 0
+		i+=1
+	end
 	results=0
 	hits=0
 	first=1
@@ -134,13 +145,17 @@ fn among p n q m
 				bn=m
 				skip=1
 				hit=0
-				while bn
+				while (bn!=0)&(hit==0)
 					call textline b bn as bl bok
 					ifz skip
-						call key b bl as bk
-						call texteq p+k l-k b+bk bl-bk as same
-						if same
-							hit=1
+						loadb used+(b-q) as taken
+						ifz taken
+							call key b bl as bk
+							call texteq p+k l-k b+bk bl-bk as same
+							if same
+								storeb used+(b-q) 1
+								hit=1
+							end
 						end
 					end
 					skip=0
@@ -154,6 +169,7 @@ fn among p n q m
 		p+=l+ok
 		n-=l+ok
 	end
+	free used
 	ret results hits
 end
 
@@ -232,6 +248,9 @@ while at<count
 		load near as np
 		load near+8 as nn
 		call among ep en np nn as results hits
+		ifslt results 0
+			call fail "no memory for the results of " ip in
+		end
 		load fp+i*8 as x
 		store fp+i*8 x+hits
 		if hits==results

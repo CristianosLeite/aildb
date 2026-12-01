@@ -275,8 +275,11 @@ groups too: for each corpus and each number of `GROUPS` (16, 64 and
 (`example/recall.aiw`, with `tests/example_recall.aiw`), which searches
 for the ten best records of a query without `-a` and then with it, for
 each number of groups in `NEAR`, and says how many of the records of
-the first search the second prints. It does so for the queries of the
-corpus, and then with every sixteenth chunk as a query, which is
+the first search the second prints. A record is known by its path and
+its lines, and a line of the second search counts for one record of
+the first: of two records of one place, which a file with a line
+longer than a chunk gives, one printed is one found. It does so for
+the queries of the corpus, and then with every sixteenth chunk as a query, which is
 among the records and finds itself.
 
 A fourth corpus is for this alone, `cpython`: CPython at its tag
