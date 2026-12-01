@@ -346,6 +346,15 @@ mapped pages contribute to reported peak resident memory.
   from every vector, and the service that answers them with aildb
   still ran out of time under the load of its test (`TODO.md`, the
   Euclidean distance).
+- [x] How many records `search -a` finds on the corpora of the
+  evaluation (2026-12-01): `make eval-groups`, with
+  `build/example-recall` (`example/recall.aiw`), which counts how many
+  of the ten best records of a search one with `-a` prints, for the
+  queries of a corpus and for chunks as queries. For 0.95 of the
+  records of a query in words it takes a sixth of the groups of 16
+  records on `ail` and more than a third of those of 64 and of 256,
+  so `-a` is recommended for nothing yet
+  ([evaluation.md](evaluation.md#groups-and-search--a)).
 - [x] `bench/`, `make bench` and the tests `bench_stat` and `bench_tools`
   moved to the repository aildb-bench (user, 2026-11-22), a package of
   AIL that names aildb as a dependency; `src/hook.aiw` and the moments of

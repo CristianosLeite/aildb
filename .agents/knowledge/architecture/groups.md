@@ -80,8 +80,13 @@ All of 2026-12-01, and all waiting for review.
 
 ## What is not known
 
-- How many records `-a` finds on embeddings of real text, beyond ten
-  queries of one corpus.
+- How `-a` does on a collection large enough for it to matter. On
+  the three corpora of the evaluation (2026-12-01, `make eval-groups`,
+  `docs/evaluation.md`) a query in words needs a sixth to more than a
+  third of the groups for 0.95 of its ten best records, about twice
+  what a chunk taken as a query needs, so a figure from vectors that
+  are among the records says too much for it. `-a` is recommended for
+  nothing until the groups are made better.
 - Whether a search without `-a` ever leaves a group out at 768
   dimensions. It did not on the corpus `ail` nor on vectors drawn
   about centres.

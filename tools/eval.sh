@@ -21,6 +21,14 @@
 # and EVAL_QUERYPREFIX what stands before a chunk and before a query,
 # which may be set to nothing, and EVAL_OUT the directory in the place
 # of build/eval.
+#
+# With EVAL_GROUPS, numbers of records with spaces between, a snapshot
+# with groups is built too for each number, "aildb build -g", and
+# build/example-recall says how many of the EVAL_LIMIT best records of
+# a search of it (10 if not set) a search with "-a" prints, for each
+# number of groups in EVAL_NEAR: first for the queries of the corpus,
+# and then with every EVAL_STEP-th chunk (16 if not set) as a query,
+# which finds itself (make eval-groups).
 set -eu
 ail=$1
 shift
@@ -32,6 +40,9 @@ lines=${EVAL_LINES:-$(sed -n 's/^const chunkmaxlines //p' src/lib/chunk.aiw)}
 bytes=${EVAL_BYTES:-$(sed -n 's/^const chunkmaxbytes //p' src/lib/chunk.aiw)}
 overlap=${EVAL_OVERLAP:-0}
 corpora=$*
+limit=${EVAL_LIMIT:-10}
+step=${EVAL_STEP:-16}
+near=${EVAL_NEAR:-1 2 4 8 16 32 64}
 chunkopts="-n $lines -b $bytes -o $overlap"
 [ "${EVAL_PATH:-0}" = 0 ] || chunkopts="$chunkopts -p"
 rm -rf "$e"
@@ -77,6 +88,13 @@ embed() {
 		embed query "example/eval/$c.tsv" "$d/queries.bin" >/dev/null
 		$b/aildb build -o "$d/$c.idx" -v "$d/vectors.bin" -m "$d/meta.tsv" -d "$dim" -i "$model" -r "$pin"
 		$b/example-eval $b/aildb "$d/$c.idx" "example/eval/$c.tsv" "$d/queries.bin"
+		for g in ${EVAL_GROUPS:-}; do
+			printf 'groups of at most %s records\n' "$g"
+			$b/aildb build -o "$d/$c.g$g.idx" -v "$d/vectors.bin" -m "$d/meta.tsv" -d "$dim" -i "$model" -r "$pin" -g "$g"
+			$b/example-recall $b/aildb "$d/$c.g$g.idx" "$d/queries.bin" "$dim" 1 "$limit" $near
+			printf 'chunks as queries\n'
+			$b/example-recall $b/aildb "$d/$c.g$g.idx" "$d/vectors.bin" "$dim" "$step" "$limit" $near
+		done
 	done
 	echo complete
 } 2>&1 | tee "$e/report.txt"

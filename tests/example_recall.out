@@ -1,0 +1,26 @@
+$ aildb build -o g.idx -v v.bin -m m.tsv -d 2 -i m -g 2
+--- stdout
+{"records":8,"dimension":2,"model":"m","groups":4,"source_revision":null}
+--- stderr
+--- status 0
+2 queries, the first 6 of each: 12 records
+groups 1: 4 of 12 (0.333), every record for 0 of 2 queries
+groups 2: 8 of 12 (0.667), every record for 0 of 2 queries
+groups 3: 12 of 12 (1.000), every record for 2 of 2 queries
+groups 4: 12 of 12 (1.000), every record for 2 of 2 queries
+status 0
+3 queries, the first 4 of each: 12 records
+groups 1: 6 of 12 (0.500), every record for 0 of 3 queries
+groups 4: 12 of 12 (1.000), every record for 3 of 3 queries
+status 0
+recall: the vectors are not of that dimension
+status 4
+aildb: none.idx: cannot open: no such file or directory
+recall: the search failed on none.idx
+status 4
+recall: DIMENSION, STEP and LIMIT are numbers of 1 or more
+status 2
+recall: GROUPS is a number of 1 or more
+status 2
+usage: recall AILDB INDEX VECTORS DIMENSION STEP LIMIT GROUPS...
+status 2

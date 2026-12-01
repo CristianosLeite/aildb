@@ -44,11 +44,6 @@ The programs are in the repository
   out; it needs vectors that lie about centres, and queries near them
   and far from them. The figures in `BACKLOG.md` are of a program
   that is in no repository.
-- [ ] How many records `search -a` finds on the corpora of
-  `make eval`, for the sizes of a group and the numbers of groups
-  that are worth it, before `-a` is recommended for anything. On the
-  3,266 records of the corpus `ail` an exact search left no group
-  out, and the figures of `-a` in `BACKLOG.md` are of ten queries.
 - [ ] Groups in the index of a directory: `aildb index` writes its
   snapshot without them, so `search --text` and `aildb-mcp -d` score
   every record. It has its records in the order of their languages
@@ -237,11 +232,15 @@ commit when it is.
 - [ ] An approximate search that can be relied on. A collection of
   general use has more records than a search of every one of them
   serves, and at 768 dimensions the tree of `build -g` leaves no
-  group out, so the gain is that of `search -a`. Step 13 has the two
-  items it starts with: its measurements in aildb-bench, and how many
-  records it finds on the corpora of `make eval`. After them, the
-  groups made better where it finds too few: more than two means at a
-  cut, or groups that are not a tree.
+  group out, so the gain is that of `search -a`. On the corpora of
+  `make eval-groups` it needs a sixth to more than a third of the
+  groups for 0.95 of the ten best records of a query in words
+  ([evaluation.md](evaluation.md#groups-and-search--a)). Left: the
+  groups made better, so that a tenth of them gives as much: more
+  than two means at a cut, a record put again in the group whose
+  mean is nearest, or groups that are not a tree; and its
+  measurements in aildb-bench, the item of step 13, for a collection
+  of a size where it matters.
 - [ ] Groups in the index of a directory, the item of step 13, so that
   `search --text` and `aildb-mcp -d` use them.
 - [ ] A record that is no place in a source file. A record is a path,

@@ -96,6 +96,20 @@ eval-variants:
 	$(AIL) build embed
 	tools/eval-variants.sh $(AIL) $(CORPORA)
 
+# The evaluation with snapshots that have groups too
+# (docs/evaluation.md): for each number of GROUPS, the most records of
+# a group, how many of the ten best records of a search "search -a"
+# prints, for each number of groups in NEAR.
+GROUPS ?= 16 64 256
+NEAR ?= 1 2 4 8 16 32 64
+eval-groups:
+	$(AIL) build
+	$(AIL) build chunk
+	$(AIL) build example-eval
+	$(AIL) build example-recall
+	$(AIL) build embed
+	EVAL_GROUPS="$(GROUPS)" EVAL_NEAR="$(NEAR)" tools/eval.sh $(AIL) $(CORPORA)
+
 # The index of a repository, which the MCP server is given to search
 # (docs/mcp.md): the files that the git repository in the directory REPO
 # has at the revision AT, cut and embedded as the example does it, in
@@ -182,4 +196,4 @@ pod-check:
 clean:
 	$(AIL) clean
 
-.PHONY: all test test-windows example eval eval-variants index mcp-test dist dist-check dist-check-windows image image-check pod-check clean
+.PHONY: all test test-windows example eval eval-groups eval-variants index mcp-test dist dist-check dist-check-windows image image-check pod-check clean
