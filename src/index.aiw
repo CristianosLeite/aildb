@@ -87,6 +87,8 @@ var ixlocked ixlockfd
 # 1 while a run of index publishes its snapshot, and 1 once the manifest
 # of that snapshot is written to .aildb/manifest.new
 var ixrun ixmanstaged
+# 1 if the snapshot the run wrote has the bytes of the one that is there
+var ixsame
 
 fn nomem
 	call bycut msg 0
@@ -959,28 +961,26 @@ end
 
 # End what a run began that left .aildb/manifest.new or
 # .aildb/config.new: the lock is held, so no run is between two steps.
-# A run writes config.new, then the snapshot to its temporary file, then
+# A run writes config.new, then the snapshot to its temporary file. If
+# that file has the bytes of the snapshot that is there, by its size
+# and its two sums, it is removed and nothing is published: config.new
+# gets its name, and then the manifest is written. Else the run writes
 # manifest.new, which says of which snapshot it is; then the snapshot
-# gets its name and the manifest of the one before is removed, and
-# after that config.new and manifest.new get their names, in that
-# order. So manifest.new is there for as long as config.new waits after
-# the snapshot has its name, and it is what says that the snapshot of
-# config.new was published:
+# gets its name, and after that config.new and manifest.new get
+# theirs, in that order. So a manifest.new beside config.new is of a
+# snapshot that was not there when it was written, and manifest.new is
+# there for as long as config.new waits after the snapshot has its
+# name. It is what says that the snapshot of config.new was published,
+# whatever else is in the directory:
 #
-# - manifest.new that is of the snapshot which is there, and no
-#   manifest that is of it too: the snapshot was published. config.new,
-#   if it is there and of the identity that manifest.new names, takes
-#   the name config, and then manifest.new the name manifest: nothing
-#   has to be published again.
-# - manifest.new and the manifest both of the snapshot that is there:
-#   the snapshot of the run has the bytes of the one before, and the
-#   manifest of that one was not removed, so the run ended before its
-#   snapshot had its name, or right after. Either way the snapshot that
-#   is there is the one of the configuration and of the manifest that
-#   are there: both new files are removed.
+# - manifest.new that is of the snapshot which is there: the snapshot
+#   was published. config.new, if it is there and of the identity that
+#   manifest.new names, takes the name config, and then manifest.new
+#   the name manifest: nothing has to be published again.
 # - manifest.new that is of another snapshot, or none: the run ended
-#   before its snapshot had its name, or before it wrote one. Both
-#   files are removed: the index is what it was before the run.
+#   before its snapshot had its name, or before it wrote one, or it had
+#   none to publish. Both files are removed: the index is what it was
+#   before the run.
 #
 # The manifest that is there says nothing of config.new when both are
 # of one identity: what a configuration says besides its provider, the
@@ -1013,17 +1013,6 @@ fn ixrecover
 			call bycopy mid h 64
 		end
 		call manfree ixman
-		if pub
-			call ixin ixother "manifest" as q m
-			call manopen ixman q m as r
-			ifz r
-				call ixofsnap as old
-				if old
-					pub=0
-				end
-			end
-			call manfree ixman
-		end
 	end
 	call ixin ixother "config.new" as q m
 	call bycut ixcfg 0
@@ -1996,6 +1985,45 @@ fn ixmancommit
 	ret r
 end
 
+# 1 if the snapshot at its name has the size and the two sums of the
+# one that snap is, the temporary file read back: the file that would be
+# published is then the one that is there. 0 for no file there, one that
+# cannot be read and one that is shorter than a header.
+fn ixasdst
+	local st 32
+	local head 104
+	load dst as p
+	load dst+8 as n
+	call ixopen p n-1 0 0 as fd
+	ifslt fd 0
+		ret 0
+	end
+	rt fstat fd st as r
+	got=0
+	ifz r
+		while got<104
+			rt read fd head+got 104-got as r
+			ifsle r 0
+				jmp done
+			end
+			got+=r
+		end
+	end
+	label done
+	rt close fd
+	if got<104
+		ret 0
+	end
+	load st+8 as size
+	load4 head+96 as vsum
+	load4 head+100 as msum
+	load snap as a
+	load snap+8 as x
+	load4 a+96 as y
+	load4 a+100 as z
+	ret (size==x)&(vsum==y)&(msum==z)
+end
+
 # What publish of src/main.aiw calls when the snapshot is whole in its
 # temporary file, read back as snap, and has not got its name yet: in a
 # run of index the manifest of that snapshot is written to manifest.new.
@@ -2004,8 +2032,13 @@ end
 # (ixrecover). A manifest that cannot be written ends the run with the
 # snapshot that was there.
 fn ixbefore
+	ixsame=0
 	ifz ixrun
 		ret 0
+	end
+	call ixasdst as ixsame
+	if ixsame
+		ret 1
 	end
 	call ixmanstage as r
 	if r
@@ -2016,19 +2049,7 @@ fn ixbefore
 		call giveup stio
 	end
 	ixmanstaged=1
-end
-
-# What publish calls when the snapshot has its name: in a run of index
-# the manifest of the snapshot that was there is removed. It is of no
-# snapshot any more, and while it is there, a manifest.new of a snapshot
-# of the same bytes as the one before does not say that its own got its
-# name (ixrecover).
-fn ixafter
-	ifz ixrun
-		ret 0
-	end
-	call ixin ixother "manifest" as q m
-	call fileunlink q m
+	ret 0
 end
 
 # The snapshot that is there has no new name, and the lines of ixnew are
@@ -2263,12 +2284,20 @@ fn ixrefresh
 		end
 		gsize=0
 		call hookstop 5
-		ixpublished=1
+		ixpublished=ixsame==0
 		# config.new before manifest.new: while the configuration waits,
 		# the manifest that says its snapshot was published is beside it
 		# (ixrecover)
 		call ixcommit
 		call hookstop 6
+		if ixsame
+			# nothing was published: the manifest of the snapshot that is
+			# there is written now, after its configuration
+			call ixmanstage as r
+			if r
+				call ixwarn "the manifest could not be written: " r
+			end
+		end
 		call ixmancommit as r
 		if r
 			call ixwarn "the manifest could not be written: " r

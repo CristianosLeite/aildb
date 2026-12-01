@@ -10,11 +10,12 @@
 # them their names and publishes nothing: the snapshot has the groups.
 #
 # Another number may give a snapshot of the same bytes, two records in
-# one group of at most two or three. The snapshot that is there is then
-# no sign of whether the run got to its rename; the manifest of the
-# snapshot before is, which a run removes when its own has its name.
-# Killed before the rename the number stays, and killed after it the
-# number is the new one.
+# one group of at most two or three. Such a run publishes nothing: the
+# file it wrote is removed, the snapshot that is there keeps its name,
+# and no manifest.new is written before the configuration has its
+# name. So killed when its snapshot is written, the stop 2, and after
+# that, the stop 5, the number stays, with the manifest there and with
+# it removed; killed at the stop 6 the number is the new one.
 #
 # And the versions that gave manifest.new its name before config.new
 # left, between the two, a manifest of the published snapshot with
@@ -26,6 +27,8 @@ use "lib/std/file.aiw"
 use "lib/std/proc.aiw"
 use "tests/lib/cmd.aiw"
 use "tests/lib/dir.aiw"
+buf was 32
+buf now 32
 # run aildb index with the line of the n bytes at p until the stop of
 # the digit d bytes at s, and kill it there
 fn killed p n s d
@@ -65,25 +68,57 @@ call dirgrep "p/.aildb/config" "groups" 0
 call dirrun "check p/.aildb/index"
 call dirrun "index p"
 call dirlsbut "p/.aildb" "scratch"
-call print "# another number that gives a snapshot of the same bytes, killed before the rename: the number stays\n"
+call print "# another number that gives a snapshot of the same bytes: nothing is published\n"
 call dirmk "q"
 call dirput "q/a.txt" "one\n"
 call dirput "q/b.txt" "two\n"
 call dirrun "index q -i m1 -d 3 -g 2 -- FAKE spread"
 call dircp "q/.aildb/index" "index.kept"
+rt stat "q/.aildb/index" was
+call print "# killed when its snapshot is written, and after: the number stays\n"
 call killed "index q -i m1 -d 3 -g 3 -- FAKE spread" "stop 2"
 call dirrun "index q"
 call dirlsbut "q/.aildb" "scratch"
 call dirgrep "q/.aildb/config" "groups" 0
-call print "# and killed after it: the number is the new one\n"
 call killed "index q -i m1 -d 3 -g 3 -- FAKE spread" "stop 5"
 call dirlsbut "q/.aildb" "scratch"
 call dirrun "index q"
+call dirgrep "q/.aildb/config" "groups" 0
+call print "# the same with no manifest, which may be removed\n"
+call fileunlink "q/.aildb/manifest"
+call killed "index q -i m1 -d 3 -g 3 -- FAKE spread" "stop 2"
+call dirrun "index q"
 call dirlsbut "q/.aildb" "scratch"
 call dirgrep "q/.aildb/config" "groups" 0
-call dirsame "q/.aildb/index" "index.kept" as same
-if same
-	call print "the snapshot has the bytes it had with the other number\n"
+call fileunlink "q/.aildb/manifest"
+call killed "index q -i m1 -d 3 -g 3 -- FAKE spread" "stop 5"
+call dirlsbut "q/.aildb" "scratch"
+call dirrun "index q"
+call dirgrep "q/.aildb/config" "groups" 0
+call print "# killed after its configuration has its name: the number is the new one, and the next run writes the manifest\n"
+call killed "index q -i m1 -d 3 -g 3 -- FAKE spread" "stop 6"
+call dirlsbut "q/.aildb" "scratch"
+call dirgrep "q/.aildb/config" "groups" 0
+call dirrun "index q"
+call dirrun "index q"
+call print "# and a run that is not killed\n"
+call dirrun "index q -i m1 -d 3 -g 2 -- FAKE spread"
+call dirgrep "q/.aildb/config" "groups" 0
+call dirlsbut "q/.aildb" "scratch"
+call dirrun "index q"
+rt stat "q/.aildb/index" now
+load was+8 as a
+load now+8 as b
+same=a==b
+load was+16 as a
+load now+16 as b
+same&=a==b
+load was+24 as a
+load now+24 as b
+same&=a==b
+call dirsame "q/.aildb/index" "index.kept" as bytes
+if same&bytes
+	call print "the snapshot is the file it was throughout\n"
 end
 call print "# what a version that gave the manifest its name first left: the configuration of the snapshot is taken\n"
 call dirmk "r"

@@ -307,8 +307,9 @@ configuration does not take, with a line that says which.
 On success one line of JSON is printed: that of `build`, and after its
 members `files`, the number of files the records are of, `embedded`, the
 number of texts whose vectors the provider was asked for, and `published`,
-whether a snapshot was written: a run that finds nothing changed writes
-none.
+whether a snapshot was published: a run that finds nothing changed
+publishes none, and neither does one whose snapshot would be the bytes
+of the one that is there ([index.md](index.md)).
 
 ```
 {"records":4,"dimension":3,"model":"m1","source_revision":"c0faccd7364870d24a192b3a835eab0f74a7612c","files":3,"embedded":4,"published":true}

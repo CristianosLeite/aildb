@@ -13,6 +13,7 @@ config
 config.new
 index
 index.lock
+manifest
 manifest.new
 p/.aildb/config:model	m3
 p/.aildb/config.new:model	m5
