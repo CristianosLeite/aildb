@@ -1,0 +1,76 @@
+# grouplang puts the records of an index in the order of the bytes of
+# their languages, those of one language as they came, each with its
+# key: a language before one it starts, a record without a language
+# first, one language alone left as it is, and no record at all
+use "lib/std/io.aiw"
+use "lib/std/bytes.aiw"
+use "src/lib/group.aiw"
+buf m 24
+buf k 24
+buf om 24
+buf ok 24
+buf key 32
+var count
+# a record of the path p with the language l, whose key is the byte c
+fn rec p pn l ln c
+	call byadd m p pn
+	call byadd m "\x091\x092\x09"
+	call byadd m l ln
+	call byaddb m 10
+	i=0
+	while i<32
+		storeb key+i c
+		i+=1
+	end
+	call byadd k key 32
+	count+=1
+end
+# the records in their new order, each with the first and the last
+# byte of its key
+fn show
+	call bycut om 0
+	call bycut ok 0
+	call grouplang m k count om ok as r
+	call putn r
+	call print "\n"
+	load om as p
+	load om+8 as n
+	call print p n
+	load ok as p
+	load ok+8 as n
+	call putn n
+	i=0
+	while i<n
+		call print " "
+		call print p+i 1
+		call print p+i+31 1
+		i+=32
+	end
+	call print "\n"
+	call bycut m 0
+	call bycut k 0
+	count=0
+end
+call show
+call rec "a.md" "markdown" 97
+call rec "b.c" "c" 98
+call rec "c.md" "markdown" 99
+call rec "d.cpp" "cpp" 100
+call rec "e.c" "c" 101
+call rec "f.md" "markdown" 102
+call rec "g.aiw" "ail" 103
+call rec "h.c" "c" 104
+call show
+call rec "a.md" "markdown" 97
+call rec "b.md" "markdown" 98
+call show
+call rec "a" "b" 97
+call rec "b" "" 98
+call rec "c" "a" 99
+call show
+# a line that has no four fields is a record without a language
+call byadd m "x\x091\x0a"
+call byadd k "0123456789abcdef0123456789abcdef"
+count+=1
+call rec "y" "a" 121
+call show

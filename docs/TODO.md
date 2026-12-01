@@ -33,9 +33,15 @@ The programs are in the repository
   target, and decide with it and those figures whether to prototype a
   parallel scan or an approximate index (user, 2026-11-29: the
   measurements, with no latency target and nothing in the engine).
-  Seen in both runs and not looked into: with the file out of the
-  cache a search with the language filter is slower than one without
-  a filter (237 against 183 ms at 100,000 records).
+- [ ] The measurement of a language filter on records in the order of
+  their languages, in aildb-bench: its generator gives every fourth
+  record the language `markdown`, the order that made a cold search
+  with the filter slower than one without (`BACKLOG.md`), and `aildb
+  index` writes no such snapshot any more. The figures of the two
+  orders in `BACKLOG.md` are of one run by hand, with a snapshot put
+  in order by a script that is in no repository.
+- [ ] A filter by a prefix of the path reads one run of the snapshot
+  for each language now, where it read one. Not measured.
 
 A proof of concept of 2026-11-29, in the AIL repository's session and
 not kept, searched 3,000,000 vectors of 14 dimensions for the five

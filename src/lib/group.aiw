@@ -1,0 +1,177 @@
+# src/lib/group.aiw -- the records of an index put in the order of
+# their languages, so that the records a search with a language filter
+# scores are one run of the snapshot and their vectors one run of its
+# file: a search that takes one record of four then reads a quarter of
+# the vectors, where records of the languages mixed have it read them
+# all (docs/index.md).
+#
+# The records come as build takes them, a line of metadata each, a
+# path, two numbers and a language with tabs between them, and beside
+# them the 32 bytes of a key for each. The order that is made is that
+# of the bytes of the languages, a language standing before one it
+# starts, and records of one language stay in the order they came in.
+#
+# The function returns what it did and prints nothing. Every name of
+# this file starts with "group"; a program has no var of such a name.
+use "lib/std/bytes.aiw"
+use "src/lib/text.aiw"
+
+# 1 if the groupn bytes at groupp stand before the groupm bytes at
+# groupq in the order of their bytes, and 0 if they are the same
+fn groupbefore groupp groupn groupq groupm
+	groupi=0
+	while (groupi<groupn)&(groupi<groupm)
+		loadb groupp+groupi as groupx
+		loadb groupq+groupi as groupy
+		if groupx!=groupy
+			ret groupx<groupy
+		end
+		groupi+=1
+	end
+	ret groupn<groupm
+end
+
+# Add to the buffers groupom and groupok the groupc lines of metadata
+# that the buffer groupm has, and their keys, 32 bytes each in the
+# buffer groupk, in the order of the languages: 1, or 0 when there is no
+# memory, after which the two buffers are not to be read. A line
+# without its four fields has the language of no bytes. The buffers
+# that are read are not changed.
+fn grouplang groupm groupk groupc groupom groupok
+	local groupd 24
+	local groupw 32
+	# of each record where its line starts, its bytes with the line
+	# feed, and which language it has; then the records in their order
+	alloc groupc*32+8 as groupr
+	ifz groupr
+		ret 0
+	end
+	# of each language its address, its length, how many records have it
+	# and where the next of them goes
+	store groupd 0
+	store groupd+8 0
+	store groupd+16 0
+	load groupm as groupp
+	groupo=0
+	grouplast=0
+	groupn=0
+	groupi=0
+	while groupi<groupc
+		call textline groupp+groupo 4294967296 as groupl groupok2
+		groupa=groupp+groupo
+		groupz=groupl
+		groupt=0
+		while groupt<3
+			call textfield groupa groupz as groupf groupok2
+			if groupok2
+				groupa+=groupf+1
+				groupz-=groupf+1
+				groupt+=1
+			else
+				groupz=0
+				groupt=3
+			end
+		end
+		# the language of the record before, or one that was seen, or a
+		# new one
+		load groupd as groupb
+		groupe=groupn
+		if groupn
+			groupq=groupb+grouplast*32
+			load groupq as groupx
+			load groupq+8 as groupy
+			call texteq groupx groupy groupa groupz as groupsame
+			if groupsame
+				groupe=grouplast
+			else
+				groupe=0
+				groupgo=1
+				while groupgo&(groupe<groupn)
+					groupq=groupb+groupe*32
+					load groupq as groupx
+					load groupq+8 as groupy
+					call texteq groupx groupy groupa groupz as groupsame
+					if groupsame
+						groupgo=0
+					else
+						groupe+=1
+					end
+				end
+			end
+		end
+		if groupe==groupn
+			store groupw groupa
+			store groupw+8 groupz
+			store groupw+16 0
+			store groupw+24 0
+			call byadd groupd groupw 32 as groupok2
+			ifz groupok2
+				free groupr
+				call byfree groupd
+				ret 0
+			end
+			groupn+=1
+			load groupd as groupb
+		end
+		grouplast=groupe
+		groupq=groupb+groupe*32
+		load groupq+16 as groupx
+		store groupq+16 groupx+1
+		groupq=groupr+groupi*32
+		store groupq groupo
+		store groupq+8 groupl+1
+		store groupq+16 groupe
+		groupo+=groupl+1
+		groupi+=1
+	end
+	# a language starts after the records of every language before it
+	load groupd as groupb
+	groupe=0
+	while groupe<groupn
+		groupq=groupb+groupe*32
+		load groupq as groupa
+		load groupq+8 as groupz
+		groups=0
+		groupt=0
+		while groupt<groupn
+			groupu=groupb+groupt*32
+			load groupu as groupx
+			load groupu+8 as groupy
+			call groupbefore groupx groupy groupa groupz as groupsame
+			if groupsame
+				load groupu+16 as groupx
+				groups+=groupx
+			end
+			groupt+=1
+		end
+		store groupq+24 groups
+		groupe+=1
+	end
+	groupi=0
+	while groupi<groupc
+		load groupr+groupi*32+16 as groupe
+		groupq=groupb+groupe*32
+		load groupq+24 as groups
+		store groupq+24 groups+1
+		store groupr+groups*32+24 groupi
+		groupi+=1
+	end
+	call byfree groupd
+	load groupk as groupb
+	groupi=0
+	while groupi<groupc
+		load groupr+groupi*32+24 as groupe
+		groupq=groupr+groupe*32
+		load groupq as groupo
+		load groupq+8 as groupl
+		call byadd groupom groupp+groupo groupl as groupx
+		call byadd groupok groupb+groupe*32 32 as groupy
+		ifz groupx&groupy
+			free groupr
+			ret 0
+		end
+		groupi+=1
+	end
+	free groupr
+	ret 1
+end

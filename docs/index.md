@@ -120,6 +120,20 @@ file by its lines, with the language its path names, a PDF file page by
 page, and a file that is neither passed over, with a line on standard
 error if its name says it should be text.
 
+The records of the snapshot are in the order of their languages, not of
+the paths: the records of one language are together, the languages in
+the order of the bytes of their names and the records of each in the
+order of the paths and the lines. A search with a language filter
+(`-l`) scores the records of that language alone, and with this order
+their vectors are one run of the file: the search reads that part of
+the snapshot, where records of the languages mixed have it read the
+whole file from a drive, a page of one language lying beside pages of
+the others. Results with the same score come in the order of the
+snapshot ([usage.md](usage.md)), so in that of the languages first.
+The manifest keeps the order of the paths. `build` writes the records
+in the order of its metadata, as it did, so a snapshot made with it
+has the order its maker chose.
+
 On Windows a path of 260 bytes or more below the directory ends the
 run, and a file whose name is not ASCII is not in the index, with a
 line or without one ([usage.md](usage.md#on-windows)).
@@ -191,6 +205,12 @@ made of changed, no snapshot is written.
 The line that is printed says what the run did: `embedded` is the number
 of texts the provider was asked for, and `published` whether a snapshot
 was written.
+
+A snapshot of a version that wrote the records in the order of the
+paths, 0.2.2 and before, has another state than this version computes
+for the same files: the first run writes it again, in the order of the
+languages, from the vectors that are kept, and asks the provider for
+nothing.
 
 - **A file that was moved or copied asks for nothing**: the key of a
   chunk has neither its path nor its lines, so the records get the new
@@ -271,7 +291,7 @@ file	a.md	30	1795535999000000000	1795535999000000000	8f434346648f6b96df89dda901c
 | `identity` | the identity of the configuration whose vectors the snapshot has |
 | `snapshot` | the size of the snapshot in bytes, the CRC-32 of its header and metadata and that of its vectors, as its header has them ([format.md](format.md)) |
 | `started` | when the run that wrote the manifest began, in nanoseconds since 1970 |
-| `state` | the SHA-256 of what the snapshot is made of: for each file its path and the lines of its chunks, then the identity and the revision |
+| `state` | the SHA-256 of what the snapshot is made of: for each file its path and the lines of its chunks, then the identity, the revision, and since the records are in the order of their languages a line feed and the word `languages` |
 | `file` | a path, the size of the file, the nanoseconds of its last change of contents and of its last change of anything, the SHA-256 of its bytes or `-` for a file of more bytes than are ever read, 0 or the reason why it gave no chunk, and the number of its chunks |
 | a chunk | its first line, its last line, its language and its key |
 
