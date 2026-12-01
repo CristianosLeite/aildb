@@ -112,9 +112,6 @@ started.
   without a server running, 45 of them one after another, all
   answered. To be found: what the program printed and what its file
   of the texts held then; the adapter says neither.
-- [ ] `aildb-llama-server` on Linux and on a card with a real
-  server, and a text longer than the model reads, which the server
-  is sent as it is: what it answers was not tried.
 
 ## 19. The runtime of AIL, and Windows
 

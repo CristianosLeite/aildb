@@ -756,6 +756,16 @@ wrong usage, and 1 with a line on stderr.
   ```
 
   `-c 2048 -b 2048 -ub 2048` is what nomic-embed-text reads at most. A
+  text longer than that is refused the same way, and nothing is cut
+  for the server: a query of 27,200 bytes, 5602 tokens, ended
+  `aildb search --text` with 7 and `the server refused: status 500`
+  with `input (5602 tokens) is too large to process` (2026-12-01,
+  the server of llama.cpp at build 12855 from the image
+  `ghcr.io/ggml-org/llama.cpp:server-cuda`, on Linux with the model
+  on an NVIDIA GeForce RTX 3050 Laptop GPU, started with those three
+  options; by hand, with the index of two files made through the
+  same server). A chunk of an index is at most 1500 bytes, so only a
+  query comes to that. A
   card is a matter of how llama.cpp was built and of the server's own
   arguments, as [above](#on-a-graphics-card-with-cuda).
 - **Which model the server holds is yours to see to.** The request
