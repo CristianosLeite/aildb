@@ -16,7 +16,8 @@ has no section here: the steps 0 to 10, 12, 14, 15 and 17 are in
 
 ## 11. Release
 
-Versions 0.1.0, 0.1.1, 0.1.2, 0.2.0, 0.2.1 and 0.2.2 are tagged, and each
+Versions 0.1.0, 0.1.1, 0.1.2, 0.2.0, 0.2.1, 0.2.2 and 0.2.3 are tagged,
+and each
 release has its archive, those since 0.2.0 one for Windows too
 (`BACKLOG.md`). The
 release of `v0.1.0` is a draft: to publish it is the user's.

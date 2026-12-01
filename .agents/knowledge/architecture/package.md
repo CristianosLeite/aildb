@@ -152,3 +152,14 @@ cloned AIL and the two test scripts are gone.
   word.
 - Since 0.2.1: the containers of step 20, the measurements of step 13 recorded, and the
   line `ail` at 0.2.7. No source of a program changed but the version `aildb-mcp` names.
+
+## 0.2.3 (2026-11-30)
+- The version after the pull request 44: the first whose `aildb index` writes the
+  records of a snapshot in the order of their languages
+  ([record-order.md](record-order.md)). A third number and not a second, since no
+  command, option, format or library function changed; what changes for whoever has
+  an index is that its first run writes the snapshot again, from the kept vectors.
+- The branch `version-0.2.3` has the number in `Ailfile`, in `mcp/Ailfile` and in the
+  name `aildb-mcp` gives a client, and `README.md` names the archive. The tag
+  `v0.2.3` names the merge of that branch. `example/consumer` stays at 0.1.1.
+
