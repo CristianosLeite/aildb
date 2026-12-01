@@ -764,8 +764,13 @@ wrong usage, and 1 with a line on stderr.
   `ghcr.io/ggml-org/llama.cpp:server-cuda`, on Linux with the model
   on an NVIDIA GeForce RTX 3050 Laptop GPU, started with those three
   options; by hand, with the index of two files made through the
-  same server). A chunk of an index is at most 1500 bytes, so only a
-  query comes to that. A
+  same server). That is of that server and those options: the limit
+  is the server's, in tokens, and of what it is sent, which is the
+  text after the setting `document_prefix` or `query_prefix`. So it
+  is of both operations. A chunk of an index is at most 1500 bytes,
+  but a prefix may have up to 4095, and a chunk with a long prefix,
+  or a server started with a smaller context or batch, is refused as
+  that query was, which ends `aildb index` with 7. A
   card is a matter of how llama.cpp was built and of the server's own
   arguments, as [above](#on-a-graphics-card-with-cuda).
 - **Which model the server holds is yours to see to.** The request
