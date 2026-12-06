@@ -1,44 +1,41 @@
-//! The executable as it is started: its version and its usage error.
+//! The executable as it is started: its version, its help and what is
+//! no command.
 
-use std::process::Command;
+mod common;
+
+use common::aildb;
 
 #[test]
 fn version() {
-    let o = Command::new(env!("CARGO_BIN_EXE_aildb"))
-        .arg("--version")
-        .output()
-        .unwrap();
-    assert_eq!(o.status.code(), Some(0));
-    assert_eq!(
-        String::from_utf8(o.stdout).unwrap(),
-        format!("aildb {}\n", env!("CARGO_PKG_VERSION"))
-    );
-    assert!(o.stderr.is_empty());
+    for flag in ["--version", "-V"] {
+        let r = aildb(&[flag.as_ref()]);
+        assert_eq!(r.code, Some(0));
+        assert_eq!(r.out, format!("aildb {}\n", env!("CARGO_PKG_VERSION")));
+        assert_eq!(r.err, "");
+    }
 }
 
 #[test]
-fn unknown_command() {
-    let o = Command::new(env!("CARGO_BIN_EXE_aildb"))
-        .arg("nothing")
-        .output()
-        .unwrap();
-    assert_eq!(o.status.code(), Some(2));
-    assert!(o.stdout.is_empty());
-    assert!(String::from_utf8(o.stderr).unwrap().starts_with("usage: "));
-}
-
-#[test]
-fn no_argument_and_one_too_many() {
-    for args in [&[][..], &["--version", "more"]] {
-        let o = Command::new(env!("CARGO_BIN_EXE_aildb"))
-            .args(args)
-            .output()
-            .unwrap();
-        assert_eq!(o.status.code(), Some(2));
-        assert!(o.stdout.is_empty());
-        assert_eq!(
-            String::from_utf8(o.stderr).unwrap(),
-            "usage: aildb --version\n"
+fn help_names_the_commands() {
+    let r = aildb(&["--help".as_ref()]);
+    assert_eq!(r.code, Some(0));
+    assert_eq!(r.err, "");
+    for command in ["check"] {
+        assert!(
+            r.out.lines().any(|l| l.trim_start().starts_with(command)),
+            "{command} is not in the help"
         );
+    }
+}
+
+#[test]
+fn what_is_no_command_is_a_usage_error() {
+    let cases: [&[&str]; 4] = [&[], &["nothing"], &["check"], &["check", "a", "b"]];
+    for args in cases {
+        let args: Vec<&std::ffi::OsStr> = args.iter().map(|a| a.as_ref()).collect();
+        let r = aildb(&args);
+        assert_eq!(r.code, Some(2), "{args:?}");
+        assert_eq!(r.out, "");
+        assert!(r.err.contains("Usage: aildb"), "{}", r.err);
     }
 }

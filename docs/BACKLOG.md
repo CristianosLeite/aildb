@@ -44,3 +44,7 @@ What is done, under the step of `TODO.md` it was an item of.
   what an interruption leaves at each, the statuses 4 and 6, a reader
   while the file changes, and what is assumed of the system
   (2026-12-06).
+- [x] `aildb check`: the line of a file that is accepted, the status
+  3 and the first fault of one that is not valid, the status 4 for
+  one that cannot be read; `docs/usage.md` with the exit statuses
+  (2026-12-06).

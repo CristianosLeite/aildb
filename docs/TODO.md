@@ -10,8 +10,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 2. The file and its store
 
-- [ ] `aildb check`, and the statuses 3 and 4 for a file that is not
-  valid or cannot be read; a test of each way a file is malformed.
 - [ ] `aildb compact`: the file written again without what was taken
   out and replaced by a rename; on Windows a reader that has the file
   mapped while it is replaced, a test with two processes.

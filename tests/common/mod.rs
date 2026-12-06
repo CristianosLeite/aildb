@@ -83,3 +83,34 @@ pub fn write(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
     std::fs::write(&path, bytes).unwrap();
     path
 }
+
+/// What a run of the executable printed and how it ended.
+pub struct Ran {
+    pub code: Option<i32>,
+    pub out: String,
+    pub err: String,
+}
+
+/// `aildb` started with `args` and, if there are any, the variables
+/// `env` in its environment.
+pub fn aildb_env(args: &[&std::ffi::OsStr], env: &[(&str, &str)]) -> Ran {
+    let o = std::process::Command::new(env!("CARGO_BIN_EXE_aildb"))
+        .args(args)
+        .envs(env.iter().copied())
+        .output()
+        .unwrap();
+    Ran {
+        code: o.status.code(),
+        out: String::from_utf8(o.stdout).unwrap(),
+        err: String::from_utf8(o.stderr).unwrap(),
+    }
+}
+
+pub fn aildb(args: &[&std::ffi::OsStr]) -> Ran {
+    aildb_env(args, &[])
+}
+
+/// `aildb COMMAND FILE`.
+pub fn on(command: &str, file: &Path) -> Ran {
+    aildb(&[command.as_ref(), file.as_os_str()])
+}
