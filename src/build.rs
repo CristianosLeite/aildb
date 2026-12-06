@@ -10,6 +10,7 @@ use serde_json::Value as Json;
 use crate::error::{Error, Result};
 use crate::format::bytes::put_f32s;
 use crate::format::record::{Record, Value};
+use crate::format::rows::Rows;
 use crate::format::{Header, MAX_DIMENSION, Measure};
 use crate::search::groups::{arrange, default_count, permute, reorder};
 use crate::search::score::normalize;
@@ -203,7 +204,7 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
             0 => default_count(records.len()),
             n => n,
         };
-        let arranged = arrange(&bytes, d, want, input.measure)?;
+        let arranged = arrange(&Rows::whole(d * 4, &bytes), d, want, input.measure)?;
         permute(&mut bytes, d * 4, &arranged.order);
         records = reorder(records, &arranged.order);
         data = reorder(data, &arranged.order);
@@ -217,7 +218,7 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
     let mut writer = Writer::create(out, header)?;
     if !records.is_empty() {
         writer.add(&NewSegment {
-            vectors: &bytes,
+            vectors: &[&bytes],
             records: &records,
             data: keeps.then_some(&blobs),
             integers: input.integers,

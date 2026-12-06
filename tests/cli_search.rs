@@ -154,7 +154,7 @@ fn segments_and_records_taken_out() {
             records.push(Record::new(format!("{tag}{i}")));
         }
         w.add(&NewSegment {
-            vectors: &vectors,
+            vectors: &[&vectors],
             records: &records,
             data: None,
             integers: false,

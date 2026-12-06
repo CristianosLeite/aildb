@@ -15,8 +15,10 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] A writer that appends killed at each stop point, with `check`
   accepting what is left: it comes with `aildb index`, the first
   command that appends (step 6).
-- [ ] `compact` in memory that does not grow with the index: it holds
-  every record it keeps while it writes.
+- [ ] `compact` in memory that does not grow with the index at all:
+  it holds the name and the fields of every record it keeps, and the
+  records part it writes, while the vectors and the data are read
+  from the mapping.
 
 ## 3. The exact search
 

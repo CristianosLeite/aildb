@@ -5,6 +5,7 @@
 pub mod bytes;
 pub mod record;
 pub mod root;
+pub mod rows;
 pub mod segment;
 
 use crate::error::{Error, Result};

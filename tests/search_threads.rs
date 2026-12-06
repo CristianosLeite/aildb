@@ -44,7 +44,7 @@ fn index(dir: &std::path::Path, measure: Measure) -> Index {
             records.push(Record::new("r").with("n", Value::Integer(i % 7)));
         }
         w.add(&NewSegment {
-            vectors: &vectors,
+            vectors: &[&vectors],
             records: &records,
             data: None,
             integers: count == 17000,

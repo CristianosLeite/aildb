@@ -14,6 +14,7 @@ use crate::embed::{self, Embedder, Kind};
 use crate::error::{Error, Result};
 use crate::format::bytes::put_f32s;
 use crate::format::record::{Record, Value, ValueRef};
+use crate::format::rows::Rows;
 use crate::format::{Header, Measure};
 use crate::search::groups::{arrange, default_count, permute, reorder};
 use crate::search::score::normalize;
@@ -481,14 +482,19 @@ pub fn run_with(
             let mut data: Vec<&[u8]> = texts.iter().map(|t| t.as_bytes()).collect();
             let mut groups = None;
             if config.groups && count >= GROUPED {
-                let arranged = arrange(&bytes, dimension, default_count(count), Measure::Cosine)?;
+                let arranged = arrange(
+                    &Rows::whole(dimension * 4, &bytes),
+                    dimension,
+                    default_count(count),
+                    Measure::Cosine,
+                )?;
                 permute(&mut bytes, dimension * 4, &arranged.order);
                 records = reorder(records, &arranged.order);
                 data = reorder(data, &arranged.order);
                 groups = Some(arranged.part);
             }
             writer.add(&NewSegment {
-                vectors: &bytes,
+                vectors: &[&bytes],
                 records: &records,
                 data: config.store.then_some(&data),
                 integers: config.integers,

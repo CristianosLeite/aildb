@@ -57,6 +57,13 @@ What is done, under the step of `TODO.md` it was an item of.
   compaction at each of the four points of a publication and has
   `check` accept the file, which is the old index before the rename
   and the new one after it (2026-12-06).
+- [x] A segment written part by part, and `compact` without the
+  vectors in memory: a writer takes the vectors as runs of bytes and
+  makes each part twice, once for its sum and once into the file,
+  and a compaction gives it the runs of the old file as they are
+  mapped, in the order of the groups too. `tests/compact_memory.rs`
+  compacts 40,960,000 bytes of vectors with 16,000 KiB for the data
+  of the process (2026-12-06).
 
 ## 3. The exact search
 

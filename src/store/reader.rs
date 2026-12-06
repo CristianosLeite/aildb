@@ -301,7 +301,7 @@ impl Index {
             }
             if self
                 .part_of(s, PartKind::Integers)
-                .is_some_and(|part| part != crate::search::int8::encode(self.vectors(s)))
+                .is_some_and(|part| !crate::search::int8::is_of(part, self.vectors(s)))
             {
                 return Err(Error::invalid(format!(
                     "the integers of the segment {n} are not those of its vectors"

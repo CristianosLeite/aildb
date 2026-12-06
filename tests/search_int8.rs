@@ -68,7 +68,7 @@ fn index(dir: &std::path::Path, measure: Measure, sets: &[(&[Vec<f32>], bool)]) 
             records.push(Record::new("r").with("n", Value::Integer(i as i64 % 4)));
         }
         w.add(&NewSegment {
-            vectors: &bytes,
+            vectors: &[&bytes],
             records: &records,
             data: None,
             integers: *integers,

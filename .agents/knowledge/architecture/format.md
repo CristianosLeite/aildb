@@ -46,3 +46,14 @@ was chosen on 2026-12-06 and waits for review.
   test can compute it apart.
 - **The data are stored as they are.** Compression of them is an
   item of step 6, where the text of a chunk is first kept.
+- **A part is made twice, not written over** (2026-12-06). The head of
+  a segment is before its parts and has the length and the CRC-32 of
+  each, so a writer that is given the vectors as runs of bytes, and
+  makes the integers and the data part piece by piece, runs every
+  part once for its sum and once into the file. Rejected: a head
+  written after the parts by going back in the file, which is one
+  pass less and the only place where a written byte would change.
+  The cost is a second read of what a compaction has mapped. With it
+  `compact` holds no vector: `Rows` reads the runs of the old file as
+  one sequence, also for `arrange`, whose order then names rows of
+  the mapping. Waits for review.

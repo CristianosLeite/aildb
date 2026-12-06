@@ -337,6 +337,12 @@ fn rows_put_in_another_order() {
     // one group for everything: the order stays, the table is one probe
     let mut bytes = Vec::new();
     aildb::format::bytes::put_f32s(&mut bytes, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
-    let arranged = arrange(&bytes, 2, 1, Measure::L2).unwrap();
+    let arranged = arrange(
+        &aildb::format::rows::Rows::whole(8, &bytes),
+        2,
+        1,
+        Measure::L2,
+    )
+    .unwrap();
     assert_eq!(arranged.order, [0, 1, 2]);
 }

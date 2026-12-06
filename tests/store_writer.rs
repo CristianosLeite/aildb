@@ -22,7 +22,7 @@ fn records(tag: &str, n: usize) -> (Vec<u8>, Vec<Record>) {
 fn add(w: &mut Writer, tag: &str, n: usize) {
     let (vectors, records) = records(tag, n);
     w.add(&NewSegment {
-        vectors: &vectors,
+        vectors: &[&vectors],
         records: &records,
         data: None,
         integers: false,
@@ -90,7 +90,7 @@ fn data_are_kept() {
     let data: [&[u8]; 2] = [b"first text", b""];
     let mut w = Writer::create(&path, header()).unwrap();
     w.add(&NewSegment {
-        vectors: &vectors,
+        vectors: &[&vectors],
         records: &recs,
         data: Some(&data),
         integers: false,
@@ -214,7 +214,7 @@ fn segments_that_cannot_be_written() {
         msg(
             &mut w,
             NewSegment {
-                vectors: &vectors[..20],
+                vectors: &[&vectors[..20]],
                 records: &recs,
                 data: None,
                 integers: false,
@@ -227,7 +227,7 @@ fn segments_that_cannot_be_written() {
         msg(
             &mut w,
             NewSegment {
-                vectors: &vectors,
+                vectors: &[&vectors],
                 records: &recs,
                 data: Some(&[b"one"]),
                 integers: false,
@@ -241,7 +241,7 @@ fn segments_that_cannot_be_written() {
         msg(
             &mut w,
             NewSegment {
-                vectors: &vectors,
+                vectors: &[&vectors],
                 records: &bad,
                 data: None,
                 integers: false,

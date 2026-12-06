@@ -10,6 +10,7 @@ use super::score::{dot, squared_distance};
 use crate::error::{Error, Result};
 use crate::format::Measure;
 use crate::format::bytes::{Rd, pad8, put_f32s, put_pad8, put_u32, put_u64, u32_at, u64_at};
+use crate::format::rows::Rows;
 
 /// The most groups a segment has.
 pub const MAX_GROUPS: usize = 65536;
@@ -277,19 +278,17 @@ fn nearest(means: &[f32], dimension: usize, v: &[u8]) -> usize {
 /// The means of the groups of the records `members[g]`, in binary64
 /// and rounded.
 fn means_of(
-    vectors: &[u8],
+    vectors: &Rows,
     dimension: usize,
     of: &[u32],
     count: usize,
     old: &[f32],
     rows: &[u32],
 ) -> Vec<f32> {
-    let width = dimension * 4;
     let mut sums = vec![0f64; count * dimension];
     let mut sizes = vec![0u64; count];
     for (&row, &g) in rows.iter().zip(of) {
-        let v = &vectors[row as usize * width..(row as usize + 1) * width];
-        let (elements, _) = v.as_chunks::<4>();
+        let (elements, _) = vectors.row(row as usize).as_chunks::<4>();
         let sum = &mut sums[g as usize * dimension..(g as usize + 1) * dimension];
         for (s, e) in sum.iter_mut().zip(elements) {
             *s += f64::from(f32::from_le_bytes(*e));
@@ -316,25 +315,29 @@ pub struct Arranged {
     pub part: Vec<u8>,
 }
 
-/// The vectors in `vectors`, four bytes an element, cut into about
-/// `want` groups. Besides the vectors it holds a number for each
-/// record and the means; the means are found on a sample of the
+/// The vectors in `vectors`, rows of four bytes an element, cut into
+/// about `want` groups. It holds a number for each record and the
+/// means, and no vector; the means are found on a sample of the
 /// records.
 pub fn arrange(
-    vectors: &[u8],
+    vectors: &Rows,
     dimension: usize,
     want: usize,
     measure: Measure,
 ) -> Result<Arranged> {
-    let width = dimension * 4;
-    let n = vectors.len() / width;
+    let n = vectors.len();
+    if vectors.width() != dimension * 4 {
+        return Err(Error::invalid(
+            "the rows of the vectors are not of the dimension",
+        ));
+    }
     if n == 0 || n > u32::MAX as usize {
         return Err(Error::invalid(
             "a segment of no records, or of more than 2^32, has no groups",
         ));
     }
     let want = want.clamp(1, MAX_GROUPS.min(n));
-    let row = |i: usize| &vectors[i * width..(i + 1) * width];
+    let row = |i: usize| vectors.row(i);
     // a sample of the records, drawn without one twice: the first
     // `want` of it are the means the groups start from
     let mut numbers = Numbers(0x61696C6462);
@@ -442,7 +445,7 @@ fn ladder(groups: usize) -> Vec<usize> {
 /// search with that number takes, as a mean over queries that are
 /// records of the segment, at most 64 of them.
 fn table(
-    vectors: &[u8],
+    vectors: &Rows,
     dimension: usize,
     measure: Measure,
     order: &[u32],
@@ -455,7 +458,7 @@ fn table(
     if groups == 1 {
         return vec![(1, 1.0)];
     }
-    let row = |i: usize| &vectors[i * width..(i + 1) * width];
+    let row = |i: usize| vectors.row(i);
     // the group of each record of the old order
     let mut group_of = vec![0u32; n];
     for g in 0..groups {

@@ -14,23 +14,62 @@ pub const HEAD: usize = 8;
 /// and each element as the nearest of the 255 steps from the negative
 /// of the scale to the scale.
 pub fn encode(vectors: &[u8]) -> Vec<u8> {
-    let (elements, _) = vectors.as_chunks::<4>();
-    let mut scale = 0f32;
-    for e in elements {
-        scale = scale.max(f32::from_le_bytes(*e).abs());
-    }
-    if scale == 0.0 {
-        scale = 1.0;
-    }
-    let mut out = Vec::with_capacity(HEAD + elements.len());
-    out.extend_from_slice(&scale.to_le_bytes());
-    out.extend_from_slice(&[0; 4]);
-    for e in elements {
-        let step = (f32::from_le_bytes(*e) / scale * 127.0).round();
-        out.push(step.clamp(-127.0, 127.0) as i8 as u8);
-    }
+    let scale = scale_of(&[vectors]);
+    let mut out = Vec::with_capacity(HEAD + vectors.len() / 4);
+    out.extend_from_slice(&head(scale));
+    steps(scale, vectors, &mut out);
     out
 }
+
+/// The scale of the integers of the vectors in `runs`: the largest
+/// magnitude of an element, or 1 where every element is 0.
+pub fn scale_of(runs: &[&[u8]]) -> f32 {
+    let mut scale = 0f32;
+    for run in runs {
+        let (elements, _) = run.as_chunks::<4>();
+        for e in elements {
+            scale = scale.max(f32::from_le_bytes(*e).abs());
+        }
+    }
+    if scale == 0.0 { 1.0 } else { scale }
+}
+
+/// The bytes of an integers part before its integers.
+pub fn head(scale: f32) -> [u8; HEAD] {
+    let mut out = [0; HEAD];
+    out[..4].copy_from_slice(&scale.to_le_bytes());
+    out
+}
+
+/// The integers of the elements in `vectors` put after `out`.
+pub fn steps(scale: f32, vectors: &[u8], out: &mut Vec<u8>) {
+    let (elements, _) = vectors.as_chunks::<4>();
+    out.extend(elements.iter().map(|e| {
+        let step = (f32::from_le_bytes(*e) / scale * 127.0).round();
+        step.clamp(-127.0, 127.0) as i8 as u8
+    }));
+}
+
+/// Whether `part` is the integers part of `vectors`, with no second
+/// copy of it.
+pub fn is_of(part: &[u8], vectors: &[u8]) -> bool {
+    let scale = scale_of(&[vectors]);
+    if part.len() != HEAD + vectors.len() / 4 || part[..HEAD] != head(scale) {
+        return false;
+    }
+    let mut some = Vec::with_capacity(PIECE / 4);
+    vectors
+        .chunks(PIECE)
+        .zip(part[HEAD..].chunks(PIECE / 4))
+        .all(|(v, p)| {
+            some.clear();
+            steps(scale, v, &mut some);
+            some == p
+        })
+}
+
+/// The bytes of vectors that are made integers at a time.
+pub const PIECE: usize = 1 << 16;
 
 /// The scale of an integers part, if its first bytes are one.
 pub fn scale(part: &[u8]) -> Option<f32> {
