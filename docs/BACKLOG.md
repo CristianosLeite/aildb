@@ -179,6 +179,10 @@ What is done, under the step of `TODO.md` it was an item of.
   number of a page is the two lines of its records and its language
   is `pdf`; a file that cannot be read gives no record and writes
   nothing (2026-12-06).
+- [x] A run that leaves more than 16 segments, or more records taken
+  out than kept, compacts the file, in groups if the index is to
+  have them and has 1024 records or more; its line has `compacted`
+  (2026-12-06).
 
 ## 7. The MCP server
 

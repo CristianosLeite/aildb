@@ -22,6 +22,7 @@ pub fn run(dir: &Path, options: &Options, out: &mut dyn Write) -> Result<()> {
             "embedded": s.embedded,
             "passed_over": s.passed_over,
             "rebuilt": s.rebuilt,
+            "compacted": s.compacted,
             "git": s.git,
             "bytes": s.bytes,
         }),

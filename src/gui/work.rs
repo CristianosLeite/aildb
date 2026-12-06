@@ -249,7 +249,7 @@ pub fn index(
 ) -> Result<Vec<(String, String)>, String> {
     let mut run = || -> Result<Vec<(String, String)>, Error> {
         let s = index::run(dir, &asked.options()?, progress)?;
-        let pairs: [(&str, String); 10] = [
+        let pairs: [(&str, String); 11] = [
             ("files", s.files.to_string()),
             ("records", s.records.to_string()),
             ("added", s.added.to_string()),
@@ -259,6 +259,7 @@ pub fn index(
             ("embedded", s.embedded.to_string()),
             ("passed over", s.passed_over.to_string()),
             ("made anew", s.rebuilt.to_string()),
+            ("compacted", s.compacted.to_string()),
             ("bytes", s.bytes.to_string()),
         ];
         Ok(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())

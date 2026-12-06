@@ -18,7 +18,7 @@ use crate::format::rows::Rows;
 use crate::format::{Header, Measure};
 use crate::search::groups::{arrange, default_count, permute, reorder};
 use crate::search::score::normalize;
-use crate::store::{Index, NewSegment, Writer};
+use crate::store::{Index, NewSegment, Writer, compact_as};
 use chunk::{Chunk, Limits, MAX_FILE, MAX_PDF};
 use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
 
@@ -27,6 +27,8 @@ use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
 pub const BATCH: usize = 1024;
 /// The texts the engine is given at a time.
 const TEXTS: usize = 16;
+/// The most segments a run leaves: with more, it compacts the file.
+pub const SEGMENTS: usize = 16;
 /// A segment of fewer records than this is not written in groups.
 pub const GROUPED: usize = 1024;
 
@@ -65,6 +67,8 @@ pub struct Summary {
     pub passed_over: u64,
     /// Whether the index was made anew, for another configuration.
     pub rebuilt: bool,
+    /// Whether the run wrote the file again as one segment.
+    pub compacted: bool,
     pub git: bool,
     pub bytes: u64,
 }
@@ -528,6 +532,25 @@ pub fn run_with(
     }
     summary.files = manifest.files.len() as u64;
     summary.records = writer.root().live();
+    let segments = writer.root().segments.len();
+    let written: u64 = writer.root().segments.iter().map(|s| s.records).sum();
+    drop(writer);
+    // many runs leave many small segments, each with groups of its
+    // own or none, and records that were taken out: the file is then
+    // written again as one segment
+    if segments > SEGMENTS || written - summary.records > summary.records {
+        let groups = config.groups && summary.records >= GROUPED as u64;
+        match compact_as(&path, Some(groups)) {
+            Ok(c) => {
+                summary.bytes = c.bytes_after;
+                summary.compacted = true;
+            }
+            // another run has the file now, and the index is whole
+            // as it is
+            Err(Error::Busy(_)) => {}
+            Err(e) => return Err(e),
+        }
+    }
     Ok(summary)
 }
 

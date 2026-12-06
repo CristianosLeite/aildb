@@ -28,6 +28,12 @@ pub struct Compacted {
 /// fields of every record that is kept are held while the new file is
 /// written, and with groups a number for each record.
 pub fn compact(path: &Path) -> Result<Compacted> {
+    compact_as(path, None)
+}
+
+/// `compact`, with the new segment in groups if `groups` says so, and
+/// as the index was if it says nothing.
+pub fn compact_as(path: &Path, groups: Option<bool>) -> Result<Compacted> {
     let index = Index::open(path)?;
     index.verify()?;
     let bytes_before = index.end() + index.tail();
@@ -58,10 +64,12 @@ pub fn compact(path: &Path) -> Result<Compacted> {
     }
     // an index that had groups has them again, for the records that
     // are left
-    let grouped = index
-        .segments()
-        .iter()
-        .any(|s| s.head.part(PartKind::Groups).is_some());
+    let grouped = groups.unwrap_or_else(|| {
+        index
+            .segments()
+            .iter()
+            .any(|s| s.head.part(PartKind::Groups).is_some())
+    });
     let mut groups = None;
     if grouped && !records.is_empty() {
         let rows = Rows::new(width, &vectors);

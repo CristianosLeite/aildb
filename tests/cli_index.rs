@@ -344,3 +344,71 @@ fn a_pdf_file_is_indexed_by_its_pages() {
     let text = std::str::from_utf8(data.get(at).unwrap()).unwrap();
     assert!(text.contains("A hammer drives a nail."), "{text:?}");
 }
+
+#[test]
+fn a_run_that_leaves_many_segments_compacts() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    let text = |n: usize| -> Vec<u8> {
+        (0..70)
+            .flat_map(|i| format!("file {n} line {i} words\n").into_bytes())
+            .collect()
+    };
+    let segments = || Index::open(&dir.join(".aildb")).unwrap().segments().len();
+    put(&dir, "f0.txt", &text(0));
+    let first = line(&index(&dir, &["-m", "fake:8", "--lines", "1"]));
+    assert_eq!(first["compacted"], false);
+    // each run appends a segment, and the sixteenth leaves sixteen
+    for n in 1..16 {
+        put(&dir, &format!("f{n}.txt"), &text(n));
+        assert_eq!(line(&index(&dir, &[]))["compacted"], false, "run {n}");
+    }
+    assert_eq!(segments(), 16);
+    let before = names(&dir);
+    put(&dir, "f16.txt", &text(16));
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["compacted"], true);
+    assert_eq!(r["records"], 17 * 70);
+    assert_eq!(
+        r["bytes"],
+        std::fs::metadata(dir.join(".aildb")).unwrap().len()
+    );
+    let index_now = Index::open(&dir.join(".aildb")).unwrap();
+    let report = index_now.verify().unwrap();
+    // one segment, and in groups, which no segment of 70 records had
+    assert_eq!((report.segments, report.removed), (1, 0));
+    assert!(report.groups > 1);
+    drop(index_now);
+    let after = names(&dir);
+    assert_eq!(after.len(), 17 * 70);
+    assert!(before.iter().all(|n| after.binary_search(n).is_ok()));
+    // the list of the files holds after it
+    let same = line(&index(&dir, &[]));
+    assert_eq!(
+        (&same["embedded"], &same["unchanged"]),
+        (&0.into(), &17.into())
+    );
+    assert_eq!(same["compacted"], false);
+}
+
+#[test]
+fn a_run_that_leaves_more_taken_out_than_kept_compacts() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        put(&dir, name, format!("words of {name}\n").as_bytes());
+    }
+    assert_eq!(line(&index(&dir, &["-m", "fake:8"]))["compacted"], false);
+    // one of three taken out is fewer than are kept
+    std::fs::remove_file(dir.join("a.txt")).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["compacted"], false);
+    let long = r["bytes"].as_u64().unwrap();
+    std::fs::remove_file(dir.join("b.txt")).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["compacted"], true);
+    assert!(r["bytes"].as_u64().unwrap() < long);
+    let report = Index::open(&dir.join(".aildb")).unwrap().verify().unwrap();
+    assert_eq!((report.records, report.removed, report.segments), (1, 0, 1));
+    assert_eq!(names(&dir), ["c.txt:1-1"]);
+}

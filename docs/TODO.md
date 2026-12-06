@@ -27,8 +27,9 @@ decided in `.agents/knowledge/status/open-items.md`.
   vectors that `cosine` changes; `-g` holds a number for each record
   beside them.
 - [ ] The groups of an index that is appended to: each segment has
-  its own, so an index of many small segments has many small
-  groups until `compact` makes them again.
+  its own or none until a run of `index` compacts, which it does
+  after 16 segments. What a search by `recall` finds in an index of
+  up to 16 segments is not measured.
 
 ## 5. Embeddings in the process
 
@@ -57,8 +58,9 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] The tests of step 6 run on Windows and on macOS: the workflow
   runs them there, and no run of it was made. Names beyond ASCII and
   a path of more than 260 bytes have a test that passed on Linux.
-- [ ] Many small segments after many runs: a search of them, and
-  when a run should compact by itself.
+- [ ] The numbers at which a run compacts, 16 segments and more
+  records taken out than kept, were chosen without a measurement of
+  a search of many segments, which `make bench` has not.
 - [ ] The records of one language together in a segment, if a
   measurement shows that a filter by language reads less.
 

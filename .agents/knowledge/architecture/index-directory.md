@@ -70,3 +70,11 @@ refused by the command itself.
   text file named `.pdf` is cut as text.
 - **Up to 64 MiB**, since such a file has pictures where another has
   text; a text file stays at 1 MiB.
+- **A run compacts by itself** (2026-12-06) when it leaves more than
+  16 segments or more records taken out than kept. The writer is
+  dropped first and the compaction takes the lock again, so another
+  run can come between; it then finds a whole index, and this run
+  leaves the file as it is. The compaction is told whether to make
+  groups, by the configuration and the number of records, since no
+  segment of a small run has any. The two numbers are a guess: a
+  search of 16 segments was not measured. Waits for review.

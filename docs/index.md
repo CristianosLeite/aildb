@@ -94,7 +94,7 @@ command is started in.
 The command prints one line:
 
 ```
-{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"git":true,"bytes":6120448}
+{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448}
 ```
 
 | Member | Is |
@@ -105,6 +105,7 @@ The command prints one line:
 | `embedded` | the chunks this run embedded |
 | `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text, is too long or is blank |
 | `rebuilt` | whether the index was made anew for another configuration |
+| `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
 | `bytes` | the length of the file |
 
@@ -128,6 +129,16 @@ record is.
 
 A run that embeds much publishes part by part, after each 1024 chunks
 or so, each part a segment.
+
+A run that leaves more than 16 segments in the index, or more records
+that were taken out than records that are kept, compacts the file
+when it has published: the index is then one segment, in groups if
+the index is to have them and has 1024 records or more, and
+`compacted` is true. So the segments of many small runs, none of
+which is large enough for groups of its own, become one that has
+them. The compaction checks the file and writes it whole, as `aildb
+compact` does; if another run has the file by then, it is left as it
+is, which is a whole index too.
 
 ## Another configuration
 
