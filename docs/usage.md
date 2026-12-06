@@ -45,7 +45,7 @@ had until the new index is whole
 | Option | Is |
 |---|---|
 | `-r`, `--records FILE` | the records, one object of JSON a line |
-| `-v`, `--vectors FILE` | the vectors of the records, in their order, each element a binary32, little-endian, with nothing between them; for records that have no `vector` |
+| `-v`, `--vectors FILE` | the vectors of the records, in their order, each element a binary32, little-endian, with nothing between them; for records that have no `vector`. The file is mapped: for `l2` and `dot`, which store the vectors as they are given, a build holds none of them in memory, and for `cosine` it holds those it changes to make their length 1 |
 | `-d`, `--dimension N` | the number of elements of a vector; needed with `-v` and for no records, and otherwise checked against the first record |
 | `-m`, `--measure NAME` | how vectors are compared: `cosine`, which is the default, `l2` or `dot` |
 | `--int8` | write the vectors as integers of 8 bits too: a byte more for each element, a quarter more of the vectors. A search then reads the integers of every record and the vector only of those that can be in its result, and prints what it prints without them ([format.md](format.md#a-search-through-the-integers)) |

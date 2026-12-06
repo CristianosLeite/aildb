@@ -8,11 +8,11 @@ use std::path::Path;
 use serde_json::Value as Json;
 
 use crate::error::{Error, Result};
-use crate::format::bytes::put_f32s;
+use crate::format::bytes::{f32s, put_f32s};
 use crate::format::record::{Record, Value};
 use crate::format::rows::Rows;
 use crate::format::{Header, MAX_DIMENSION, Measure};
-use crate::search::groups::{arrange, default_count, permute, reorder};
+use crate::search::groups::{arrange, default_count, reorder};
 use crate::search::score::normalize;
 use crate::store::{NewSegment, Writer};
 
@@ -113,17 +113,66 @@ fn parse(n: usize, line: &str) -> Result<Line> {
     Ok((record, vector, data))
 }
 
-fn raw_vectors(path: &Path) -> Result<Vec<f32>> {
-    let bytes =
-        std::fs::read(path).map_err(|e| Error::io(format!("cannot read {}", path.display()), e))?;
-    let (chunks, rest) = bytes.as_chunks::<4>();
-    if !rest.is_empty() {
+/// The vectors of a build, four bytes an element.
+enum Held {
+    /// Read from the records.
+    Owned(Vec<u8>),
+    /// A file mapped so that a change is of this process alone: what
+    /// is not changed is read from the file.
+    Changed(memmap2::MmapMut),
+    /// A file mapped to be read, which takes no memory of the process.
+    Read(memmap2::Mmap),
+}
+
+impl Held {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Held::Owned(v) => v,
+            Held::Changed(m) => m,
+            Held::Read(m) => m,
+        }
+    }
+
+    /// The bytes to change; none of a file that is mapped to be read.
+    fn bytes_mut(&mut self) -> &mut [u8] {
+        match self {
+            Held::Owned(v) => v,
+            Held::Changed(m) => m,
+            Held::Read(_) => &mut [],
+        }
+    }
+}
+
+/// The vectors of the file `path`, mapped; `changed` says whether they
+/// are to be changed.
+fn raw_vectors(path: &Path, changed: bool) -> Result<Held> {
+    let name = path.display();
+    let file = File::open(path).map_err(|e| Error::io(format!("cannot open {name}"), e))?;
+    let len = file
+        .metadata()
+        .map_err(|e| Error::io(format!("cannot read {name}"), e))?
+        .len();
+    if len % 4 != 0 {
         return Err(Error::invalid(format!(
-            "the {} bytes of the vectors are no multiple of 4",
-            bytes.len()
+            "the {len} bytes of the vectors are no multiple of 4"
         )));
     }
-    Ok(chunks.iter().map(|c| f32::from_le_bytes(*c)).collect())
+    if len == 0 {
+        return Ok(Held::Owned(Vec::new()));
+    }
+    // SAFETY: the mapping is read, or private, so nothing written here
+    // reaches the file. A program that changes the file while it is
+    // read can make the vectors of the index other than the ones that
+    // were checked, which `check` then says of the index.
+    let map = unsafe {
+        match changed {
+            true => memmap2::MmapOptions::new()
+                .map_copy(&file)
+                .map(Held::Changed),
+            false => memmap2::Mmap::map(&file).map(Held::Read),
+        }
+    };
+    map.map_err(|e| Error::io(format!("cannot map {name}"), e))
 }
 
 /// The index `out` written from `input`, in the place of what was
@@ -134,7 +183,7 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
         File::open(input.records).map_err(|e| Error::io(format!("cannot open {name}"), e))?;
     let mut records = Vec::new();
     let mut data: Vec<Option<String>> = Vec::new();
-    let mut vectors: Vec<f32> = Vec::new();
+    let mut given: Vec<u8> = Vec::new();
     let mut dimension = input.dimension.map(|d| d as usize);
     for (i, line) in BufReader::new(file).lines().enumerate() {
         let n = i + 1;
@@ -159,22 +208,23 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
                         format!("a vector of {} elements, not {d}", v.len()),
                     ));
                 }
-                vectors.extend_from_slice(&v);
+                put_f32s(&mut given, &v);
             }
             (None, Some(_)) => {}
         }
         records.push(record);
         data.push(text);
     }
+    let mut vectors = Held::Owned(given);
     if let Some(path) = input.vectors {
         let d = dimension.ok_or_else(|| {
             Error::Usage("vectors that are given as a file need the dimension".into())
         })?;
-        vectors = raw_vectors(path)?;
-        if d == 0 || vectors.len() != records.len() * d {
+        vectors = raw_vectors(path, input.measure == Measure::Cosine)?;
+        let elements = vectors.bytes().len() / 4;
+        if d == 0 || elements != records.len() * d {
             return Err(Error::invalid(format!(
-                "{} elements of vectors are not {} vectors of the dimension {d}",
-                vectors.len(),
+                "{elements} elements of vectors are not {} vectors of the dimension {d}",
                 records.len()
             )));
         }
@@ -185,27 +235,50 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
         ));
     };
     let header = Header::new(u32::try_from(d).unwrap_or(MAX_DIMENSION + 1), input.measure)?;
-    for (i, v) in vectors.chunks_exact_mut(d).enumerate() {
-        let checked = match input.measure {
-            Measure::Cosine => normalize(v),
-            Measure::L2 | Measure::Dot => match v.iter().all(|x| x.is_finite()) {
-                true => Ok(()),
-                false => Err(Error::invalid("a vector has an element that is not finite")),
-            },
-        };
-        checked.map_err(|e| Error::invalid(format!("record {}: {e}", i + 1)))?;
+    let refuse = |i: usize, e: Error| Error::invalid(format!("record {}: {e}", i + 1));
+    match input.measure {
+        Measure::Cosine => {
+            let mut one = Vec::with_capacity(d);
+            let mut bytes = Vec::with_capacity(d * 4);
+            for (i, row) in vectors.bytes_mut().chunks_exact_mut(d * 4).enumerate() {
+                one.clear();
+                one.extend(f32s(row));
+                normalize(&mut one).map_err(|e| refuse(i, e))?;
+                bytes.clear();
+                put_f32s(&mut bytes, &one);
+                // a vector that has the length 1 already is left where
+                // it is, which for a file is on the disk
+                if row != &bytes[..] {
+                    row.copy_from_slice(&bytes);
+                }
+            }
+        }
+        Measure::L2 | Measure::Dot => {
+            for (i, row) in vectors.bytes().chunks_exact(d * 4).enumerate() {
+                if f32s(row).any(|x| !x.is_finite()) {
+                    let e = Error::invalid("a vector has an element that is not finite");
+                    return Err(refuse(i, e));
+                }
+            }
+        }
     }
-    let mut bytes = Vec::new();
-    put_f32s(&mut bytes, &vectors);
-    drop(vectors);
+    let vectors: &[u8] = vectors.bytes();
+    let mut runs: Vec<&[u8]> = vec![vectors];
     let mut groups = None;
     if let (Some(want), false) = (input.groups, records.is_empty()) {
         let want = match want {
             0 => default_count(records.len()),
             n => n,
         };
-        let arranged = arrange(&Rows::whole(d * 4, &bytes), d, want, input.measure)?;
-        permute(&mut bytes, d * 4, &arranged.order);
+        // the vectors stay where they are, and the segment is written
+        // from them in the order of the groups
+        let rows = Rows::whole(d * 4, vectors);
+        let arranged = arrange(&rows, d, want, input.measure)?;
+        runs = arranged
+            .order
+            .iter()
+            .map(|&i| rows.row(i as usize))
+            .collect();
         records = reorder(records, &arranged.order);
         data = reorder(data, &arranged.order);
         groups = Some(arranged.part);
@@ -218,7 +291,7 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
     let mut writer = Writer::create(out, header)?;
     if !records.is_empty() {
         writer.add(&NewSegment {
-            vectors: &[&bytes],
+            vectors: &runs,
             records: &records,
             data: keeps.then_some(&blobs),
             integers: input.integers,

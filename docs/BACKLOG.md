@@ -61,7 +61,7 @@ What is done, under the step of `TODO.md` it was an item of.
   vectors in memory: a writer takes the vectors as runs of bytes and
   makes each part twice, once for its sum and once into the file,
   and a compaction gives it the runs of the old file as they are
-  mapped, in the order of the groups too. `tests/compact_memory.rs`
+  mapped, in the order of the groups too. `tests/memory.rs`
   compacts 40,960,000 bytes of vectors with 16,000 KiB for the data
   of the process (2026-12-06).
 
@@ -125,6 +125,15 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] A writer publishes more than once with the lock held, and one
   of a new file appends to it after its first publication
   (2026-12-06), for a run of `index` that publishes part by part.
+- [x] `build` holds the vectors once, or not at all: those of the
+  records are kept as the bytes that are written, and a file of
+  vectors is mapped, to be read for `l2` and `dot` and with its
+  changes private for `cosine`, where a vector of the length 1 is
+  left on the disk. With `-g` the segment is written from the
+  vectors where they are, in the order of the groups, and no vector
+  is moved. `tests/memory.rs` builds 40,960,000 bytes of vectors with
+  `dot` and integers under 16,000 KiB for the data of the process,
+  and with groups under 24,000 (2026-12-06).
 
 ## 5. Embeddings in the process
 
