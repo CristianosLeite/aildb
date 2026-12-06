@@ -306,8 +306,14 @@ impl App {
             ]
             .spacing(14)
             .align_y(iced::Alignment::End),
-            button(text("Index the directory"))
-                .on_press_maybe((!self.busy()).then_some(Message::RunIndex)),
+            row![
+                button(text("Index the directory"))
+                    .on_press_maybe((!self.busy()).then_some(Message::RunIndex)),
+                button(text("Stop"))
+                    .style(button::secondary)
+                    .on_press_maybe(self.stop.as_ref().map(|_| Message::StopIndex)),
+            ]
+            .spacing(8),
         ]
         .spacing(12);
         if let Some(p) = self.progress {
@@ -327,13 +333,32 @@ impl App {
     }
 
     fn view_browser(&self) -> El<'_> {
-        let selected = self.record.and_then(|i| self.browsed.records.get(i));
+        let b = &self.browsed;
+        let selected = self.record.and_then(|i| b.records.get(i));
         column![
             row![
                 button(text("Check the file"))
                     .on_press_maybe((!self.busy()).then_some(Message::Browse)),
                 space().width(Length::Fill),
-            ],
+                text(match b.records.len() {
+                    0 => String::new(),
+                    n => format!("records {} to {} of {}", b.first + 1, b.first + n, b.total),
+                })
+                .size(13),
+                button(text("Previous"))
+                    .style(button::secondary)
+                    .on_press_maybe(
+                        (!self.busy() && b.first > 0).then_some(Message::BrowsePage(false))
+                    ),
+                button(text("Next"))
+                    .style(button::secondary)
+                    .on_press_maybe(
+                        (!self.busy() && b.first + b.records.len() < b.total)
+                            .then_some(Message::BrowsePage(true))
+                    ),
+            ]
+            .spacing(8)
+            .align_y(iced::Alignment::Center),
             pairs(&self.browsed.report),
             row![
                 container(list(

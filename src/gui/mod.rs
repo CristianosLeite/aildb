@@ -62,10 +62,13 @@ pub enum Message {
     Groups(bool),
     Integers(bool),
     RunIndex,
+    StopIndex,
     Progress(Progress),
     Indexed(std::result::Result<Vec<(String, String)>, String>),
     // the browser
     Browse,
+    /// The page after the one that is shown, or the one before it.
+    BrowsePage(bool),
     Browsed(std::result::Result<Browsed, String>),
     SelectRecord(usize),
     // a build
@@ -92,6 +95,8 @@ pub struct App {
     pub selected: Option<usize>,
     pub indexing: Indexing,
     pub progress: Option<Progress>,
+    /// What ends the run of the index that is under way.
+    pub stop: Option<work::Stop>,
     pub summary: Vec<(String, String)>,
     pub browsed: Browsed,
     pub record: Option<usize>,
@@ -143,6 +148,7 @@ impl App {
             selected: None,
             indexing,
             progress: None,
+            stop: None,
             summary: Vec::new(),
             browsed: Browsed::default(),
             record: None,
@@ -319,13 +325,15 @@ impl App {
                 self.progress = None;
                 self.summary.clear();
                 let asked = self.indexing.clone();
+                let stop = work::Stop::default();
+                self.stop = Some(stop.clone());
                 // the messages of the run as they come: how far it is,
                 // and at last what it did
                 let run = async move {
                     let (tx, rx) = iced::futures::channel::mpsc::unbounded();
                     std::thread::spawn(move || {
                         let during = tx.clone();
-                        let done = work::index(&dir, &asked, &mut |p| {
+                        let done = work::index(&dir, &asked, &stop, &mut |p| {
                             let _ = during.unbounded_send(Message::Progress(p));
                         });
                         let _ = tx.unbounded_send(Message::Indexed(done));
@@ -334,12 +342,28 @@ impl App {
                 };
                 return Task::stream(iced::futures::stream::once(run).flatten());
             }
+            Message::StopIndex => {
+                if let Some(stop) = &self.stop {
+                    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                    self.status = Status::Working("stopping the run".into());
+                }
+            }
             Message::Progress(p) => self.progress = Some(p),
             Message::Indexed(done) => {
                 self.progress = None;
+                self.stop = None;
                 match done {
                     Ok(summary) => {
-                        self.status = Status::Done("the index is as the directory is".into());
+                        let stopped = summary
+                            .iter()
+                            .any(|(k, v)| k == work::STOPPED && v == "true");
+                        self.status = Status::Done(
+                            match stopped {
+                                true => "the run was stopped: the index is what it published",
+                                false => "the index is as the directory is",
+                            }
+                            .into(),
+                        );
                         self.summary = summary;
                         if let Some(dir) = self.target().map(Path::to_path_buf) {
                             self.indexing = Indexing::of(&dir);
@@ -354,9 +378,32 @@ impl App {
                     return self.browse();
                 }
             }
+            Message::BrowsePage(next) => {
+                let Some(target) = self.target().filter(|_| !self.busy()) else {
+                    return Task::none();
+                };
+                let first = match next {
+                    true => self.browsed.first + work::BROWSED,
+                    false => self.browsed.first.saturating_sub(work::BROWSED),
+                };
+                let file = work::file_of(target);
+                self.status = Status::Working(format!("reading {}", file.display()));
+                return job(move || work::page(&file, first, false), Message::Browsed);
+            }
             Message::Browsed(done) => match done {
-                Ok(b) => {
-                    self.status = Status::Done("the file is valid".into());
+                Ok(mut b) => {
+                    // a page that was read without a check keeps the
+                    // report of the check before it
+                    self.status = Status::Done(
+                        match b.report.is_empty() {
+                            true => "the records were read",
+                            false => "the file is valid",
+                        }
+                        .into(),
+                    );
+                    if b.report.is_empty() {
+                        b.report = std::mem::take(&mut self.browsed.report);
+                    }
                     self.record = (!b.records.is_empty()).then_some(0);
                     self.browsed = b;
                 }

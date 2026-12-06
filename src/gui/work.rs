@@ -236,20 +236,33 @@ impl Indexing {
             groups: Some(self.groups),
             integers: Some(self.integers),
             engine: embed::Options::default(),
+            stop: None,
         })
     }
 }
 
+/// What a run of the index is told to end by: it is set, and the run
+/// ends before its next part.
+pub type Stop = std::sync::Arc<std::sync::atomic::AtomicBool>;
+
+/// The name of the pair that says whether a run was stopped.
+pub const STOPPED: &str = "stopped";
+
 /// The index of a directory made or refreshed; what the run did, a
-/// name and a number each.
+/// name and a number each. A run that `stop` ended leaves the index
+/// as it published it last.
 pub fn index(
     dir: &Path,
     asked: &Indexing,
+    stop: &Stop,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Vec<(String, String)>, String> {
     let mut run = || -> Result<Vec<(String, String)>, Error> {
-        let s = index::run(dir, &asked.options()?, progress)?;
-        let pairs: [(&str, String); 11] = [
+        let mut options = asked.options()?;
+        options.stop = Some(stop.clone());
+        let s = index::run(dir, &options, progress)?;
+        let pairs: [(&str, String); 12] = [
+            (STOPPED, s.stopped.to_string()),
             ("files", s.files.to_string()),
             ("records", s.records.to_string()),
             ("added", s.added.to_string()),
@@ -280,18 +293,89 @@ pub fn file_of(target: &Path) -> PathBuf {
 pub struct Browsed {
     /// What `aildb check` says, a name and a value each.
     pub report: Vec<(String, String)>,
-    /// The first records that were not taken out.
+    /// The records of one page, of those that were not taken out.
     pub records: Vec<Row>,
+    /// How many records are before those, and how many there are.
+    pub first: usize,
+    pub total: usize,
 }
 
-/// The most records the browser lists.
+/// The records of a page of the browser.
 pub const BROWSED: usize = 200;
 
 /// The file checked whole, as `aildb check` does it, and its first
 /// records.
 pub fn browse(path: &Path) -> Result<Browsed, String> {
+    page(path, 0, true)
+}
+
+/// The page of the records of a file that starts after `first`
+/// records, or the last page if there are not so many. With `check`
+/// the file is checked whole first; without it the report is empty.
+pub fn page(path: &Path, first: usize, check: bool) -> Result<Browsed, String> {
     let run = || -> Result<Browsed, Error> {
         let index = Index::open(path)?;
+        let total = usize::try_from(index.root().live()).unwrap_or(usize::MAX);
+        let first = first.min(total.saturating_sub(1)) / BROWSED * BROWSED;
+        let mut report = Vec::new();
+        if check {
+            report = checked(&index)?;
+        }
+        let mut records = Vec::new();
+        let mut before = 0;
+        'all: for s in index.segments() {
+            let all = index.records(s)?;
+            let data = index.data(s)?;
+            for (a, n) in s.live_ranges() {
+                let (a, n) = (a as usize, n as usize);
+                // the runs before the page are passed without a read
+                if before + n <= first {
+                    before += n;
+                    continue;
+                }
+                for i in a + (first.saturating_sub(before))..a + n {
+                    if records.len() == BROWSED {
+                        break 'all;
+                    }
+                    let record = all.get(i)?;
+                    records.push(Row {
+                        rank: first + records.len() + 1,
+                        score: 0.0,
+                        name: record.name.to_string(),
+                        fields: record
+                            .fields
+                            .iter()
+                            .map(|(k, v)| {
+                                let v = match *v {
+                                    ValueRef::Text(t) => t.to_string(),
+                                    ValueRef::Integer(n) => n.to_string(),
+                                    ValueRef::Real(x) => x.to_string(),
+                                };
+                                (k.to_string(), v)
+                            })
+                            .collect(),
+                        text: match &data {
+                            Some(d) => std::str::from_utf8(d.get(i)?).ok().map(str::to_string),
+                            None => None,
+                        },
+                    });
+                }
+                before += n;
+            }
+        }
+        Ok(Browsed {
+            report,
+            records,
+            first,
+            total,
+        })
+    };
+    run().map_err(said)
+}
+
+/// What `aildb check` says of a file, a name and a value each.
+fn checked(index: &Index) -> Result<Vec<(String, String)>, Error> {
+    {
         let r = index.verify()?;
         let mut report: Vec<(String, String)> = [
             ("dimension", r.dimension.to_string()),
@@ -311,44 +395,8 @@ pub fn browse(path: &Path) -> Result<Browsed, String> {
         for (name, bytes) in &r.sections {
             report.push((format!("section {name}"), format!("{bytes} bytes")));
         }
-        let mut records = Vec::new();
-        'all: for s in index.segments() {
-            let all = index.records(s)?;
-            let data = index.data(s)?;
-            for i in 0..all.len() {
-                if s.is_removed(i as u64) {
-                    continue;
-                }
-                if records.len() == BROWSED {
-                    break 'all;
-                }
-                let record = all.get(i)?;
-                records.push(Row {
-                    rank: records.len() + 1,
-                    score: 0.0,
-                    name: record.name.to_string(),
-                    fields: record
-                        .fields
-                        .iter()
-                        .map(|(k, v)| {
-                            let v = match *v {
-                                ValueRef::Text(t) => t.to_string(),
-                                ValueRef::Integer(n) => n.to_string(),
-                                ValueRef::Real(x) => x.to_string(),
-                            };
-                            (k.to_string(), v)
-                        })
-                        .collect(),
-                    text: match &data {
-                        Some(d) => std::str::from_utf8(d.get(i)?).ok().map(str::to_string),
-                        None => None,
-                    },
-                });
-            }
-        }
-        Ok(Browsed { report, records })
-    };
-    run().map_err(said)
+        Ok(report)
+    }
 }
 
 /// What the window asks of `aildb build`.

@@ -49,11 +49,16 @@ prefixes, the limits of a chunk, and whether the text is kept, groups
 are written and integers of 8 bits are written
 ([index.md](index.md)). The inputs show what the index has. The
 button runs what `aildb index` runs, a bar shows how many files are
-done, and at the end the numbers of the run are listed.
+done, and at the end the numbers of the run are listed. **Stop** ends
+a run before its next part: a run publishes after each 1024 chunks or
+so ([index.md](index.md#what-a-run-does-again)), and what it published
+is the index, whole; the chunks of the part it was in are embedded
+again by the next run, which does what was left.
 
 **Browser.** The file of the target checked whole, as `aildb check`
-does, with what it says, and the first 200 records of the file with
-the one that is clicked shown whole.
+does, with what it says, and the records of the file, 200 a page,
+with the one that is clicked shown whole. **Previous** and **Next**
+turn the pages; a page is read without the file being checked again.
 
 **Build.** What `aildb build` takes: the file of the records, a file
 of vectors if they have none, the file to write, the dimension, the

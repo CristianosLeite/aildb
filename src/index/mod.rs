@@ -45,6 +45,9 @@ pub struct Options {
     pub groups: Option<bool>,
     pub integers: Option<bool>,
     pub engine: embed::Options,
+    /// Set by whoever wants the run to end: it then ends before its
+    /// next part, with what it published kept.
+    pub stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 
 /// What a run did.
@@ -69,6 +72,9 @@ pub struct Summary {
     pub rebuilt: bool,
     /// Whether the run wrote the file again as one segment.
     pub compacted: bool,
+    /// Whether the run was told to end before it had done everything:
+    /// the index is then what it published.
+    pub stopped: bool,
     pub git: bool,
     pub bytes: u64,
 }
@@ -418,6 +424,15 @@ pub fn run_with(
         )));
     }
 
+    // what the index has until this run publishes, which is what a
+    // run that is stopped leaves
+    let mut kept = (manifest.files.len() as u64, writer.root().live());
+    let stopped = || {
+        options
+            .stop
+            .as_ref()
+            .is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed))
+    };
     for p in &gone {
         if let Some(at) = places.get(p) {
             take_out(&mut writer, at)?;
@@ -428,7 +443,11 @@ pub fn run_with(
     let mut files_done = 0;
     let mut at = 0;
     let mut published = false;
-    while at < todo.len() || !published {
+    'run: while at < todo.len() || !published {
+        if stopped() {
+            summary.stopped = true;
+            break;
+        }
         // as many files as come to a batch of chunks
         let mut end = at;
         let mut count = 0;
@@ -463,6 +482,12 @@ pub fn run_with(
                     .map(|t| format!("{}{t}", config.document_prefix))
                     .collect();
                 let refs: Vec<&str> = prefixed.iter().map(String::as_str).collect();
+                if stopped() {
+                    // the chunks of this part are embedded again by
+                    // the next run
+                    summary.stopped = true;
+                    break 'run;
+                }
                 let got = engine.embed(&refs, Kind::Document)?;
                 if got.len() != refs.len() || got.iter().any(|v| v.len() != dimension) {
                     return Err(Error::Embedding(
@@ -521,6 +546,7 @@ pub fn run_with(
             .insert(MANIFEST.to_string(), manifest.encode());
         summary.bytes = writer.publish()?;
         published = true;
+        kept = (manifest.files.len() as u64, writer.root().live());
         crate::hook::stop("batch-published");
         files_done += batch.len() as u64;
         at = end;
@@ -529,6 +555,14 @@ pub fn run_with(
             files,
             embedded: summary.embedded,
         });
+    }
+    if summary.stopped {
+        drop(writer);
+        (summary.files, summary.records) = kept;
+        if !published {
+            summary.bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+        }
+        return Ok(summary);
     }
     summary.files = manifest.files.len() as u64;
     summary.records = writer.root().live();

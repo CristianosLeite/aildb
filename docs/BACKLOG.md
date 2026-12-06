@@ -211,6 +211,12 @@ What is done, under the step of `TODO.md` it was an item of.
   state (`tests/gui_flow.rs`), and every view drawn, clicked and
   typed into with the simulator of iced (`tests/gui_window.rs`)
   (2026-12-06).
+- [x] A run of the index stopped from the window: `index::Options`
+  has a flag that a run reads before each part and before each call
+  of the engine, and a run that finds it set ends with what it
+  published and says so in its summary (2026-12-06).
+- [x] The records of the browser page by page, 200 a page, read
+  without a second check of the file (2026-12-06).
 
 ## 9. Measurements and evaluation
 

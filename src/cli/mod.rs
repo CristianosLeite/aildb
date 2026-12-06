@@ -334,6 +334,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                     threads,
                     gpu_layers,
                 },
+                stop: None,
             },
             out,
         ),

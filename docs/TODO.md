@@ -78,8 +78,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   executable started from the desktop, the clipboard.
 - [ ] `tests/gui_window.rs` on the machines of the workflow, which
   may have no adapter for the renderer that draws without a display.
-- [ ] A run of the index that can be stopped from the window.
-- [ ] The records of the browser beyond the first 200.
 
 ## 9. Measurements and evaluation
 

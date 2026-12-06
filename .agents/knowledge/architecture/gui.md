@@ -41,3 +41,14 @@ What was chosen for step 8 on 2026-12-06. It waits for review.
   `AILDB_GUI_SHOTS` names a directory.
 - **`gui.json` is read with `serde_json` by hand**, and a file that
   is not what the window wrote is a first run, not an error.
+- **A run is stopped by a flag, and ends well** (2026-12-06). The
+  flag is in the options of the library's run, which reads it
+  before each part and before each call of the engine; a run that
+  finds it set returns its summary with `stopped`, not an error,
+  since the index is whole as it was published last. The command
+  line sets no flag: a signal ends its process, which leaves the
+  same index. Rejected: ending the thread of the run, which Rust has
+  no call for, and a progress function that answers whether to go
+  on, which every caller would have to answer.
+- **A page of the browser is read without a check** (2026-12-06):
+  the check reads the whole file, and the first page did it.

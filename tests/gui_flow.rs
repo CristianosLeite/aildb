@@ -93,7 +93,12 @@ fn a_directory_indexed_searched_and_browsed() {
     );
     assert!(app.busy());
     let mut seen = Vec::new();
-    let done = work::index(&dir, &app.indexing.clone(), &mut |p| seen.push(p));
+    let done = work::index(
+        &dir,
+        &app.indexing.clone(),
+        &work::Stop::default(),
+        &mut |p| seen.push(p),
+    );
     assert!(!seen.is_empty());
     send(&mut app, seen.into_iter().map(Message::Progress));
     assert!(app.progress.is_some());

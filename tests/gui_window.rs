@@ -79,7 +79,12 @@ fn the_views_clicked_through() {
         ui.click("Index the directory").unwrap();
     });
     assert!(sent.is_empty());
-    let done = work::index(&dir, &app.indexing.clone(), &mut |_| {});
+    let done = work::index(
+        &dir,
+        &app.indexing.clone(),
+        &work::Stop::default(),
+        &mut |_| {},
+    );
     drop(app.update(Message::Indexed(done)));
     assert!(matches!(app.status, Status::Done(_)), "{:?}", app.status);
     shot(&app, "index-done");
