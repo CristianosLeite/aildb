@@ -80,19 +80,19 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 9. Measurements and evaluation
 
-- [ ] `benches/`: a generator of vectors that lie about centres, with
-  queries near them and far from them; `build`, `check` and `search`,
-  warm and cold, exact, through the 8-bit integers with how many records are then
-  scored from their vectors, with `--recall`, with a
-  filter of a language and of a prefix of the path, at 10,000,
-  100,000 and 1,000,000 records.
-- [ ] A latency target. Proposed and waiting for review: a warm
-  search of 1,000,000 records of 768 dimensions at the 99th
-  percentile within 50 ms with 0.95 of the ten best records.
-  `docs/performance.md` says whether the figures meet it.
-- [ ] `make eval`: the corpora and queries of aildb in AIL
-  (`example/eval/`), the hit rate and the mean reciprocal rank, and
-  how many of the exact result the 8-bit scan and `--recall` keep.
+- [ ] The latency target waits for review: a warm search of
+  1,000,000 records of 768 dimensions at the 99th percentile within
+  50 ms with 0.95 of the ten best records. The exact search with
+  the integers of 8 bits met it on the machine of
+  `docs/performance.md`.
+- [ ] What `make bench` does not measure: a cold search, a search
+  through the command, `l2` and `dot`, fewer threads, an index of
+  several segments, the memory of a build.
+- [ ] `recall` for queries that are unlike the records: it found
+  about half of the ten nearest for such queries of `make bench` and
+  0.82 for the queries in words of the corpus `ail`. A table measured
+  with queries apart from the records, or a way to give `build` the
+  queries.
 - [ ] `make eval-large`: a collection of 1,000,000 records of real
   text. It needs a public corpus and hours of embedding, and is run
   when a machine is given to it.

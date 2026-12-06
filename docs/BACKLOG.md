@@ -183,3 +183,18 @@ What is done, under the step of `TODO.md` it was an item of.
   state (`tests/gui_flow.rs`), and every view drawn, clicked and
   typed into with the simulator of iced (`tests/gui_window.rs`)
   (2026-12-06).
+
+## 9. Measurements and evaluation
+
+- [x] `make bench`, `benches/search.rs`: vectors generated about
+  centres, queries near them and anywhere, an index built plain, with
+  the integers of 8 bits and with groups, `check`, and warm searches
+  exact, with `recall` and with two filters. `docs/performance.md`
+  has the runs of 2026-12-06 at 10,000, 100,000 and 1,000,000
+  records of 768 dimensions.
+- [x] `make eval`, `tools/eval.sh` and `examples/eval.rs`: the three
+  corpora and their queries of aildb in AIL, the place of each query,
+  the hit rates, the mean reciprocal rank, and how much of the exact
+  result `recall 0.95` and a search without the integers of 8 bits
+  give. `docs/evaluation.md` has the run of 2026-12-06 with
+  nomic-embed-text.

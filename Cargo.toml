@@ -48,6 +48,10 @@ failpoints = []
 lto = "thin"
 codegen-units = 1
 
+[[bench]]
+name = "search"
+harness = false
+
 [dev-dependencies]
 iced_test = "0.14.0"
 tempfile = "3.27.0"

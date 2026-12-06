@@ -1,0 +1,136 @@
+# The retrieval evaluation
+
+Whether a search in words finds the place a person would point at,
+measured on repositories at fixed revisions with queries that were
+written before any of them was embedded.
+
+## The corpora and the queries
+
+`example/eval/` has, for each corpus, `<corpus>.pin`, a repository
+and a revision, and `<corpus>.tsv`, its queries: the words, a path
+and a line of that path, with tabs between them. They are those of
+aildb in AIL, taken as they were:
+
+| Corpus | Is |
+|---|---|
+| `ail` | AIL at `a5b4559`, the sources of a language and its libraries |
+| `aildb` | aildb in AIL at its tag `v0.1.0` |
+| `hiredis` | hiredis at its tag `v1.2.0`, a repository of other authors, in C |
+
+A query is not changed for the place it gets.
+
+## What is computed
+
+The repository is indexed by `aildb index`, and each query is
+embedded and searched for among all records, exactly. The **place**
+of a query is the rank of the first record whose path is the
+expected path and whose lines have the expected line. For a corpus:
+
+- **in the first k**, for k of 1, 5 and 10: how many queries have a
+  place of at most k;
+- **mean reciprocal rank**: the mean of 1/place;
+- **of the ten nearest**: the share of the ten nearest records of
+  the exact search that a search with `recall 0.95` gives, and that
+  a search which does not read the integers of 8 bits gives. The
+  second is 1 if the integers change nothing of a result, as
+  `docs/format.md` says they do not.
+
+## How it is run
+
+```
+make eval MODEL=/path/to/model.gguf [CORPORA="ail aildb hiredis"]
+```
+
+`tools/eval.sh` clones each repository at its revision into
+`build/eval/<corpus>`, indexes it with the model, with the integers
+of 8 bits, and runs `examples/eval.rs` on it. The prefixes of a
+document and of a query are those of nomic-embed-text unless
+`DOCUMENT_PREFIX` and `QUERY_PREFIX` say others. It needs git, the
+network the first time, and the time of embedding every file. The
+report is `build/eval/report.txt`. It is no part of `make test`.
+
+## The run of 2026-12-06
+
+`make eval MODEL=<the GGUF of nomic-embed-text>`, the file whose
+SHA-256 is `970aa74c0a90…f0e6` (the first line of the report has it
+whole), at the revision `7df47c9` with the evaluation of this commit,
+on a 12th Gen Intel Core i7-12700H, on the processor. It took 14
+minutes 30 seconds, nearly all of it embedding. What it printed:
+
+```
+model sha256-970aa74c0a90ef7482477cf803618e776e173c007bf957f635f1015bfcfef0e6, sha256 970aa74c0a90ef7482477cf803618e776e173c007bf957f635f1015bfcfef0e6
+aildb 7df47c9bf94025b532a71693d00374f07fd54b5d, 2026-12-06
+
+== ail, https://github.com/CristianosLeite/ail.git at a5b4559c2cffbef49538a668579a3820d5e16da5
+{"files":2982,"records":4326,"added":2982,"changed":0,"removed":0,"unchanged":0,"embedded":4326,"passed_over":474,"rebuilt":false,"git":true,"bytes":20741568}
+     1  print an unsigned number in decimal
+     2  wait for a child process to end and kill it after a time limit
+     3  run a thread on one CPU only
+     1  add a value to the heap
+     1  take the oldest value out of the queue
+     4  what do I need to install to build the compiler
+    16  read a whole file into a buffer
+     6  list the names in a directory
+    12  look up a key in the hash map
+    10  under which license is the project published
+
+records 4326, queries 10
+in the first 1: 3, 5: 6, 10: 8
+mean reciprocal rank 0.4496
+of the ten nearest: recall 0.95 found 0.8200, a search without the integers 1.0000
+
+== aildb, https://github.com/CristianosLeite/aildb.git at 467b91bcb6e9070d67b400c00ddbd67366a79ff4
+{"files":119,"records":531,"added":119,"changed":0,"removed":0,"unchanged":0,"embedded":531,"passed_over":1,"rebuilt":false,"git":true,"bytes":2572160}
+     1  compute the CRC-32 of a run of bytes
+     1  divide a vector by its norm
+    68  keep a score if it is among the best seen so far
+     1  check that bytes are well-formed UTF-8
+    18  does a path with .. leave the repository
+     1  print a double with six digits after the point
+     9  verify the checksum of the vectors of a snapshot
+     1  what does exit status 5 mean
+     1  what is left when a build is killed before the rename
+     1  how is the score of a record computed
+
+records 531, queries 10
+in the first 1: 7, 5: 7, 10: 8
+mean reciprocal rank 0.7181
+of the ten nearest: recall 0.95 found 1.0000, a search without the integers 1.0000
+
+== hiredis, https://github.com/redis/hiredis.git at 60e5075d4ac77424809f855ba3e398df7aacefe8
+{"files":72,"records":739,"added":72,"changed":0,"removed":0,"unchanged":0,"embedded":739,"passed_over":0,"rebuilt":false,"git":true,"bytes":3473656}
+     2  append a number of bytes to the end of a dynamic string
+     1  split a string into pieces at a separator
+     2  grow the hash table when it has as many elements as slots
+    87  turn on TCP keepalive for a connection
+   167  connect to a server over a unix domain socket
+     9  parse a string of digits into a 64-bit integer
+    32  build the protocol bytes of a command from a format string and arguments
+    17  send several commands at once and read their replies afterwards
+     2  replace the functions that allocate memory
+     6  limit how large the buffer of the reply reader may stay
+
+records 739, queries 10
+in the first 1: 1, 5: 4, 10: 6
+mean reciprocal rank 0.2885
+of the ten nearest: recall 0.95 found 1.0000, a search without the integers 1.0000
+```
+
+## What it says
+
+- The places are those of a model of general use on chunks of 40
+  lines: where a query names what a function does in the words of
+  its comment, the place is 1; where the words are a person's and
+  the file says it otherwise, the place is far.
+- `hiredis`, in C and by other authors, has the worst places: 6 of
+  10 in the first ten.
+- The integers of 8 bits changed nothing of any result.
+- `recall 0.95` found 0.82 of the ten nearest in `ail`, the one
+  corpus with a segment of enough records to be in groups, and all
+  of them in the two that have no groups. The share that `recall`
+  names is measured with records as queries, and a query in a
+  person's words is less like the records than a record is
+  ([performance.md](performance.md)).
+- A file is cut by its lines alone. aildb in AIL cut `.aiw` and
+  `.md` files of its two own corpora at functions and headings, so
+  its figures for them are not of the same chunks.

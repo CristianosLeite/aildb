@@ -1,0 +1,55 @@
+#!/bin/sh
+# tools/eval.sh MODEL [CORPUS]... -- the retrieval evaluation of
+# docs/evaluation.md: make eval MODEL=FILE.
+#
+# For each corpus of example/eval (all of them if none is named) the
+# repository of <corpus>.pin is cloned at its revision into
+# build/eval/<corpus>, indexed with the model file MODEL, and searched
+# for the queries of <corpus>.tsv; examples/eval.rs prints the place of
+# each query and the figures of the corpus. The report is
+# build/eval/report.txt.
+#
+# DOCUMENT_PREFIX and QUERY_PREFIX are what the model asks for before a
+# text; those of nomic-embed-text if they are not set. INDEX_OPTIONS is
+# given to aildb index as it is. It needs git and the network the first
+# time, and takes the time of embedding every file of each corpus.
+set -eu
+
+[ $# -ge 1 ] || { echo "usage: tools/eval.sh MODEL [CORPUS]..." >&2; exit 2; }
+model=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+shift
+top=$(cd "$(dirname "$0")/.." && pwd)
+cd "$top"
+[ $# -ge 1 ] || set -- $(ls example/eval/*.pin | sed 's|.*/||; s|\.pin$||')
+: "${DOCUMENT_PREFIX=search_document: }"
+: "${QUERY_PREFIX=search_query: }"
+: "${INDEX_OPTIONS=--int8 on}"
+
+cargo build --release --example eval --bin aildb
+mkdir -p build/eval
+report=build/eval/report.txt
+{
+	echo "model $(basename "$model"), sha256 $(sha256sum "$model" | cut -d' ' -f1)"
+	echo "aildb $(git rev-parse HEAD), $(date -u +%Y-%m-%d)"
+} > "$report"
+
+for corpus in "$@"; do
+	read -r url revision < "example/eval/$corpus.pin"
+	dir=build/eval/$corpus
+	if [ ! -d "$dir/.git" ]; then
+		git init -q "$dir"
+		git -C "$dir" remote add origin "$url"
+	fi
+	if [ "$(git -C "$dir" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$revision" ]; then
+		git -C "$dir" fetch -q --depth 1 origin "$revision"
+		git -C "$dir" checkout -q --detach FETCH_HEAD
+	fi
+	{
+		echo
+		echo "== $corpus, $url at $revision"
+		# shellcheck disable=SC2086
+		target/release/aildb index "$dir" -m "$model" \
+			--document-prefix "$DOCUMENT_PREFIX" --query-prefix "$QUERY_PREFIX" $INDEX_OPTIONS
+		target/release/examples/eval "$dir" "example/eval/$corpus.tsv"
+	} | tee -a "$report"
+done
