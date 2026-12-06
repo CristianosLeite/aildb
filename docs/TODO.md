@@ -33,12 +33,13 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 5. Embeddings in the process
 
-- [ ] `embed`: llama.cpp linked into the executable, a model file of
-  GGUF named by a path, texts in and vectors out; a fake of it for
-  the tests, which is no part of the distributed executable.
-- [ ] The identity of a model: the SHA-256 of its file and the
-  prefixes of a document and of a query.
-- [ ] The features `cuda`, `vulkan` and `metal`.
+- [ ] The features `cuda`, `vulkan` and `metal` are declared and were
+  not built: each needs its toolkit, and a machine with a card to
+  run it.
+- [ ] Several texts in one batch of the engine: each text is a run
+  of the model of its own.
+- [ ] The executable needs the C++ library of the system beside it
+  (`libstdc++`); the crate has a feature to link it in, not tried.
 - [ ] An image as the data of a record, embedded by a model whose
   texts and images share one space. It begins with an experiment: if
   llama.cpp gives no such embedding that can be used, the item stays

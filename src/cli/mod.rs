@@ -4,6 +4,7 @@
 mod build;
 mod check;
 mod compact;
+mod embed;
 mod search;
 
 use std::io::Write;
@@ -48,6 +49,26 @@ enum Command {
         /// other, N of them or the square root of the records
         #[arg(short, long, value_name = "N", num_args = 0..=1, default_missing_value = "0")]
         groups: Option<usize>,
+    },
+    /// Print the embedding of each text
+    Embed {
+        /// The model, a file of GGUF
+        #[arg(short, long, value_name = "FILE")]
+        model: String,
+        /// What is put before each text, as the model asks for
+        #[arg(short, long, value_name = "TEXT", default_value = "")]
+        prefix: String,
+        /// The texts are queries, not documents
+        #[arg(long)]
+        query: bool,
+        /// The threads of the processor; 0 is one for each processor
+        #[arg(short, long, value_name = "N", default_value_t = 0)]
+        threads: usize,
+        /// The layers of the model that go to a graphics card
+        #[arg(long, value_name = "N")]
+        gpu_layers: Option<u32>,
+        /// The texts; without one, each line of the standard input
+        texts: Vec<String>,
     },
     /// Check every byte of an index and say what it has
     Check {
@@ -140,6 +161,26 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 measure,
                 integers: int8,
                 groups,
+            },
+            out,
+        ),
+        Command::Embed {
+            model,
+            prefix,
+            query,
+            threads,
+            gpu_layers,
+            texts,
+        } => embed::run(
+            &embed::Args {
+                model: &model,
+                prefix: &prefix,
+                query,
+                options: aildb::embed::Options {
+                    threads,
+                    gpu_layers,
+                },
+                texts: &texts,
             },
             out,
         ),

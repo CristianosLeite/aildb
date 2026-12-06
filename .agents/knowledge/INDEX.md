@@ -6,8 +6,10 @@ The pages here are about aildb in Rust. The decisions of aildb in AIL, which thi
 - [Starting point](architecture/starting-point.md) — why a new engine in Rust; one executable, embeddings in the process, no provider that is a command, a new file that is appended to; where each open item of aildb in AIL went; what waits for review
 - [The file format](architecture/format.md) — a header and blocks, a head that is checked and parts that only `check` sums, records as a name and typed fields with the keys of a segment, sections for what a command keeps, no schema of the whole file; chosen by the agent, to be reviewed
 - [The search](architecture/search.md) — scores of binary32 in 16 partial sums so that they are the same bits everywhere and the loop is vectorized; ties by place; integers of 8 bits as bounds, not as an approximation; filters on rows
+- [The embedding engine](architecture/embedding.md) — llama.cpp by the crate `llama-cpp-2` without OpenMP, a trait between it and everything else, a context for each call, the fake engine behind a feature, the prefixes left to the caller; what the build needs
 
 ## testing
+- [The two builds of the tests](testing/features.md) — every test once as the executable is distributed and once with `fake-embedder` and `failpoints`; what each feature adds and how a test shows that the usual build has neither
 
 ## status
 - [Open items](status/open-items.md) — the decisions still to be taken or reviewed

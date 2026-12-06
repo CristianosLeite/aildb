@@ -1,0 +1,131 @@
+//! llama.cpp, linked into the executable: a model file of GGUF loaded
+//! once, and the texts embedded on the processor or, in an executable
+//! built for one, on a graphics card.
+
+use std::num::NonZeroU32;
+use std::path::Path;
+use std::sync::OnceLock;
+
+use llama_cpp_2::context::params::LlamaContextParams;
+use llama_cpp_2::llama_backend::LlamaBackend;
+use llama_cpp_2::llama_batch::LlamaBatch;
+use llama_cpp_2::model::LlamaModel;
+use llama_cpp_2::model::params::LlamaModelParams;
+
+use super::{Embedder, Kind, Options};
+use crate::error::{Error, Result};
+
+/// llama.cpp is started once in a process, and says nothing on the
+/// standard error: what it has to say of a failure comes back as an
+/// error.
+fn backend() -> Result<&'static LlamaBackend> {
+    static BACKEND: OnceLock<std::result::Result<LlamaBackend, String>> = OnceLock::new();
+    BACKEND
+        .get_or_init(|| {
+            LlamaBackend::init()
+                .map(|mut b| {
+                    b.void_logs();
+                    b
+                })
+                .map_err(|e| e.to_string())
+        })
+        .as_ref()
+        .map_err(|e| Error::Embedding(format!("llama.cpp did not start: {e}")))
+}
+
+pub struct Llama {
+    model: LlamaModel,
+    threads: i32,
+    /// The most tokens of a text that the model takes.
+    context: u32,
+}
+
+impl Llama {
+    pub fn load(path: &Path, options: &Options) -> Result<Llama> {
+        let name = path.display();
+        // llama.cpp ends the process for some files it cannot read:
+        // one that is not there or is no GGUF is refused here
+        let mut magic = [0u8; 4];
+        std::fs::File::open(path)
+            .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
+            .map_err(|e| Error::Embedding(format!("cannot read the model {name}: {e}")))?;
+        if &magic != b"GGUF" {
+            return Err(Error::Embedding(format!(
+                "the model {name} is no file of GGUF"
+            )));
+        }
+        let backend = backend()?;
+        let mut params = LlamaModelParams::default();
+        if let Some(layers) = options.gpu_layers {
+            params = params.with_n_gpu_layers(layers);
+        }
+        let model = LlamaModel::load_from_file(backend, path, &params)
+            .map_err(|e| Error::Embedding(format!("cannot load the model {name}: {e}")))?;
+        let threads = match options.threads {
+            0 => std::thread::available_parallelism().map_or(1, |n| n.get()),
+            n => n,
+        };
+        let context = model.n_ctx_train().clamp(1, 8192);
+        Ok(Llama {
+            model,
+            threads: i32::try_from(threads).unwrap_or(i32::MAX),
+            context,
+        })
+    }
+}
+
+impl Embedder for Llama {
+    fn dimension(&self) -> usize {
+        usize::try_from(self.model.n_embd_out()).unwrap_or(0)
+    }
+
+    fn embed(&mut self, texts: &[&str], _kind: Kind) -> Result<Vec<Vec<f32>>> {
+        let failed = |what: &str, e: &dyn std::fmt::Display| {
+            Error::Embedding(format!("llama.cpp could not {what}: {e}"))
+        };
+        let params = LlamaContextParams::default()
+            .with_n_ctx(NonZeroU32::new(self.context))
+            .with_n_batch(self.context)
+            .with_n_ubatch(self.context)
+            .with_n_threads(self.threads)
+            .with_n_threads_batch(self.threads)
+            .with_embeddings(true);
+        let mut context = self
+            .model
+            .new_context(backend()?, params)
+            .map_err(|e| failed("make a context", &e))?;
+        let vocab = self.model.vocab();
+        let mut batch = LlamaBatch::new(self.context as usize, 1);
+        let mut out = Vec::with_capacity(texts.len());
+        for text in texts {
+            let mut tokens = vocab.tokenize(text.as_bytes(), true, false);
+            // a text of more tokens than the model takes is embedded by
+            // its start
+            tokens.truncate(self.context as usize);
+            if tokens.is_empty() {
+                return Err(Error::Embedding("a text has no token to embed".into()));
+            }
+            batch.clear();
+            batch
+                .add_sequence(&tokens, 0, false)
+                .map_err(|e| failed("take a text", &e))?;
+            context.clear_kv_cache();
+            context
+                .decode(&mut batch)
+                .map_err(|e| failed("embed a text", &e))?;
+            let vector = context.embeddings_seq_ith(0).map_err(|e| {
+                failed(
+                    "give an embedding; the model may be none for embeddings",
+                    &e,
+                )
+            })?;
+            if vector.iter().any(|x| !x.is_finite()) {
+                return Err(Error::Embedding(
+                    "the model gave an embedding with an element that is not finite".into(),
+                ));
+            }
+            out.push(vector.to_vec());
+        }
+        Ok(out)
+    }
+}

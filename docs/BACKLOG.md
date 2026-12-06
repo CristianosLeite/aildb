@@ -115,3 +115,18 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] `check` computes every record's distance from the mean of its
   group and refuses a radius that does not hold it, without which a
   search would leave out a group with a result in it (2026-12-06).
+
+## 5. Embeddings in the process
+
+- [x] `src/embed`: llama.cpp linked into the executable by the crate
+  `llama-cpp-2` (0.1.161, without OpenMP), a model file of GGUF named
+  by a path, texts in and vectors out; `aildb embed` prints them. An
+  engine of the tests, the feature `fake-embedder`, is no part of the
+  distributed executable. For one text of nomic-embed-text the vector
+  has the cosine 1.0 with the one `llama-embedding` of llama.cpp
+  `b12676` prints, the largest difference of an element 0.0022
+  (2026-12-06, by hand, on the processor of the development
+  machine).
+- [x] The identity of a model: `embed::file_sha256`, the SHA-256 of
+  its file; the prefixes are given by the command that embeds
+  (2026-12-06). Where they are kept is step 6.

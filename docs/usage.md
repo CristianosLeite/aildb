@@ -6,6 +6,7 @@ and prints, and how it ends.
 ```
 aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE] [--int8] [-g [N]]
 aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--no-int8] [--data]
+aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [TEXT]...
 aildb check FILE
 aildb compact FILE
 aildb --version
@@ -139,6 +140,13 @@ with one of those in it cannot be asked for.
 A filter that has no sign or no key, or that compares with what is not
 a finite number, ends the command with 2. `-k` counts the records that
 pass.
+
+## embed
+
+`aildb embed -m MODEL` prints the embedding of each text, computed by
+the engine in the executable from a model file. Its options, its lines
+and its failures, which are status 7, are in
+[embedding.md](embedding.md#aildb-embed).
 
 ## check
 

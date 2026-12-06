@@ -1,0 +1,53 @@
+---
+title: The embedding engine
+last-verified: 2026-12-06
+sources: docs/embedding.md, src/embed/, tests/cli_embed.rs
+status: current
+---
+
+# The embedding engine
+
+What was chosen for step 5 on 2026-12-06. It waits for review.
+
+- **The crate `llama-cpp-2`, version 0.1.161.** It carries the
+  sources of llama.cpp and compiles them with CMake. Its functions
+  were read from its sources before they were called: the tokenizer
+  is `model.vocab().tokenize`, the context is made with
+  `with_embeddings(true)`, and a pooled embedding is
+  `embeddings_seq_ith`.
+- **Without OpenMP.** The default features of the crate link
+  `libgomp`, a second file beside the executable. Without them
+  llama.cpp uses its own threads.
+- **A trait, `Embedder`, between the engine and everything else.**
+  The index and the commands ask the trait, so the tests can give
+  them an engine that needs no model, and a build without the feature
+  `llama` still compiles.
+- **A context for each call of `embed`.** A context of the crate
+  borrows its model, so a struct cannot hold both without `unsafe`.
+  The model is loaded once; a context is made for each call, which is
+  cheap beside a load.
+- **One text a run of the model.** Several sequences in one batch
+  would be faster and is an item of `docs/TODO.md`.
+- **The backend is started once in a process** and its log is turned
+  off: llama.cpp writes many lines to the standard error, which is
+  where a command writes its one line of an error.
+- **A file is checked for the bytes `GGUF` before llama.cpp gets
+  it**, so a file that is no model has a message of aildb.
+- **The prefixes are the caller's.** The engine adds nothing to a
+  text; the command that embeds is given the prefix of a document and
+  of a query, and step 6 keeps them with an index.
+- **The engine of the tests, `fake:<dimension>`,** makes a vector
+  from the words of a text by a hash, so texts that share words are
+  near each other and a search by text has something to find. A text
+  with the word `fail-embedding` makes it fail.
+
+## What a build needs
+
+CMake, a C++ compiler, and libclang with the C headers of a compiler,
+which bindgen reads. On a machine where libclang is installed without
+its headers, bindgen ends with `'stdbool.h' file not found`;
+`BINDGEN_EXTRA_CLANG_ARGS=-I<the include directory of gcc>` gives it
+them. The first build compiles llama.cpp and takes minutes.
+
+The debug executable is about 118 MB with llama.cpp in it, and needs
+`libstdc++`, `libgcc_s`, `libm` and `libc` of the system.
