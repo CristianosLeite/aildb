@@ -5,6 +5,7 @@ and prints, and how it ends.
 
 ```
 aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE]
+aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [--data]
 aildb check FILE
 aildb compact FILE
 aildb --version
@@ -64,6 +65,42 @@ It prints one line:
 
 An input that is not valid ends the command with 3 and says the line of
 the records or the record that is wrong; nothing is written to `FILE`.
+
+## search
+
+`aildb search FILE` scores every record of the index for a query and
+prints the nearest, nearest first.
+
+| Option | Is |
+|---|---|
+| `-q`, `--query FILE` | the query as a file of binary32, little-endian, one for each dimension of the index; `-` reads it from the standard input |
+| `-x`, `--values NUMBERS` | the query as numbers with commas between them, `-x 0.25,-1,3e-2` |
+| `-k`, `--limit N` | how many records are printed at most, 1 to 65536; 10 if it is not given |
+| `--data` | print the data of each record |
+
+One of `-q` and `-x` is given. A line of the result:
+
+```
+{"rank":1,"score":0.8731268,"name":"src/store/reader.rs","fields":{"end":80,"lang":"rust","start":41},"data":"..."}
+```
+
+| Member | Is |
+|---|---|
+| `rank` | the place of the record in the result, from 1 |
+| `score` | the score of [format.md](format.md#scores): the cosine or the product, where higher is nearer, or the distance, where lower is nearer. It is written with the fewest digits that read back as the same binary32 |
+| `name` | the name of the record |
+| `fields` | its fields, in the order of their keys |
+| `data` | with `--data`: its data as a string, or `null` if the index keeps none or they are not UTF-8 |
+
+Two records of the same score are in the order they have in the index.
+For the measure `cosine` the query may have any length but 0. An index
+of no records has no result, which is no error.
+
+A query that has another number of elements than the index has
+dimensions, or an element that is not finite, ends the command with 3,
+and so does a score that binary32 cannot hold, which a query or a
+vector of very large numbers gives with `dot` or `l2`. The whole result
+is made before its first line is printed.
 
 ## check
 

@@ -302,6 +302,25 @@ impl Segment {
     }
 }
 
+impl Segment {
+    /// The runs of records that the root did not take out: the first
+    /// of each and how many.
+    pub fn live_ranges(&self) -> Vec<(u64, u64)> {
+        let mut out = Vec::with_capacity(self.reference.removed.len() + 1);
+        let mut at = 0;
+        for &(first, count) in &self.reference.removed {
+            if first > at {
+                out.push((at, first - at));
+            }
+            at = first + count;
+        }
+        if at < self.reference.records {
+            out.push((at, self.reference.records - at));
+        }
+        out
+    }
+}
+
 fn record_count(s: &Segment) -> Result<usize> {
     usize::try_from(s.head.records).map_err(|_| Error::invalid("a segment is too large"))
 }

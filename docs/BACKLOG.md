@@ -66,3 +66,8 @@ What is done, under the step of `TODO.md` it was an item of.
   the cosine normalized, and `check` refuses one that is not of the
   length 1. `docs/format.md` has the definition of a score
   (2026-12-06).
+- [x] `aildb search` by a vector, given as a file of binary32 or as
+  numbers: every record that was not taken out scored, the nearest
+  kept, records of equal scores in the order of the index, a line of
+  JSON for each with its rank, score, name, fields and, if asked for,
+  data (2026-12-06).

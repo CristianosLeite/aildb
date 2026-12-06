@@ -4,6 +4,7 @@
 mod build;
 mod check;
 mod compact;
+mod search;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -44,6 +45,23 @@ enum Command {
     Check {
         /// The file of the index
         file: PathBuf,
+    },
+    /// Print the records of an index that are nearest a query
+    Search {
+        /// The file of the index
+        file: PathBuf,
+        /// The query as a file of binary32, or - for the standard input
+        #[arg(short, long, value_name = "FILE", conflicts_with = "values")]
+        query: Option<PathBuf>,
+        /// The query as numbers with commas between them
+        #[arg(short = 'x', long, value_name = "NUMBERS", allow_hyphen_values = true)]
+        values: Option<String>,
+        /// How many records are printed
+        #[arg(short = 'k', long, value_name = "N", default_value_t = 10)]
+        limit: usize,
+        /// Print the data of each record
+        #[arg(long)]
+        data: bool,
     },
     /// Write an index again without what was taken out of it
     Compact {
@@ -94,6 +112,22 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             out,
         ),
         Command::Check { file } => check::run(&file, out),
+        Command::Search {
+            file,
+            query,
+            values,
+            limit,
+            data,
+        } => search::run(
+            &search::Args {
+                file: &file,
+                query: query.as_deref(),
+                values: values.as_deref(),
+                limit,
+                data,
+            },
+            out,
+        ),
         Command::Compact { file } => compact::run(&file, out),
     };
     match done.and_then(|()| flush(out)) {
