@@ -279,3 +279,40 @@ fn queries_that_are_refused() {
         "aildb: a score is not finite: the query or a vector is too large\n"
     );
 }
+
+#[test]
+fn filters() {
+    let dir = tempfile::tempdir().unwrap();
+    let records = r#"{"name":"a","vector":[1],"fields":{"lang":"rust","start":1}}
+{"name":"b","vector":[2],"fields":{"lang":"rust","start":50}}
+{"name":"c","vector":[3],"fields":{"lang":"markdown","start":7}}
+{"name":"d","vector":[4]}
+"#;
+    let file = built(dir.path(), "l2", records);
+    let names = |more: &[&str]| -> String {
+        let mut args = vec!["-x", "0"];
+        args.extend_from_slice(more);
+        let r = search(&file, &args);
+        assert_eq!(r.code, Some(0), "{}", r.err);
+        let names: Vec<&str> = r
+            .out
+            .lines()
+            .map(|l| l.split('"').nth(7).unwrap())
+            .collect();
+        names.join(" ")
+    };
+    assert_eq!(names(&[]), "a b c d");
+    assert_eq!(names(&["-f", "lang=rust"]), "a b");
+    assert_eq!(names(&["-f", "lang=rust", "--filter", "start>10"]), "b");
+    assert_eq!(names(&["-f", "start>=7", "-f", "start<=50"]), "b c");
+    assert_eq!(names(&["-f", "lang^=mark"]), "c");
+    assert_eq!(names(&["-f", "lang=go"]), "");
+    // the limit counts the records that pass
+    assert_eq!(names(&["-f", "start>1", "-k", "1"]), "b");
+    let r = search(&file, &["-x", "0", "-f", "start>x"]);
+    assert_eq!(r.code, Some(2));
+    assert_eq!(
+        r.err,
+        "aildb: the filter \"start>x\" compares with what is not a number\n"
+    );
+}

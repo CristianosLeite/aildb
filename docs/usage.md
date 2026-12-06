@@ -5,7 +5,7 @@ and prints, and how it ends.
 
 ```
 aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE]
-aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [--data]
+aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [--data]
 aildb check FILE
 aildb compact FILE
 aildb --version
@@ -76,6 +76,7 @@ prints the nearest, nearest first.
 | `-q`, `--query FILE` | the query as a file of binary32, little-endian, one for each dimension of the index; `-` reads it from the standard input |
 | `-x`, `--values NUMBERS` | the query as numbers with commas between them, `-x 0.25,-1,3e-2` |
 | `-k`, `--limit N` | how many records are printed at most, 1 to 65536; 10 if it is not given |
+| `-f`, `--filter FILTER` | score only the records that pass the filter; given more than once, a record must pass every one ([Filters](#filters)) |
 | `--data` | print the data of each record |
 
 One of `-q` and `-x` is given. A line of the result:
@@ -101,6 +102,30 @@ dimensions, or an element that is not finite, ends the command with 3,
 and so does a score that binary32 cannot hold, which a query or a
 vector of very large numbers gives with `dot` or `l2`. The whole result
 is made before its first line is printed.
+
+### Filters
+
+A filter is a key, a sign and a value with nothing between them, and a
+record passes it by the field of that key. A record without the field
+does not pass.
+
+| Filter | A record passes when its field |
+|---|---|
+| `KEY=VALUE` | is a text equal to `VALUE` byte for byte, or a number equal to the number that `VALUE` writes |
+| `KEY^=PREFIX` | is a text that starts with `PREFIX` |
+| `KEY<N`, `KEY<=N`, `KEY>N`, `KEY>=N` | is a number less than, at most, greater than or at least `N` |
+
+A text is never compared as a number and a number has no prefix:
+`start=10` passes an integer 10 and a real number 10.0, and a text
+`10` too, since it is equal as a text. An integer and a real number
+are compared as the numbers they are, with no rounding of the integer.
+A range is two filters, `-f 'start>=10' -f 'start<=40'`. The key is
+what is before the first `=`, `<`, `>` or `^` of the filter, so a key
+with one of those in it cannot be asked for.
+
+A filter that has no sign or no key, or that compares with what is not
+a finite number, ends the command with 2. `-k` counts the records that
+pass.
 
 ## check
 

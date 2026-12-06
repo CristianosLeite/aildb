@@ -59,6 +59,10 @@ enum Command {
         /// How many records are printed
         #[arg(short = 'k', long, value_name = "N", default_value_t = 10)]
         limit: usize,
+        /// Score only the records that pass: KEY=VALUE, KEY^=PREFIX,
+        /// KEY<N, KEY<=N, KEY>N, KEY>=N; may be given more than once
+        #[arg(short, long, value_name = "FILTER")]
+        filter: Vec<String>,
         /// Print the data of each record
         #[arg(long)]
         data: bool,
@@ -117,6 +121,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             query,
             values,
             limit,
+            filter,
             data,
         } => search::run(
             &search::Args {
@@ -124,6 +129,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 query: query.as_deref(),
                 values: values.as_deref(),
                 limit,
+                filters: &filter,
                 data,
             },
             out,

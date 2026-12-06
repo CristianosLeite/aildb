@@ -20,8 +20,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 3. The exact search
 
-- [ ] Filters: a field equal to a value, a number compared or in a
-  range, a prefix of a text.
 - [ ] The scan on several threads, with the result of one thread.
 - [ ] The scan on the column of 8-bit integers, the best scored again
   from binary32; how many of the exact result it keeps is measured.

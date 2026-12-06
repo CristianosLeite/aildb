@@ -7,6 +7,7 @@ use serde_json::{Map, Value as Json, json};
 
 use aildb::error::{Error, Result};
 use aildb::format::record::ValueRef;
+use aildb::search::filter::Filter;
 use aildb::search::{Query, search};
 use aildb::store::Index;
 
@@ -15,6 +16,7 @@ pub struct Args<'a> {
     pub query: Option<&'a Path>,
     pub values: Option<&'a str>,
     pub limit: usize,
+    pub filters: &'a [String],
     pub data: bool,
 }
 
@@ -57,12 +59,18 @@ fn vector(args: &Args) -> Result<Vec<f32>> {
 
 pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
     let vector = vector(args)?;
+    let filters = args
+        .filters
+        .iter()
+        .map(|f| Filter::parse(f))
+        .collect::<Result<Vec<Filter>>>()?;
     let index = Index::open(args.file)?;
     let hits = search(
         &index,
         &Query {
             vector: &vector,
             limit: args.limit,
+            filters: &filters,
         },
     )?;
     // every line is made before the first is printed: a record that

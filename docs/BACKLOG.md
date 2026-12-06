@@ -71,3 +71,7 @@ What is done, under the step of `TODO.md` it was an item of.
   kept, records of equal scores in the order of the index, a line of
   JSON for each with its rank, score, name, fields and, if asked for,
   data (2026-12-06).
+- [x] Filters of a search, `-f`: a field equal to a text or a number,
+  a text that starts with a prefix, a number compared, a range as
+  two filters; an integer and a real number compared with no
+  rounding (2026-12-06).

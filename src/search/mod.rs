@@ -1,12 +1,14 @@
 //! A search of an open index: every record that is in it scored for a
 //! query and the nearest given back (`docs/format.md`, "Scores").
 
+pub mod filter;
 pub mod score;
 pub mod topk;
 
 use crate::error::{Error, Result};
 use crate::format::Measure;
 use crate::store::{Index, Segment};
+use filter::Filter;
 use topk::{Scored, TopK};
 
 /// The most records a search gives back.
@@ -17,6 +19,8 @@ pub struct Query<'a> {
     pub vector: &'a [f32],
     /// How many records are wanted, 1 to `MAX_LIMIT`.
     pub limit: usize,
+    /// A record is scored only if it passes every one of them.
+    pub filters: &'a [Filter],
 }
 
 /// A record of a result.
@@ -74,15 +78,26 @@ fn scan(
     s: &Segment,
     (first, count): (u64, u64),
     q: &[f32],
+    filters: &[Filter],
     top: &mut TopK,
 ) -> Result<()> {
     let measure = index.header().measure;
+    let records = match filters.is_empty() {
+        true => None,
+        false => Some(index.records(s)?),
+    };
     let width = q.len() * 4;
     let vectors = index.vectors(s);
     // the head of the segment was checked: its vectors are as many as
     // its records, and a range of them is within the part
     let run = &vectors[first as usize * width..(first + count) as usize * width];
     for (i, v) in run.chunks_exact(width).enumerate() {
+        if let Some(records) = &records {
+            let record = records.get(first as usize + i)?;
+            if !filters.iter().all(|f| f.matches(&record)) {
+                continue;
+            }
+        }
         let raw = score::raw(measure, q, v);
         if !raw.is_finite() {
             return Err(Error::invalid(
@@ -106,7 +121,7 @@ pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
     let mut top = TopK::new(query.limit);
     for (n, s) in index.segments().iter().enumerate() {
         for range in s.live_ranges() {
-            scan(index, n, s, range, &q, &mut top)?;
+            scan(index, n, s, range, &q, query.filters, &mut top)?;
         }
     }
     Ok(top
