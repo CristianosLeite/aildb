@@ -1,0 +1,43 @@
+---
+title: The window
+last-verified: 2026-12-06
+sources: docs/desktop.md, src/gui/, tests/gui_flow.rs, tests/gui_window.rs
+status: current
+---
+
+# The window
+
+What was chosen for step 8 on 2026-12-06. It waits for review.
+
+- **iced 0.14, with `wgpu`, `tiny-skia`, `thread-pool`, `x11`,
+  `wayland` and `advanced-shaping`,** and not its default features:
+  the thread pool of `futures` is its executor, so no other
+  asynchronous runtime comes with it. The dialogs of the system are
+  the crate `rfd`.
+- **The window is a command of the one executable.** `src/main.rs`
+  makes `aildb` without a command `aildb gui`. The executable stays
+  one of the console on Windows, since the commands and the MCP
+  server need their standard streams, and the window lets its
+  console go (`FreeConsole`).
+- **The window calls the library; it starts no process.** The
+  window of the engine this follows ran the command for each action
+  and read its lines.
+- **State, drawing and work are three files.** `work.rs` has no
+  widget and no message: each function blocks and returns what is
+  shown, with an error as a line and its exit status. So a test
+  calls the same function that the thread of the window calls.
+- **Work starts when its task is run.** `update` returns a task
+  whose future starts the thread. A test drops the task and nothing
+  ran; when the thread was started in `update` itself, a test and
+  that thread both indexed the same directory.
+- **One job at a time**: while the status is `Working` the buttons
+  that start work give no message.
+- **The model of the directory searched last stays loaded**
+  (`Engines`), behind a lock, as the MCP server keeps it.
+- **A test without a display.** `iced_test` draws a view with the
+  renderer without a window, finds a widget by its text, clicks and
+  types. Its pictures are not compared with kept ones, which would
+  differ by renderer and font; they are written only when
+  `AILDB_GUI_SHOTS` names a directory.
+- **`gui.json` is read with `serde_json` by hand**, and a file that
+  is not what the window wrote is a first run, not an error.

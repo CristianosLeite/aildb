@@ -1,0 +1,545 @@
+//! The groups of a segment: its records put in an order in which those
+//! that lie near each other are together, with the mean and the radius
+//! of each group (`docs/format.md`, "Groups"). A search uses them to
+//! leave out groups that cannot hold a result, or with a number of
+//! probes to score the nearest groups alone.
+
+use rayon::prelude::*;
+
+use super::score::{dot, squared_distance};
+use crate::error::{Error, Result};
+use crate::format::Measure;
+use crate::format::bytes::{Rd, pad8, put_f32s, put_pad8, put_u32, put_u64, u32_at, u64_at};
+
+/// The most groups a segment has.
+pub const MAX_GROUPS: usize = 65536;
+
+/// How many of the nearest records the table of a segment is measured
+/// for.
+pub const TABLE_NEAREST: usize = 10;
+
+/// The groups part of a segment, read in place.
+pub struct Groups<'a> {
+    count: usize,
+    dimension: usize,
+    firsts: &'a [u8],
+    radii: &'a [u8],
+    table: &'a [u8],
+    means: &'a [u8],
+}
+
+impl<'a> Groups<'a> {
+    /// The part `bytes` of a segment of `records` records of the
+    /// dimension `dimension`.
+    pub fn open(bytes: &'a [u8], records: u64, dimension: usize) -> Result<Groups<'a>> {
+        let mut rd = Rd::new(bytes, "the groups part");
+        let count = rd.u32()? as usize;
+        let entries = rd.u32()? as usize;
+        if count == 0 || count > MAX_GROUPS || count as u64 > records || entries > count {
+            return Err(Error::invalid(
+                "a segment has a number of groups that is not 1 to its records",
+            ));
+        }
+        let firsts = rd.take((count + 1) * 8)?;
+        let radii = rd.take(count * 4)?;
+        rd.pad8()?;
+        let table = rd.take(entries * 8)?;
+        let means = rd.take(count * dimension * 4)?;
+        if rd.left() != 0 {
+            return Err(Error::invalid("the groups part has bytes after its means"));
+        }
+        let groups = Groups {
+            count,
+            dimension,
+            firsts,
+            radii,
+            table,
+            means,
+        };
+        if u64_at(firsts, 0) != 0 || u64_at(firsts, count * 8) != records {
+            return Err(Error::invalid(
+                "the groups of a segment do not start at its first record and end at its last",
+            ));
+        }
+        for i in 0..count {
+            if u64_at(firsts, i * 8) >= u64_at(firsts, i * 8 + 8) {
+                return Err(Error::invalid("a group of a segment has no record"));
+            }
+            let r = groups.radius(i);
+            if !r.is_finite() || r < 0.0 {
+                return Err(Error::invalid(
+                    "a group has a radius that is not a number of 0 or more",
+                ));
+            }
+        }
+        let mut last = (0u32, 0f32);
+        for i in 0..entries {
+            let (probes, share) = groups.entry(i);
+            if probes <= last.0 || probes as usize > count || !(last.1..=1.0).contains(&share) {
+                return Err(Error::invalid(
+                    "the table of the groups of a segment is not in order",
+                ));
+            }
+            last = (probes, share);
+        }
+        Ok(groups)
+    }
+
+    pub fn len(&self) -> usize {
+        self.count
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.count == 0
+    }
+
+    /// The first record of the group `i` and how many it has.
+    pub fn range(&self, i: usize) -> (u64, u64) {
+        let first = u64_at(self.firsts, i * 8);
+        (first, u64_at(self.firsts, i * 8 + 8) - first)
+    }
+
+    pub fn radius(&self, i: usize) -> f32 {
+        f32::from_bits(u32_at(self.radii, i * 4))
+    }
+
+    /// The mean of the group `i`, four bytes an element.
+    pub fn mean(&self, i: usize) -> &'a [u8] {
+        let width = self.dimension * 4;
+        &self.means[i * width..(i + 1) * width]
+    }
+
+    fn entry(&self, i: usize) -> (u32, f32) {
+        (
+            u32_at(self.table, i * 8),
+            f32::from_bits(u32_at(self.table, i * 8 + 4)),
+        )
+    }
+
+    /// The table: for a number of probes, the share of the nearest
+    /// records that `build` found with it.
+    pub fn table(&self) -> Vec<(u32, f32)> {
+        (0..self.table.len() / 8).map(|i| self.entry(i)).collect()
+    }
+
+    /// The fewest probes with which `build` found the share `recall`
+    /// of the nearest records; every group if no entry of the table
+    /// reaches it.
+    pub fn probes_for(&self, recall: f32) -> usize {
+        self.table()
+            .iter()
+            .find(|(_, share)| *share >= recall)
+            .map_or(self.count, |(probes, _)| *probes as usize)
+    }
+
+    /// What `check` asks of the part beyond what `open` did: means
+    /// that are finite, and every record within the radius of its
+    /// group, without which a search would leave out a group that
+    /// holds a result.
+    pub fn validate(&self, vectors: &[u8]) -> Result<()> {
+        let width = self.dimension * 4;
+        let mut mean = vec![0f32; self.dimension];
+        for g in 0..self.count {
+            for (m, x) in mean
+                .iter_mut()
+                .zip(crate::format::bytes::f32s(self.mean(g)))
+            {
+                if !x.is_finite() {
+                    return Err(Error::invalid(
+                        "a group has a mean with an element that is not finite",
+                    ));
+                }
+                *m = x;
+            }
+            let (first, count) = self.range(g);
+            let radius = f64::from(self.radius(g));
+            let run = &vectors[first as usize * width..(first + count) as usize * width];
+            for v in run.chunks_exact(width) {
+                if distance(&mean, v) > radius {
+                    return Err(Error::invalid(format!(
+                        "a record of the group {g} is farther from its mean than the radius"
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The groups in the order a search with probes takes them, the
+    /// nearest mean first, each with the least that a record of it can
+    /// be far from the query, in the order of a search.
+    pub fn ranked(&self, measure: Measure, q: &[f32]) -> Vec<Ranked> {
+        let rounding = 2.0 * (q.len() as f64 / 16.0 + 8.0) * 1.2e-7;
+        let q_len = q
+            .iter()
+            .map(|x| f64::from(*x) * f64::from(*x))
+            .sum::<f64>()
+            .sqrt();
+        let mut out: Vec<Ranked> = (0..self.count)
+            .map(|group| {
+                let mean = self.mean(group);
+                let radius = f64::from(self.radius(group));
+                match measure {
+                    Measure::L2 => {
+                        let d = f64::from(squared_distance(q, mean)).sqrt();
+                        let least = d * (1.0 - rounding) - radius * (1.0 + rounding);
+                        let least = match least > 0.0 {
+                            true => ((least * least * (1.0 - rounding)) as f32).next_down(),
+                            false => f32::NEG_INFINITY,
+                        };
+                        Ranked {
+                            group,
+                            near: d,
+                            least,
+                        }
+                    }
+                    Measure::Cosine | Measure::Dot => {
+                        let p = f64::from(dot(q, mean));
+                        let mean_len =
+                            f64::from(squared_distance(&vec![0.0; q.len()], mean)).sqrt();
+                        // no record of the group has a greater product
+                        // than the mean and the radius allow, and the
+                        // sums that give a score round by a share of
+                        // the two lengths
+                        let most =
+                            p + q_len * radius + 2.0 * rounding * q_len * (mean_len + radius);
+                        Ranked {
+                            group,
+                            near: -p,
+                            least: ((-most) as f32).next_down(),
+                        }
+                    }
+                }
+            })
+            .collect();
+        out.sort_by(|a, b| a.near.total_cmp(&b.near).then(a.group.cmp(&b.group)));
+        out
+    }
+}
+
+/// A group as a query sees it.
+#[derive(Clone, Copy, Debug)]
+pub struct Ranked {
+    pub group: usize,
+    /// How far the mean is: the distance, or the negative product.
+    near: f64,
+    /// The least that a record of the group can be far, as `TopK`
+    /// orders records.
+    pub least: f32,
+}
+
+/// The distance of a mean and a vector, in binary64.
+fn distance(mean: &[f32], v: &[u8]) -> f64 {
+    let (elements, _) = v.as_chunks::<4>();
+    mean.iter()
+        .zip(elements)
+        .map(|(m, e)| {
+            let d = f64::from(*m) - f64::from(f32::from_le_bytes(*e));
+            d * d
+        })
+        .sum::<f64>()
+        .sqrt()
+}
+
+/// The number of groups for `records` records when none is asked for:
+/// their square root.
+pub fn default_count(records: usize) -> usize {
+    ((records as f64).sqrt().round() as usize).clamp(1, MAX_GROUPS)
+}
+
+/// Numbers that are the same on every run, so that a build gives the
+/// same file for the same input.
+struct Numbers(u64);
+
+impl Numbers {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        ((self.0 >> 33) as usize) % n
+    }
+}
+
+/// The index of the mean nearest the vector `v`; of two equally near
+/// the first.
+fn nearest(means: &[f32], dimension: usize, v: &[u8]) -> usize {
+    let mut best = (f32::INFINITY, 0);
+    for (g, mean) in means.chunks_exact(dimension).enumerate() {
+        let d = squared_distance(mean, v);
+        if d < best.0 {
+            best = (d, g);
+        }
+    }
+    best.1
+}
+
+/// The means of the groups of the records `members[g]`, in binary64
+/// and rounded.
+fn means_of(
+    vectors: &[u8],
+    dimension: usize,
+    of: &[u32],
+    count: usize,
+    old: &[f32],
+    rows: &[u32],
+) -> Vec<f32> {
+    let width = dimension * 4;
+    let mut sums = vec![0f64; count * dimension];
+    let mut sizes = vec![0u64; count];
+    for (&row, &g) in rows.iter().zip(of) {
+        let v = &vectors[row as usize * width..(row as usize + 1) * width];
+        let (elements, _) = v.as_chunks::<4>();
+        let sum = &mut sums[g as usize * dimension..(g as usize + 1) * dimension];
+        for (s, e) in sum.iter_mut().zip(elements) {
+            *s += f64::from(f32::from_le_bytes(*e));
+        }
+        sizes[g as usize] += 1;
+    }
+    let mut means = old.to_vec();
+    for g in 0..count {
+        if sizes[g] > 0 {
+            for j in 0..dimension {
+                means[g * dimension + j] = (sums[g * dimension + j] / sizes[g] as f64) as f32;
+            }
+        }
+    }
+    means
+}
+
+/// The records of a segment arranged in groups.
+pub struct Arranged {
+    /// The place `i` of the new order has the record `order[i]` of the
+    /// old one.
+    pub order: Vec<u32>,
+    /// The groups part, for the vectors in the new order.
+    pub part: Vec<u8>,
+}
+
+/// The vectors in `vectors`, four bytes an element, cut into about
+/// `want` groups. Besides the vectors it holds a number for each
+/// record and the means; the means are found on a sample of the
+/// records.
+pub fn arrange(
+    vectors: &[u8],
+    dimension: usize,
+    want: usize,
+    measure: Measure,
+) -> Result<Arranged> {
+    let width = dimension * 4;
+    let n = vectors.len() / width;
+    if n == 0 || n > u32::MAX as usize {
+        return Err(Error::invalid(
+            "a segment of no records, or of more than 2^32, has no groups",
+        ));
+    }
+    let want = want.clamp(1, MAX_GROUPS.min(n));
+    let row = |i: usize| &vectors[i * width..(i + 1) * width];
+    // a sample of the records, drawn without one twice: the first
+    // `want` of it are the means the groups start from
+    let mut numbers = Numbers(0x61696C6462);
+    let size = n.min(want * 64);
+    let mut rows: Vec<u32> = (0..n as u32).collect();
+    for i in 0..size {
+        let j = i + numbers.below(n - i);
+        rows.swap(i, j);
+    }
+    rows.truncate(size);
+    let mut means: Vec<f32> = rows[..want]
+        .iter()
+        .flat_map(|&r| crate::format::bytes::f32s(row(r as usize)))
+        .collect();
+    for _ in 0..8 {
+        let of: Vec<u32> = rows
+            .par_iter()
+            .map(|&r| nearest(&means, dimension, row(r as usize)) as u32)
+            .collect();
+        means = means_of(vectors, dimension, &of, want, &means, &rows);
+    }
+    drop(rows);
+    // every record to the group of the nearest mean
+    let of: Vec<u32> = (0..n)
+        .into_par_iter()
+        .map(|i| nearest(&means, dimension, row(i)) as u32)
+        .collect();
+    let mut sizes = vec![0u64; want];
+    for &g in &of {
+        sizes[g as usize] += 1;
+    }
+    // the groups that have a record, in their order, and the records
+    // of each in the order they had
+    let kept: Vec<usize> = (0..want).filter(|&g| sizes[g] > 0).collect();
+    let mut firsts = Vec::with_capacity(kept.len() + 1);
+    let mut at = vec![0u64; want];
+    let mut total = 0u64;
+    for &g in &kept {
+        firsts.push(total);
+        at[g] = total;
+        total += sizes[g];
+    }
+    firsts.push(total);
+    let mut order = vec![0u32; n];
+    for (i, &g) in of.iter().enumerate() {
+        order[at[g as usize] as usize] = i as u32;
+        at[g as usize] += 1;
+    }
+    // the mean of each group as it came out, and the radius about it
+    let all: Vec<u32> = (0..n as u32).collect();
+    let means = means_of(vectors, dimension, &of, want, &means, &all);
+    drop(all);
+    let mut radii = Vec::with_capacity(kept.len());
+    let mut kept_means = Vec::with_capacity(kept.len() * dimension);
+    for (k, &g) in kept.iter().enumerate() {
+        let mean = &means[g * dimension..(g + 1) * dimension];
+        let members = &order[firsts[k] as usize..firsts[k + 1] as usize];
+        let far = members
+            .par_iter()
+            .map(|&i| distance(mean, row(i as usize)))
+            .reduce(|| 0.0, f64::max);
+        // rounded up, and a little more for the rounding of what a
+        // check and a search compute from it
+        radii.push(((far * (1.0 + 1e-6)) as f32).next_up());
+        kept_means.extend_from_slice(mean);
+    }
+    let table = table(vectors, dimension, measure, &order, &firsts, &kept_means);
+    let mut part = Vec::new();
+    put_u32(&mut part, kept.len() as u32);
+    put_u32(&mut part, table.len() as u32);
+    for f in &firsts {
+        put_u64(&mut part, *f);
+    }
+    put_f32s(&mut part, &radii);
+    put_pad8(&mut part);
+    for (probes, share) in &table {
+        put_u32(&mut part, *probes);
+        put_f32s(&mut part, &[*share]);
+    }
+    debug_assert_eq!(part.len(), pad8(part.len()));
+    put_f32s(&mut part, &kept_means);
+    Ok(Arranged { order, part })
+}
+
+/// The numbers of probes the table is measured for, up to `groups`:
+/// 1, 2, 3, 4, 6, 8, 12, 16 and so on.
+fn ladder(groups: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut p = 1;
+    while p < groups {
+        out.push(p);
+        if p >= 2 && p.is_power_of_two() && p + p / 2 < groups {
+            out.push(p + p / 2);
+        }
+        p *= 2;
+    }
+    out.push(groups);
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// For each number of probes of the ladder, the share of the
+/// `TABLE_NEAREST` nearest records of a query that are in the groups a
+/// search with that number takes, as a mean over queries that are
+/// records of the segment, at most 64 of them.
+fn table(
+    vectors: &[u8],
+    dimension: usize,
+    measure: Measure,
+    order: &[u32],
+    firsts: &[u64],
+    means: &[f32],
+) -> Vec<(u32, f32)> {
+    let width = dimension * 4;
+    let n = order.len();
+    let groups = firsts.len() - 1;
+    if groups == 1 {
+        return vec![(1, 1.0)];
+    }
+    let row = |i: usize| &vectors[i * width..(i + 1) * width];
+    // the group of each record of the old order
+    let mut group_of = vec![0u32; n];
+    for g in 0..groups {
+        for &i in &order[firsts[g] as usize..firsts[g + 1] as usize] {
+            group_of[i as usize] = g as u32;
+        }
+    }
+    let far = |q: &[f32], v: &[u8]| match measure {
+        Measure::L2 => squared_distance(q, v),
+        Measure::Cosine | Measure::Dot => -dot(q, v),
+    };
+    let queries = n.min(64);
+    let nearest = TABLE_NEAREST.min(n);
+    // for each query, the place among the groups of the group of each
+    // of its nearest records
+    let places: Vec<Vec<usize>> = (0..queries)
+        .into_par_iter()
+        .map(|k| {
+            let q: Vec<f32> = crate::format::bytes::f32s(row(k * (n / queries))).collect();
+            let mut all: Vec<(f32, usize)> = (0..n).map(|i| (far(&q, row(i)), i)).collect();
+            all.select_nth_unstable_by(nearest - 1, |a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let mut ranked: Vec<(f32, usize)> = means
+                .chunks_exact(dimension)
+                .enumerate()
+                .map(|(g, mean)| {
+                    let mut bytes = Vec::with_capacity(width);
+                    put_f32s(&mut bytes, mean);
+                    (far(&q, &bytes), g)
+                })
+                .collect();
+            ranked.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let mut place = vec![0usize; groups];
+            for (p, (_, g)) in ranked.iter().enumerate() {
+                place[*g] = p;
+            }
+            all[..nearest]
+                .iter()
+                .map(|(_, i)| place[group_of[*i] as usize])
+                .collect()
+        })
+        .collect();
+    let total = (queries * nearest) as f64;
+    ladder(groups)
+        .into_iter()
+        .map(|probes| {
+            let found = places.iter().flatten().filter(|&&p| p < probes).count();
+            (probes as u32, (found as f64 / total) as f32)
+        })
+        .collect()
+}
+
+/// The rows of `width` bytes in `rows` put in the order `order`, the
+/// new row `i` being the old row `order[i]`, with no second copy of
+/// them.
+pub fn permute(rows: &mut [u8], width: usize, order: &[u32]) {
+    let mut moved = vec![false; order.len()];
+    let mut held = vec![0u8; width];
+    for start in 0..order.len() {
+        if moved[start] || order[start] as usize == start {
+            moved[start] = true;
+            continue;
+        }
+        // the row at `start` is held while the rows of its cycle each
+        // move to their place
+        held.copy_from_slice(&rows[start * width..(start + 1) * width]);
+        let mut to = start;
+        loop {
+            let from = order[to] as usize;
+            moved[to] = true;
+            if from == start {
+                rows[to * width..(to + 1) * width].copy_from_slice(&held);
+                break;
+            }
+            rows.copy_within(from * width..(from + 1) * width, to * width);
+            to = from;
+        }
+    }
+}
+
+/// The items of `items` in the order `order`.
+pub fn reorder<T>(items: Vec<T>, order: &[u32]) -> Vec<T> {
+    let mut slots: Vec<Option<T>> = items.into_iter().map(Some).collect();
+    order
+        .iter()
+        .filter_map(|&i| slots.get_mut(i as usize).and_then(Option::take))
+        .collect()
+}

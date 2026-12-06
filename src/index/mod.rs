@@ -1,0 +1,601 @@
+//! The index of a directory: the file `.aildb` in it, made and
+//! refreshed from the files of the directory (`docs/index.md`).
+
+pub mod chunk;
+pub mod state;
+pub mod tree;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use sha2::{Digest, Sha256};
+
+use crate::embed::{self, Embedder, Kind};
+use crate::error::{Error, Result};
+use crate::format::bytes::put_f32s;
+use crate::format::record::{Record, Value, ValueRef};
+use crate::format::{Header, Measure};
+use crate::search::groups::{arrange, default_count, permute, reorder};
+use crate::search::score::normalize;
+use crate::store::{Index, NewSegment, Writer};
+use chunk::{Chunk, Limits, MAX_FILE, MAX_PDF};
+use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
+
+/// The chunks that are embedded and written before the index is
+/// published again: a run that is ended keeps what it published.
+pub const BATCH: usize = 1024;
+/// The texts the engine is given at a time.
+const TEXTS: usize = 16;
+/// A segment of fewer records than this is not written in groups.
+pub const GROUPED: usize = 1024;
+
+/// What a run is asked for. What is `None` stays as the index has it,
+/// or as `docs/index.md` says for an index that is new.
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+    pub model: Option<String>,
+    pub document_prefix: Option<String>,
+    pub query_prefix: Option<String>,
+    pub lines: Option<usize>,
+    pub bytes: Option<usize>,
+    pub store: Option<bool>,
+    pub groups: Option<bool>,
+    pub integers: Option<bool>,
+    pub engine: embed::Options,
+}
+
+/// What a run did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Summary {
+    /// The files the index is of, and its records.
+    pub files: u64,
+    pub records: u64,
+    /// The files that were new, that had other bytes, that went away
+    /// and that were as the index had them.
+    pub added: u64,
+    pub changed: u64,
+    pub removed: u64,
+    pub unchanged: u64,
+    /// The chunks that were embedded.
+    pub embedded: u64,
+    /// The names that gave no record: a link, a name that is not
+    /// UTF-8, a file that is no text, is too long or has nothing but
+    /// blank lines.
+    pub passed_over: u64,
+    /// Whether the index was made anew, for another configuration.
+    pub rebuilt: bool,
+    pub git: bool,
+    pub bytes: u64,
+}
+
+/// How far a run is, for whoever shows it.
+#[derive(Clone, Copy, Debug)]
+pub struct Progress {
+    pub files_done: u64,
+    pub files: u64,
+    pub embedded: u64,
+}
+
+pub fn index_path(dir: &Path) -> PathBuf {
+    dir.join(tree::INDEX)
+}
+
+fn now() -> i128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos() as i128)
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// The identity of the model `model`: the SHA-256 of its file, its
+/// length and its time. `known` is what an index has of a model; if
+/// the file has that length and that time it is not read again.
+fn identify(model: &str, known: Option<&Config>) -> Result<(String, u64, i128)> {
+    #[cfg(feature = "fake-embedder")]
+    if model.starts_with("fake:") {
+        return Ok((model.to_string(), 0, 0));
+    }
+    let path = Path::new(model);
+    let meta = std::fs::metadata(path)
+        .map_err(|e| Error::Embedding(format!("cannot read the model {model}: {e}")))?;
+    let (bytes, modified) = (meta.len(), tree::modified(&meta));
+    if let Some(k) = known
+        && k.model == model
+        && k.model_bytes == bytes
+        && k.model_modified == modified
+    {
+        return Ok((k.model_sha256.clone(), bytes, modified));
+    }
+    let sum = embed::file_sha256(path)
+        .map_err(|e| Error::Embedding(format!("cannot read the model {model}: {e}")))?;
+    Ok((sum, bytes, modified))
+}
+
+/// The configuration of a run: that of the index, changed by what the
+/// options name.
+fn configure(old: Option<&Config>, options: &Options) -> Result<Config> {
+    let model = match (&options.model, old) {
+        (Some(m), _) => m.clone(),
+        (None, Some(c)) => c.model.clone(),
+        (None, None) => {
+            return Err(Error::Usage(
+                "a directory that has no index needs a model: -m FILE".into(),
+            ));
+        }
+    };
+    let (model_sha256, model_bytes, model_modified) = identify(&model, old)?;
+    let limits = Limits {
+        lines: options
+            .lines
+            .unwrap_or(old.map_or(Limits::default().lines, |c| c.limits.lines)),
+        bytes: options
+            .bytes
+            .unwrap_or(old.map_or(Limits::default().bytes, |c| c.limits.bytes)),
+    };
+    if limits.lines == 0 || limits.bytes < 64 || limits.bytes > 1 << 16 {
+        return Err(Error::Usage(
+            "a chunk has at least 1 line and 64 to 65536 bytes".into(),
+        ));
+    }
+    let text = |given: &Option<String>, kept: fn(&Config) -> &String| {
+        given
+            .clone()
+            .unwrap_or_else(|| old.map(|c| kept(c).clone()).unwrap_or_default())
+    };
+    Ok(Config {
+        model,
+        model_sha256,
+        model_bytes,
+        model_modified,
+        document_prefix: text(&options.document_prefix, |c| &c.document_prefix),
+        query_prefix: text(&options.query_prefix, |c| &c.query_prefix),
+        limits,
+        store: options.store.unwrap_or(old.is_none_or(|c| c.store)),
+        groups: options.groups.unwrap_or(old.is_none_or(|c| c.groups)),
+        integers: options.integers.unwrap_or(old.is_some_and(|c| c.integers)),
+    })
+}
+
+/// The configuration and the manifest that the root of an index has.
+pub fn state(sections: &BTreeMap<String, Vec<u8>>, path: &Path) -> Result<(Config, Manifest)> {
+    match (sections.get(CONFIG), sections.get(MANIFEST)) {
+        (Some(c), Some(m)) => Ok((Config::decode(c)?, Manifest::decode(m)?)),
+        _ => Err(Error::invalid(format!(
+            "{} is no index of a directory: aildb index did not write it",
+            path.display()
+        ))),
+    }
+}
+
+/// A file that is to be embedded.
+struct Todo {
+    path: String,
+    filed: Filed,
+    chunks: Vec<Chunk>,
+    new: bool,
+}
+
+/// Where the records of each path in `paths` are: the block of their
+/// segment and their place in it.
+fn places(path: &Path, paths: &BTreeSet<String>) -> Result<BTreeMap<String, Vec<(u64, u64)>>> {
+    let mut out: BTreeMap<String, Vec<(u64, u64)>> = BTreeMap::new();
+    if paths.is_empty() {
+        return Ok(out);
+    }
+    let index = Index::open(path)?;
+    for s in index.segments() {
+        let records = index.records(s)?;
+        for i in 0..records.len() {
+            if s.is_removed(i as u64) {
+                continue;
+            }
+            let record = records.get(i)?;
+            if let Some(ValueRef::Text(p)) = record.field("path")
+                && paths.contains(p)
+            {
+                out.entry(p.to_string())
+                    .or_default()
+                    .push((s.reference.offset, i as u64));
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn take_out(writer: &mut Writer, places: &[(u64, u64)]) -> Result<()> {
+    for &(offset, record) in places {
+        let segment = writer
+            .root()
+            .segments
+            .iter()
+            .position(|s| s.offset == offset)
+            .ok_or_else(|| Error::invalid("a segment of the index went away during the run"))?;
+        writer.remove(segment, record, 1)?;
+    }
+    Ok(())
+}
+
+/// The index of `dir` made, or refreshed for what changed in the
+/// directory since its last run.
+pub fn run(dir: &Path, options: &Options, progress: &mut dyn FnMut(Progress)) -> Result<Summary> {
+    run_with(dir, options, None, progress)
+}
+
+/// `run` with an engine that is loaded already, if `given` is one: it
+/// must be the engine of the model the run is to use, which the caller
+/// knows from the configuration of the index. Without it the model is
+/// loaded when there is something to embed.
+pub fn run_with(
+    dir: &Path,
+    options: &Options,
+    given: Option<&mut dyn Embedder>,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<Summary> {
+    let started = now();
+    let meta = std::fs::metadata(dir)
+        .map_err(|e| Error::io(format!("cannot read {}", dir.display()), e))?;
+    if !meta.is_dir() {
+        return Err(Error::Usage(format!("{} is no directory", dir.display())));
+    }
+    let path = index_path(dir);
+    // the writer holds the lock from here to the end of the run
+    let mut held = match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.is_file() => Some(Writer::append(&path)?),
+        Ok(_) => {
+            return Err(Error::invalid(format!(
+                "{} is no regular file",
+                path.display()
+            )));
+        }
+        Err(_) => None,
+    };
+    let old = match &held {
+        Some(w) => Some(state(&w.root().sections, &path)?),
+        None => None,
+    };
+    let config = configure(old.as_ref().map(|(c, _)| c), options)?;
+    let mut summary = Summary::default();
+    let mut manifest = match &old {
+        Some((c, m)) if c.same_records(&config) => m.clone(),
+        Some(_) => {
+            // another model, prefix or cut: no record of the index is
+            // one of this configuration
+            summary.rebuilt = true;
+            held = None;
+            Manifest::default()
+        }
+        None => Manifest::default(),
+    };
+    let previous_run = manifest.run;
+    manifest.run = started;
+
+    let listed = tree::list(dir)?;
+    summary.git = listed.git;
+    summary.passed_over = listed.passed_over;
+    let mut todo: Vec<Todo> = Vec::new();
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let mut touched = false;
+    for entry in &listed.entries {
+        seen.insert(&entry.path);
+        let known = manifest.files.get(&entry.path);
+        // a file with the length and the time the index has of it is
+        // not read, unless it was written as the last run began or
+        // after: a change within the grain of the clock would be missed
+        if let Some(k) = known
+            && k.bytes == entry.bytes
+            && k.modified == entry.modified
+            && entry.modified < previous_run
+        {
+            summary.unchanged += 1;
+            summary.passed_over += u64::from(k.chunks == 0);
+            continue;
+        }
+        let mut filed = Filed {
+            bytes: entry.bytes,
+            modified: entry.modified,
+            sha256: String::new(),
+            chunks: 0,
+        };
+        let mut chunks = Vec::new();
+        let is_pdf = chunk::names_pdf(&entry.path);
+        let most = if is_pdf { MAX_PDF } else { MAX_FILE };
+        if entry.bytes <= most {
+            let Ok(bytes) = std::fs::read(dir.join(&entry.path)) else {
+                // it went away since it was listed
+                seen.remove(entry.path.as_str());
+                summary.passed_over += 1;
+                continue;
+            };
+            filed.bytes = bytes.len() as u64;
+            filed.sha256 = sha256(&bytes);
+            if let Some(k) = known
+                && k.sha256 == filed.sha256
+            {
+                // written again with the bytes it had
+                summary.unchanged += 1;
+                summary.passed_over += u64::from(k.chunks == 0);
+                filed.chunks = k.chunks;
+                touched |= *k != filed;
+                manifest.files.insert(entry.path.clone(), filed);
+                continue;
+            }
+            if bytes.len() as u64 > most {
+                // it grew since it was listed
+            } else if let Some(pages) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten()
+            {
+                chunks = pages;
+            } else if bytes.len() as u64 <= MAX_FILE
+                && let Some(text) = chunk::text(&bytes)
+            {
+                chunks = chunk::cut(text, config.limits);
+            }
+        }
+        filed.chunks = chunks.len() as u64;
+        match known {
+            Some(_) => summary.changed += 1,
+            None => summary.added += 1,
+        }
+        summary.passed_over += u64::from(chunks.is_empty());
+        todo.push(Todo {
+            path: entry.path.clone(),
+            filed,
+            chunks,
+            new: known.is_none(),
+        });
+    }
+    let gone: Vec<String> = manifest
+        .files
+        .keys()
+        .filter(|p| !seen.contains(p.as_str()))
+        .cloned()
+        .collect();
+    summary.removed = gone.len() as u64;
+
+    // where the records are that leave the index
+    let leaving: BTreeSet<String> = gone
+        .iter()
+        .chain(todo.iter().filter(|t| !t.new).map(|t| &t.path))
+        .filter(|p| manifest.files.get(*p).is_some_and(|f| f.chunks > 0))
+        .cloned()
+        .collect();
+    let places = match held {
+        Some(_) => places(&path, &leaving)?,
+        None => BTreeMap::new(),
+    };
+
+    let nothing = todo.is_empty() && gone.is_empty() && !touched;
+    let same_config = old.as_ref().is_some_and(|(c, _)| *c == config);
+    if let (true, true, Some(w)) = (nothing, same_config, &held) {
+        // the index is as the directory is: nothing is written
+        summary.files = manifest.files.len() as u64;
+        summary.records = w.root().live();
+        summary.bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+        return Ok(summary);
+    }
+
+    // the engine is loaded only if something is to be embedded, or a
+    // new file needs the dimension
+    let embeds = todo.iter().any(|t| !t.chunks.is_empty());
+    let mut owned: Box<dyn Embedder>;
+    let mut engine: Option<&mut dyn Embedder> = match (given, embeds || held.is_none()) {
+        (Some(e), _) => Some(e),
+        (None, true) => {
+            owned = embed::open(&config.model, &options.engine)?;
+            Some(owned.as_mut())
+        }
+        (None, false) => None,
+    };
+    let mut writer = match held {
+        Some(w) => w,
+        None => {
+            let dimension = engine.as_ref().map_or(0, |e| e.dimension());
+            let header = Header::new(
+                u32::try_from(dimension).unwrap_or(u32::MAX),
+                Measure::Cosine,
+            )
+            .map_err(|e| Error::Embedding(format!("the model gives no vector to keep: {e}")))?;
+            Writer::create(&path, header)?
+        }
+    };
+    let dimension = writer.header().dimension as usize;
+    if let Some(e) = &engine
+        && e.dimension() != dimension
+    {
+        return Err(Error::Embedding(format!(
+            "the model gives vectors of {} elements and the index has vectors of {dimension}",
+            e.dimension()
+        )));
+    }
+
+    for p in &gone {
+        if let Some(at) = places.get(p) {
+            take_out(&mut writer, at)?;
+        }
+        manifest.files.remove(p);
+    }
+    let files = todo.len() as u64;
+    let mut files_done = 0;
+    let mut at = 0;
+    let mut published = false;
+    while at < todo.len() || !published {
+        // as many files as come to a batch of chunks
+        let mut end = at;
+        let mut count = 0;
+        while end < todo.len() && (count == 0 || count + todo[end].chunks.len() <= BATCH) {
+            count += todo[end].chunks.len();
+            end += 1;
+        }
+        let batch = &todo[at..end];
+        if count > 0 {
+            let engine = engine
+                .as_deref_mut()
+                .ok_or_else(|| Error::Embedding("the engine was not loaded".into()))?;
+            let mut records = Vec::with_capacity(count);
+            let mut texts: Vec<&str> = Vec::with_capacity(count);
+            for t in batch {
+                let language = chunk::language(&t.path);
+                for c in &t.chunks {
+                    records.push(
+                        Record::new(format!("{}:{}-{}", t.path, c.start, c.end))
+                            .with("path", Value::Text(t.path.clone()))
+                            .with("start", Value::Integer(c.start as i64))
+                            .with("end", Value::Integer(c.end as i64))
+                            .with("language", Value::Text(language.to_string())),
+                    );
+                    texts.push(&c.text);
+                }
+            }
+            let mut vectors: Vec<f32> = Vec::with_capacity(count * dimension);
+            for some in texts.chunks(TEXTS) {
+                let prefixed: Vec<String> = some
+                    .iter()
+                    .map(|t| format!("{}{t}", config.document_prefix))
+                    .collect();
+                let refs: Vec<&str> = prefixed.iter().map(String::as_str).collect();
+                let got = engine.embed(&refs, Kind::Document)?;
+                if got.len() != refs.len() || got.iter().any(|v| v.len() != dimension) {
+                    return Err(Error::Embedding(
+                        "the engine gave other vectors than it was asked for".into(),
+                    ));
+                }
+                for mut v in got {
+                    normalize(&mut v).map_err(|e| Error::Embedding(e.to_string()))?;
+                    vectors.extend_from_slice(&v);
+                }
+                summary.embedded += refs.len() as u64;
+                progress(Progress {
+                    files_done,
+                    files,
+                    embedded: summary.embedded,
+                });
+            }
+            let mut bytes = Vec::with_capacity(vectors.len() * 4);
+            put_f32s(&mut bytes, &vectors);
+            drop(vectors);
+            let mut data: Vec<&[u8]> = texts.iter().map(|t| t.as_bytes()).collect();
+            let mut groups = None;
+            if config.groups && count >= GROUPED {
+                let arranged = arrange(&bytes, dimension, default_count(count), Measure::Cosine)?;
+                permute(&mut bytes, dimension * 4, &arranged.order);
+                records = reorder(records, &arranged.order);
+                data = reorder(data, &arranged.order);
+                groups = Some(arranged.part);
+            }
+            writer.add(&NewSegment {
+                vectors: &bytes,
+                records: &records,
+                data: config.store.then_some(&data),
+                integers: config.integers,
+                groups: groups.as_deref(),
+            })?;
+        }
+        // the records these files had leave the index in the root that
+        // gives it their new ones
+        for t in batch {
+            if let Some(at) = places.get(&t.path) {
+                take_out(&mut writer, at)?;
+            }
+            manifest.files.insert(t.path.clone(), t.filed.clone());
+        }
+        writer
+            .sections()
+            .insert(CONFIG.to_string(), config.encode());
+        writer
+            .sections()
+            .insert(MANIFEST.to_string(), manifest.encode());
+        summary.bytes = writer.publish()?;
+        published = true;
+        crate::hook::stop("batch-published");
+        files_done += batch.len() as u64;
+        at = end;
+        progress(Progress {
+            files_done,
+            files,
+            embedded: summary.embedded,
+        });
+    }
+    summary.files = manifest.files.len() as u64;
+    summary.records = writer.root().live();
+    Ok(summary)
+}
+
+/// The index of a directory with its engine, for searches by text: the
+/// model is loaded once and asked for each query.
+pub struct Texts {
+    pub config: Config,
+    engine: Box<dyn Embedder>,
+}
+
+impl Texts {
+    /// The engine of the index of `dir`. The model file must be the
+    /// one the index was made with.
+    pub fn open(dir: &Path, engine: &embed::Options) -> Result<Texts> {
+        let path = index_path(dir);
+        if !path.is_file() {
+            return Err(Error::invalid(format!(
+                "{} has no index: aildb index makes one",
+                dir.display()
+            )));
+        }
+        let config = {
+            let index = Index::open(&path)?;
+            state(&index.root().sections, &path)?.0
+        };
+        let (sum, _, _) = identify(&config.model, Some(&config))?;
+        if sum != config.model_sha256 {
+            return Err(Error::invalid(format!(
+                "the model {} is not the one the index was made with: aildb index makes the index again",
+                config.model
+            )));
+        }
+        let engine = embed::open(&config.model, engine)?;
+        Ok(Texts { config, engine })
+    }
+
+    /// The index refreshed with the engine that is loaded, as `run`
+    /// does it. If the index is then of another model, that model is
+    /// loaded in the place of the one that was.
+    pub fn refresh(&mut self, dir: &Path, engine: &embed::Options) -> Result<Summary> {
+        let options = Options {
+            engine: *engine,
+            ..Default::default()
+        };
+        let done = run_with(dir, &options, Some(self.engine.as_mut()), &mut |_| {});
+        self.reload(dir, engine)?;
+        done
+    }
+
+    /// The configuration read again from the index, and the model
+    /// loaded again if it is another.
+    pub fn reload(&mut self, dir: &Path, engine: &embed::Options) -> Result<()> {
+        let path = index_path(dir);
+        let config = {
+            let index = Index::open(&path)?;
+            state(&index.root().sections, &path)?.0
+        };
+        if config.model_sha256 != self.config.model_sha256 {
+            *self = Texts::open(dir, engine)?;
+        } else {
+            self.config = config;
+        }
+        Ok(())
+    }
+
+    /// The vector of a query in words.
+    pub fn query(&mut self, text: &str) -> Result<Vec<f32>> {
+        let text = format!("{}{text}", self.config.query_prefix);
+        let mut got = self.engine.embed(&[&text], Kind::Query)?;
+        match got.pop() {
+            Some(v) if got.is_empty() => Ok(v),
+            _ => Err(Error::Embedding(
+                "the engine gave other vectors than it was asked for".into(),
+            )),
+        }
+    }
+}

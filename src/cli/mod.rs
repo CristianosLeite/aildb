@@ -1,0 +1,415 @@
+//! The commands. With `src/main.rs` this is all that prints and that
+//! decides the exit status; `docs/usage.md` is what it follows.
+
+mod build;
+mod check;
+mod compact;
+mod embed;
+mod index;
+mod mcp;
+mod search;
+
+use std::io::Write;
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+
+use aildb::error::{Error, Result};
+use aildb::format::Measure;
+use aildb::status;
+
+#[derive(Parser)]
+#[command(name = "aildb", version, about = "A local vector database in one file")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Write a new index from records and their vectors
+    Build {
+        /// The file of the index, which is replaced if it is there
+        file: PathBuf,
+        /// The records, one object of JSON a line
+        #[arg(short, long, value_name = "FILE")]
+        records: PathBuf,
+        /// The vectors as binary32, for records that have no "vector"
+        #[arg(short, long, value_name = "FILE")]
+        vectors: Option<PathBuf>,
+        /// The number of elements of a vector
+        #[arg(short, long, value_name = "N")]
+        dimension: Option<u32>,
+        /// How vectors are compared: cosine, l2 or dot
+        #[arg(short, long, default_value = "cosine", value_parser = measure)]
+        measure: Measure,
+        /// Write the vectors as integers of 8 bits too, which a search
+        /// reads first
+        #[arg(long)]
+        int8: bool,
+        /// Put the records in groups of vectors that lie near each
+        /// other, N of them or the square root of the records
+        #[arg(short, long, value_name = "N", num_args = 0..=1, default_missing_value = "0")]
+        groups: Option<usize>,
+    },
+    /// Print the embedding of each text
+    Embed {
+        /// The model, a file of GGUF
+        #[arg(short, long, value_name = "FILE")]
+        model: String,
+        /// What is put before each text, as the model asks for
+        #[arg(short, long, value_name = "TEXT", default_value = "")]
+        prefix: String,
+        /// The texts are queries, not documents
+        #[arg(long)]
+        query: bool,
+        /// The threads of the processor; 0 is one for each processor
+        #[arg(short, long, value_name = "N", default_value_t = 0)]
+        threads: usize,
+        /// The layers of the model that go to a graphics card
+        #[arg(long, value_name = "N")]
+        gpu_layers: Option<u32>,
+        /// The texts; without one, each line of the standard input
+        texts: Vec<String>,
+    },
+    /// Check every byte of an index and say what it has
+    Check {
+        /// The file of the index
+        file: PathBuf,
+    },
+    /// Print the records of an index that are nearest a query
+    Search {
+        /// The file of the index, or a directory that was indexed
+        file: PathBuf,
+        /// The query as a file of binary32, or - for the standard input
+        #[arg(short, long, value_name = "FILE", conflicts_with = "values")]
+        query: Option<PathBuf>,
+        /// The query as numbers with commas between them
+        #[arg(short = 'x', long, value_name = "NUMBERS", allow_hyphen_values = true)]
+        values: Option<String>,
+        /// The query in words, for a directory that was indexed: the
+        /// index is refreshed and its model embeds the words
+        #[arg(long, value_name = "WORDS", conflicts_with_all = ["query", "values"])]
+        text: Option<String>,
+        /// With --text, search the index as it is, without a refresh
+        #[arg(long)]
+        stale: bool,
+        /// With --text, the layers of the model that go to a graphics
+        /// card
+        #[arg(long, value_name = "N")]
+        gpu_layers: Option<u32>,
+        /// How many records are printed
+        #[arg(short = 'k', long, value_name = "N", default_value_t = 10)]
+        limit: usize,
+        /// Score only the records that pass: KEY=VALUE, KEY^=PREFIX,
+        /// KEY<N, KEY<=N, KEY>N, KEY>=N; may be given more than once
+        #[arg(short, long, value_name = "FILTER")]
+        filter: Vec<String>,
+        /// On how many threads the records are scored; 0 is one for
+        /// each processor
+        #[arg(short, long, value_name = "N", default_value_t = 0)]
+        threads: usize,
+        /// Score only the N groups nearest the query in each segment
+        /// that has groups; the result may miss records
+        #[arg(short, long, value_name = "N", conflicts_with = "recall")]
+        probes: Option<usize>,
+        /// Score as many groups as found this share of the nearest
+        /// records when the index was built, 0 to 1
+        #[arg(short, long, value_name = "SHARE")]
+        recall: Option<f32>,
+        /// Score every record from its vector, also in a segment that
+        /// has integers of 8 bits
+        #[arg(long)]
+        no_int8: bool,
+        /// Print the data of each record
+        #[arg(long)]
+        data: bool,
+    },
+    /// Make or refresh the index of a directory, the file .aildb in it
+    Index {
+        /// The directory
+        directory: PathBuf,
+        /// The model, a file of GGUF; needed the first time
+        #[arg(short, long, value_name = "FILE")]
+        model: Option<String>,
+        /// What is put before the text of a chunk, as the model asks
+        #[arg(long, value_name = "TEXT")]
+        document_prefix: Option<String>,
+        /// What is put before the words of a query
+        #[arg(long, value_name = "TEXT")]
+        query_prefix: Option<String>,
+        /// The most lines of a chunk
+        #[arg(long, value_name = "N")]
+        lines: Option<usize>,
+        /// The most bytes of a chunk
+        #[arg(long, value_name = "N")]
+        bytes: Option<usize>,
+        /// Keep the text of each chunk as the data of its record
+        #[arg(long, value_name = "on|off", value_parser = on_off)]
+        store: Option<bool>,
+        /// Write a segment of many records in groups
+        #[arg(long, value_name = "on|off", value_parser = on_off)]
+        groups: Option<bool>,
+        /// Write the vectors as integers of 8 bits too
+        #[arg(long, value_name = "on|off", value_parser = on_off)]
+        int8: Option<bool>,
+        /// The threads of the processor; 0 is one for each processor
+        #[arg(short, long, value_name = "N", default_value_t = 0)]
+        threads: usize,
+        /// The layers of the model that go to a graphics card
+        #[arg(long, value_name = "N")]
+        gpu_layers: Option<u32>,
+    },
+    /// Serve the tool search to an MCP client, on the standard input
+    /// and output
+    Mcp {
+        /// A directory that aildb index indexed
+        #[arg(short, long, value_name = "DIRECTORY", conflicts_with_all = ["snapshot", "model", "query_prefix"])]
+        directory: Option<PathBuf>,
+        /// The file of an index
+        #[arg(short, long, value_name = "FILE")]
+        snapshot: Option<PathBuf>,
+        /// With -s, the model that embeds a query in words; without
+        /// it a query is a vector
+        #[arg(short, long, value_name = "FILE")]
+        model: Option<String>,
+        /// With -s and -m, what is put before the words of a query
+        #[arg(long, value_name = "TEXT")]
+        query_prefix: Option<String>,
+        /// With -d, search the index as it is, without a refresh
+        /// before each call
+        #[arg(long)]
+        stale: bool,
+        /// The threads of the processor; 0 is one for each processor
+        #[arg(short, long, value_name = "N", default_value_t = 0)]
+        threads: usize,
+        /// The layers of the model that go to a graphics card
+        #[arg(long, value_name = "N")]
+        gpu_layers: Option<u32>,
+    },
+    /// Open the window, as aildb does when it is started without a
+    /// command
+    #[cfg(feature = "gui")]
+    Gui,
+    /// Write an index again without what was taken out of it
+    Compact {
+        /// The file of the index
+        file: PathBuf,
+    },
+}
+
+fn on_off(word: &str) -> std::result::Result<bool, String> {
+    match word {
+        "on" => Ok(true),
+        "off" => Ok(false),
+        _ => Err("on or off".to_string()),
+    }
+}
+
+fn measure(name: &str) -> std::result::Result<Measure, String> {
+    Measure::from_name(name).ok_or_else(|| "the measures are cosine, l2 and dot".to_string())
+}
+
+/// The command that `args` are, run: what it prints goes to `out`, and
+/// the line of an error to `err`. The exit status is returned.
+pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let cli = match Cli::try_parse_from(args) {
+        Ok(cli) => cli,
+        Err(e) => {
+            // the help and the version are no errors, and clap says
+            // which stream each text is for
+            let code = if e.use_stderr() {
+                let _ = write!(err, "{}", e.render());
+                status::USAGE
+            } else {
+                match write!(out, "{}", e.render()) {
+                    Ok(()) => status::OK,
+                    Err(_) => status::IO,
+                }
+            };
+            return code;
+        }
+    };
+    let done = match cli.command {
+        Command::Build {
+            file,
+            records,
+            vectors,
+            dimension,
+            measure,
+            int8,
+            groups,
+        } => build::run(
+            &file,
+            &aildb::build::Input {
+                records: &records,
+                vectors: vectors.as_deref(),
+                dimension,
+                measure,
+                integers: int8,
+                groups,
+            },
+            out,
+        ),
+        Command::Embed {
+            model,
+            prefix,
+            query,
+            threads,
+            gpu_layers,
+            texts,
+        } => embed::run(
+            &embed::Args {
+                model: &model,
+                prefix: &prefix,
+                query,
+                options: aildb::embed::Options {
+                    threads,
+                    gpu_layers,
+                },
+                texts: &texts,
+            },
+            out,
+        ),
+        Command::Check { file } => check::run(&file, out),
+        Command::Search {
+            file,
+            query,
+            values,
+            text,
+            stale,
+            gpu_layers,
+            limit,
+            filter,
+            threads,
+            probes,
+            recall,
+            no_int8,
+            data,
+        } => search::run(
+            &search::Args {
+                file: &file,
+                query: query.as_deref(),
+                values: values.as_deref(),
+                text: text.as_deref(),
+                stale,
+                engine: aildb::embed::Options {
+                    threads,
+                    gpu_layers,
+                },
+                limit,
+                filters: &filter,
+                threads,
+                integers: !no_int8,
+                probes,
+                recall,
+                data,
+            },
+            out,
+        ),
+        Command::Index {
+            directory,
+            model,
+            document_prefix,
+            query_prefix,
+            lines,
+            bytes,
+            store,
+            groups,
+            int8,
+            threads,
+            gpu_layers,
+        } => index::run(
+            &directory,
+            &aildb::index::Options {
+                model,
+                document_prefix,
+                query_prefix,
+                lines,
+                bytes,
+                store,
+                groups,
+                integers: int8,
+                engine: aildb::embed::Options {
+                    threads,
+                    gpu_layers,
+                },
+            },
+            out,
+        ),
+        Command::Mcp {
+            directory,
+            snapshot,
+            model,
+            query_prefix,
+            stale,
+            threads,
+            gpu_layers,
+        } => {
+            let engine = aildb::embed::Options {
+                threads,
+                gpu_layers,
+            };
+            let target = match (directory, snapshot) {
+                (Some(dir), None) => Ok(aildb::mcp::Target::Directory { dir, stale }),
+                (None, Some(path)) if !stale && (model.is_some() || query_prefix.is_none()) => {
+                    Ok(aildb::mcp::Target::File {
+                        path,
+                        model,
+                        query_prefix: query_prefix.unwrap_or_default(),
+                    })
+                }
+                (None, Some(_)) => Err(Error::Usage(
+                    "--stale is of -d, and --query-prefix of -s with -m".into(),
+                )),
+                _ => Err(Error::Usage(
+                    "the server is of a directory, -d DIRECTORY, or of the file of an index, -s FILE"
+                        .into(),
+                )),
+            };
+            target.and_then(|t| mcp::run(t, engine, out))
+        }
+        #[cfg(feature = "gui")]
+        Command::Gui => {
+            free_console();
+            aildb::gui::run()
+        }
+        Command::Compact { file } => compact::run(&file, out),
+    };
+    match done.and_then(|()| flush(out)) {
+        Ok(()) => status::OK,
+        Err(e) => {
+            let _ = writeln!(err, "aildb: {e}");
+            e.status()
+        }
+    }
+}
+
+/// On Windows the executable is one of the console, so that its
+/// commands print where they are typed; the window lets the console go,
+/// which is one that the system made for it when it was started from
+/// the desktop.
+#[cfg(feature = "gui")]
+fn free_console() {
+    #[cfg(windows)]
+    {
+        unsafe extern "system" {
+            fn FreeConsole() -> i32;
+        }
+        // SAFETY: the call takes no argument and only detaches the
+        // process from its console
+        unsafe {
+            FreeConsole();
+        }
+    }
+}
+
+fn flush(out: &mut dyn Write) -> Result<()> {
+    out.flush()
+        .map_err(|e| Error::io("cannot write the output", e))
+}
+
+/// One line of JSON written to the output.
+fn line(out: &mut dyn Write, value: &serde_json::Value) -> Result<()> {
+    writeln!(out, "{value}").map_err(|e| Error::io("cannot write the output", e))
+}

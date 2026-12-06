@@ -1,438 +1,389 @@
-# The snapshot file
+# The file of an index
 
-An index is one file, a snapshot: `aildb build` writes it whole, and nothing
-changes it afterwards. This page is its format, version 1, version 2,
-which is version 1 with a tree of groups of records in it
-([Version 2](#version-2-a-tree-of-groups)), and version 3, whose
-records have a name and fields where those of the other two are a place
-in a source file ([Version 3](#version-3-records-with-a-name-and-fields)).
-A program that
-reads a snapshot checks everything under [Validation](#validation) before it
-uses a byte of the records, the strings or the vectors.
+An index is one file. It is written once, by `aildb build` or the first
+`aildb index`, and after that it is only added to at its end: a
+publication appends what is new and a root that says what the index now
+is, and nothing that was written is changed. `aildb compact` writes the
+file again without what no root names any more and puts it in the place
+of the old one. This page is the format, version 1. The format is not
+fixed before the first release: until then a change of it changes this
+page and no version number.
 
-The format was fixed on 2026-11-21, before the reader and the writer were
-written; both follow this page, and the tests build snapshots from it
-with no code of the engine.
+A program that reads a file checks what [Validation](#validation) asks
+before it uses a byte of it.
 
 ## Layout
 
-Every number is an unsigned integer, little-endian. An offset counts bytes
-from the start of the file unless it is said to count from the start of the
-strings. The file has four parts, in this order and with nothing else:
+Every number is an unsigned integer, little-endian, unless it is said
+to be signed or a binary32 or binary64 of IEEE 754, which are
+little-endian too. The file is a header of 32 bytes and then blocks,
+one after another with nothing between them. A block is a block header
+of 32 bytes and a body whose length is a multiple of 8, so every block
+and every part of one starts at a multiple of 8.
 
 | Part | Starts at | Bytes |
 |---|---|---|
-| header | 0 | 128 |
-| records | 128 | 24 for each record |
-| strings | the end of the records | as the header says |
-| zeros | the end of the strings | as many as reach the next multiple of 4096, none if it is one |
-| vectors | that multiple of 4096 | 4 for each element of each vector |
+| header | 0 | 32 |
+| block | 32 | 32 and its body |
+| block | the end of the block before | 32 and its body |
 
-The vectors start at a multiple of 4096 so that a mapping of the file has
-them at the start of a page and every element at a multiple of 4.
+There are two kinds of block. A **segment** has records and their
+vectors. A **root** names the segments that the index is made of and
+the records of them that were taken out, and carries the sections,
+bytes with a name that the command which wrote the file keeps there.
+A file has at least one root.
 
 ## Header
 
-| At | Bytes | Holds |
-|---:|---:|---|
-| 0 | 8 | the magic: the bytes of `AILDBIDX` |
-| 8 | 4 | the format version, 1 |
-| 12 | 4 | the flags; bit 0 says that the vectors are normalized, and the other bits are 0 |
-| 16 | 8 | the size of the file |
-| 24 | 8 | the number of records, which is the number of vectors |
-| 32 | 8 | the dimension: the number of elements of each vector |
-| 40 | 8 | the offset of the records, 128 |
-| 48 | 8 | the offset of the strings |
-| 56 | 8 | the size of the strings |
-| 64 | 8 | the offset of the vectors |
-| 72 | 8 | the size of the vectors |
-| 80 | 4 | the model identifier: its offset in the strings |
-| 84 | 4 | and its length |
-| 88 | 4 | the source revision: its offset in the strings |
-| 92 | 4 | and its length; 0 says that there is none, and the offset is then 0 |
-| 96 | 4 | the CRC-32 of the vectors |
-| 100 | 4 | the CRC-32 of the header and the metadata |
-| 104 | 24 | zeros |
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 8 | `89 41 49 4C 44 42 0D 0A`, the byte 0x89, `AILDB`, a carriage return and a line feed |
+| 8 | 4 | the version, 1 |
+| 12 | 4 | the dimension, the number of elements of every vector, 1 to 65536 |
+| 16 | 4 | the measure: 0 `cosine`, 1 `l2`, 2 `dot` |
+| 20 | 4 | 0 |
+| 24 | 4 | the CRC-32 of the bytes 0 to 23 |
+| 28 | 4 | 0 |
 
-Several fields can be computed from others. They are written all the same,
-and a reader requires each to have the one value the others allow, so a
-snapshot has one form and a damaged number is found by what it contradicts.
+## Block header
 
-The model identifier names the embedding model the vectors came from, as the
-caller of `build` gave it; `search` compares it with the one a caller gives.
-The source revision is what the caller of `build` said the sources were at,
-so that a caller of `search` can tell locations that may be stale.
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 4 | `41 42 4C 4B`, `ABLK` |
+| 4 | 4 | the kind: 1 a segment, 2 a root |
+| 8 | 8 | the length of the body, a multiple of 8 |
+| 16 | 8 | the length of the head, the first bytes of the body, at most the length of the body |
+| 24 | 4 | the CRC-32 of the head |
+| 28 | 4 | the CRC-32 of the bytes 0 to 27 of this block header |
 
-## Records
+The head is what a reader checks of a block before it uses it: the
+whole body of a root, and of a segment the table that says where its
+parts are and what the CRC-32 of each is.
 
-Record `i`, counted from 0, is the 24 bytes at `128 + 24*i`, and vector `i`
-belongs to it. The number `i` is the ordinal of the record: the order of the
-lines of metadata that `build` was given, and the order that decides between
-equal scores.
+## Segment
 
-| At | Bytes | Holds |
-|---:|---:|---|
-| 0 | 4 | the path: its offset in the strings |
-| 4 | 4 | and its length |
-| 8 | 4 | the language: its offset in the strings |
-| 12 | 4 | and its length, which may be 0 |
-| 16 | 4 | the first line, counted from 1 |
-| 20 | 4 | the last line, not below the first |
+The head of a segment:
 
-The two lines are numbers that a reader gives back as they are: what
-they count is the producer's to say. In the snapshots of `make index`
-they are lines of a text file and, for a record whose language is `pdf`,
-the number of a page ([example.md](example.md#pdf-files)).
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 8 | the number of records, at least 1 |
+| 8 | 4 | the number of parts |
+| 12 | 4 | 0 |
+| 16 | 24 for each part | the parts |
 
-## Strings
+and a part in it:
 
-The strings are bytes without terminators; a record and the header name one
-by its offset from the start of the strings and its length. Two names may
-share bytes: `build` writes the path or the language of a record once when
-the record before it has the same. Bytes that nothing names are allowed.
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 4 | the kind of the part |
+| 4 | 4 | the CRC-32 of its bytes |
+| 8 | 8 | where it starts, counted from the start of the body, a multiple of 8 |
+| 16 | 8 | its length in bytes |
 
-A string is well-formed UTF-8 (no surrogate, no overlong form, nothing above
-U+10FFFF) and has no byte below 0x20 and no byte 0x7F.
+The parts are in the table in the order of their kinds, each kind at
+most once, and in the body in the same order: the first starts where
+the head ends, each next one at the first multiple of 8 at or after the
+end of the one before, and the body ends at the first multiple of 8 at
+or after the end of the last. The bytes between two parts are zeros.
 
-A path is relative to the top of the source repository, with `/` between
-its parts, as the producer of the metadata wrote it; aildb compares its
-bytes and never opens it. It names something in or below that top, read as
-text: it does not start with `/`, and when its parts are followed from the
-left, an empty part and `.` changing nothing, `..` going one step back and
-any other part one step down, no `..` goes above the start. So `a/../b` is
-a path and `/tmp/a`, `../a` and `a/../../b` are none. What a link in the
-repository points to is not looked at. A path is not brought to one form:
-`./a` and `a` are different bytes to the prefix filter.
+| Kind | Part | Is it there |
+|---|---|---|
+| 1 | vectors | always |
+| 2 | records | always |
+| 3 | data | if the data of a record are kept |
+| 4 | integers | if the vectors are kept as integers of 8 bits too |
+| 5 | groups | if the records are in the order of groups |
 
-## Vectors
+### Vectors
 
-Vector `i` is the `4*dimension` bytes at the offset of the vectors plus
-`4*dimension*i`: its elements in order, each an IEEE 754 binary32,
-little-endian.
+The vector of each record in the order of the records, each element a
+binary32, so `4 * dimension * records` bytes. Every element is finite.
+In a file of the measure `cosine` every vector has the length 1, as
+near as binary32 has it: `build` divides a vector by its length before
+it stores it ([Scores](#scores)), and the sum of the squares of its
+elements, computed in binary64, is within 0.00001 of 1. In a file of
+the other measures a vector is stored as it was given.
 
-**Normalization.** `build` accepts any vector whose elements are finite and
-not all zero. It makes each element a binary64, which rounds nothing, adds
-their squares in the order of the elements from +0, each square rounded and
-then added, takes the square root, divides each element by it and rounds the
-quotient to the nearest binary32, a tie to the one whose last bit is 0. Those
-are the stored elements. Bit 0 of the flags records that this was done, and
-version 1 writes and accepts no snapshot without it. A stored vector
-therefore has the norm 1 within about 1e-7, not exactly: its elements were
-rounded after the division. The norm is not stored and not checked again.
+### Records
 
-Every stored element is finite: no infinity and nothing that is no number,
-which is an element whose eight bits of exponent are all 1. `build` writes
-no other, and a file that has one is no valid snapshot.
+A record is a name and fields, and a field is a key and a value that is
+a text, an integer or a real number. The part is three things one after
+another:
+
+1. The keys of the segment: their number in 4 bytes, and for each its
+   length in 2 bytes and its bytes; then zeros to the next multiple
+   of 8. A key is 1 to 255 bytes of UTF-8. The keys are distinct and
+   in the order of their bytes.
+2. The offsets: one of 8 bytes for each record and one more. The
+   record `i` is the bytes from the offset `i` to the offset `i + 1`
+   of what follows. The first is 0, none is less than the one before,
+   and the last is the length of what follows.
+3. The records. One is the length of its name in 2 bytes, the name,
+   the number of its fields in 2 bytes, and the fields:
+
+   | Bytes | Value |
+   |---|---|
+   | 2 | the key, its place among the keys of the segment, from 0 |
+   | 1 | the type: 1 a text, 2 an integer, 3 a real number |
+   | as the type says | a text: its length in 4 bytes and its bytes; an integer: 8 bytes, signed; a real number: a binary64, finite |
+
+   A name is 1 to 65535 bytes of UTF-8, and a text is UTF-8. The
+   fields of a record are in the order of their keys, and a key is in
+   a record at most once. A record ends where its last field ends.
+
+Names need not be distinct.
+
+### Data
+
+The data of a record are bytes that a search gives back with it: the
+text that was embedded, for one. The part is the offsets, as in the
+records part, and the bytes. A record that has no data has two equal
+offsets.
+
+### Integers
+
+The vectors again, each element as a signed integer of 8 bits, for a
+search to read before it reads the vectors
+([Scores](#a-search-through-the-integers)). The part is the scale, a
+binary32, four bytes of 0, and one byte for each element of the
+vectors, in their order: `8 + dimension * records` bytes.
+
+The scale is the largest magnitude of an element of the vectors of the
+segment, or 1 if every element is 0. The integer of an element `x` is
+`x / scale * 127`, computed in binary32 and rounded to the nearest
+whole number, halves away from 0. So an element is within half a step
+of its integer times the step, the step being the scale over 127.
+
+The part says nothing that the vectors do not say: `check` computes it
+again from them and compares.
+
+### Groups
+
+In a segment with this part the records are in an order in which
+records whose vectors lie near each other are together: the segment is
+cut into groups, each a run of records, and the part has the mean and
+the radius of each. A search uses them to read less of the segment
+([What a search may leave out](#what-a-search-may-leave-out)).
+
+| Bytes | Value |
+|---|---|
+| 4 | the number of groups, 1 to 65536 and at most the records |
+| 4 | the number of entries of the table, at most the groups |
+| 8 for each group and 8 more | the first record of each group, and after the last the number of records |
+| 4 for each group | the radius of each group, a binary32 |
+| | zeros to the next multiple of 8 |
+| 8 for each entry | the table: a number of probes in 4 bytes and a share, a binary32 |
+| `4 * dimension` for each group | the mean of each group, binary32 |
+
+A group has at least one record: the firsts rise, from 0. The radius
+is a finite number of 0 or more, and no record of the group is farther
+from the mean than it, the distance being the Euclidean one computed
+in binary64 from the stored elements. For the measure `cosine` that is
+the distance of the normalized vectors.
+
+The table says what `build` measured: with that many probes, the share
+of the ten nearest records of a query that were in the groups a search
+with probes takes. Its numbers of probes rise, from at least 1 to at
+most the groups, and its shares do not fall and are 0 to 1. The
+queries of the measurement are at most 64 records of the segment
+itself, so the table says what a query that is like the records
+finds; a query that is unlike them may find less.
+
+How `build` cuts a segment into groups is no part of the format: any
+groups that hold what is said here are valid.
+
+## Root
+
+The whole body of a root is its head.
+
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 8 | the sequence: 1 in the first root of a file, and in each later one 1 more than in the root before |
+| 8 | 8 | the number of records of the index: those of its segments less those taken out |
+| 16 | 4 | the number of segments |
+| 20 | 4 | the number of sections |
+| 24 | | the segments, then the sections |
+
+A segment in a root:
+
+| Bytes | Value |
+|---|---|
+| 8 | where its block header starts in the file |
+| 8 | the number of its records |
+| 8 | the number of ranges taken out |
+| 16 for each range | the first record of the range, from 0, and how many records it has, at least 1 |
+
+The segments are in the order they are in the file, and each is a whole
+block of the kind 1 that ends before the root starts. The ranges of a
+segment are in order, and each starts after the end of the one before
+and at least one record further. They do not take out every record of
+the segment: such a segment is left out of the root.
+
+A section:
+
+| Bytes | Value |
+|---|---|
+| 2 | the length of its name |
+| the name | 1 to 64 bytes, each a lower-case letter of ASCII, a digit or `-` |
+| | zeros to the next multiple of 8 |
+| 8 | the length of its bytes |
+| its bytes | |
+| | zeros to the next multiple of 8 |
+
+The sections are in the order of their names, which are distinct. What
+is in a section is the business of the command that writes it; this
+format gives it a place and a CRC-32.
+
+An index of no records is a root with no segment.
+
+## Which root a reader takes
+
+A reader goes from block to block from the byte 32. A block is whole
+when its header has its own CRC-32, a kind that is known and lengths
+that the rules above allow, and its body ends at or before the end of
+the file. The reader stops at the first block that is not whole or at
+the end of the file. Of the roots it passed it takes the last whose
+head has the CRC-32 that the block header says. The index is what that
+root says, and what is in the file after it is not used.
+
+So an append that was cut short, which leaves a block without its end
+or a segment that no root names, leaves the index as it was, and the
+next writer cuts the file at the end of the root in use before it
+appends ([durability.md](durability.md)). A file in which no root is
+found is not valid.
 
 ## Integrity checks
 
-Both checks are the CRC-32 of zlib, PNG and Ethernet: the polynomial
-0xEDB88320 with the bits reflected, started from 0xFFFFFFFF and inverted at
-the end; the CRC-32 of the nine bytes `123456789` is 0xCBF43926.
+The CRC-32 is that of IEEE 802.3 (the polynomial 0x04C11DB7 reflected,
+start and final XOR 0xFFFFFFFF), which zlib computes.
 
-- **Header and metadata.** The field at 100 is the CRC-32 of all bytes from
-  0 up to the offset of the vectors (the header, the records, the strings
-  and the zeros after them), computed with the four bytes of the field
-  itself taken as zero. Every command that opens a snapshot verifies it.
-- **Vectors.** The field at 96 is the CRC-32 of all bytes of the vectors; of
-  no bytes it is 0. It lies in the header, so the first check covers it.
-  `check` verifies it. `search` does not, since that would read every vector
-  before the first is scored: a vector byte that changed is found by
-  `check`, not by a query.
+It covers every byte that is used but the zeros between parts, which
+are checked to be zeros: the header and each block header sum
+themselves, the head of a block is summed in its block header, and
+each part of a segment in the head.
 
-A CRC-32 finds damage; it does not show who wrote a file. A file that
-someone made to pass the checks passes them.
+Who checks what:
+
+- A **search** checks the header, the block headers it passes, the
+  head of the root it takes and the head of each segment of that
+  root. It does not sum the parts: it would read the whole file for
+  a search that is to read little of it. Whatever it reads of a part
+  it reads within the bounds of that part, so a part that was damaged
+  gives a wrong answer or the status 3 and never a read outside the
+  file.
+- **`aildb check`** sums every part too, and checks everything under
+  [Validation](#validation).
+- A **writer** checks what a search checks before it appends, and
+  `compact` what `check` checks before it replaces the file.
+
+That a search does not sum the vectors is a choice that waits for
+review.
 
 ## Validation
 
-A reader opens a regular file only; a directory, a device or a named pipe
-is a file that cannot be opened, an I/O failure and not an invalid
-snapshot. The path is opened without blocking and the kind of the file is
-asked of the descriptor, so a named pipe that has no writer is refused at
-once and not waited for. It takes the
-size of the file from the kernel and rejects the file unless all of the
-following hold. They are checked in this order, so that
-each number is known to be in range before it is used in a product or a sum,
-and none of them can wrap 64 bits within the limits below.
+`check` accepts a file when all of this holds, and says the first thing
+that does not:
 
-1. The file has at least 128 bytes.
-2. The magic is `AILDBIDX` and the version is 1, 2 or 3. Another version
-   is reported as such, apart from a file that is no snapshot. What is
-   checked of version 2 beyond this list is under
-   [Version 2](#version-2-a-tree-of-groups), and what is checked of
-   version 3 in the place of the items 9 and 10 under
-   [Version 3](#version-3-records-with-a-name-and-fields).
-3. The flags are exactly 1, and the 24 bytes from 104 are zero.
-4. The size in the header is the size of the file.
-5. The dimension is from 1 to 65536, the number of records at most
-   4294967295 and the size of the strings at most 4294967295.
-6. The offset of the records is 128; the offset of the strings is
-   `128 + 24*records`; the offset of the vectors is the first multiple of
-   4096 that is not below the end of the strings; the size of the vectors
-   is `4*dimension*records`; the size of the file is the offset of the
-   vectors plus their size.
-7. The CRC-32 of the header and the metadata is the one in the header.
-8. The model identifier lies within the strings and has from 1 to 255
-   bytes; the source revision has at most 255, lies within the strings, and
-   has the offset 0 if its length is 0.
-9. For every record: the path lies within the strings and has from 1 to
-   4095 bytes; the language lies within the strings and has at most 255;
-   the first line is at least 1 and the last line not below it.
-10. Every string named by the header or a record is as
-    [Strings](#strings) says, and every path stays in or below the top of
-    the repository as it says.
-11. Only `check`: the CRC-32 of the vectors is the one in the header.
-12. Only `check`: every element of every vector is finite. `search` does
-    not read the vectors of records that a filter leaves out; of those it
-    scores it rejects the snapshot, before it prints a result, when a
-    score is not finite, which is the case exactly when an element of that
-    vector is not.
+1. The header: the magic, the version, a dimension and a measure in
+   their ranges, the zeros, the CRC-32.
+2. A root is found.
+3. The root in use: its segments and sections as [Root](#root) says,
+   nothing after the last section but zeros to the multiple of 8, and
+   the number of records equal to that of the segments less the
+   ranges.
+4. Each segment of that root: the head as [Segment](#segment) says,
+   its number of records the one the root says, the CRC-32 of each
+   part, the zeros between the parts, the length of the vectors, every
+   element finite, for the measure `cosine` every vector of the length
+   1 within the tolerance, the integers equal to those the vectors
+   give, the groups as [Groups](#groups) says with every record within
+   the radius of its group and every mean finite, every key, name, text and real number as
+   [Records](#records) says, and the offsets of the records and of the
+   data.
+5. The roots before the one in use have sequences that rise by 1 up
+   to it.
 
-A snapshot without records is valid: the vectors start at 4096 and have no
-bytes.
-
-## Version 2: a tree of groups
-
-`build -g` writes a snapshot of version 2 (2026-12-01): its records are
-cut into groups of records whose vectors lie near each other, and a tree
-over the groups lets a search leave out the groups that cannot hold one
-of the best records. A reader of version 1 refuses the file by its
-version. A snapshot without records is always of version 1.
-
-Everything above holds for version 2 but for what this section says.
-
-**Layout.** Two parts lie between the strings and the vectors:
-
-| Part | Starts at | Bytes |
-|---|---|---|
-| header | 0 | 128 |
-| records | 128 | 24 for each record |
-| strings | the end of the records | as the header says |
-| zeros | the end of the strings | as many as reach the next multiple of 8 |
-| nodes | that multiple of 8 | 32 for each node |
-| zeros | the end of the nodes | as many as reach the next multiple of 4096 |
-| means | that multiple of 4096 | 4 for each element of the mean of each node |
-| zeros | the end of the means | as many as reach the next multiple of 4096 |
-| vectors | that multiple of 4096 | 4 for each element of each vector |
-
-**Header.** The version at 8 is 2. Three fields are where version 1 has
-zeros:
-
-| At | Bytes | Holds |
-|---:|---:|---|
-| 104 | 8 | the number of nodes: at least 1, and at most twice the number of records less 1 |
-| 112 | 4 | the CRC-32 of the means, with the zeros after them |
-| 116 | 4 | the number of levels of the tree |
-| 120 | 8 | zeros |
-
-The CRC-32 at 100 is of all bytes from 0 up to the start of the means,
-where in version 1 it is up to the vectors.
-
-**Nodes.** Node `j`, counted from 0, is the 32 bytes at the start of the
-nodes plus `32*j`. A node is a run of records: node 0 is all of them.
-
-| At | Bytes | Holds |
-|---:|---:|---|
-| 0 | 4 | the ordinal of its first record |
-| 4 | 4 | the number of its records, at least 1 |
-| 8 | 4 | the number of the first of its two halves, or 0 for a group |
-| 12 | 4 | zeros |
-| 16 | 8 | its radius, a binary64 that is not below zero |
-| 24 | 8 | the square of the length of its mean, a binary64 that is not below zero |
-
-A node that is cut has two halves, which are two nodes one after the
-other: the first has the first records of the node and the second the
-rest, each at least one. A node that is not cut is a group. The nodes
-are numbered level by level: the halves of a node are the next two
-nodes that no node before it named, so node 0 has the halves 1 and 2,
-and every node but node 0 is a half of one node. The levels are the
-nodes on the longest way from node 0 to a group, both counted.
-
-The ordinal of a record is its place in the file, as in version 1, and
-it decides between equal scores. `build -g` puts the records of a group
-one after the other, in the order of their lines of metadata, so the
-ordinal of a record is no longer the number of its line, and two
-records of equal scores may come in another order than from a snapshot
-of version 1 of the same input.
-
-**Means.** The mean of node `j` is the `4*dimension` bytes at the start
-of the means plus `4*dimension*j`: binary32, finite. `build -g` writes
-the mean of the stored vectors of the node: each element is a sum in
-binary64 of the elements of the vectors, divided by their number and
-rounded to binary32. The order of that sum is not a part of the format.
-`build -g` adds the vectors in the order the records of the node had
-when it took the mean, which is not the order they are stored in once
-the nodes below it are cut, and a sum in binary64 depends on its order,
-so the sum of the vectors in the order of the file may give a mean
-that differs from the stored one in its last bits. A reader does not compute the means again
-and relies on none of their bits: the mean of a node is whatever is
-stored, and what a reader checks is what a search relies on, the next
-three, which are stated for the mean as it is stored.
-
-**Bounds.** For a node, with every sum from +0 and in the order of the
-elements, in binary64:
-
-- The square of the length of its mean is the sum of the squares of
-  the elements of the mean. The field at 24 has its bits.
-- The distance of a vector from the mean is the square root of the sum
-  of the squares of the elements of the vector less those of the mean.
-  No vector of the node has a distance above the radius. `build -g`
-  writes the greatest of them.
-- The squares of the elements of a vector add up to at most 1.000001,
-  for every vector of the snapshot. Normalization gives that: the sum
-  is 1 within about 1e-7.
-
-**Validation.** Every command that opens a snapshot of version 2
-checks, besides the list above with the sizes of this layout: that the
-bytes from 120 are zero; the number of nodes; that the nodes are
-numbered and have their records as said, each with zeros at 12 and with
-two numbers that are not below zero and finite; and the number of
-levels. Only `check` verifies the CRC-32 of the means, that every
-element of them is finite, and the three bounds, for which it reads the
-vectors once for each level of the tree.
-
-**What a search may leave out.** Twice the score of a record is the
-square of the length of the query, which is 1, and the square of the
-length of the vector, less the square of their distance. The square of
-the distance of the query from the mean of a node is 1, less twice the
-score of the mean, and the square of the length of the mean; no vector
-of the node is nearer to the query than that distance less the radius.
-So no record of the node scores above `1.0000005 - g*g/2`, where `g` is
-that least distance, when the mean is farther from the query than the
-radius. A search leaves a node out only when its selection is full and
-the worst score in it is above that number and 0.000001 more, which is
-far above the roundings of these sums. A record that is left out
-therefore has a lower score than every record of the result, and the
-result of a search is the one that scoring every record gives: the same
-records, the same bits of their scores, the same order. That holds for
-a snapshot that `check` accepts; a search does not verify the bounds,
-as it does not verify the vectors.
-
-With `-a`, `search` scores a limited number of groups and its result
-may lack records that a search without it finds
-([usage.md](usage.md#search)).
-
-## Version 3: records with a name and fields
-
-`build -n` writes a snapshot of version 3 (2026-12-01): a record is a
-name of the producer's choosing and fields, each a key and a value,
-where a record of the versions 1 and 2 is a path, two line numbers and
-a language. It is for records that are no place in a source file: a
-document, an image, a row of a table. A reader of the versions before
-refuses the file by its version.
-
-Everything above holds for version 3 but for what this section says.
-
-**Header.** The version at 8 is 3. The field at 104 is the number of
-nodes, as in version 2, or 0 for a snapshot without a tree. With a
-number that is not 0 the layout, the fields at 112 and 116, the nodes,
-the means, the bounds and their validation are those of version 2;
-with 0 the layout is that of version 1 and the 16 bytes from 112 are
-zero. In both a record takes 16 bytes where it takes 24, so the
-strings start at `128 + 16*records`. `build -n` writes a tree with
-`-g`, and none for a snapshot without records.
-
-**Records.** Record `i` is the 16 bytes at `128 + 16*i`.
-
-| At | Bytes | Holds |
-|---:|---:|---|
-| 0 | 4 | the name: its offset in the strings |
-| 4 | 4 | and its length, 1 to 4095 |
-| 8 | 4 | the fields: their offset in the strings |
-| 12 | 4 | and their length, at most 4095; 0 says that the record has none |
-
-The name is a [string](#strings). It is not read as a path: nothing is
-made of `/` or `..` in it, and it may be the same in two records.
-
-**Fields.** The fields of a record are one run of bytes: for each
-field its key, the byte `=` and its value, and one tab, the byte 0x09,
-between two fields. A key is a string of one byte at least and has no
-`=`; a value is a string, which may be empty and may have `=` in it.
-So the run has no byte below 0x20 but the tabs, and it neither starts
-nor ends with one. A record has at most 64 fields and no key twice.
-The order of the fields is the producer's and is kept. What a key
-means is the producer's to say; `search` gives `-l` the key
-`language` ([usage.md](usage.md#search)).
-
-Two records may share the bytes of a name or of their fields: `build
--n` writes either once when the record before has the same.
-
-**Validation.** In the place of the items 9 and 10 of the list: for
-every record the name lies within the strings, has from 1 to 4095
-bytes and is a string; the fields lie within the strings, have at most
-4095 bytes and are as said above.
+`check` also says how many bytes after the root in use the file has.
+They are no fault: a writer leaves them when it is interrupted.
 
 ## Scores
 
-The score of a record for a query is the cosine similarity of the query and
-the stored vector, computed as a dot product in binary64:
+The score of a record for a query is computed from the query, as
+numbers of binary32, and the vector of the record as it is stored.
 
-- The query is `dimension` binary32, finite and not all zero. It is made
-  binary64 and divided by its norm as a vector is by `build`, and stays in
-  binary64: it is not rounded back to binary32.
-- The score is the sum, from +0 and in the order of the elements, of the
-  products of each stored element, made a binary64, with the element of the
-  normalized query; each product is rounded to binary64 and then added to
-  the sum, which is rounded again. Nothing is added in another order, in
-  pairs or with a fused multiplication. This is what the statement `fdot4`
-  of AIL computes, and its widening of a binary32 (`cvtss2sd`) rounds
-  nothing.
+**The length of a vector** is the square root of the sum of the
+squares of its elements, each made a binary64 and the sum taken in
+binary64 in the order of the elements. A vector is normalized by
+dividing each element, as a binary64, by that length and rounding the
+quotient to binary32.
 
-So the only roundings of a score are those of the products and the sums in
-binary64, and they are determined:
+**A sum of terms**, one term for each element, is taken in binary32 in
+16 partial sums: the term of the element `i`, counted from 0, is added
+to the partial sum `i mod 16`, in the order of the elements, each
+partial sum starting at +0. Then, with `p` for the partial sums:
+`a[j] = p[j] + p[j + 8]` for `j` from 0 to 7, `b[j] = a[j] + a[j + 4]`
+for `j` from 0 to 3, and the sum is `(b[0] + b[2]) + (b[1] + b[3])`.
+Every product, difference and addition is one operation of binary32,
+rounded to nearest with ties to even, and none is fused with another.
+So a score has the same bits on every machine.
 
-- **An implementation that adds in the same order gets the same bits.** The
-  independent implementation of the tests does, and is compared for
-  equality of the 64 bits.
-- **One that adds in another order** differs by at most about
-  `dimension * 2^-53 * Σ|x·y|`, which is 8.6e-14 for 768 dimensions and
-  vectors of norm 1. The documented tolerance for such a comparison is
-  1e-12, absolute.
-- **Against the cosine of the vectors as they were given to `build`** the
-  score differs by about 1e-7, the rounding of the stored elements to
-  binary32. An implementation that divides the dot product by the norm of
-  the stored vector differs from the score by the distance of that norm
-  from 1, of the same size; the tests report that difference apart from the
-  one of the order of adding.
-- **LanceDB computes in binary32.** Its scores are compared within about
-  1e-5, and records whose scores are that close may come in another order.
-
-`tests/oracle_search.aiw` measures two of these on generated snapshots; it
-printed, on 2026-11-21 with AIL at `a5b4559`, for every record of each
-snapshot against one query:
-
-| Snapshot | Largest difference to the sum in the opposite order | Records above 1e-12 | Largest difference to the cosine by the stored norm |
+| Measure | The term of an element | The score | Nearer is |
 |---|---|---|---|
-| 3000 records of 96 dimensions, the query a stored vector | 2.22e-16 | 0 | 5.3e-9 |
-| the same, a random query | 2.77e-16 | 0 | 4.2e-9 |
-| 200 records of 768 dimensions, a random query | 1.94e-16 | 0 | 5.8e-10 |
+| `cosine` | the product of the element of the normalized query and the stored element | the sum | higher |
+| `dot` | the product of the element of the query and the stored element | the sum | higher |
+| `l2` | the square of the difference of the two elements | the square root of the sum, in binary32 | lower |
 
-The figures are the same on every machine, since the data come from a fixed
-seed and every operation is determined.
+The records of a result are in the order of the sums, nearest first;
+for `l2` that is the order of the sums before their square roots. Of
+two records with equal sums the one that is earlier in the index comes
+first: the one in the earlier segment of the root, or the earlier of
+one segment.
 
-A score is finite: the elements of a valid snapshot are, the normalized
-query has no element above 1, and 65536 products of that size add up to
-far less than the largest binary64. A sum that is not finite therefore
-shows a damaged vector, and `search` ends with status 3 and prints no
-result. A score may lie outside -1 to 1 by the roundings above.
+The cosine of this page differs from the cosine of the vectors as they
+were given by the rounding of the stored elements to binary32, about
+1e-7.
+
+### A search through the integers
+
+In a segment that has integers a search need not score every record
+from its vector. The result is the same records with the same scores:
+the integers only decide which vectors are read.
+
+For each record the search computes from the integers the least and
+the most that the record can be far from the query, in the order of a
+result. With `h` for half a step, a thousandth more than the scale
+over 254, and `r` for the rounding of a sum,
+`2 * (dimension / 16 + 8) * 1.2e-7`:
+
+- For `cosine` and `dot`, the product `p` of the query and the
+  integers times the step differs from the true product by at most
+  `s`, the sum of the magnitudes of the elements of the query times
+  `h + r * scale`. The record is at least `-p - s` and at most
+  `-p + s` far.
+- For `l2`, the distance `d` of the query and the integers times the
+  step differs from the true distance by at most `s`, the square root
+  of the dimension times `h`. The record is at least
+  `d * (1 - r) - s` and at most `d * (1 + r) + s` far.
+
+A search for `k` records takes the `k`-th smallest of the mosts, over
+every record that passed the filters. A record whose least is above
+it has `k` records nearer than itself and is not scored. Every other
+record is scored from its vector as [Scores](#scores) says, and the
+result is taken from those. With fewer than `k` records every one is
+scored.
 
 ## Limits
 
-| What | Limit |
+| What | At most |
 |---|---|
-| dimension | 1 to 65536 |
-| records | 0 to 4294967295 |
-| all strings together | 4294967295 bytes |
-| a path | 1 to 4095 bytes |
-| a language | 0 to 255 bytes |
-| the model identifier | 1 to 255 bytes |
-| the source revision | none, or 1 to 255 bytes |
-| a line number | 1 to 4294967295 |
-| a name of version 3 | 1 to 4095 bytes |
-| the fields of a record of version 3 | 0 to 4095 bytes, at most 64 fields |
-| the result limit of `search` | 1 to 4294967295 |
-
-The largest file these allow is below 2^51 bytes, so no size or offset of a
-valid snapshot comes near 64 bits. What a machine can map and what a query
-of a given size costs are other limits, which `docs/performance.md` is to
-measure.
+| the dimension | 65536 |
+| the records of an index | 2^40 |
+| the segments of a root | 65536 |
+| the sections of a root | 256 |
+| the groups of a segment | 65536 |
+| the keys of a segment | 65535 |
+| the fields of a record | 65535 |
+| a key | 255 bytes |
+| a name | 65535 bytes |
+| a text | 2^32 - 1 bytes |
+| the name of a section | 64 bytes |

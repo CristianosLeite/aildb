@@ -1,3 +1,2 @@
+target/
 build/
-# the packages that ail fetches, if aildb comes to use one
-deps/
