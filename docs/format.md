@@ -98,8 +98,9 @@ The vector of each record in the order of the records, each element a
 binary32, so `4 * dimension * records` bytes. Every element is finite.
 In a file of the measure `cosine` every vector has the length 1, as
 near as binary32 has it: `build` divides a vector by its length before
-it stores it. In a file of the other measures a vector is stored as it
-was given.
+it stores it ([Scores](#scores)), and the sum of the squares of its
+elements, computed in binary64, is within 0.00001 of 1. In a file of
+the other measures a vector is stored as it was given.
 
 ### Records
 
@@ -239,7 +240,8 @@ that does not:
 4. Each segment of that root: the head as [Segment](#segment) says,
    its number of records the one the root says, the CRC-32 of each
    part, the zeros between the parts, the length of the vectors, every
-   element finite, every key, name, text and real number as
+   element finite, for the measure `cosine` every vector of the length
+   1 within the tolerance, every key, name, text and real number as
    [Records](#records) says, and the offsets of the records and of the
    data.
 5. The roots before the one in use have sequences that rise by 1 up
@@ -247,6 +249,43 @@ that does not:
 
 `check` also says how many bytes after the root in use the file has.
 They are no fault: a writer leaves them when it is interrupted.
+
+## Scores
+
+The score of a record for a query is computed from the query, as
+numbers of binary32, and the vector of the record as it is stored.
+
+**The length of a vector** is the square root of the sum of the
+squares of its elements, each made a binary64 and the sum taken in
+binary64 in the order of the elements. A vector is normalized by
+dividing each element, as a binary64, by that length and rounding the
+quotient to binary32.
+
+**A sum of terms**, one term for each element, is taken in binary32 in
+16 partial sums: the term of the element `i`, counted from 0, is added
+to the partial sum `i mod 16`, in the order of the elements, each
+partial sum starting at +0. Then, with `p` for the partial sums:
+`a[j] = p[j] + p[j + 8]` for `j` from 0 to 7, `b[j] = a[j] + a[j + 4]`
+for `j` from 0 to 3, and the sum is `(b[0] + b[2]) + (b[1] + b[3])`.
+Every product, difference and addition is one operation of binary32,
+rounded to nearest with ties to even, and none is fused with another.
+So a score has the same bits on every machine.
+
+| Measure | The term of an element | The score | Nearer is |
+|---|---|---|---|
+| `cosine` | the product of the element of the normalized query and the stored element | the sum | higher |
+| `dot` | the product of the element of the query and the stored element | the sum | higher |
+| `l2` | the square of the difference of the two elements | the square root of the sum, in binary32 | lower |
+
+The records of a result are in the order of the sums, nearest first;
+for `l2` that is the order of the sums before their square roots. Of
+two records with equal sums the one that is earlier in the index comes
+first: the one in the earlier segment of the root, or the earlier of
+one segment.
+
+The cosine of this page differs from the cosine of the vectors as they
+were given by the rounding of the stored elements to binary32, about
+1e-7.
 
 ## Limits
 

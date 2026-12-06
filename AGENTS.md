@@ -12,7 +12,7 @@ Two things hold above every other choice: an index is one portable file, and no 
 
 ## State
 
-The repository was made on 2026-12-06 and is local: it has no remote yet. To publish it and to give the tag of a release are the owner's. `docs/TODO.md` has the ten steps in the order they are taken and what each is to have; `docs/BACKLOG.md` has what is done, under its step. Step 1, the skeleton, is on the branch `skeleton`: the crate, `make test`, the workflow, the rules and the knowledge base. Step 2, the file and its store, is being written on the branch `store`, which stands on it. Much of what is built is chosen by the agent and waits for review: `.agents/knowledge/status/open-items.md` lists it.
+The repository was made on 2026-12-06 and is local: it has no remote yet. To publish it and to give the tag of a release are the owner's. `docs/TODO.md` has the ten steps in the order they are taken and what each is to have; `docs/BACKLOG.md` has what is done, under its step. Step 1, the skeleton, is on the branch `skeleton`: the crate, `make test`, the workflow, the rules and the knowledge base. Step 2, the file and its store, is on the branch `store`, which stands on it, and step 3, the exact search, is being written on the branch `search`, which stands on that. Much of what is built is chosen by the agent and waits for review: `.agents/knowledge/status/open-items.md` lists it.
 
 The documents the code follows, each changed in the commit that changes what it describes:
 
@@ -28,9 +28,11 @@ How it is built and tested:
 
 Where things are:
 
-- `src/main.rs` is the entry point, which with `src/cli/` is all that prints and ends the process: `cli/mod.rs` reads the arguments with clap, prints the line `aildb: ...` of an error and returns its status, and each command is a file beside it (`check.rs`, `compact.rs`). Their tests are `tests/cli_*.rs`, which start the executable through `tests/common/mod.rs`. `src/lib.rs` is the library, which a program that names aildb as a dependency calls.
+- `src/main.rs` is the entry point, which with `src/cli/` is all that prints and ends the process: `cli/mod.rs` reads the arguments with clap, prints the line `aildb: ...` of an error and returns its status, and each command is a file beside it (`build.rs`, `check.rs`, `compact.rs`). Their tests are `tests/cli_*.rs`, which start the executable through `tests/common/mod.rs`. `src/lib.rs` is the library, which a program that names aildb as a dependency calls.
 - `src/format/`: the file as bytes, with nothing that opens one: `mod.rs` (the header, a block header, the measure, the limits), `segment.rs` (the head of a segment and the layout of its parts), `record.rs` (the records part, a name and typed fields for each record, and the data part), `root.rs` (a root) and `bytes.rs` (numbers read within their bounds, the CRC-32). Their tests are `tests/format_header.rs`, `format_segment.rs`, `format_record.rs` and `format_root.rs`.
 - `src/store/`: the file on a disk. `reader.rs` is an index open for reading: the mapping, the root in use, the parts of a segment, and `verify`, what `check` does. `writer.rs` is the one writer: the lock (`<index>.lock`), a new file written as `<index>.tmp` and renamed, an append, records taken out, and the publication with its syncs. `compact.rs` writes an index again as one segment. `src/hook.rs` is the stop points of a writer, which do nothing without the feature `failpoints`: a test named `kill_*` ends the executable at one by the variable `AILDB_STOP`. The tests are `tests/store_reader.rs` and `tests/store_writer.rs`; `tests/common/mod.rs` puts a file together from the codec with no code of the store.
+- `src/build.rs`: the records and vectors of `build` read and written as a new index.
+- `src/search/`: `score.rs` is the score of a record as `docs/format.md` defines it, sums of binary32 in 16 partial sums in a fixed order, and the normalization of a vector.
 - `src/error.rs`: the error of the library and the exit status of each kind.
 - `src/status.rs`: the exit statuses (0, 2 usage, 3 invalid file or input, 4 I/O, 5 another writer, 6 written without confirmed durability, 7 the embedding engine failed).
 

@@ -20,8 +20,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 3. The exact search
 
-- [ ] `aildb build`: vectors of binary32 and records as JSON Lines
-  into a file, with the measure `cosine`, `l2` or `dot`.
 - [ ] `aildb search` by a vector: every record scored, the best kept,
   ties decided by the place of a record, JSON Lines out.
 - [ ] Filters: a field equal to a value, a number compared or in a

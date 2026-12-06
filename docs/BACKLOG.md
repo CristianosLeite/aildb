@@ -57,3 +57,12 @@ What is done, under the step of `TODO.md` it was an item of.
   compaction at each of the four points of a publication and has
   `check` accept the file, which is the old index before the rename
   and the new one after it (2026-12-06).
+
+## 3. The exact search
+
+- [x] `aildb build`: records as lines of JSON (a name, fields, the
+  data and the vector, or the vectors as a file of binary32) written
+  as a new index of the measure `cosine`, `l2` or `dot`; vectors of
+  the cosine normalized, and `check` refuses one that is not of the
+  length 1. `docs/format.md` has the definition of a score
+  (2026-12-06).

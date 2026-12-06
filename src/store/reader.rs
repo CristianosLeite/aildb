@@ -12,7 +12,8 @@ use crate::format::bytes::{crc, f32s};
 use crate::format::record::{Blobs, Records};
 use crate::format::root::{Root, SegmentRef};
 use crate::format::segment::{Part, PartKind, SegmentHead, padding_is_zero};
-use crate::format::{BLOCK_HEADER_LEN, BlockHeader, BlockKind, HEADER_LEN, Header};
+use crate::format::{BLOCK_HEADER_LEN, BlockHeader, BlockKind, HEADER_LEN, Header, Measure};
+use crate::search::score::is_unit;
 
 /// A block that the walk of a file passed.
 #[derive(Clone, Copy, Debug)]
@@ -254,6 +255,18 @@ impl Index {
                 return Err(Error::invalid(format!(
                     "the segment {n} has a vector with an element that is not finite"
                 )));
+            }
+            if self.header.measure == Measure::Cosine {
+                let width = self.header.dimension as usize * 4;
+                if let Some(i) = self
+                    .vectors(s)
+                    .chunks_exact(width)
+                    .position(|v| !is_unit(v))
+                {
+                    return Err(Error::invalid(format!(
+                        "the vector of the record {i} of the segment {n} has not the length 1"
+                    )));
+                }
             }
             self.records(s)?.validate()?;
             if let Some(d) = self.data(s)? {

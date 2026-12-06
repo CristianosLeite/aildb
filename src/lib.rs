@@ -5,8 +5,10 @@
 //! process: an error is returned, and only `src/main.rs` and `src/cli`
 //! turn one into a line and an exit status.
 
+pub mod build;
 pub mod error;
 pub mod format;
 pub mod hook;
+pub mod search;
 pub mod status;
 pub mod store;

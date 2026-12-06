@@ -30,7 +30,7 @@ fn add(w: &mut Writer, tag: &str, n: usize) {
 }
 
 fn header() -> Header {
-    Header::new(3, Measure::Cosine).unwrap()
+    Header::new(3, Measure::Dot).unwrap()
 }
 
 /// The names of the records of an index that were not taken out.

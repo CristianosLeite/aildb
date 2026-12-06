@@ -4,6 +4,7 @@
 and prints, and how it ends.
 
 ```
+aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE]
 aildb check FILE
 aildb compact FILE
 aildb --version
@@ -26,6 +27,43 @@ its standard error.
 | 5 | another process is writing the same index |
 | 6 | the index was written and the system did not confirm that it is on the disk ([durability.md](durability.md)) |
 | 7 | the embedding engine failed |
+
+## build
+
+`aildb build FILE -r RECORDS` writes a new index of the records in
+`RECORDS` to `FILE`, in the place of what is there. `FILE` has what it
+had until the new index is whole
+([durability.md](durability.md#a-new-file)).
+
+| Option | Is |
+|---|---|
+| `-r`, `--records FILE` | the records, one object of JSON a line |
+| `-v`, `--vectors FILE` | the vectors of the records, in their order, each element a binary32, little-endian, with nothing between them; for records that have no `vector` |
+| `-d`, `--dimension N` | the number of elements of a vector; needed with `-v` and for no records, and otherwise checked against the first record |
+| `-m`, `--measure NAME` | how vectors are compared: `cosine`, which is the default, `l2` or `dot` |
+
+A line of the records is an object with these members and no other:
+
+| Member | Is |
+|---|---|
+| `name` | a string of 1 to 65535 bytes, the name of the record; names need not be distinct |
+| `vector` | an array of numbers; every record has it, or none has it and `-v` gives the vectors |
+| `fields` | an object, if it is there: a member that is a string is a text, one that is a number without a fraction or an exponent and within 64 bits signed is an integer, another number is a real number |
+| `data` | a string, if it is there: what a search gives back with the record |
+
+For the measure `cosine` each vector is divided by its length before it
+is stored, and a vector of the length 0 is refused; for `l2` and `dot`
+a vector is stored as it is given. An element that is not finite, or
+that binary32 cannot hold, is refused.
+
+It prints one line:
+
+```
+{"records":1200,"dimension":768,"measure":"cosine","bytes":3781120}
+```
+
+An input that is not valid ends the command with 3 and says the line of
+the records or the record that is wrong; nothing is written to `FILE`.
 
 ## check
 
