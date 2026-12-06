@@ -1,4 +1,4 @@
-//! `aildb search FILE`.
+//! `aildb search FILE`, and `aildb search DIRECTORY --text`.
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -15,6 +15,9 @@ pub struct Args<'a> {
     pub file: &'a Path,
     pub query: Option<&'a Path>,
     pub values: Option<&'a str>,
+    pub text: Option<&'a str>,
+    pub stale: bool,
+    pub engine: aildb::embed::Options,
     pub limit: usize,
     pub filters: &'a [String],
     pub threads: usize,
@@ -56,19 +59,59 @@ fn vector(args: &Args) -> Result<Vec<f32>> {
             })
             .collect(),
         (None, None) => Err(Error::Usage(
-            "a search needs a query: -q FILE or -x NUMBERS".into(),
+            "a search needs a query: -q FILE, -x NUMBERS or --text WORDS".into(),
         )),
     }
 }
 
+/// The vector of a query in words, from the engine of the index of
+/// the directory, which is refreshed first.
+fn words(args: &Args, text: &str) -> Result<Vec<f32>> {
+    let dir = args.file;
+    if !dir.is_dir() {
+        return Err(Error::Usage(format!(
+            "a search by text is of a directory that aildb index indexed, and {} is none",
+            dir.display()
+        )));
+    }
+    if !args.stale {
+        let options = aildb::index::Options {
+            engine: args.engine,
+            ..Default::default()
+        };
+        match aildb::index::run(dir, &options, &mut |_| {}) {
+            // another run is writing the index: what is published is
+            // searched
+            Ok(_) | Err(Error::Busy(_)) => {}
+            Err(Error::Usage(_)) => {
+                return Err(Error::invalid(format!(
+                    "{} has no index: aildb index makes one",
+                    dir.display()
+                )));
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    aildb::index::Texts::open(dir, &args.engine)?.query(text)
+}
+
 pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
-    let vector = vector(args)?;
     let filters = args
         .filters
         .iter()
         .map(|f| Filter::parse(f))
         .collect::<Result<Vec<Filter>>>()?;
-    let index = Index::open(args.file)?;
+    if args.text.is_none() && (args.stale || args.engine.gpu_layers.is_some()) {
+        return Err(Error::Usage(
+            "--stale and --gpu-layers are of a search by text, --text WORDS".into(),
+        ));
+    }
+    let (vector, file) = match args.text {
+        Some(text) => (words(args, text)?, aildb::index::index_path(args.file)),
+        None if args.file.is_dir() => (vector(args)?, aildb::index::index_path(args.file)),
+        None => (vector(args)?, args.file.to_path_buf()),
+    };
+    let index = Index::open(&file)?;
     let hits = search(
         &index,
         &Query {

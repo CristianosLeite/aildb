@@ -133,3 +133,25 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] The identity of a model: `embed::file_sha256`, the SHA-256 of
   its file; the prefixes are given by the command that embeds
   (2026-12-06). Where they are kept is step 6.
+
+## 6. The index of a directory
+
+- [x] The files of a directory, `src/index/tree.rs`: those git lists
+  in a work tree, every file outside one, no link taken or followed
+  (2026-12-06).
+- [x] The chunker of text files, `src/index/chunk.rs`: whole lines up
+  to 40 lines and 1500 bytes, ended at a blank line once half full, a
+  long line cut at characters (2026-12-06).
+- [x] `aildb index`: the index is the one file `.aildb`, with the
+  configuration and the list of files as sections of its root; the
+  model is named once (2026-12-06).
+- [x] A later run embeds only the files that are new or have other
+  bytes, appends their segment and takes the old records out; a run
+  with nothing to do writes nothing; another model, prefix of a
+  document, cut or `--store` makes the index anew (2026-12-06).
+- [x] Runs that fail, overlap or are killed: status 7 and 5, and
+  `tests/kill_index.rs` for a run ended at the stop points of a
+  publication and after a part was published (2026-12-06).
+- [x] `aildb search DIRECTORY --text`: the index refreshed, the words
+  embedded by its model with the prefix of a query, the text of a
+  record with `--data` (2026-12-06).

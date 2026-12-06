@@ -10,6 +10,7 @@ pub mod embed;
 pub mod error;
 pub mod format;
 pub mod hook;
+pub mod index;
 pub mod search;
 pub mod status;
 pub mod store;

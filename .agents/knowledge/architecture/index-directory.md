@@ -1,0 +1,54 @@
+---
+title: The index of a directory
+last-verified: 2026-12-06
+sources: docs/index.md, src/index/, tests/cli_index.rs, tests/kill_index.rs
+status: current
+---
+
+# The index of a directory
+
+What was chosen for step 6 on 2026-12-06. It waits for review.
+
+- **One file, `.aildb`, and no directory.** The configuration and
+  the manifest are sections of the root, written in the root that
+  gives the index the records they describe: the three cannot
+  disagree, and the file copied elsewhere is the whole index. The
+  lock file beside it is of every index. Rejected: a directory with
+  a configuration file, a manifest and kept vectors, each of which
+  needs its own rules for a run that is killed.
+- **No kept vectors.** A file that did not change keeps its records
+  in the segments that have them; what a cache of vectors would save
+  is the embedding of a chunk that moved from one file to another,
+  which is rare.
+- **The manifest does not say where a record is.** The records of a
+  file are those whose field `path` is its path, found by reading
+  the records of the segments when a file changed or went away. A
+  manifest of offsets would be wrong after `compact` and after a
+  segment is put in groups, which change the order of the records.
+- **A batch of about 1024 chunks is a segment and a publication.**
+  A run that is ended keeps what it published, and the manifest of
+  each root lists the files done so far. The old records of a file
+  leave the index in the root that gives it the new ones.
+- **A file is known by its length, its time and its SHA-256.** One
+  written at or after the start of the run before is read again,
+  since a change can hide within the grain of the clock.
+- **What makes the index anew:** the bytes of the model, the prefix
+  of a document, the limits of a chunk, `--store`. Where the model
+  file is, the prefix of a query, groups and integers are not of the
+  records that exist.
+- **The model by the SHA-256 of its file**, and the hash is not made
+  again while the file has the length and the time the index knows:
+  a hash of a model for every search would cost more than the
+  search.
+- **Groups for a segment of 1024 records or more**, on in a new
+  index; integers of 8 bits off, since they make the file a quarter
+  longer.
+- **A search by text refreshes the index first**, and searches what
+  is published if another run holds the lock; `--stale` skips the
+  refresh.
+- **The measure is `cosine`**, and the vectors of the engine are
+  normalized by the run.
+
+`requires` of clap is not applied to an option whose required option
+conflicts with one that is given, so `--stale` without `--text` is
+refused by the command itself.

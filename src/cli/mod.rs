@@ -5,6 +5,7 @@ mod build;
 mod check;
 mod compact;
 mod embed;
+mod index;
 mod search;
 
 use std::io::Write;
@@ -77,7 +78,7 @@ enum Command {
     },
     /// Print the records of an index that are nearest a query
     Search {
-        /// The file of the index
+        /// The file of the index, or a directory that was indexed
         file: PathBuf,
         /// The query as a file of binary32, or - for the standard input
         #[arg(short, long, value_name = "FILE", conflicts_with = "values")]
@@ -85,6 +86,17 @@ enum Command {
         /// The query as numbers with commas between them
         #[arg(short = 'x', long, value_name = "NUMBERS", allow_hyphen_values = true)]
         values: Option<String>,
+        /// The query in words, for a directory that was indexed: the
+        /// index is refreshed and its model embeds the words
+        #[arg(long, value_name = "WORDS", conflicts_with_all = ["query", "values"])]
+        text: Option<String>,
+        /// With --text, search the index as it is, without a refresh
+        #[arg(long)]
+        stale: bool,
+        /// With --text, the layers of the model that go to a graphics
+        /// card
+        #[arg(long, value_name = "N")]
+        gpu_layers: Option<u32>,
         /// How many records are printed
         #[arg(short = 'k', long, value_name = "N", default_value_t = 10)]
         limit: usize,
@@ -112,11 +124,54 @@ enum Command {
         #[arg(long)]
         data: bool,
     },
+    /// Make or refresh the index of a directory, the file .aildb in it
+    Index {
+        /// The directory
+        directory: PathBuf,
+        /// The model, a file of GGUF; needed the first time
+        #[arg(short, long, value_name = "FILE")]
+        model: Option<String>,
+        /// What is put before the text of a chunk, as the model asks
+        #[arg(long, value_name = "TEXT")]
+        document_prefix: Option<String>,
+        /// What is put before the words of a query
+        #[arg(long, value_name = "TEXT")]
+        query_prefix: Option<String>,
+        /// The most lines of a chunk
+        #[arg(long, value_name = "N")]
+        lines: Option<usize>,
+        /// The most bytes of a chunk
+        #[arg(long, value_name = "N")]
+        bytes: Option<usize>,
+        /// Keep the text of each chunk as the data of its record
+        #[arg(long, value_name = "on|off", value_parser = on_off)]
+        store: Option<bool>,
+        /// Write a segment of many records in groups
+        #[arg(long, value_name = "on|off", value_parser = on_off)]
+        groups: Option<bool>,
+        /// Write the vectors as integers of 8 bits too
+        #[arg(long, value_name = "on|off", value_parser = on_off)]
+        int8: Option<bool>,
+        /// The threads of the processor; 0 is one for each processor
+        #[arg(short, long, value_name = "N", default_value_t = 0)]
+        threads: usize,
+        /// The layers of the model that go to a graphics card
+        #[arg(long, value_name = "N")]
+        gpu_layers: Option<u32>,
+    },
     /// Write an index again without what was taken out of it
     Compact {
         /// The file of the index
         file: PathBuf,
     },
+}
+
+fn on_off(word: &str) -> std::result::Result<bool, String> {
+    match word {
+        "on" => Ok(true),
+        "off" => Ok(false),
+        _ => Err("on or off".to_string()),
+    }
 }
 
 fn measure(name: &str) -> std::result::Result<Measure, String> {
@@ -189,6 +244,9 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             file,
             query,
             values,
+            text,
+            stale,
+            gpu_layers,
             limit,
             filter,
             threads,
@@ -201,6 +259,12 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 file: &file,
                 query: query.as_deref(),
                 values: values.as_deref(),
+                text: text.as_deref(),
+                stale,
+                engine: aildb::embed::Options {
+                    threads,
+                    gpu_layers,
+                },
                 limit,
                 filters: &filter,
                 threads,
@@ -208,6 +272,36 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 probes,
                 recall,
                 data,
+            },
+            out,
+        ),
+        Command::Index {
+            directory,
+            model,
+            document_prefix,
+            query_prefix,
+            lines,
+            bytes,
+            store,
+            groups,
+            int8,
+            threads,
+            gpu_layers,
+        } => index::run(
+            &directory,
+            &aildb::index::Options {
+                model,
+                document_prefix,
+                query_prefix,
+                lines,
+                bytes,
+                store,
+                groups,
+                integers: int8,
+                engine: aildb::embed::Options {
+                    threads,
+                    gpu_layers,
+                },
             },
             out,
         ),

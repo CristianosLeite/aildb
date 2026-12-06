@@ -1,0 +1,188 @@
+# The index of a directory
+
+`aildb index DIRECTORY` makes the index of a directory and refreshes
+it: the files of the directory are cut into chunks, each chunk is
+embedded by the engine in the executable
+([embedding.md](embedding.md)) and is a record, and
+`aildb search DIRECTORY --text WORDS` finds the chunks nearest a query
+in words.
+
+## What is in the directory
+
+The index is one file, `DIRECTORY/.aildb`, a file of
+[format.md](format.md) with the measure `cosine`. Beside it a writer
+leaves `.aildb.lock`, the lock of its writers
+([durability.md](durability.md)), and has `.aildb.tmp` while it writes
+a new file. None of the three is a file that is indexed. There is no
+other file and no directory of the index: the configuration and the
+list of the files that were indexed are sections of the root of the
+file, so the file copied elsewhere is the whole index.
+
+## Which files
+
+In a work tree of git, the files that git lists for the directory:
+those it tracks and those it does not track and does not ignore
+(`git ls-files --cached --others --exclude-standard`). Outside a work
+tree, or where there is no git, every file below the directory but
+those of a directory named `.git`.
+
+A link is never followed and never taken, whether it is the file or a
+directory on the way to it. A name that is not UTF-8 is passed over.
+A path is kept with `/` between its names, on every system.
+
+Of those files a record is made of each chunk of each file that is
+text: UTF-8, with no byte below 0x20 but a tab, a line feed, a form
+feed and a carriage return, and no 0x7F. A file of more than 1048576
+bytes is not read.
+
+## How a file is cut
+
+A chunk is whole lines of a file: at most 40 lines and at most 1500
+bytes, unless `--lines` and `--bytes` say other numbers. Once a chunk
+has half of either limit it ends at a line that is blank, so a
+paragraph or a function is seldom cut. A line of more bytes than the
+limit is cut into pieces at characters, each a chunk of that one
+line. A chunk of nothing but blank lines is not kept.
+
+The record of a chunk:
+
+| | Is |
+|---|---|
+| name | `PATH:START-END`, the path from the directory and the first and the last line, from 1 |
+| `path` | the path, a text |
+| `start`, `end` | the two lines, integers |
+| `language` | what the end of the path names, such as `rust` for `.rs` and `markdown` for `.md`; `text` for one that names none |
+| data | the text of the chunk, unless `--store off` |
+
+The text the model is given is the prefix of a document and the text
+of the chunk.
+
+## The command
+
+```
+aildb index DIRECTORY [-m MODEL] [--document-prefix TEXT] [--query-prefix TEXT]
+                      [--lines N] [--bytes N] [--store on|off] [--groups on|off]
+                      [--int8 on|off] [-t N] [--gpu-layers N]
+```
+
+| Option | Is |
+|---|---|
+| `-m`, `--model FILE` | the model, a file of GGUF. It is needed for a directory that has no index |
+| `--document-prefix TEXT` | what is put before the text of a chunk; nothing if it was never given |
+| `--query-prefix TEXT` | what is put before the words of a query |
+| `--lines N`, `--bytes N` | the most lines and the most bytes of a chunk, 1 or more and 64 to 65536 |
+| `--store on\|off` | whether the text of a chunk is kept as the data of its record; `on` in a new index |
+| `--groups on\|off` | whether a segment of 1024 records or more is written in groups ([format.md](format.md)); `on` in a new index |
+| `--int8 on\|off` | whether the vectors are written as integers of 8 bits too; `off` in a new index |
+| `-t`, `--threads N`, `--gpu-layers N` | of the engine, as for `aildb embed`; they are not kept |
+
+What an option says is kept in the index, and a run without the
+option does as the run before it. The model is kept as it was named:
+a path that is not from the root is found from the directory a later
+command is started in.
+
+The command prints one line:
+
+```
+{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"git":true,"bytes":6120448}
+```
+
+| Member | Is |
+|---|---|
+| `files` | the files the index knows, with those that gave no record |
+| `records` | the records of the index |
+| `added`, `changed`, `removed`, `unchanged` | the files that were new, that had other bytes, that went away, and that were as the index had them |
+| `embedded` | the chunks this run embedded |
+| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text, is too long or is blank |
+| `rebuilt` | whether the index was made anew for another configuration |
+| `git` | whether git listed the files |
+| `bytes` | the length of the file |
+
+## What a run does again
+
+The index keeps, for each file, its length, the time it was last
+written and the SHA-256 of its bytes. A file whose length and time
+are those is not read, unless it was written when the run before
+began or after it, when a change could hide within the grain of the
+clock. A file that is read and has the bytes it had is not embedded.
+
+So a run embeds the chunks of the files that are new or have other
+bytes, and nothing else. It appends a segment with their records,
+takes the records those files had, and those of files that went
+away, out of the index, and writes a root. Nothing else of the file
+is written again, and a run that finds the directory as the index
+has it writes nothing. The records that were taken out stay in the
+file until `aildb compact DIRECTORY/.aildb`, which the index of a
+directory survives: the list of the files says nothing of where a
+record is.
+
+A run that embeds much publishes part by part, after each 1024 chunks
+or so, each part a segment.
+
+## Another configuration
+
+The vectors and the records of an index are of its model, by the
+SHA-256 of the file, of the prefix of a document, of the limits of a
+chunk and of `--store`. A run that names another of those makes the
+index anew: every file is embedded, and the new file takes the place
+of the old one at the first part that is published. The model file
+moved elsewhere or written again with the same bytes, another prefix
+of a query, and `--groups` and `--int8`, which are of the segments
+written from then on, change no record.
+
+## Runs that fail, overlap or are killed
+
+- Only one run writes an index at a time. A second one ends with
+  status 5 and has changed nothing.
+- If the engine fails, the run ends with status 7. The parts it
+  published are of the index, and the next run does what is left.
+- A run that is killed leaves the index as its last publication made
+  it ([durability.md](durability.md)): the next run cuts off what was
+  written after it and embeds what is left.
+- A file `.aildb` that `aildb index` did not write is refused with
+  status 3 and is not changed.
+
+## A search by text
+
+```
+aildb search DIRECTORY --text WORDS [--stale] [--gpu-layers N] [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--data]
+```
+
+The index is refreshed as `aildb index DIRECTORY` does it, the words
+are embedded by the model of the index with the prefix of a query
+before them, and the result is that of `aildb search`
+([usage.md](usage.md#search)), with `--data` the text of each chunk.
+The filters are of the fields above: `-f language=rust`,
+`-f path^=src/`.
+
+`--stale` searches the index as it is. Without it, if another run
+holds the lock, the search does not wait and searches what is
+published.
+
+The model is loaded for each search. A directory without an index
+ends the search with status 3; a model file that has other bytes than
+those the index was made with, too, and `aildb index` makes the index
+again. `aildb search DIRECTORY -x NUMBERS` searches the same file by
+a vector.
+
+## What is not done yet
+
+A PDF file and an image file give no record. Nothing of the data of
+a record is compressed.
+
+## What was checked
+
+`tests/index_chunk.rs`, `tests/index_tree.rs` and
+`tests/index_state.rs` are of the cut, of the files that are taken
+(a walk, links, a work tree of git made by the test, names beyond
+ASCII and a path of more than 260 bytes) and of the two sections.
+`tests/cli_index.rs` and `tests/cli_search_text.rs` run the two
+commands with the engine of the tests, and `tests/kill_index.rs` ends
+a run at the stop points of a publication and after a part was
+published. Those were run on Linux alone.
+
+By hand on 2026-12-06, with the GGUF of nomic-embed-text and the
+executable of `cargo build --release`: the six documents of `docs/`
+at that day were 50 records in a file of 205608 bytes, a second run
+embedded nothing, and searches in words found the sections that
+answer them.

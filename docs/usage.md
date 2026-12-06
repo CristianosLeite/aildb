@@ -6,6 +6,8 @@ and prints, and how it ends.
 ```
 aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE] [--int8] [-g [N]]
 aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--no-int8] [--data]
+aildb index DIRECTORY [-m MODEL] [OPTIONS]
+aildb search DIRECTORY --text WORDS [--stale] [OPTIONS]
 aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [TEXT]...
 aildb check FILE
 aildb compact FILE
@@ -86,7 +88,10 @@ prints the nearest, nearest first.
 | `--no-int8` | score every record from its vector, also in an index built with `--int8`; the result is the same |
 | `--data` | print the data of each record |
 
-One of `-q` and `-x` is given. A line of the result:
+One of `-q` and `-x` is given, or `--text WORDS` for a directory that
+`aildb index` indexed ([index.md](index.md#a-search-by-text)). `FILE`
+may be such a directory for a query that is a vector too. A line of
+the result:
 
 ```
 {"rank":1,"score":0.8731268,"name":"src/store/reader.rs","fields":{"end":80,"lang":"rust","start":41},"data":"..."}
@@ -140,6 +145,13 @@ with one of those in it cannot be asked for.
 A filter that has no sign or no key, or that compares with what is not
 a finite number, ends the command with 2. `-k` counts the records that
 pass.
+
+## index
+
+`aildb index DIRECTORY` makes or refreshes the index of a directory,
+the file `.aildb` in it, with the embedding engine in the executable.
+Its options, its line and what a run does again are in
+[index.md](index.md).
 
 ## embed
 

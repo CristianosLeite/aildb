@@ -47,21 +47,19 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 6. The index of a directory
 
-- [ ] The files of a directory: those git lists in a work tree, every
-  file outside one, no links.
-- [ ] The chunker: a text file cut at its lines, a PDF file page by
-  page, an image file whole.
-- [ ] `aildb index`: the first run, with the model named once and
-  kept in the file.
-- [ ] A second run appends a segment of what changed and a root, and
-  embeds nothing else.
-- [ ] Runs that fail, overlap or are killed.
-- [ ] `aildb search --text`: a query in words, embedded by the model
-  of the index; the text of a record given back with it.
+- [ ] A PDF file cut page by page, the number of a page as the lines
+  of its record.
+- [ ] An image file as one record; it waits for the image embedding
+  of step 5.
 - [ ] The data part compressed, if a measurement of an indexed
   directory shows what it saves.
-- [ ] Names of files beyond ASCII and a path of 260 bytes or more on
-  Windows, a test each.
+- [ ] The tests of step 6 run on Windows and on macOS: the workflow
+  runs them there, and no run of it was made. Names beyond ASCII and
+  a path of more than 260 bytes have a test that passed on Linux.
+- [ ] Many small segments after many runs: a search of them, and
+  when a run should compact by itself.
+- [ ] The records of one language together in a segment, if a
+  measurement shows that a filter by language reads less.
 
 ## 7. The MCP server
 
