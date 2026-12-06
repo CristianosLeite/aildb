@@ -19,8 +19,10 @@ What was chosen for step 10 on 2026-12-06. It waits for review.
   the crate of llama.cpp), so the executable needs `libc`, `libm`
   and `libgcc_s`, which every system with that C library has.
 - **One archive a system, built on that system.** llama.cpp is not
-  cross-compiled. Windows and macOS wait for a run of
-  `tools/dist.sh` there, or for a job of the workflow.
+  cross-compiled. For a tag, `release.yml` runs `tools/dist.sh` on a
+  machine of each system and keeps the archives as artifacts
+  (2026-12-06); it makes no release, which is made by hand, and it
+  was not run.
 - **One `Containerfile` for the archive and the image.** The build
   stage takes the features as an argument: with the window for the
   archive (the stage `export`), without it for the image.

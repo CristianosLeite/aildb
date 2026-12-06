@@ -1,0 +1,39 @@
+# The archives of a release, for a tag v<version>: make dist on Linux,
+# on Windows and on macOS, each of which builds the archive of its own
+# system (tools/dist.sh), kept as artifacts of the run. Nothing is
+# published: a release and what is attached to it are made by hand.
+# The archive for Linux is also run in a container without Rust, git
+# and network (make dist-check).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  dist:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal
+      - run: REV="$GITHUB_SHA" make dist
+      - if: runner.os == 'Linux'
+        run: make dist-check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aildb-${{ matrix.os }}
+          path: |
+            build/dist/aildb-*.tar.gz
+            build/dist/aildb-*.tar.gz.sha256
+          if-no-files-found: error

@@ -107,8 +107,10 @@ decided in `.agents/knowledge/status/open-items.md`.
 ## 10. Distribution
 
 - [ ] The archives for Windows and for macOS: `tools/dist.sh` builds
-  the one of the system it is run on, and was run on Linux alone. A
-  job of the workflow that builds the three for a tag.
+  the one of the system it is run on, and was run on Linux alone.
+  The workflow `release.yml` runs it on the three systems for a tag
+  and was not run: its first run is that of the tag of 0.3.0, and
+  what fails there is fixed then.
 - [ ] The archive for Linux on a system older than Debian 12, and
   for a processor that is not x86-64.
 - [ ] The image built and run by podman, on a host with SELinux, and

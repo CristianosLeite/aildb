@@ -82,6 +82,12 @@ Debian 12, so that it runs on systems as old as that, and with the
 C++ library linked in; `make dist-check` runs the archive in a
 container that has no Rust, no git and no network.
 
+For a tag `v<version>` that is pushed, the workflow
+`.github/workflows/release.yml` runs `make dist` on Linux, on Windows
+and on macOS and keeps the three archives, each with its `.sha256`,
+as artifacts of the run; it publishes nothing. It was not run yet: no
+tag of this engine was pushed.
+
 ## What was checked
 
 On 2026-12-06, on Linux with docker: `make dist` built the archive

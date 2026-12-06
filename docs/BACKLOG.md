@@ -258,3 +258,8 @@ What is done, under the step of `TODO.md` it was an item of.
   image run in containers without a network, with what they print
   compared, a work tree made by its git, and with a model that tree
   indexed and searched in words (2026-12-06).
+- [x] `.github/workflows/release.yml`: for a tag `v<version>`, `make
+  dist` on Linux, Windows and macOS, the archive for Linux checked
+  by `make dist-check`, and the archives kept as artifacts; not run
+  yet. `tools/dist.sh` takes `shasum` where there is no `sha256sum`
+  (2026-12-06).

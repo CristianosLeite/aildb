@@ -67,5 +67,11 @@ chmod 755 "$dist/pack/$name/$exe"
 	sed -n '/^name = "llama-cpp-sys-2"/{n;s/^version = "\(.*\)"/llama-cpp-sys-2 \1/p;}' "$dist/src/Cargo.lock"
 } > "$dist/pack/$name/BUILD"
 tar -C "$dist/pack" -czf "$dist/$name.tar.gz" "$name"
-(cd "$dist" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+# macOS has shasum where the others have sha256sum; both write the
+# line that `sha256sum -c` reads
+if command -v sha256sum >/dev/null 2>&1; then
+	(cd "$dist" && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+else
+	(cd "$dist" && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+fi
 echo "$dist/$name.tar.gz"
