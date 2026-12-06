@@ -28,3 +28,8 @@ What is done, under the step of `TODO.md` it was an item of.
   segment, the records and data parts and a root, written as bytes
   and read back with every rule of the document checked, with a test
   of each refusal (2026-12-06).
+- [x] The reader of a file, `src/store/reader.rs`: the file mapped,
+  the blocks walked from the start, the last whole root taken and the
+  heads of its segments checked; `verify` sums every part, checks the
+  zeros, the vectors, the records, the data and the sequences of the
+  roots (2026-12-06).

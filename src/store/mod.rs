@@ -1,0 +1,6 @@
+//! The file of an index on a disk: read through a mapping, appended to
+//! by one writer at a time, written again by a compaction.
+
+pub mod reader;
+
+pub use reader::{Index, Report, Segment};

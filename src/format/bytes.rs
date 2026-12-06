@@ -105,3 +105,16 @@ pub fn put_u64(out: &mut Vec<u8>, v: u64) {
 pub fn crc(bytes: &[u8]) -> u32 {
     crc32fast::hash(bytes)
 }
+
+/// Vectors as the bytes of their elements, each a binary32.
+pub fn put_f32s(out: &mut Vec<u8>, v: &[f32]) {
+    out.reserve(v.len() * 4);
+    for x in v {
+        out.extend_from_slice(&x.to_le_bytes());
+    }
+}
+
+/// The elements of the vectors in `b`, whose length is a multiple of 4.
+pub fn f32s(b: &[u8]) -> impl ExactSizeIterator<Item = f32> + '_ {
+    b.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c))
+}

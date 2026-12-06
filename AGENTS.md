@@ -28,6 +28,7 @@ Where things are:
 
 - `src/main.rs` is the entry point, which with `src/cli/` is all that prints and ends the process. `src/lib.rs` is the library, which a program that names aildb as a dependency calls.
 - `src/format/`: the file as bytes, with nothing that opens one: `mod.rs` (the header, a block header, the measure, the limits), `segment.rs` (the head of a segment and the layout of its parts), `record.rs` (the records part, a name and typed fields for each record, and the data part), `root.rs` (a root) and `bytes.rs` (numbers read within their bounds, the CRC-32). Their tests are `tests/format_header.rs`, `format_segment.rs`, `format_record.rs` and `format_root.rs`.
+- `src/store/`: the file on a disk. `reader.rs` is an index open for reading: the mapping, the root in use, the parts of a segment, and `verify`, what `check` does. Its test is `tests/store_reader.rs`; `tests/common/mod.rs` puts a file together from the codec with no code of the store.
 - `src/error.rs`: the error of the library and the exit status of each kind.
 - `src/status.rs`: the exit statuses (0, 2 usage, 3 invalid file or input, 4 I/O, 5 another writer, 6 written without confirmed durability, 7 the embedding engine failed).
 

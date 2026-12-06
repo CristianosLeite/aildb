@@ -13,8 +13,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] `docs/durability.md`: what an append that was interrupted
   leaves, which root a reader takes, what is synced and when, the
   lock of a writer, and what is assumed for a loss of power.
-- [ ] The reader of a file: mapped, the last valid root found from
-  the end, every part validated.
 - [ ] The lock of a writer, and status 5 for a second one.
 - [ ] `aildb check`, and the statuses 3 and 4 for a file that is not
   valid or cannot be read; a test of each way a file is malformed.
