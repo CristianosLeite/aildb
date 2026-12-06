@@ -4,8 +4,8 @@
 and prints, and how it ends.
 
 ```
-aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE]
-aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-t N] [--data]
+aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE] [--int8]
+aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-t N] [--no-int8] [--data]
 aildb check FILE
 aildb compact FILE
 aildb --version
@@ -42,6 +42,7 @@ had until the new index is whole
 | `-v`, `--vectors FILE` | the vectors of the records, in their order, each element a binary32, little-endian, with nothing between them; for records that have no `vector` |
 | `-d`, `--dimension N` | the number of elements of a vector; needed with `-v` and for no records, and otherwise checked against the first record |
 | `-m`, `--measure NAME` | how vectors are compared: `cosine`, which is the default, `l2` or `dot` |
+| `--int8` | write the vectors as integers of 8 bits too: a byte more for each element, a quarter more of the vectors. A search then reads the integers of every record and the vector only of those that can be in its result, and prints what it prints without them ([format.md](format.md#a-search-through-the-integers)) |
 
 A line of the records is an object with these members and no other:
 
@@ -78,6 +79,7 @@ prints the nearest, nearest first.
 | `-k`, `--limit N` | how many records are printed at most, 1 to 65536; 10 if it is not given |
 | `-f`, `--filter FILTER` | score only the records that pass the filter; given more than once, a record must pass every one ([Filters](#filters)) |
 | `-t`, `--threads N` | on how many threads the records are scored; 0, which is the default, is one for each processor. The result is the same for every number |
+| `--no-int8` | score every record from its vector, also in an index built with `--int8`; the result is the same |
 | `--data` | print the data of each record |
 
 One of `-q` and `-x` is given. A line of the result:

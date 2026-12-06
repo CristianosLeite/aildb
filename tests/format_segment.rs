@@ -83,7 +83,7 @@ fn refusals() {
         "the head of a segment has another length than its parts need"
     );
     let mut b = head.clone();
-    b[16] = 4;
+    b[16] = 9;
     assert_eq!(
         msg(&b, h.body_len, 3),
         "a segment has a part of a kind that is not known"

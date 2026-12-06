@@ -157,6 +157,7 @@ fn segments_and_records_taken_out() {
             vectors: &vectors,
             records: &records,
             data: None,
+            integers: false,
         })
         .unwrap();
     };
@@ -326,5 +327,51 @@ fn the_number_of_threads_changes_nothing() {
     for threads in ["1", "4"] {
         let r = search(&file, &["-x", "1,1", "-t", threads]);
         assert_eq!((r.code, &r.out), (Some(0), &all.out));
+    }
+}
+
+#[test]
+fn integers_of_8_bits_change_nothing_of_a_result() {
+    let dir = tempfile::tempdir().unwrap();
+    let records: String = (0..300)
+        .map(|i| {
+            let (x, y) = (
+                (i * 37 % 101) as f32 / 50.0 - 1.0,
+                (i * 53 % 89) as f32 / 44.0 - 1.0,
+            );
+            format!("{{\"name\":\"r{i}\",\"vector\":[{x},{y},0.25]}}\n")
+        })
+        .collect();
+    let records = write(dir.path(), "r.jsonl", records.as_bytes());
+    for measure in ["cosine", "l2", "dot"] {
+        let build = |name: &str, more: &[&str]| -> PathBuf {
+            let out = dir.path().join(name);
+            let mut args: Vec<&OsStr> = vec![
+                "build".as_ref(),
+                out.as_os_str(),
+                "-r".as_ref(),
+                records.as_os_str(),
+                "-m".as_ref(),
+                measure.as_ref(),
+            ];
+            args.extend(more.iter().map(OsStr::new));
+            assert_eq!(aildb(&args).code, Some(0));
+            out
+        };
+        let plain = build("plain", &[]);
+        let with = build("with", &["--int8"]);
+        // a byte for each of the 900 elements, the scale, and a part
+        // more in the head
+        let len = |p: &Path| std::fs::metadata(p).unwrap().len();
+        assert_eq!(len(&with), len(&plain) + 24 + 8 + 904);
+        assert_eq!(common::on("check", &with).code, Some(0));
+        let want = search(&plain, &["-x", "0.3,-0.2,1", "-k", "25"]);
+        assert_eq!(want.out.lines().count(), 25);
+        for more in [&[][..], &["--no-int8"], &["-t", "1"]] {
+            let mut args = vec!["-x", "0.3,-0.2,1", "-k", "25"];
+            args.extend_from_slice(more);
+            let r = search(&with, &args);
+            assert_eq!((r.code, &r.out), (Some(0), &want.out), "{measure} {more:?}");
+        }
     }
 }

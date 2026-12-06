@@ -51,6 +51,8 @@ pub struct NewSegment<'a> {
     pub records: &'a [Record],
     /// The data of each record, if they are kept.
     pub data: Option<&'a [&'a [u8]]>,
+    /// Whether the vectors are written as integers of 8 bits too.
+    pub integers: bool,
 }
 
 pub struct Writer {
@@ -186,6 +188,10 @@ impl Writer {
         ];
         if let Some(d) = &data {
             parts.push((PartKind::Data, d));
+        }
+        let integers = s.integers.then(|| crate::search::int8::encode(s.vectors));
+        if let Some(i) = &integers {
+            parts.push((PartKind::Integers, i));
         }
         let sums: Vec<(PartKind, u64, u32)> = parts
             .iter()

@@ -10,6 +10,7 @@ pub enum PartKind {
     Vectors = 1,
     Records = 2,
     Data = 3,
+    Integers = 4,
 }
 
 impl PartKind {
@@ -18,6 +19,7 @@ impl PartKind {
             1 => Some(PartKind::Vectors),
             2 => Some(PartKind::Records),
             3 => Some(PartKind::Data),
+            4 => Some(PartKind::Integers),
             _ => None,
         }
     }
@@ -155,6 +157,14 @@ impl SegmentHead {
         }
         if head.part(PartKind::Records).is_none() {
             return Err(Error::invalid("a segment has no records part"));
+        }
+        if head
+            .part(PartKind::Integers)
+            .is_some_and(|p| p.len != 8 + want / 4)
+        {
+            return Err(Error::invalid(
+                "the integers of a segment have another length than its records need",
+            ));
         }
         Ok(head)
     }

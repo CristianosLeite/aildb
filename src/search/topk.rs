@@ -34,13 +34,15 @@ impl PartialOrd for Scored {
 pub struct TopK {
     limit: usize,
     heap: BinaryHeap<Scored>,
+    pushed: u64,
 }
 
 impl TopK {
     pub fn new(limit: usize) -> TopK {
         TopK {
             limit,
-            heap: BinaryHeap::with_capacity(limit.min(1 << 16) + 1),
+            heap: BinaryHeap::new(),
+            pushed: 0,
         }
     }
 
@@ -52,7 +54,24 @@ impl TopK {
             .flatten()
     }
 
+    /// How many records were given to `push`, kept or not.
+    pub fn pushed(&self) -> u64 {
+        self.pushed
+    }
+
+    /// The records that `other` keeps, pushed here with `far` put
+    /// through `measure`.
+    pub fn absorb(&mut self, other: &TopK, measure: impl Fn(f32) -> f32) {
+        for s in &other.heap {
+            self.push(Scored {
+                far: measure(s.far),
+                ..*s
+            });
+        }
+    }
+
     pub fn push(&mut self, s: Scored) {
+        self.pushed += 1;
         if self.heap.len() < self.limit {
             self.heap.push(s);
         } else if self.heap.peek().is_some_and(|worst| s < *worst) {

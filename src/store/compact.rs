@@ -28,6 +28,11 @@ pub fn compact(path: &Path) -> Result<Compacted> {
     let bytes_before = index.end() + index.tail();
     let width = index.header().dimension as usize * 4;
     let keeps_data = index.segments().iter().any(|s| s.head.part_is_there_data());
+    let integers = index.segments().iter().any(|s| {
+        s.head
+            .part(crate::format::segment::PartKind::Integers)
+            .is_some()
+    });
     let mut vectors: Vec<u8> = Vec::new();
     let mut records: Vec<Record> = Vec::new();
     let mut data: Vec<&[u8]> = Vec::new();
@@ -54,6 +59,7 @@ pub fn compact(path: &Path) -> Result<Compacted> {
             vectors: &vectors,
             records: &records,
             data: keeps_data.then_some(&data),
+            integers,
         })?;
     }
     let bytes_after = writer.publish()?;

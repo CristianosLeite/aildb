@@ -91,6 +91,7 @@ or after the end of the last. The bytes between two parts are zeros.
 | 1 | vectors | always |
 | 2 | records | always |
 | 3 | data | if the data of a record are kept |
+| 4 | integers | if the vectors are kept as integers of 8 bits too |
 
 ### Vectors
 
@@ -137,6 +138,23 @@ The data of a record are bytes that a search gives back with it: the
 text that was embedded, for one. The part is the offsets, as in the
 records part, and the bytes. A record that has no data has two equal
 offsets.
+
+### Integers
+
+The vectors again, each element as a signed integer of 8 bits, for a
+search to read before it reads the vectors
+([Scores](#a-search-through-the-integers)). The part is the scale, a
+binary32, four bytes of 0, and one byte for each element of the
+vectors, in their order: `8 + dimension * records` bytes.
+
+The scale is the largest magnitude of an element of the vectors of the
+segment, or 1 if every element is 0. The integer of an element `x` is
+`x / scale * 127`, computed in binary32 and rounded to the nearest
+whole number, halves away from 0. So an element is within half a step
+of its integer times the step, the step being the scale over 127.
+
+The part says nothing that the vectors do not say: `check` computes it
+again from them and compares.
 
 ## Root
 
@@ -241,7 +259,8 @@ that does not:
    its number of records the one the root says, the CRC-32 of each
    part, the zeros between the parts, the length of the vectors, every
    element finite, for the measure `cosine` every vector of the length
-   1 within the tolerance, every key, name, text and real number as
+   1 within the tolerance, the integers equal to those the vectors
+   give, every key, name, text and real number as
    [Records](#records) says, and the offsets of the records and of the
    data.
 5. The roots before the one in use have sequences that rise by 1 up
@@ -286,6 +305,35 @@ one segment.
 The cosine of this page differs from the cosine of the vectors as they
 were given by the rounding of the stored elements to binary32, about
 1e-7.
+
+### A search through the integers
+
+In a segment that has integers a search need not score every record
+from its vector. The result is the same records with the same scores:
+the integers only decide which vectors are read.
+
+For each record the search computes from the integers the least and
+the most that the record can be far from the query, in the order of a
+result. With `h` for half a step, a thousandth more than the scale
+over 254, and `r` for the rounding of a sum,
+`2 * (dimension / 16 + 8) * 1.2e-7`:
+
+- For `cosine` and `dot`, the product `p` of the query and the
+  integers times the step differs from the true product by at most
+  `s`, the sum of the magnitudes of the elements of the query times
+  `h + r * scale`. The record is at least `-p - s` and at most
+  `-p + s` far.
+- For `l2`, the distance `d` of the query and the integers times the
+  step differs from the true distance by at most `s`, the square root
+  of the dimension times `h`. The record is at least
+  `d * (1 - r) - s` and at most `d * (1 + r) + s` far.
+
+A search for `k` records takes the `k`-th smallest of the mosts, over
+every record that passed the filters. A record whose least is above
+it has `k` records nearer than itself and is not scored. Every other
+record is scored from its vector as [Scores](#scores) says, and the
+result is taken from those. With fewer than `k` records every one is
+scored.
 
 ## Limits
 

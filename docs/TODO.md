@@ -20,9 +20,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 3. The exact search
 
-- [ ] The scan on the column of 8-bit integers, the best scored again
-  from binary32; how many of the exact result it keeps is measured.
-
 ## 4. The approximate search
 
 - [ ] The groups of a segment: records near each other, cut by
@@ -89,7 +86,8 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 - [ ] `benches/`: a generator of vectors that lie about centres, with
   queries near them and far from them; `build`, `check` and `search`,
-  warm and cold, exact, on 8-bit integers, with `--recall`, with a
+  warm and cold, exact, through the 8-bit integers with how many records are then
+  scored from their vectors, with `--recall`, with a
   filter of a language and of a prefix of the path, at 10,000,
   100,000 and 1,000,000 records.
 - [ ] A latency target. Proposed and waiting for review: a warm

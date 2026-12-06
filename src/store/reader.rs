@@ -219,6 +219,20 @@ impl Index {
         }
     }
 
+    /// The integers of a segment, if it has them: their scale, and one
+    /// byte for each element of its vectors.
+    pub fn integers(&self, s: &Segment) -> Result<Option<(f32, &[u8])>> {
+        match self.part_of(s, PartKind::Integers) {
+            None => Ok(None),
+            Some(part) => match crate::search::int8::scale(part) {
+                Some(scale) => Ok(Some((scale, &part[crate::search::int8::HEAD..]))),
+                None => Err(Error::invalid(
+                    "the integers of a segment have a scale that is not a positive number",
+                )),
+            },
+        }
+    }
+
     /// Everything `docs/format.md` lists under "Validation" that
     /// `open` has not checked.
     pub fn verify(&self) -> Result<Report> {
@@ -267,6 +281,14 @@ impl Index {
                         "the vector of the record {i} of the segment {n} has not the length 1"
                     )));
                 }
+            }
+            if self
+                .part_of(s, PartKind::Integers)
+                .is_some_and(|part| part != crate::search::int8::encode(self.vectors(s)))
+            {
+                return Err(Error::invalid(format!(
+                    "the integers of the segment {n} are not those of its vectors"
+                )));
             }
             self.records(s)?.validate()?;
             if let Some(d) = self.data(s)? {

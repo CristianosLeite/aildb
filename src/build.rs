@@ -22,6 +22,8 @@ pub struct Input<'a> {
     /// The dimension, if it is not that of the first record.
     pub dimension: Option<u32>,
     pub measure: Measure,
+    /// Whether the vectors are written as integers of 8 bits too.
+    pub integers: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,6 +204,7 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
             vectors: &bytes,
             records: &records,
             data: keeps.then_some(&blobs),
+            integers: input.integers,
         })?;
     }
     let len = writer.publish()?;

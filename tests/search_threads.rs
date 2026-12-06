@@ -26,7 +26,8 @@ const DIMENSION: usize = 19;
 
 /// An index of three segments, 30,000 records in all, whose vectors
 /// have elements of -2 to 2 in whole numbers: many records have the
-/// same score for a query.
+/// same score for a query. The first segment has integers of 8 bits,
+/// so a search of it has two passes.
 fn index(dir: &std::path::Path, measure: Measure) -> Index {
     let path = dir.join(measure.name());
     let header = Header::new(DIMENSION as u32, measure).unwrap();
@@ -46,6 +47,7 @@ fn index(dir: &std::path::Path, measure: Measure) -> Index {
             vectors: &vectors,
             records: &records,
             data: None,
+            integers: count == 17000,
         })
         .unwrap();
     }
@@ -76,6 +78,7 @@ fn the_same_result_on_any_number_of_threads() {
                         vector: &q,
                         limit: 500,
                         filters,
+                        integers: true,
                         threads,
                     },
                 )

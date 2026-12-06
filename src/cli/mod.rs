@@ -40,6 +40,10 @@ enum Command {
         /// How vectors are compared: cosine, l2 or dot
         #[arg(short, long, default_value = "cosine", value_parser = measure)]
         measure: Measure,
+        /// Write the vectors as integers of 8 bits too, which a search
+        /// reads first
+        #[arg(long)]
+        int8: bool,
     },
     /// Check every byte of an index and say what it has
     Check {
@@ -67,6 +71,10 @@ enum Command {
         /// each processor
         #[arg(short, long, value_name = "N", default_value_t = 0)]
         threads: usize,
+        /// Score every record from its vector, also in a segment that
+        /// has integers of 8 bits
+        #[arg(long)]
+        no_int8: bool,
         /// Print the data of each record
         #[arg(long)]
         data: bool,
@@ -109,6 +117,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             vectors,
             dimension,
             measure,
+            int8,
         } => build::run(
             &file,
             &aildb::build::Input {
@@ -116,6 +125,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 vectors: vectors.as_deref(),
                 dimension,
                 measure,
+                integers: int8,
             },
             out,
         ),
@@ -127,6 +137,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             limit,
             filter,
             threads,
+            no_int8,
             data,
         } => search::run(
             &search::Args {
@@ -136,6 +147,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 limit,
                 filters: &filter,
                 threads,
+                integers: !no_int8,
                 data,
             },
             out,

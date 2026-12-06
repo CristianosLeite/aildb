@@ -2,6 +2,7 @@
 //! query and the nearest given back (`docs/format.md`, "Scores").
 
 pub mod filter;
+pub mod int8;
 pub mod score;
 pub mod topk;
 
@@ -22,6 +23,9 @@ pub struct Query<'a> {
     pub limit: usize,
     /// A record is scored only if it passes every one of them.
     pub filters: &'a [Filter],
+    /// Whether a segment that has integers of 8 bits is scored from
+    /// them first. The result does not depend on it.
+    pub integers: bool,
     /// On how many threads the records are scored; 0 is as many as
     /// the machine has processors. The result does not depend on it.
     pub threads: usize,
@@ -120,13 +124,102 @@ fn scan(
 /// How many records one task of a scan scores.
 const TASK: u64 = 4096;
 
+/// How much of the index a search read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// The records that passed the filters.
+    pub passed: u64,
+    /// Those of them that were scored from their vectors of binary32.
+    pub scored: u64,
+}
+
+type Task<'a> = (usize, &'a Segment, (u64, u64));
+
+/// What one thread found in the first pass.
+struct First {
+    /// The nearest of the records that were scored from their vectors.
+    exact: TopK,
+    /// For every record, the most that it can be far: the nearest of
+    /// those.
+    most: TopK,
+    /// For each task of a segment with integers, the least that each of
+    /// its records can be far; a record that did not pass the filters
+    /// is not a number.
+    least: Vec<(usize, Vec<f32>)>,
+    counts: Counts,
+}
+
+/// One task of the first pass: its records scored from their vectors,
+/// or bounded from their integers if the segment has them.
+fn first(
+    index: &Index,
+    t: usize,
+    &(n, s, (first, count)): &Task,
+    q: &[f32],
+    query: &Query,
+    mut found: First,
+) -> Result<First> {
+    let measure = index.header().measure;
+    let integers = match query.integers {
+        true => index.integers(s)?,
+        false => None,
+    };
+    let Some((scale, steps)) = integers else {
+        let mut local = TopK::new(query.limit);
+        scan(index, n, s, (first, count), q, query.filters, &mut local)?;
+        found.counts.passed += local.pushed();
+        found.counts.scored += local.pushed();
+        // what was scored is as far as its score says, and no farther.
+        // Each record is counted once: those of this task alone.
+        found.most.absorb(&local, |far| {
+            (int8::measured(measure, far) as f32).next_up()
+        });
+        found.exact.merge(local);
+        return Ok(found);
+    };
+    let bounds = int8::Bounds::new(measure, q, scale);
+    let records = match query.filters.is_empty() {
+        true => None,
+        false => Some(index.records(s)?),
+    };
+    let width = q.len();
+    let run = &steps[first as usize * width..(first + count) as usize * width];
+    let mut least = Vec::with_capacity(count as usize);
+    for (i, v) in run.chunks_exact(width).enumerate() {
+        if let Some(records) = &records {
+            let record = records.get(first as usize + i)?;
+            if !query.filters.iter().all(|f| f.matches(&record)) {
+                least.push(f32::NAN);
+                continue;
+            }
+        }
+        let (lo, hi) = bounds.of(q, v);
+        // rounded away from each other, so that binary32 keeps them
+        // bounds
+        least.push((lo as f32).next_down());
+        found.most.push(Scored {
+            far: (hi as f32).next_up(),
+            segment: n as u32,
+            record: first + i as u64,
+        });
+        found.counts.passed += 1;
+    }
+    found.least.push((t, least));
+    Ok(found)
+}
+
 /// The `limit` nearest records of the index for the query, nearest
 /// first.
 pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
+    search_counted(index, query).map(|(hits, _)| hits)
+}
+
+/// `search`, and how much of the index it read.
+pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)> {
     let q = prepare(index, query)?;
     let measure = index.header().measure;
     // the records that are in the index, cut into tasks
-    let mut tasks: Vec<(usize, &Segment, (u64, u64))> = Vec::new();
+    let mut tasks: Vec<Task> = Vec::new();
     for (n, s) in index.segments().iter().enumerate() {
         for (first, count) in s.live_ranges() {
             let mut at = first;
@@ -137,28 +230,82 @@ pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
             }
         }
     }
+    let empty = || First {
+        exact: TopK::new(query.limit),
+        most: TopK::new(query.limit),
+        least: Vec::new(),
+        counts: Counts::default(),
+    };
     // each thread keeps the nearest of the tasks it took, and what the
     // threads kept is put together. The order of two records is that of
     // their scores and their places, so which thread scored which task
     // changes nothing of the result.
-    let run = || {
-        tasks
+    let run = || -> Result<(TopK, Counts)> {
+        let found = tasks
+            .par_iter()
+            .enumerate()
+            .try_fold(empty, |found, (t, task)| {
+                first(index, t, task, &q, query, found)
+            })
+            .try_reduce(empty, |mut a, b| {
+                a.exact.merge(b.exact);
+                a.most.merge(b.most);
+                a.least.extend(b.least);
+                a.counts.passed += b.counts.passed;
+                a.counts.scored += b.counts.scored;
+                Ok(a)
+            })?;
+        // a record that is at least farther than the last of the
+        // nearest is at most cannot be in the result. With fewer
+        // records than were asked for, every one is in it.
+        let bound = found.most.bound().unwrap_or(f32::INFINITY);
+        let (mut top, mut counts) = (found.exact, found.counts);
+        let (again, scored) = found
+            .least
             .par_iter()
             .try_fold(
-                || TopK::new(query.limit),
-                |mut top, &(n, s, range)| {
-                    scan(index, n, s, range, &q, query.filters, &mut top).map(|()| top)
+                || (TopK::new(query.limit), 0u64),
+                |(mut top, mut scored), (t, least)| {
+                    let (n, s, (first, _)) = tasks[*t];
+                    let can = |lo: &f32| *lo <= bound;
+                    let mut at = 0;
+                    while at < least.len() {
+                        // a run of records that can be in the result
+                        let Some(skip) = least[at..].iter().position(can) else {
+                            break;
+                        };
+                        at += skip;
+                        let len = least[at..]
+                            .iter()
+                            .position(|lo| !can(lo))
+                            .unwrap_or(least.len() - at);
+                        scan(
+                            index,
+                            n,
+                            s,
+                            (first + at as u64, len as u64),
+                            &q,
+                            &[],
+                            &mut top,
+                        )?;
+                        scored += len as u64;
+                        at += len;
+                    }
+                    Ok((top, scored))
                 },
             )
             .try_reduce(
-                || TopK::new(query.limit),
+                || (TopK::new(query.limit), 0u64),
                 |mut a, b| {
-                    a.merge(b);
-                    Ok(a)
+                    a.0.merge(b.0);
+                    Ok((a.0, a.1 + b.1))
                 },
-            )
+            )?;
+        top.merge(again);
+        counts.scored += scored;
+        Ok((top, counts))
     };
-    let top = if query.threads == 0 {
+    let (top, counts) = if query.threads == 0 {
         run()?
     } else {
         rayon::ThreadPoolBuilder::new()
@@ -172,7 +319,7 @@ pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
             })?
             .install(run)?
     };
-    Ok(top
+    let hits = top
         .into_sorted()
         .into_iter()
         .map(|s| Hit {
@@ -187,5 +334,6 @@ pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
                 },
             ),
         })
-        .collect())
+        .collect();
+    Ok((hits, counts))
 }

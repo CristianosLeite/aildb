@@ -18,6 +18,7 @@ pub struct Args<'a> {
     pub limit: usize,
     pub filters: &'a [String],
     pub threads: usize,
+    pub integers: bool,
     pub data: bool,
 }
 
@@ -73,6 +74,7 @@ pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
             limit: args.limit,
             filters: &filters,
             threads: args.threads,
+            integers: args.integers,
         },
     )?;
     // every line is made before the first is printed: a record that

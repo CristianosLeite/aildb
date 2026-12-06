@@ -86,3 +86,10 @@ What is done, under the step of `TODO.md` it was an item of.
   more records than one task of a thread. It passes in a debug build
   and in a release build, where the loop uses vector registers
   (2026-12-06).
+- [x] The vectors as integers of 8 bits, `build --int8`: a part of a
+  segment that a search reads first, bounding how far each record
+  can be, and then the vectors of only the records that can be in
+  the result. The result is the one a search of the vectors gives,
+  bit for bit, so nothing of it is lost and there is no recall to
+  measure; what is to be measured, in step 9, is how many vectors a
+  search still reads and what it takes (2026-12-06).
