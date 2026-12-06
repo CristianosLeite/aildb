@@ -153,6 +153,11 @@ What is done, under the step of `TODO.md` it was an item of.
   own: at most 32, and no more tokens together than the model takes
   for one text. The index of 381 chunks took 1 minute 19 seconds
   where it took 1 minute 57 (`docs/embedding.md`, 2026-12-06).
+- [x] The feature `cuda` built and run on a card: the index of 381
+  chunks in 8.2 seconds against 78.1 on the processor. The log that
+  llama.cpp writes while it starts a card is turned off, and
+  `--gpu-layers 0` gives the card no operation either
+  (`docs/embedding.md`, 2026-12-06).
 
 ## 6. The index of a directory
 

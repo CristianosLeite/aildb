@@ -20,8 +20,23 @@ use crate::error::{Error, Result};
 /// error.
 fn backend() -> Result<&'static LlamaBackend> {
     static BACKEND: OnceLock<std::result::Result<LlamaBackend, String>> = OnceLock::new();
+    // the log of llama.cpp and that of its tensor library, which a
+    // build for a graphics card writes to while it starts: both are
+    // turned off before anything is started
+    unsafe extern "C" fn quiet(
+        _level: llama_cpp_sys_2::ggml_log_level,
+        _text: *const std::os::raw::c_char,
+        _data: *mut std::os::raw::c_void,
+    ) {
+    }
     BACKEND
         .get_or_init(|| {
+            // SAFETY: the two calls keep a pointer to a function that
+            // lives as long as the process and reads nothing
+            unsafe {
+                llama_cpp_sys_2::llama_log_set(Some(quiet), std::ptr::null_mut());
+                llama_cpp_sys_2::ggml_log_set(Some(quiet), std::ptr::null_mut());
+            }
             LlamaBackend::init()
                 .map(|mut b| {
                     b.void_logs();
@@ -39,6 +54,9 @@ const TOGETHER: usize = 32;
 pub struct Llama {
     model: LlamaModel,
     threads: i32,
+    /// Whether nothing is to be computed on a graphics card: no layer
+    /// was asked to go to one.
+    processor: bool,
     /// The most tokens of a text that the model takes.
     context: u32,
 }
@@ -72,6 +90,7 @@ impl Llama {
         Ok(Llama {
             model,
             threads: i32::try_from(threads).unwrap_or(i32::MAX),
+            processor: options.gpu_layers == Some(0),
             context,
         })
     }
@@ -109,6 +128,12 @@ impl Embedder for Llama {
             .with_n_threads(self.threads)
             .with_n_threads_batch(self.threads)
             .with_embeddings(true);
+        // llama.cpp gives a card operations of a model whose layers
+        // are all on the processor, unless it is told not to
+        let params = match self.processor {
+            true => params.with_op_offload(false).with_offload_kqv(false),
+            false => params,
+        };
         let mut context = self
             .model
             .new_context(backend()?, params)

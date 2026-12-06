@@ -37,9 +37,11 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 5. Embeddings in the process
 
-- [ ] The features `cuda`, `vulkan` and `metal` are declared and were
-  not built: each needs its toolkit, and a machine with a card to
-  run it.
+- [ ] The features `vulkan` and `metal` are declared and were not
+  built: each needs its toolkit, and `metal` a machine of Apple.
+  `cuda` was built and run (`docs/embedding.md`); its executable is
+  729 MB, and no archive of a release nor the image is built with
+  it.
 - [ ] An image as the data of a record, embedded by a model whose
   texts and images share one space. It begins with an experiment: if
   llama.cpp gives no such embedding that can be used, the item stays

@@ -60,3 +60,18 @@ The debug executable is about 118 MB with llama.cpp in it, and needs
 `libstdc++`, `libgcc_s`, `libm` and `libc` of the system; with the
 feature `static-stdcxx` the first is linked in
 ([distribution](distribution.md)).
+- **The log is turned off before llama.cpp starts** (2026-12-06), by
+  the two calls of the sys crate, which is a dependency for that:
+  the crate turns off only the log of llama.cpp and only after the
+  start, and a build for CUDA writes the devices it found to the
+  log of the tensor library while it starts.
+- **No layers on a card means no card** (2026-12-06). llama.cpp
+  gives a card operations of a model whose layers are on the
+  processor: `--gpu-layers 0` in a build for CUDA took 14 seconds
+  and 382 MiB of the card where it now takes 78 seconds and none of
+  it, which is what the option is asked for. Waits for review.
+- **Two toolkits of CUDA on one machine** (the development machine:
+  12.4 of the distribution in `/usr/bin`, 13.3 in `/usr/local/cuda`)
+  give an executable that does not link, `undefined symbol:
+  cudaGetDeviceProperties_v2`, unless `PATH`, `CUDACXX` and
+  `CUDA_PATH` name one of them.

@@ -76,6 +76,7 @@ dependencies = [
  "iced",
  "iced_test",
  "llama-cpp-2",
+ "llama-cpp-sys-2",
  "memmap2",
  "pdf-extract",
  "rayon",

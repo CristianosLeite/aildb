@@ -76,8 +76,29 @@ the layers of the model on a card:
 cargo build --release --features cuda
 ```
 
-Each needs the toolkit of its name where it is built. None of the
-three was built or run yet; the processor alone was.
+Each needs the toolkit of its name where it is built. Where a machine
+has more than one toolkit of CUDA, the compiler and the libraries
+must be of the same one, or the executable does not link: `CUDACXX`
+names the compiler and `CUDA_PATH` the toolkit.
+
+`--gpu-layers 0` keeps everything on the processor: no layer goes to
+the card and no operation is given to it. Without the option every
+layer goes to the card.
+
+Built with `cuda`, the executable has the libraries of CUDA in it
+but for the one of the driver, and is 729 MB where the one for the
+processor is 25 MB. A search by text that loads the model for one
+query is slower with it, about 0.4 seconds against 0.06, since the
+card is started for each process; the server of MCP and the window
+load the model once.
+
+On 2026-12-06 `cuda` was built with CUDA 13.3 and run on an NVIDIA
+GeForce RTX 3050 Laptop GPU of 4 GB, beside an Intel Core i7-12700H:
+`aildb index` of a copy of `docs` and `src` at `a0d3c3b`, 381 chunks,
+with nomic-embed-text v1.5 took 8.2 and 8.6 seconds on the card, with
+at most 448 MiB of its memory in use, and 78.1 seconds with
+`--gpu-layers 0`, each measured with `time`. The test with a model
+file passed in that build. `vulkan` and `metal` were not built.
 
 ## How it is built
 
