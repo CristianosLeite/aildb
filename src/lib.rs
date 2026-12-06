@@ -1,0 +1,8 @@
+//! aildb, a local vector database in one file.
+//!
+//! The library is what the executable is made of and what a program that
+//! names aildb as a dependency calls. Nothing here prints or ends the
+//! process: an error is returned, and only `src/main.rs` and `src/cli`
+//! turn one into a line and an exit status.
+
+pub mod status;

@@ -1,0 +1,10 @@
+aildb
+Copyright 2026 Cristiano Leite
+
+aildb is distributed under the Apache License, Version 2.0; the file
+LICENSE is its text.
+
+An executable of aildb has in it the code of the Rust standard library
+and of the crates that Cargo.lock names, each under its own licence.
+When a crate asks that its notice go with an executable, the notice is
+added to this file in the commit that adds the crate.

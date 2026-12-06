@@ -1,0 +1,23 @@
+[package]
+name = "aildb"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "A local, file-based vector database in one executable"
+license = "Apache-2.0"
+repository = "https://github.com/CristianosLeite/aildb-rs"
+default-run = "aildb"
+
+[lib]
+name = "aildb"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aildb"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
