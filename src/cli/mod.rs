@@ -2,6 +2,7 @@
 //! decides the exit status; `docs/usage.md` is what it follows.
 
 mod check;
+mod compact;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -22,6 +23,11 @@ struct Cli {
 enum Command {
     /// Check every byte of an index and say what it has
     Check {
+        /// The file of the index
+        file: PathBuf,
+    },
+    /// Write an index again without what was taken out of it
+    Compact {
         /// The file of the index
         file: PathBuf,
     },
@@ -49,6 +55,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
     };
     let done = match cli.command {
         Command::Check { file } => check::run(&file, out),
+        Command::Compact { file } => compact::run(&file, out),
     };
     match done.and_then(|()| flush(out)) {
         Ok(()) => status::OK,

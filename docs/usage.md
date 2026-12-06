@@ -5,6 +5,7 @@ and prints, and how it ends.
 
 ```
 aildb check FILE
+aildb compact FILE
 aildb --version
 aildb --help
 ```
@@ -42,7 +43,7 @@ accepts it prints one line:
 | `dimension` | the number of elements of a vector |
 | `measure` | `cosine`, `l2` or `dot` |
 | `records` | the records of the index |
-| `removed` | the records that are in its segments and were taken out |
+| `removed` | the records that are in its segments and were taken out; `compact` frees their bytes |
 | `segments` | the segments of the root in use |
 | `sequence` | how many times the file was published to |
 | `bytes` | where the root in use ends |
@@ -51,3 +52,21 @@ accepts it prints one line:
 
 For a file it does not accept it ends with 3 and says the first thing
 that is wrong, and with 4 for a file it cannot read.
+
+## compact
+
+`aildb compact FILE` writes the index again as a file of one segment,
+without the records that were taken out, without the roots and
+segments that are no longer in use and without a tail, and puts it in
+the place of the old file. The records keep their order and the
+sections their bytes; the sequence of the new file is 1. It prints:
+
+```
+{"records":1200,"bytes_before":3904512,"bytes_after":3781120}
+```
+
+The old file is checked first as `check` checks it, and a file that is
+not valid is left as it is, with status 3. The new file takes the name
+in one step: a reader sees the old index or the new one
+([durability.md](durability.md#a-new-file)). Every record that is kept
+is held in memory while the new file is written.

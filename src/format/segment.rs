@@ -159,6 +159,11 @@ impl SegmentHead {
         Ok(head)
     }
 
+    /// Whether the segment keeps the data of its records.
+    pub fn part_is_there_data(&self) -> bool {
+        self.part(PartKind::Data).is_some()
+    }
+
     pub fn part(&self, kind: PartKind) -> Option<Part> {
         self.parts.iter().copied().find(|p| p.kind == kind)
     }

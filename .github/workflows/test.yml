@@ -28,3 +28,5 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      # the writer killed at its stop points, which only this build has
+      - run: cargo test --features failpoints --test "kill_*"

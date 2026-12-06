@@ -10,5 +10,6 @@ test:
 	$(CARGO) fmt --check
 	$(CARGO) clippy --all-targets -- -D warnings
 	$(CARGO) test
+	$(CARGO) test --features failpoints --test "kill_*"
 
 .PHONY: all test

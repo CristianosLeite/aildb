@@ -20,7 +20,7 @@ fn help_names_the_commands() {
     let r = aildb(&["--help".as_ref()]);
     assert_eq!(r.code, Some(0));
     assert_eq!(r.err, "");
-    for command in ["check"] {
+    for command in ["check", "compact"] {
         assert!(
             r.out.lines().any(|l| l.trim_start().starts_with(command)),
             "{command} is not in the help"

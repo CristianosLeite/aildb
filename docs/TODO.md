@@ -10,12 +10,13 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 2. The file and its store
 
-- [ ] `aildb compact`: the file written again without what was taken
-  out and replaced by a rename; on Windows a reader that has the file
-  mapped while it is replaced, a test with two processes.
-- [ ] Stop points behind a feature that the distributed executable
-  has not, and a test that kills a writer at each and has `check`
-  accept what is left.
+- [ ] On Windows, a reader that has the file mapped while `compact`
+  replaces it: a test with two processes, run on Windows.
+- [ ] A writer that appends killed at each stop point, with `check`
+  accepting what is left: it comes with `aildb index`, the first
+  command that appends (step 6).
+- [ ] `compact` in memory that does not grow with the index: it holds
+  every record it keeps while it writes.
 
 ## 3. The exact search
 

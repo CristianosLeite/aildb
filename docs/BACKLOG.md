@@ -48,3 +48,12 @@ What is done, under the step of `TODO.md` it was an item of.
   3 and the first fault of one that is not valid, the status 4 for
   one that cannot be read; `docs/usage.md` with the exit statuses
   (2026-12-06).
+- [x] `aildb compact`: the index written again as one segment
+  without what was taken out, with the sections kept, and renamed
+  over the old file; a file that is not valid is left as it is
+  (2026-12-06).
+- [x] Stop points behind the feature `failpoints`, which the
+  distributed executable has not: `tests/kill_compact.rs` ends a
+  compaction at each of the four points of a publication and has
+  `check` accept the file, which is the old index before the rename
+  and the new one after it (2026-12-06).
