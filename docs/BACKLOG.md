@@ -75,3 +75,7 @@ What is done, under the step of `TODO.md` it was an item of.
   a text that starts with a prefix, a number compared, a range as
   two filters; an integer and a real number compared with no
   rounding (2026-12-06).
+- [x] The scan on several threads, `-t`: the records cut into tasks
+  of 4096, each thread keeping its nearest, and what they kept put
+  together; the result is that of one thread, bit for bit
+  (2026-12-06).

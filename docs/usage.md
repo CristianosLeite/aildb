@@ -5,7 +5,7 @@ and prints, and how it ends.
 
 ```
 aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE]
-aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [--data]
+aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-t N] [--data]
 aildb check FILE
 aildb compact FILE
 aildb --version
@@ -77,6 +77,7 @@ prints the nearest, nearest first.
 | `-x`, `--values NUMBERS` | the query as numbers with commas between them, `-x 0.25,-1,3e-2` |
 | `-k`, `--limit N` | how many records are printed at most, 1 to 65536; 10 if it is not given |
 | `-f`, `--filter FILTER` | score only the records that pass the filter; given more than once, a record must pass every one ([Filters](#filters)) |
+| `-t`, `--threads N` | on how many threads the records are scored; 0, which is the default, is one for each processor. The result is the same for every number |
 | `--data` | print the data of each record |
 
 One of `-q` and `-x` is given. A line of the result:

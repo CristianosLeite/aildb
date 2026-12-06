@@ -63,6 +63,10 @@ enum Command {
         /// KEY<N, KEY<=N, KEY>N, KEY>=N; may be given more than once
         #[arg(short, long, value_name = "FILTER")]
         filter: Vec<String>,
+        /// On how many threads the records are scored; 0 is one for
+        /// each processor
+        #[arg(short, long, value_name = "N", default_value_t = 0)]
+        threads: usize,
         /// Print the data of each record
         #[arg(long)]
         data: bool,
@@ -122,6 +126,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             values,
             limit,
             filter,
+            threads,
             data,
         } => search::run(
             &search::Args {
@@ -130,6 +135,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 values: values.as_deref(),
                 limit,
                 filters: &filter,
+                threads,
                 data,
             },
             out,

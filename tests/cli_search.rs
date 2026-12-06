@@ -316,3 +316,15 @@ fn filters() {
         "aildb: the filter \"start>x\" compares with what is not a number\n"
     );
 }
+
+#[test]
+fn the_number_of_threads_changes_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = built(dir.path(), "l2", WHOLE);
+    let all = search(&file, &["-x", "1,1"]);
+    assert_eq!(all.code, Some(0));
+    for threads in ["1", "4"] {
+        let r = search(&file, &["-x", "1,1", "-t", threads]);
+        assert_eq!((r.code, &r.out), (Some(0), &all.out));
+    }
+}

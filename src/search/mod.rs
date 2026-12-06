@@ -9,6 +9,7 @@ use crate::error::{Error, Result};
 use crate::format::Measure;
 use crate::store::{Index, Segment};
 use filter::Filter;
+use rayon::prelude::*;
 use topk::{Scored, TopK};
 
 /// The most records a search gives back.
@@ -21,6 +22,9 @@ pub struct Query<'a> {
     pub limit: usize,
     /// A record is scored only if it passes every one of them.
     pub filters: &'a [Filter],
+    /// On how many threads the records are scored; 0 is as many as
+    /// the machine has processors. The result does not depend on it.
+    pub threads: usize,
 }
 
 /// A record of a result.
@@ -113,17 +117,61 @@ fn scan(
     Ok(())
 }
 
+/// How many records one task of a scan scores.
+const TASK: u64 = 4096;
+
 /// The `limit` nearest records of the index for the query, nearest
 /// first.
 pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
     let q = prepare(index, query)?;
     let measure = index.header().measure;
-    let mut top = TopK::new(query.limit);
+    // the records that are in the index, cut into tasks
+    let mut tasks: Vec<(usize, &Segment, (u64, u64))> = Vec::new();
     for (n, s) in index.segments().iter().enumerate() {
-        for range in s.live_ranges() {
-            scan(index, n, s, range, &q, query.filters, &mut top)?;
+        for (first, count) in s.live_ranges() {
+            let mut at = first;
+            while at < first + count {
+                let len = TASK.min(first + count - at);
+                tasks.push((n, s, (at, len)));
+                at += len;
+            }
         }
     }
+    // each thread keeps the nearest of the tasks it took, and what the
+    // threads kept is put together. The order of two records is that of
+    // their scores and their places, so which thread scored which task
+    // changes nothing of the result.
+    let run = || {
+        tasks
+            .par_iter()
+            .try_fold(
+                || TopK::new(query.limit),
+                |mut top, &(n, s, range)| {
+                    scan(index, n, s, range, &q, query.filters, &mut top).map(|()| top)
+                },
+            )
+            .try_reduce(
+                || TopK::new(query.limit),
+                |mut a, b| {
+                    a.merge(b);
+                    Ok(a)
+                },
+            )
+    };
+    let top = if query.threads == 0 {
+        run()?
+    } else {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(query.threads)
+            .build()
+            .map_err(|e| {
+                Error::io(
+                    "cannot start the threads of a search",
+                    std::io::Error::other(e),
+                )
+            })?
+            .install(run)?
+    };
     Ok(top
         .into_sorted()
         .into_iter()
