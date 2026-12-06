@@ -217,3 +217,6 @@ What is done, under the step of `TODO.md` it was an item of.
   of the executable without the window, with git (2026-12-06).
 - [x] `docs/install.md`: from the archive and a model file to a
   directory searched in words (2026-12-06).
+- [x] The history of the engine in Rust merged into the repository
+  of aildb, on the branch `rust-engine`, whose tree has no file of the
+  engine in AIL (2026-12-06).

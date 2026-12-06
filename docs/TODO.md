@@ -112,5 +112,5 @@ decided in `.agents/knowledge/status/open-items.md`.
   with a graphics card given to the container.
 - [ ] A check of the image as a command, as `make dist-check` is of
   the archive.
-- [ ] How the history of this repository gets into the repository of
-  aildb for the release of 0.3.0.
+- [ ] The release of 0.3.0: the branch `rust-engine` merged into
+  `main`, the tag, and the archives of the three systems.

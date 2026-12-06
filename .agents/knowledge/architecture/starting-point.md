@@ -82,3 +82,12 @@ each:
 | 21: providers for data that is no text | step 5, an experiment first |
 | 21: a change without writing all of it | step 2 |
 | 21: a million records of real text | step 9, `make eval-large`, not run yet |
+
+## Into the repository of aildb (2026-12-06)
+
+- **A merge of the two histories whose tree is the engine in Rust
+  alone**, the branch `rust-engine`. Every commit of both stays, so
+  each item of the new engine is still one commit, and the sources in
+  AIL are read at `v0.2.3`. Rejected: one commit that replaces the
+  tree, which would lose the commits of the items. It waits for
+  review.
