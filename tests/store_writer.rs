@@ -26,6 +26,7 @@ fn add(w: &mut Writer, tag: &str, n: usize) {
         records: &records,
         data: None,
         integers: false,
+        groups: None,
     })
     .unwrap();
 }
@@ -91,6 +92,7 @@ fn data_are_kept() {
         records: &recs,
         data: Some(&data),
         integers: false,
+        groups: None,
     })
     .unwrap();
     w.publish().unwrap();
@@ -195,6 +197,7 @@ fn segments_that_cannot_be_written() {
                 records: &[],
                 data: None,
                 integers: false,
+                groups: None,
             }
         ),
         "a segment of no records cannot be written"
@@ -207,6 +210,7 @@ fn segments_that_cannot_be_written() {
                 records: &recs,
                 data: None,
                 integers: false,
+                groups: None,
             }
         ),
         "20 bytes of vectors are not 2 vectors of the dimension 3"
@@ -219,6 +223,7 @@ fn segments_that_cannot_be_written() {
                 records: &recs,
                 data: Some(&[b"one"]),
                 integers: false,
+                groups: None,
             }
         ),
         "the data are not one run of bytes for each record"
@@ -232,6 +237,7 @@ fn segments_that_cannot_be_written() {
                 records: &bad,
                 data: None,
                 integers: false,
+                groups: None,
             }
         ),
         "a name of 0 bytes is not 1 to 65535"

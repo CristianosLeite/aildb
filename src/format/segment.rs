@@ -11,6 +11,7 @@ pub enum PartKind {
     Records = 2,
     Data = 3,
     Integers = 4,
+    Groups = 5,
 }
 
 impl PartKind {
@@ -20,6 +21,7 @@ impl PartKind {
             2 => Some(PartKind::Records),
             3 => Some(PartKind::Data),
             4 => Some(PartKind::Integers),
+            5 => Some(PartKind::Groups),
             _ => None,
         }
     }

@@ -44,6 +44,10 @@ enum Command {
         /// reads first
         #[arg(long)]
         int8: bool,
+        /// Put the records in groups of vectors that lie near each
+        /// other, N of them or the square root of the records
+        #[arg(short, long, value_name = "N", num_args = 0..=1, default_missing_value = "0")]
+        groups: Option<usize>,
     },
     /// Check every byte of an index and say what it has
     Check {
@@ -71,6 +75,14 @@ enum Command {
         /// each processor
         #[arg(short, long, value_name = "N", default_value_t = 0)]
         threads: usize,
+        /// Score only the N groups nearest the query in each segment
+        /// that has groups; the result may miss records
+        #[arg(short, long, value_name = "N", conflicts_with = "recall")]
+        probes: Option<usize>,
+        /// Score as many groups as found this share of the nearest
+        /// records when the index was built, 0 to 1
+        #[arg(short, long, value_name = "SHARE")]
+        recall: Option<f32>,
         /// Score every record from its vector, also in a segment that
         /// has integers of 8 bits
         #[arg(long)]
@@ -118,6 +130,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             dimension,
             measure,
             int8,
+            groups,
         } => build::run(
             &file,
             &aildb::build::Input {
@@ -126,6 +139,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 dimension,
                 measure,
                 integers: int8,
+                groups,
             },
             out,
         ),
@@ -137,6 +151,8 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             limit,
             filter,
             threads,
+            probes,
+            recall,
             no_int8,
             data,
         } => search::run(
@@ -148,6 +164,8 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 filters: &filter,
                 threads,
                 integers: !no_int8,
+                probes,
+                recall,
                 data,
             },
             out,

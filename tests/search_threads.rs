@@ -48,6 +48,7 @@ fn index(dir: &std::path::Path, measure: Measure) -> Index {
             records: &records,
             data: None,
             integers: count == 17000,
+            groups: None,
         })
         .unwrap();
     }
@@ -80,6 +81,8 @@ fn the_same_result_on_any_number_of_threads() {
                         filters,
                         integers: true,
                         threads,
+                        probes: None,
+                        recall: None,
                     },
                 )
                 .unwrap()

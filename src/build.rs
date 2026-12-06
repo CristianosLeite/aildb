@@ -11,6 +11,7 @@ use crate::error::{Error, Result};
 use crate::format::bytes::put_f32s;
 use crate::format::record::{Record, Value};
 use crate::format::{Header, MAX_DIMENSION, Measure};
+use crate::search::groups::{arrange, default_count, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::{NewSegment, Writer};
 
@@ -24,6 +25,9 @@ pub struct Input<'a> {
     pub measure: Measure,
     /// Whether the vectors are written as integers of 8 bits too.
     pub integers: bool,
+    /// Whether the records are put in groups, and in how many; 0 is
+    /// the square root of their number.
+    pub groups: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,6 +197,18 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
     let mut bytes = Vec::new();
     put_f32s(&mut bytes, &vectors);
     drop(vectors);
+    let mut groups = None;
+    if let (Some(want), false) = (input.groups, records.is_empty()) {
+        let want = match want {
+            0 => default_count(records.len()),
+            n => n,
+        };
+        let arranged = arrange(&bytes, d, want, input.measure)?;
+        permute(&mut bytes, d * 4, &arranged.order);
+        records = reorder(records, &arranged.order);
+        data = reorder(data, &arranged.order);
+        groups = Some(arranged.part);
+    }
     let keeps = data.iter().any(Option::is_some);
     let blobs: Vec<&[u8]> = data
         .iter()
@@ -205,6 +221,7 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
             records: &records,
             data: keeps.then_some(&blobs),
             integers: input.integers,
+            groups: groups.as_deref(),
         })?;
     }
     let len = writer.publish()?;

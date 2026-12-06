@@ -13,6 +13,7 @@ use crate::format::record::{Blobs, Records};
 use crate::format::root::{Root, SegmentRef};
 use crate::format::segment::{Part, PartKind, SegmentHead, padding_is_zero};
 use crate::format::{BLOCK_HEADER_LEN, BlockHeader, BlockKind, HEADER_LEN, Header, Measure};
+use crate::search::groups::Groups;
 use crate::search::score::is_unit;
 
 /// A block that the walk of a file passed.
@@ -61,6 +62,10 @@ pub struct Report {
     pub records: u64,
     pub removed: u64,
     pub segments: usize,
+    /// The groups of all segments, and how many segments have
+    /// integers of 8 bits.
+    pub groups: u64,
+    pub integers: usize,
     pub sequence: u64,
     /// Where the root in use ends: the bytes of the index.
     pub bytes: u64,
@@ -233,6 +238,18 @@ impl Index {
         }
     }
 
+    /// The groups of a segment, if it has them.
+    pub fn groups(&self, s: &Segment) -> Result<Option<Groups<'_>>> {
+        match self.part_of(s, PartKind::Groups) {
+            None => Ok(None),
+            Some(part) => Ok(Some(Groups::open(
+                part,
+                s.head.records,
+                self.header.dimension as usize,
+            )?)),
+        }
+    }
+
     /// Everything `docs/format.md` lists under "Validation" that
     /// `open` has not checked.
     pub fn verify(&self) -> Result<Report> {
@@ -290,18 +307,32 @@ impl Index {
                     "the integers of the segment {n} are not those of its vectors"
                 )));
             }
+            if let Some(g) = self.groups(s)? {
+                g.validate(self.vectors(s))?;
+            }
             self.records(s)?.validate()?;
             if let Some(d) = self.data(s)? {
                 d.validate()?;
             }
         }
         let total: u64 = self.root.segments.iter().map(|s| s.records).sum();
+        let mut groups = 0;
+        for s in &self.segments {
+            groups += self.groups(s)?.map_or(0, |g| g.len() as u64);
+        }
+        let integers = self
+            .segments
+            .iter()
+            .filter(|s| s.head.part(PartKind::Integers).is_some())
+            .count();
         Ok(Report {
             dimension: self.header.dimension,
             measure: self.header.measure.name(),
             records: self.root.live(),
             removed: total - self.root.live(),
             segments: self.segments.len(),
+            groups,
+            integers,
             sequence: self.root.sequence,
             bytes: self.end(),
             tail: self.tail(),
@@ -327,6 +358,19 @@ impl Segment {
 impl Segment {
     /// The runs of records that the root did not take out: the first
     /// of each and how many.
+    /// The runs of `live_ranges` that are within the records `first`
+    /// to `first + count - 1`.
+    pub fn live_within(&self, first: u64, count: u64) -> Vec<(u64, u64)> {
+        let end = first + count;
+        self.live_ranges()
+            .into_iter()
+            .filter_map(|(a, n)| {
+                let (lo, hi) = (a.max(first), (a + n).min(end));
+                (lo < hi).then_some((lo, hi - lo))
+            })
+            .collect()
+    }
+
     pub fn live_ranges(&self) -> Vec<(u64, u64)> {
         let mut out = Vec::with_capacity(self.reference.removed.len() + 1);
         let mut at = 0;

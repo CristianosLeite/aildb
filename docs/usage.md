@@ -4,8 +4,8 @@
 and prints, and how it ends.
 
 ```
-aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE] [--int8]
-aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-t N] [--no-int8] [--data]
+aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE] [--int8] [-g [N]]
+aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--no-int8] [--data]
 aildb check FILE
 aildb compact FILE
 aildb --version
@@ -43,6 +43,7 @@ had until the new index is whole
 | `-d`, `--dimension N` | the number of elements of a vector; needed with `-v` and for no records, and otherwise checked against the first record |
 | `-m`, `--measure NAME` | how vectors are compared: `cosine`, which is the default, `l2` or `dot` |
 | `--int8` | write the vectors as integers of 8 bits too: a byte more for each element, a quarter more of the vectors. A search then reads the integers of every record and the vector only of those that can be in its result, and prints what it prints without them ([format.md](format.md#a-search-through-the-integers)) |
+| `-g`, `--groups [N]` | put the records in `N` groups of vectors that lie near each other, or without `N` in as many as the square root of their number. The records are then in the order of their groups and not in that of `RECORDS`. A search reads only the groups that can hold a result, and prints what it prints without them; `--probes` and `--recall` of a search need them |
 
 A line of the records is an object with these members and no other:
 
@@ -79,6 +80,8 @@ prints the nearest, nearest first.
 | `-k`, `--limit N` | how many records are printed at most, 1 to 65536; 10 if it is not given |
 | `-f`, `--filter FILTER` | score only the records that pass the filter; given more than once, a record must pass every one ([Filters](#filters)) |
 | `-t`, `--threads N` | on how many threads the records are scored; 0, which is the default, is one for each processor. The result is the same for every number |
+| `-p`, `--probes N` | in an index built with `-g`, score only the `N` groups nearest the query. The result may miss records ([format.md](format.md#what-a-search-may-leave-out)) |
+| `-r`, `--recall SHARE` | as `-p`, with the number of groups that found this share, above 0 and at most 1, of the ten nearest records when the index was built; `-r 1` takes as many as found all of them |
 | `--no-int8` | score every record from its vector, also in an index built with `--int8`; the result is the same |
 | `--data` | print the data of each record |
 
@@ -95,6 +98,13 @@ One of `-q` and `-x` is given. A line of the result:
 | `name` | the name of the record |
 | `fields` | its fields, in the order of their keys |
 | `data` | with `--data`: its data as a string, or `null` if the index keeps none or they are not UTF-8 |
+
+Without `-p` and `-r` the result is exact: the nearest records of the
+whole index, whatever the index was built with. With one of them the
+search reads less and may miss some of those records; the share that
+`-r` names was measured with records of the index as queries, and a
+query that is unlike the records can find less. In an index without
+groups the two options change nothing.
 
 Two records of the same score are in the order they have in the index.
 For the measure `cosine` the query may have any length but 0. An index
@@ -137,7 +147,7 @@ checks all that [format.md](format.md#validation) lists. For a file it
 accepts it prints one line:
 
 ```
-{"version":1,"dimension":768,"measure":"cosine","records":1200,"removed":40,"segments":2,"sequence":3,"bytes":3904512,"tail":0,"sections":{"config":212}}
+{"version":1,"dimension":768,"measure":"cosine","records":1200,"removed":40,"segments":2,"groups":35,"int8":0,"sequence":3,"bytes":3904512,"tail":0,"sections":{"config":212}}
 ```
 
 | Field | Is |
@@ -148,6 +158,8 @@ accepts it prints one line:
 | `records` | the records of the index |
 | `removed` | the records that are in its segments and were taken out; `compact` frees their bytes |
 | `segments` | the segments of the root in use |
+| `groups` | the groups of all its segments; 0 for an index built without `-g` |
+| `int8` | how many of its segments have integers of 8 bits |
 | `sequence` | how many times the file was published to |
 | `bytes` | where the root in use ends |
 | `tail` | the bytes of the file after that, which a writer that was interrupted left; they are no fault |
@@ -161,8 +173,9 @@ that is wrong, and with 4 for a file it cannot read.
 `aildb compact FILE` writes the index again as a file of one segment,
 without the records that were taken out, without the roots and
 segments that are no longer in use and without a tail, and puts it in
-the place of the old file. The records keep their order and the
-sections their bytes; the sequence of the new file is 1. It prints:
+the place of the old file. The records keep their order, unless the
+index had groups, which are then made again for the records that are
+left, and the sections keep their bytes; the sequence of the new file is 1. It prints:
 
 ```
 {"records":1200,"bytes_before":3904512,"bytes_after":3781120}

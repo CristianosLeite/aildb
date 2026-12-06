@@ -72,6 +72,7 @@ fn index(dir: &std::path::Path, measure: Measure, sets: &[(&[Vec<f32>], bool)]) 
             records: &records,
             data: None,
             integers: *integers,
+            groups: None,
         })
         .unwrap();
     }
@@ -115,6 +116,8 @@ fn the_result_is_that_of_the_vectors() {
                                 filters,
                                 integers,
                                 threads: 0,
+                                probes: None,
+                                recall: None,
                             },
                         )
                         .unwrap()
@@ -149,6 +152,8 @@ fn fewer_records_are_scored_from_their_vectors() {
             limit: 10,
             filters: &[],
             integers: true,
+            probes: None,
+            recall: None,
             threads: 0,
         };
         let (hits, counts) = search_counted(&index, &query).unwrap();
@@ -186,6 +191,8 @@ fn vectors_that_the_integers_cannot_tell_apart() {
                     filters: &[],
                     integers,
                     threads: 1,
+                    probes: None,
+                    recall: None,
                 },
             )
             .unwrap()
@@ -203,6 +210,8 @@ fn vectors_that_the_integers_cannot_tell_apart() {
             filters: &[],
             integers: true,
             threads: 1,
+            probes: None,
+            recall: None,
         },
     )
     .unwrap();

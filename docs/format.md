@@ -92,6 +92,7 @@ or after the end of the last. The bytes between two parts are zeros.
 | 2 | records | always |
 | 3 | data | if the data of a record are kept |
 | 4 | integers | if the vectors are kept as integers of 8 bits too |
+| 5 | groups | if the records are in the order of groups |
 
 ### Vectors
 
@@ -155,6 +156,41 @@ of its integer times the step, the step being the scale over 127.
 
 The part says nothing that the vectors do not say: `check` computes it
 again from them and compares.
+
+### Groups
+
+In a segment with this part the records are in an order in which
+records whose vectors lie near each other are together: the segment is
+cut into groups, each a run of records, and the part has the mean and
+the radius of each. A search uses them to read less of the segment
+([What a search may leave out](#what-a-search-may-leave-out)).
+
+| Bytes | Value |
+|---|---|
+| 4 | the number of groups, 1 to 65536 and at most the records |
+| 4 | the number of entries of the table, at most the groups |
+| 8 for each group and 8 more | the first record of each group, and after the last the number of records |
+| 4 for each group | the radius of each group, a binary32 |
+| | zeros to the next multiple of 8 |
+| 8 for each entry | the table: a number of probes in 4 bytes and a share, a binary32 |
+| `4 * dimension` for each group | the mean of each group, binary32 |
+
+A group has at least one record: the firsts rise, from 0. The radius
+is a finite number of 0 or more, and no record of the group is farther
+from the mean than it, the distance being the Euclidean one computed
+in binary64 from the stored elements. For the measure `cosine` that is
+the distance of the normalized vectors.
+
+The table says what `build` measured: with that many probes, the share
+of the ten nearest records of a query that were in the groups a search
+with probes takes. Its numbers of probes rise, from at least 1 to at
+most the groups, and its shares do not fall and are 0 to 1. The
+queries of the measurement are at most 64 records of the segment
+itself, so the table says what a query that is like the records
+finds; a query that is unlike them may find less.
+
+How `build` cuts a segment into groups is no part of the format: any
+groups that hold what is said here are valid.
 
 ## Root
 
@@ -260,7 +296,8 @@ that does not:
    part, the zeros between the parts, the length of the vectors, every
    element finite, for the measure `cosine` every vector of the length
    1 within the tolerance, the integers equal to those the vectors
-   give, every key, name, text and real number as
+   give, the groups as [Groups](#groups) says with every record within
+   the radius of its group and every mean finite, every key, name, text and real number as
    [Records](#records) says, and the offsets of the records and of the
    data.
 5. The roots before the one in use have sequences that rise by 1 up
@@ -343,6 +380,7 @@ scored.
 | the records of an index | 2^40 |
 | the segments of a root | 65536 |
 | the sections of a root | 256 |
+| the groups of a segment | 65536 |
 | the keys of a segment | 65535 |
 | the fields of a record | 65535 |
 | a key | 255 bytes |

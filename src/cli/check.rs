@@ -25,6 +25,8 @@ pub fn run(file: &Path, out: &mut dyn Write) -> Result<()> {
             "records": report.records,
             "removed": report.removed,
             "segments": report.segments,
+            "groups": report.groups,
+            "int8": report.integers,
             "sequence": report.sequence,
             "bytes": report.bytes,
             "tail": report.tail,

@@ -158,6 +158,7 @@ fn segments_and_records_taken_out() {
             records: &records,
             data: None,
             integers: false,
+            groups: None,
         })
         .unwrap();
     };

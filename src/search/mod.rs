@@ -2,6 +2,7 @@
 //! query and the nearest given back (`docs/format.md`, "Scores").
 
 pub mod filter;
+pub mod groups;
 pub mod int8;
 pub mod score;
 pub mod topk;
@@ -26,6 +27,12 @@ pub struct Query<'a> {
     /// Whether a segment that has integers of 8 bits is scored from
     /// them first. The result does not depend on it.
     pub integers: bool,
+    /// In a segment that has groups, score only this many of them, the
+    /// nearest. The result may then miss records.
+    pub probes: Option<usize>,
+    /// As `probes`, with the number that the table of each segment has
+    /// for this share of the nearest records.
+    pub recall: Option<f32>,
     /// On how many threads the records are scored; 0 is as many as
     /// the machine has processors. The result does not depend on it.
     pub threads: usize,
@@ -49,6 +56,14 @@ fn prepare(index: &Index, query: &Query) -> Result<Vec<f32>> {
             "the number of results {} is not 1 to {MAX_LIMIT}",
             query.limit
         )));
+    }
+    if query.probes == Some(0) {
+        return Err(Error::Usage("a search of 0 groups finds nothing".into()));
+    }
+    if query.recall.is_some_and(|r| !(r > 0.0 && r <= 1.0)) {
+        return Err(Error::Usage(
+            "the share of the nearest records is above 0 and at most 1".into(),
+        ));
     }
     if query.vector.len() != header.dimension as usize {
         return Err(Error::invalid(format!(
@@ -135,6 +150,33 @@ pub struct Counts {
 
 type Task<'a> = (usize, &'a Segment, (u64, u64));
 
+/// Records that are scored or left out together.
+#[derive(Clone)]
+struct Unit<'a> {
+    n: usize,
+    s: &'a Segment,
+    ranges: Vec<(u64, u64)>,
+    /// The least that a record of it can be far; no bound is the
+    /// negative infinity.
+    least: f32,
+}
+
+/// The records of the units cut into tasks.
+fn tasks_of<'a>(units: &[Unit<'a>]) -> Vec<Task<'a>> {
+    let mut tasks = Vec::new();
+    for u in units {
+        for &(first, count) in &u.ranges {
+            let mut at = first;
+            while at < first + count {
+                let len = TASK.min(first + count - at);
+                tasks.push((u.n, u.s, (at, len)));
+                at += len;
+            }
+        }
+    }
+    tasks
+}
+
 /// What one thread found in the first pass.
 struct First {
     /// The nearest of the records that were scored from their vectors.
@@ -218,18 +260,41 @@ pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
 pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)> {
     let q = prepare(index, query)?;
     let measure = index.header().measure;
-    // the records that are in the index, cut into tasks
-    let mut tasks: Vec<Task> = Vec::new();
+    // the records that are to be scored, in units: a segment without
+    // groups is one, and a group is one, with the least that a record
+    // of it can be far
+    let approximate = query.probes.is_some() || query.recall.is_some();
+    let mut units: Vec<Unit> = Vec::new();
     for (n, s) in index.segments().iter().enumerate() {
-        for (first, count) in s.live_ranges() {
-            let mut at = first;
-            while at < first + count {
-                let len = TASK.min(first + count - at);
-                tasks.push((n, s, (at, len)));
-                at += len;
-            }
+        let Some(groups) = index.groups(s)? else {
+            units.push(Unit {
+                n,
+                s,
+                ranges: s.live_ranges(),
+                least: f32::NEG_INFINITY,
+            });
+            continue;
+        };
+        let ranked = groups.ranked(measure, &q);
+        let take = match (query.probes, query.recall) {
+            (Some(p), _) => p,
+            (None, Some(r)) => groups.probes_for(r),
+            (None, None) => ranked.len(),
+        };
+        for r in ranked.iter().take(take) {
+            let (first, count) = groups.range(r.group);
+            units.push(Unit {
+                n,
+                s,
+                ranges: s.live_within(first, count),
+                least: match approximate {
+                    true => f32::NEG_INFINITY,
+                    false => r.least,
+                },
+            });
         }
     }
+    units.sort_by(|a, b| a.least.total_cmp(&b.least).then(a.n.cmp(&b.n)));
     let empty = || First {
         exact: TopK::new(query.limit),
         most: TopK::new(query.limit),
@@ -240,7 +305,7 @@ pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)
     // threads kept is put together. The order of two records is that of
     // their scores and their places, so which thread scored which task
     // changes nothing of the result.
-    let run = || -> Result<(TopK, Counts)> {
+    let run = |tasks: &[Task]| -> Result<(TopK, Counts)> {
         let found = tasks
             .par_iter()
             .enumerate()
@@ -305,8 +370,36 @@ pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)
         counts.scored += scored;
         Ok((top, counts))
     };
+    // the units that may hold the nearest records first, as many as
+    // have the records that were asked for; what they give bounds what
+    // the others must reach, and a unit that cannot reach it is left
+    // out. Nothing of the result depends on it: a record that is left
+    // out is farther than every record of the result.
+    let work = || -> Result<(TopK, Counts)> {
+        let mut held = 0u64;
+        let split = units
+            .iter()
+            .position(|u| {
+                let enough = held >= query.limit as u64 && u.least > f32::NEG_INFINITY;
+                held += u.ranges.iter().map(|r| r.1).sum::<u64>();
+                enough
+            })
+            .unwrap_or(units.len());
+        let (mut top, mut counts) = run(&tasks_of(&units[..split]))?;
+        let bound = top.bound().unwrap_or(f32::INFINITY);
+        let rest: Vec<Unit> = units[split..]
+            .iter()
+            .filter(|u| u.least <= bound)
+            .cloned()
+            .collect();
+        let (more, read) = run(&tasks_of(&rest))?;
+        top.merge(more);
+        counts.passed += read.passed;
+        counts.scored += read.scored;
+        Ok((top, counts))
+    };
     let (top, counts) = if query.threads == 0 {
-        run()?
+        work()?
     } else {
         rayon::ThreadPoolBuilder::new()
             .num_threads(query.threads)
@@ -317,7 +410,7 @@ pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)
                     std::io::Error::other(e),
                 )
             })?
-            .install(run)?
+            .install(work)?
     };
     let hits = top
         .into_sorted()

@@ -22,16 +22,14 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 4. The approximate search
 
-- [ ] The groups of a segment: records near each other, cut by
-  k-means on batches over the mapping, with no copy of every vector
-  in memory.
-- [ ] `search --probes N`: the groups nearest the query scored, and
-  no other.
-- [ ] `search --recall R`: `build` measures with queries drawn from
-  its own records how many groups each value of `R` needs and writes
-  that table in the segment.
-- [ ] For `l2`, the bound of a group by which a search without
-  `--probes` leaves groups out and prints what a scan prints.
+- [ ] `build` in memory that does not grow with its input: it reads
+  the records and the vectors whole, and `-g` holds a number for
+  each record beside them. The means are found on a sample and the
+  vectors are put in their new order in place, so the vectors are in
+  memory once.
+- [ ] The groups of an index that is appended to: each segment has
+  its own, so an index of many small segments has many small
+  groups until `compact` makes them again.
 
 ## 5. Embeddings in the process
 

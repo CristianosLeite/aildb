@@ -6,6 +6,8 @@ use super::reader::Index;
 use super::writer::{NewSegment, Writer};
 use crate::error::Result;
 use crate::format::record::Record;
+use crate::format::segment::PartKind;
+use crate::search::groups::{arrange, default_count, permute, reorder};
 
 /// What a compaction did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +54,26 @@ pub fn compact(path: &Path) -> Result<Compacted> {
             });
         }
     }
+    // an index that had groups has them again, for the records that
+    // are left
+    let grouped = index
+        .segments()
+        .iter()
+        .any(|s| s.head.part(PartKind::Groups).is_some());
+    let mut groups = None;
+    if grouped && !records.is_empty() {
+        let dimension = index.header().dimension as usize;
+        let arranged = arrange(
+            &vectors,
+            dimension,
+            default_count(records.len()),
+            index.header().measure,
+        )?;
+        permute(&mut vectors, width, &arranged.order);
+        records = reorder(records, &arranged.order);
+        data = reorder(data, &arranged.order);
+        groups = Some(arranged.part);
+    }
     let mut writer = Writer::create(path, index.header())?;
     *writer.sections() = index.root().sections.clone();
     if !records.is_empty() {
@@ -60,6 +82,7 @@ pub fn compact(path: &Path) -> Result<Compacted> {
             records: &records,
             data: keeps_data.then_some(&data),
             integers,
+            groups: groups.as_deref(),
         })?;
     }
     let bytes_after = writer.publish()?;

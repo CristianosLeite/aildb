@@ -12,6 +12,6 @@ test:
 	$(CARGO) clippy --all-targets -- -D warnings
 	$(CARGO) test
 	$(CARGO) test --features failpoints --test "kill_*"
-	$(CARGO) test --release --test oracle_search --test search_threads
+	$(CARGO) test --release --test oracle_search --test search_threads --test search_int8 --test search_groups
 
 .PHONY: all test

@@ -19,6 +19,8 @@ pub struct Args<'a> {
     pub filters: &'a [String],
     pub threads: usize,
     pub integers: bool,
+    pub probes: Option<usize>,
+    pub recall: Option<f32>,
     pub data: bool,
 }
 
@@ -75,6 +77,8 @@ pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
             filters: &filters,
             threads: args.threads,
             integers: args.integers,
+            probes: args.probes,
+            recall: args.recall,
         },
     )?;
     // every line is made before the first is printed: a record that

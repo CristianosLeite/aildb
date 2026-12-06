@@ -53,6 +53,9 @@ pub struct NewSegment<'a> {
     pub data: Option<&'a [&'a [u8]]>,
     /// Whether the vectors are written as integers of 8 bits too.
     pub integers: bool,
+    /// The groups part, if the records are in the order of groups
+    /// (`search::groups::arrange`).
+    pub groups: Option<&'a [u8]>,
 }
 
 pub struct Writer {
@@ -192,6 +195,10 @@ impl Writer {
         let integers = s.integers.then(|| crate::search::int8::encode(s.vectors));
         if let Some(i) = &integers {
             parts.push((PartKind::Integers, i));
+        }
+        if let Some(g) = s.groups {
+            crate::search::groups::Groups::open(g, n, self.header.dimension as usize)?;
+            parts.push((PartKind::Groups, g));
         }
         let sums: Vec<(PartKind, u64, u32)> = parts
             .iter()

@@ -48,3 +48,32 @@ waits for review.
 - **`--data` prints `null` for data that are not UTF-8.** Data that
   are not text, an image for one, come with step 5, which is to say
   how they are given back.
+
+## Groups (2026-12-06)
+
+- **A flat list of groups, not a tree.** aildb in AIL had a tree of
+  groups. With the square root of the records as the number of groups
+  a search ranks them all, which at 1,000,000 records is 1,000 means,
+  less than one group of records; a tree is not needed for that.
+- **The records are written in the order of their groups.** A group
+  is then one run of the file, which a cold search reads in one
+  piece, and the part needs no list of records.
+- **The bound holds for the three measures.** A product with a record
+  is at most the product with the mean and the length of the query
+  times the radius, so the product and the cosine have a bound as the
+  distance has. For the product it seldom leaves a group out, since a
+  long vector far away can win.
+- **`--recall` reads a table that `build` measured.** A number of
+  groups means another share of the result in every index; the table
+  is the share that each number found for 64 records of the segment
+  as queries and their ten nearest. It says nothing certain of a
+  query unlike the records, which the documents say.
+- **`check` computes every distance to a mean.** A radius that is too
+  small makes an exact search wrong without any sum being wrong, so
+  it is checked from the vectors.
+- **The means are found on a sample** of 64 records a group, in 8
+  rounds, with numbers that are the same on every run: the same input
+  gives the same file. Not tried: more rounds, another start.
+- **A compaction makes the groups again**, with the square root of
+  the records that are left, whatever number the index was built
+  with.

@@ -93,3 +93,25 @@ What is done, under the step of `TODO.md` it was an item of.
   bit for bit, so nothing of it is lost and there is no recall to
   measure; what is to be measured, in step 9, is how many vectors a
   search still reads and what it takes (2026-12-06).
+
+## 4. The approximate search
+
+- [x] The groups of a segment, `build -g [N]`: the means found by
+  k-means on a sample of the records, every record put in the group
+  of the nearest mean, the records written in the order of their
+  groups with the mean and the radius of each; the vectors moved in
+  place. The same input gives the same file (2026-12-06).
+- [x] A search without probes of a segment with groups prints what a
+  search of every record prints and leaves out the groups whose
+  bound is farther than the result, for the three measures: the
+  distance of the mean less the radius for `l2`, the product with
+  the mean and the radius for the others (2026-12-06).
+- [x] `search --probes N`: the groups whose means are nearest the
+  query scored, and no other (2026-12-06).
+- [x] `search --recall SHARE`: `build` measures with records of the
+  segment as queries which share of the ten nearest each number of
+  probes finds and writes the table in the groups part; a search
+  takes the fewest probes that found the share (2026-12-06).
+- [x] `check` computes every record's distance from the mean of its
+  group and refuses a radius that does not hold it, without which a
+  search would leave out a group with a result in it (2026-12-06).
