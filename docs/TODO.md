@@ -35,8 +35,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] The features `cuda`, `vulkan` and `metal` are declared and were
   not built: each needs its toolkit, and a machine with a card to
   run it.
-- [ ] Several texts in one batch of the engine: each text is a run
-  of the model of its own.
 - [ ] An image as the data of a record, embedded by a model whose
   texts and images share one space. It begins with an experiment: if
   llama.cpp gives no such embedding that can be used, the item stays

@@ -156,6 +156,19 @@ fn a_model_file() {
     );
     let again = embed(&args);
     assert_eq!(again.out, r.out);
+    // a text embedded alone is, nearly, what it is among others
+    for (i, text) in texts.iter().enumerate() {
+        let alone = embed(&["-m", model.as_str(), text]);
+        let v: serde_json::Value = serde_json::from_str(alone.out.trim()).unwrap();
+        let v: Vec<f64> = v["vector"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect();
+        let same = cosine(&v, &vectors[i]);
+        assert!(same > 0.9999, "the text {i} alone and among others {same}");
+    }
     println!(
         "dimension {}, cats {near:.4}, cat and bank {far:.4}",
         vectors[0].len()

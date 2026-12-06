@@ -33,6 +33,9 @@ fn backend() -> Result<&'static LlamaBackend> {
         .map_err(|e| Error::Embedding(format!("llama.cpp did not start: {e}")))
 }
 
+/// The most texts that one run of the model embeds.
+const TOGETHER: usize = 32;
+
 pub struct Llama {
     model: LlamaModel,
     threads: i32,
@@ -83,10 +86,26 @@ impl Embedder for Llama {
         let failed = |what: &str, e: &dyn std::fmt::Display| {
             Error::Embedding(format!("llama.cpp could not {what}: {e}"))
         };
+        let vocab = self.model.vocab();
+        let mut tokens = Vec::with_capacity(texts.len());
+        for text in texts {
+            let mut t = vocab.tokenize(text.as_bytes(), true, false);
+            // a text of more tokens than the model takes is embedded by
+            // its start
+            t.truncate(self.context as usize);
+            if t.is_empty() {
+                return Err(Error::Embedding("a text has no token to embed".into()));
+            }
+            tokens.push(t);
+        }
+        // one buffer for the texts of a run of the model, so that each
+        // may be as long as the model takes
         let params = LlamaContextParams::default()
             .with_n_ctx(NonZeroU32::new(self.context))
             .with_n_batch(self.context)
             .with_n_ubatch(self.context)
+            .with_n_seq_max(TOGETHER as u32)
+            .with_kv_unified(true)
             .with_n_threads(self.threads)
             .with_n_threads_batch(self.threads)
             .with_embeddings(true);
@@ -94,37 +113,46 @@ impl Embedder for Llama {
             .model
             .new_context(backend()?, params)
             .map_err(|e| failed("make a context", &e))?;
-        let vocab = self.model.vocab();
         let mut batch = LlamaBatch::new(self.context as usize, 1);
         let mut out = Vec::with_capacity(texts.len());
-        for text in texts {
-            let mut tokens = vocab.tokenize(text.as_bytes(), true, false);
-            // a text of more tokens than the model takes is embedded by
-            // its start
-            tokens.truncate(self.context as usize);
-            if tokens.is_empty() {
-                return Err(Error::Embedding("a text has no token to embed".into()));
+        let mut first = 0;
+        while first < tokens.len() {
+            // the texts that follow, as many as the model takes in one
+            // run: each is a sequence of its own in it
+            let mut end = first;
+            let mut sum = 0;
+            while end < tokens.len()
+                && end - first < TOGETHER
+                && sum + tokens[end].len() <= self.context as usize
+            {
+                sum += tokens[end].len();
+                end += 1;
             }
             batch.clear();
-            batch
-                .add_sequence(&tokens, 0, false)
-                .map_err(|e| failed("take a text", &e))?;
+            for (seq, t) in tokens[first..end].iter().enumerate() {
+                batch
+                    .add_sequence(t, seq as i32, false)
+                    .map_err(|e| failed("take a text", &e))?;
+            }
             context.clear_kv_cache();
             context
                 .decode(&mut batch)
                 .map_err(|e| failed("embed a text", &e))?;
-            let vector = context.embeddings_seq_ith(0).map_err(|e| {
-                failed(
-                    "give an embedding; the model may be none for embeddings",
-                    &e,
-                )
-            })?;
-            if vector.iter().any(|x| !x.is_finite()) {
-                return Err(Error::Embedding(
-                    "the model gave an embedding with an element that is not finite".into(),
-                ));
+            for seq in 0..end - first {
+                let vector = context.embeddings_seq_ith(seq as i32).map_err(|e| {
+                    failed(
+                        "give an embedding; the model may be none for embeddings",
+                        &e,
+                    )
+                })?;
+                if vector.iter().any(|x| !x.is_finite()) {
+                    return Err(Error::Embedding(
+                        "the model gave an embedding with an element that is not finite".into(),
+                    ));
+                }
+                out.push(vector.to_vec());
             }
-            out.push(vector.to_vec());
+            first = end;
         }
         Ok(out)
     }

@@ -26,8 +26,15 @@ What was chosen for step 5 on 2026-12-06. It waits for review.
   borrows its model, so a struct cannot hold both without `unsafe`.
   The model is loaded once; a context is made for each call, which is
   cheap beside a load.
-- **One text a run of the model.** Several sequences in one batch
-  would be faster and is an item of `docs/TODO.md`.
+- **Texts together in a run of the model** (2026-12-06): each is a
+  sequence of its own in one batch, at most 32 and no more tokens
+  together than the model takes for one text, with one buffer for
+  all sequences (`kv_unified`) so that a text alone may still fill
+  the context. A vector then depends a little on the texts it was
+  embedded with (`docs/embedding.md` has the difference that was
+  measured), so two runs of `index` that cut their batches at other
+  places give vectors that differ in their last digits. Taken for
+  the time it saves; waits for review.
 - **The backend is started once in a process** and its log is turned
   off: llama.cpp writes many lines to the standard error, which is
   where a command writes its one line of an error.

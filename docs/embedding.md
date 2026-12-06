@@ -54,6 +54,18 @@ can be the `vector` of the records of `aildb build`.
 The model is loaded once for a run of the command, and that load is
 most of the time of a run with few texts.
 
+Texts that follow each other are embedded in one run of the model, up
+to 32 of them and as many as have together no more tokens than the
+model takes for one text; a text of more tokens than that is embedded
+by its start. The vector of a text among others is not bit for bit
+the one of the text alone: for the model nomic-embed-text v1.5 the
+elements of 381 chunks differed by 0.00013 at the most and no two
+vectors of one chunk had a cosine below 0.999999. On 2026-12-06, on
+an Intel Core i7-12700H with 20 threads, `aildb index` of a copy of
+`docs` and `src` at `a0d3c3b`, 55 files and 381 chunks, took 1 minute
+57 seconds with a run of the model for each text and 1 minute 19
+seconds with the texts together, each measured once with `time`.
+
 ## A graphics card
 
 The executable is built for the processor. Built with one of the

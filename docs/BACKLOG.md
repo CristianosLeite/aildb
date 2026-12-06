@@ -149,6 +149,10 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] The identity of a model: `embed::file_sha256`, the SHA-256 of
   its file; the prefixes are given by the command that embeds
   (2026-12-06). Where they are kept is step 6.
+- [x] Several texts in one run of the model, each a sequence of its
+  own: at most 32, and no more tokens together than the model takes
+  for one text. The index of 381 chunks took 1 minute 19 seconds
+  where it took 1 minute 57 (`docs/embedding.md`, 2026-12-06).
 
 ## 6. The index of a directory
 
