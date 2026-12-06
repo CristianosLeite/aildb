@@ -30,7 +30,11 @@ fn help_names_the_commands() {
 
 #[test]
 fn what_is_no_command_is_a_usage_error() {
-    let cases: [&[&str]; 4] = [&[], &["nothing"], &["check"], &["check", "a", "b"]];
+    let mut cases: Vec<&[&str]> = vec![&["nothing"], &["check"], &["check", "a", "b"]];
+    // an executable with the window opens it when it has no command
+    if !cfg!(feature = "gui") {
+        cases.push(&[]);
+    }
     for args in cases {
         let args: Vec<&std::ffi::OsStr> = args.iter().map(|a| a.as_ref()).collect();
         let r = aildb(&args);

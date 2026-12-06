@@ -187,6 +187,10 @@ enum Command {
         #[arg(long, value_name = "N")]
         gpu_layers: Option<u32>,
     },
+    /// Open the window, as aildb does when it is started without a
+    /// command
+    #[cfg(feature = "gui")]
+    Gui,
     /// Write an index again without what was taken out of it
     Compact {
         /// The file of the index
@@ -365,6 +369,11 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             };
             target.and_then(|t| mcp::run(t, engine, out))
         }
+        #[cfg(feature = "gui")]
+        Command::Gui => {
+            free_console();
+            aildb::gui::run()
+        }
         Command::Compact { file } => compact::run(&file, out),
     };
     match done.and_then(|()| flush(out)) {
@@ -372,6 +381,25 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
         Err(e) => {
             let _ = writeln!(err, "aildb: {e}");
             e.status()
+        }
+    }
+}
+
+/// On Windows the executable is one of the console, so that its
+/// commands print where they are typed; the window lets the console go,
+/// which is one that the system made for it when it was started from
+/// the desktop.
+#[cfg(feature = "gui")]
+fn free_console() {
+    #[cfg(windows)]
+    {
+        unsafe extern "system" {
+            fn FreeConsole() -> i32;
+        }
+        // SAFETY: the call takes no argument and only detaches the
+        // process from its console
+        unsafe {
+            FreeConsole();
         }
     }
 }

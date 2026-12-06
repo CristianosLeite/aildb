@@ -167,3 +167,19 @@ What is done, under the step of `TODO.md` it was an item of.
   the file mapped again after an append and after a compaction, and
   the index of a directory refreshed before a call with the model
   that is loaded; `tests/mcp.rs` has each (2026-12-06).
+
+## 8. The desktop interface
+
+- [x] The window, `src/gui`, drawn by iced 0.14: `aildb` without a
+  command, or `aildb gui`, in the one executable (the feature `gui`).
+  The targets at the left with pins, kept in `gui.json` with the view
+  and the theme; the views Search (words for a directory, a vector
+  for a file, a record shown whole), Index (the configuration, the
+  progress and the numbers of a run), Browser (`check` and the first
+  records), Build and MCP (2026-12-06).
+- [x] The window calls the library on a thread of its own and starts
+  no process; the model stays loaded between searches (2026-12-06).
+- [x] Tests without a display: the messages of a flow given to the
+  state (`tests/gui_flow.rs`), and every view drawn, clicked and
+  typed into with the simulator of iced (`tests/gui_window.rs`)
+  (2026-12-06).

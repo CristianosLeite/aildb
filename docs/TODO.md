@@ -70,13 +70,13 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 8. The desktop interface
 
-- [ ] `aildb` with no argument opens a window of iced; on Windows it
-  lets the console go.
-- [ ] The views: search by text and by a vector with a preview of a
-  result, index and configuration, the browser of a file, build, the
-  export for an MCP client; the recent and pinned targets and the
-  theme kept in `gui.json`.
-- [ ] A test of the flow that opens no window.
+- [ ] The window used by a person, on Linux, on Windows and on macOS:
+  the dialogs of the system, the console that Windows makes for an
+  executable started from the desktop, the clipboard.
+- [ ] `tests/gui_window.rs` on the machines of the workflow, which
+  may have no adapter for the renderer that draws without a display.
+- [ ] A run of the index that can be stopped from the window.
+- [ ] The records of the browser beyond the first 200.
 
 ## 9. Measurements and evaluation
 

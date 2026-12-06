@@ -23,7 +23,7 @@ pub enum Kind {
     Query,
 }
 
-pub trait Embedder {
+pub trait Embedder: Send {
     /// The number of elements of a vector of this model.
     fn dimension(&self) -> usize;
 

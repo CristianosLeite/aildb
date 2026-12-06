@@ -9,6 +9,8 @@ pub mod build;
 pub mod embed;
 pub mod error;
 pub mod format;
+#[cfg(feature = "gui")]
+pub mod gui;
 pub mod hook;
 pub mod index;
 pub mod mcp;
