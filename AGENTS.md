@@ -22,12 +22,12 @@ How it is built and tested:
 
 - `make` is `cargo build --release`, which writes `target/release/aildb`.
 - `make test` is `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`. It needs no model file and no network. `cargo test NAME` runs the tests whose name has `NAME`.
-- A test of a command is in `tests/`, starts the executable (`env!("CARGO_BIN_EXE_aildb")`) and compares what it printed and its status.
+- Every test is in a file of its own in `tests/`, named for what it tests (`format_root.rs`, `cli_version.rs`): no source in `src/` has a test module. A test calls the library as a program that depends on it would, or starts the executable (`env!("CARGO_BIN_EXE_aildb")`) and compares what it printed and its status. What a test needs of the library is public, with a comment that says what it is for.
 
 Where things are:
 
 - `src/main.rs` is the entry point, which with `src/cli/` is all that prints and ends the process. `src/lib.rs` is the library, which a program that names aildb as a dependency calls.
-- `src/format/`: the file as bytes, with nothing that opens one: `mod.rs` (the header, a block header, the measure, the limits), `segment.rs` (the head of a segment and the layout of its parts), `record.rs` (the records part, a name and typed fields for each record, and the data part), `root.rs` (a root) and `bytes.rs` (numbers read within their bounds, the CRC-32). Each has its tests beside it.
+- `src/format/`: the file as bytes, with nothing that opens one: `mod.rs` (the header, a block header, the measure, the limits), `segment.rs` (the head of a segment and the layout of its parts), `record.rs` (the records part, a name and typed fields for each record, and the data part), `root.rs` (a root) and `bytes.rs` (numbers read within their bounds, the CRC-32). Their tests are `tests/format_header.rs`, `format_segment.rs`, `format_record.rs` and `format_root.rs`.
 - `src/error.rs`: the error of the library and the exit status of each kind.
 - `src/status.rs`: the exit statuses (0, 2 usage, 3 invalid file or input, 4 I/O, 5 another writer, 6 written without confirmed durability, 7 the embedding engine failed).
 

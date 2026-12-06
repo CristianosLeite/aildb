@@ -26,3 +26,19 @@ fn unknown_command() {
     assert!(o.stdout.is_empty());
     assert!(String::from_utf8(o.stderr).unwrap().starts_with("usage: "));
 }
+
+#[test]
+fn no_argument_and_one_too_many() {
+    for args in [&[][..], &["--version", "more"]] {
+        let o = Command::new(env!("CARGO_BIN_EXE_aildb"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(2));
+        assert!(o.stdout.is_empty());
+        assert_eq!(
+            String::from_utf8(o.stderr).unwrap(),
+            "usage: aildb --version\n"
+        );
+    }
+}
