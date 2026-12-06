@@ -42,49 +42,60 @@ The filters are of a field that an eighth of the records have
 
 ## The figures
 
-All three runs: 2026-12-06, the revision `7df47c9` with the benchmark
+All three runs: 2026-12-06, the revision `f68a310` with the benchmark
 of this commit, rustc 1.99.0, a 12th Gen Intel Core i7-12700H with 20
 threads and 61 GB of memory, Linux, the machine doing nothing else,
-the measure `cosine`, 200 queries.
+the measure `cosine`, 200 queries. The last two rows of each are of
+the same records written as 16 segments, each with integers and
+groups of its own.
 
 `make bench N=1000000 D=768 CENTRES=1024`:
 
 | index | build s | bytes | check s | search | p50 ms | p99 ms | found | scored |
 |---|---|---|---|---|---|---|---|---|
-| plain | 5.4 | 3130153024 | 0.77 | exact | 71.17 | 74.41 | all | 1.0000 |
-| plain | 5.4 | 3130153024 | 0.77 | exact, language=l3 | 15.31 | 16.57 | all | 1.0000 |
-| plain | 5.4 | 3130153024 | 0.77 | exact, path^=dir5/ | 10.35 | 11.77 | all | 1.0000 |
-| int8 | 7.4 | 3898153056 | 2.74 | exact | 30.55 | 32.86 | all | 0.0010 |
-| int8, groups | 46.8 | 3900910352 | 3.21 | exact | 29.53 | 32.91 | all | 0.0031 |
-| int8, groups | 46.8 | 3900910352 | 3.21 | recall 0.95 | 1.15 | 1.94 | 0.970 near, 0.548 anywhere | 0.6023 |
-| int8, groups | 46.8 | 3900910352 | 3.21 | exact, language=l3 | 12.26 | 14.21 | all | 0.0058 |
-| int8, groups | 46.8 | 3900910352 | 3.21 | exact, path^=dir5/ | 10.01 | 11.69 | all | 0.0075 |
+| plain | 4.1 | 3130153024 | 0.79 | exact | 70.93 | 75.54 | all | 1.0000 |
+| plain | 4.1 | 3130153024 | 0.79 | exact, language=l3 | 15.06 | 16.54 | all | 1.0000 |
+| plain | 4.1 | 3130153024 | 0.79 | exact, path^=dir5/ | 10.18 | 11.07 | all | 1.0000 |
+| int8 | 7.8 | 3898153056 | 2.82 | exact | 30.43 | 33.16 | all | 0.0010 |
+| int8 | 7.8 | 3898153056 | 2.82 | exact, 1 thread | 225.90 | 244.08 | all | 0.0010 |
+| int8, groups | 47.5 | 3900910352 | 3.31 | exact | 29.81 | 33.70 | all | 0.0031 |
+| int8, groups | 47.5 | 3900910352 | 3.31 | recall 0.95 | 1.16 | 2.11 | 0.970 near, 0.548 anywhere | 0.6023 |
+| int8, groups | 47.5 | 3900910352 | 3.31 | exact, language=l3 | 12.17 | 13.65 | all | 0.0058 |
+| int8, groups | 47.5 | 3900910352 | 3.31 | exact, path^=dir5/ | 9.76 | 11.56 | all | 0.0075 |
+| int8, groups, 16 segments | 25.8 | 3910494536 | 3.34 | exact | 32.27 | 35.12 | all | 0.0012 |
+| int8, groups, 16 segments | 25.8 | 3910494536 | 3.34 | recall 0.95 | 3.44 | 4.57 | 0.996 near, 0.069 anywhere | 0.1753 |
 
 `make bench N=100000 D=768`:
 
 | index | build s | bytes | check s | search | p50 ms | p99 ms | found | scored |
 |---|---|---|---|---|---|---|---|---|
-| plain | 0.6 | 312815520 | 0.09 | exact | 7.99 | 9.07 | all | 1.0000 |
-| plain | 0.6 | 312815520 | 0.09 | exact, language=l3 | 1.95 | 2.40 | all | 1.0000 |
-| plain | 0.6 | 312815520 | 0.09 | exact, path^=dir5/ | 1.47 | 2.49 | all | 1.0000 |
-| int8 | 0.8 | 389615552 | 0.28 | exact | 4.28 | 4.81 | all | 0.0047 |
-| int8, groups | 3.0 | 390463832 | 0.34 | exact | 3.35 | 4.44 | all | 0.0126 |
-| int8, groups | 3.0 | 390463832 | 0.34 | recall 0.95 | 0.34 | 0.68 | 0.950 near, 0.624 anywhere | 0.7576 |
-| int8, groups | 3.0 | 390463832 | 0.34 | exact, language=l3 | 1.50 | 2.69 | all | 0.0232 |
-| int8, groups | 3.0 | 390463832 | 0.34 | exact, path^=dir5/ | 1.19 | 2.06 | all | 0.0305 |
+| plain | 0.4 | 312815520 | 0.09 | exact | 7.75 | 9.45 | all | 1.0000 |
+| plain | 0.4 | 312815520 | 0.09 | exact, language=l3 | 1.90 | 2.41 | all | 1.0000 |
+| plain | 0.4 | 312815520 | 0.09 | exact, path^=dir5/ | 1.34 | 1.72 | all | 1.0000 |
+| int8 | 0.8 | 389615552 | 0.30 | exact | 4.27 | 4.63 | all | 0.0047 |
+| int8 | 0.8 | 389615552 | 0.30 | exact, 1 thread | 25.66 | 36.38 | all | 0.0047 |
+| int8, groups | 3.1 | 390463832 | 0.34 | exact | 3.45 | 4.45 | all | 0.0126 |
+| int8, groups | 3.1 | 390463832 | 0.34 | recall 0.95 | 0.34 | 0.66 | 0.950 near, 0.624 anywhere | 0.7576 |
+| int8, groups | 3.1 | 390463832 | 0.34 | exact, language=l3 | 1.43 | 2.29 | all | 0.0232 |
+| int8, groups | 3.1 | 390463832 | 0.34 | exact, path^=dir5/ | 1.20 | 1.81 | all | 0.0305 |
+| int8, groups, 16 segments | 2.2 | 393518904 | 0.34 | exact | 3.95 | 5.45 | all | 0.0055 |
+| int8, groups, 16 segments | 2.2 | 393518904 | 0.34 | recall 0.95 | 1.14 | 1.80 | 1.000 near, 0.194 anywhere | 0.2343 |
 
-`make bench N=10000 D=768`:
+`make bench N=10000 D=768 CENTRES=64`:
 
 | index | build s | bytes | check s | search | p50 ms | p99 ms | found | scored |
 |---|---|---|---|---|---|---|---|---|
-| plain | 0.1 | 31261776 | 0.01 | exact | 1.31 | 1.61 | all | 1.0000 |
-| plain | 0.1 | 31261776 | 0.01 | exact, language=l3 | 0.42 | 0.73 | all | 1.0000 |
-| plain | 0.1 | 31261776 | 0.01 | exact, path^=dir5/ | 0.33 | 0.49 | all | 1.0000 |
-| int8 | 0.1 | 38941808 | 0.03 | exact | 1.33 | 2.14 | all | 0.0088 |
-| int8, groups | 0.2 | 39247280 | 0.04 | exact | 0.51 | 2.83 | all | 0.0248 |
-| int8, groups | 0.2 | 39247280 | 0.04 | recall 0.95 | 0.11 | 0.21 | 1.000 near, 0.147 anywhere | 0.4251 |
-| int8, groups | 0.2 | 39247280 | 0.04 | exact, language=l3 | 0.30 | 0.49 | all | 0.0607 |
-| int8, groups | 0.2 | 39247280 | 0.04 | exact, path^=dir5/ | 0.27 | 0.35 | all | 0.0926 |
+| plain | 0.0 | 31261776 | 0.01 | exact | 1.27 | 1.51 | all | 1.0000 |
+| plain | 0.0 | 31261776 | 0.01 | exact, language=l3 | 0.41 | 0.47 | all | 1.0000 |
+| plain | 0.0 | 31261776 | 0.01 | exact, path^=dir5/ | 0.31 | 0.40 | all | 1.0000 |
+| int8 | 0.1 | 38941808 | 0.03 | exact | 1.30 | 2.15 | all | 0.0205 |
+| int8 | 0.1 | 38941808 | 0.03 | exact, 1 thread | 3.45 | 4.45 | all | 0.0205 |
+| int8, groups | 0.3 | 39194840 | 0.03 | exact | 0.54 | 0.93 | all | 0.0534 |
+| int8, groups | 0.3 | 39194840 | 0.03 | recall 0.95 | 0.14 | 0.29 | 0.978 near, 0.743 anywhere | 0.5874 |
+| int8, groups | 0.3 | 39194840 | 0.03 | exact, language=l3 | 0.25 | 0.39 | all | 0.0935 |
+| int8, groups | 0.3 | 39194840 | 0.03 | exact, path^=dir5/ | 0.23 | 0.35 | all | 0.1081 |
+| int8, groups, 16 segments | 0.2 | 40180200 | 0.03 | exact | 0.66 | 1.07 | all | 0.0248 |
+| int8, groups, 16 segments | 0.2 | 40180200 | 0.03 | recall 0.95 | 0.29 | 0.52 | 1.000 near, 0.437 anywhere | 0.2012 |
 
 ## What they say
 
@@ -94,20 +105,20 @@ within 50 ms at the 99th percentile, with 0.95 of the ten nearest
 records. On this machine:
 
 - the exact search with the integers of 8 bits meets it with every
-  one of the ten nearest: 32.86 ms;
-- the search with `recall 0.95` meets it at 1.94 ms for queries that
+  one of the ten nearest: 33.16 ms;
+- the search with `recall 0.95` meets it at 2.11 ms for queries that
   are like the records, of which it found 0.970, and does not for
   queries that are unlike every record, of which it found 0.548;
-- the exact search of a plain index does not: 74.41 ms.
+- the exact search of a plain index does not: 75.54 ms.
 
 **The integers of 8 bits** more than halve an exact search of a
 million records, for a file a quarter longer, and change nothing of
 its result: a thousandth of the vectors are read after them.
 
 **The groups** do not make an exact search faster at 768 dimensions:
-29.53 ms against 30.55 ms. The bound that lets a group be left out
+29.81 ms against 30.43 ms. The bound that lets a group be left out
 is seldom met where every distance is nearly the same. Their gain is
-the search that may miss records, twenty-five times faster at a
+the search that may miss records, twenty-six times faster at a
 million.
 
 **`recall` is a share measured on the records themselves** when the
@@ -118,13 +129,28 @@ made without it.
 **A filter** makes a search faster by the share of the records it
 leaves, less the cost of reading the fields.
 
-**The build with groups** takes 46.8 s for a million records, against
-7.4 s without them.
+**The build with groups** takes 47.5 s for a million records, against
+7.8 s without them.
+
+**One thread** scores a million records in 244.08 ms at the 99th
+percentile where twenty take 33.16 ms: the search of every record is
+what the threads are for, and a machine of few processors does not
+meet the target with it.
+
+**Sixteen segments** cost an exact search little: 35.12 ms against
+33.70 ms for one segment with groups. A search with `recall` loses
+more. It takes the probes of the table of each segment, so it is
+three times slower, 4.57 ms against 2.11 ms, and for queries that are
+unlike every record it found 0.069 of the ten nearest where one
+segment found 0.548: each segment gives the share of its own nearest
+records, few of which are among the ten nearest of all. For queries
+that are like the records it found 0.996. So `aildb index` compacts
+an index that has more than 16 segments ([index.md](index.md)), and
+an index that is searched with `recall` is better compacted before.
 
 ## What is not measured
 
 A cold search; a search through the command, with the start of the
-process; the measures `l2` and `dot`; fewer threads; an index of
-several segments, as `aildb index` leaves it; the memory of a build,
-which holds every vector; and a collection of real texts of that
-size (`docs/TODO.md`).
+process; the measures `l2` and `dot`; numbers of threads between one
+and all; the memory of a build; and a collection of real texts of
+that size (`docs/TODO.md`).

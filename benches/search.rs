@@ -3,8 +3,11 @@
 //! Vectors that lie about centres are generated, an index of them is
 //! built three ways (plain, with integers of 8 bits, with those and
 //! groups), each is checked, and searches of it are timed warm: exact,
-//! with `recall`, and with a filter. For the searches that may miss
-//! records the share of the ten nearest that they found is counted.
+//! on every thread and on one, with `recall`, and with a filter. For
+//! the searches that may miss records the share of the ten nearest
+//! that they found is counted. The same records are then written as
+//! an index of `SEGMENTS` segments (16), each with integers and
+//! groups of its own, and searched.
 //!
 //! The environment says how much: `N` records (100000), `D` dimensions
 //! (768), `CENTRES` (256), `QUERIES` (200), half of them near a centre
@@ -16,9 +19,11 @@ use std::time::Instant;
 
 use aildb::build::{Input, build};
 use aildb::format::Measure;
+use aildb::format::rows::Rows;
 use aildb::search::filter::Filter;
+use aildb::search::groups::{arrange, default_count};
 use aildb::search::{Query, search_counted};
-use aildb::store::Index;
+use aildb::store::{Index, NewSegment, Writer};
 
 /// Numbers that are the same on every run and every machine.
 struct Lcg(u64);
@@ -91,23 +96,19 @@ fn timed(
     filters: &[Filter],
     recall: Option<f32>,
     integers: bool,
+    threads: usize,
 ) -> Timed {
-    fn query<'a>(
-        vector: &'a [f32],
-        filters: &'a [Filter],
-        recall: Option<f32>,
-        integers: bool,
-    ) -> Query<'a> {
+    let query = |vector, filters, recall, integers| -> Query<'_> {
         Query {
             vector,
             limit: 10,
             filters,
-            threads: 0,
+            threads,
             integers,
             probes: None,
             recall,
         }
-    }
+    };
     let mut times = Vec::with_capacity(queries.len());
     let (mut found, mut wanted) = ([0u64; 2], [0u64; 2]);
     let (mut scored, mut passed) = (0u64, 0u64);
@@ -234,14 +235,21 @@ fn main() {
         };
         row(
             "exact",
-            &timed(&index, &queries, &[], None, integers),
+            &timed(&index, &queries, &[], None, integers, 0),
             false,
         );
+        if integers && !groups {
+            row(
+                "exact, 1 thread",
+                &timed(&index, &queries, &[], None, integers, 1),
+                false,
+            );
+        }
         if groups {
             let text = format!("recall {recall}");
             row(
                 &text,
-                &timed(&index, &queries, &[], Some(recall), integers),
+                &timed(&index, &queries, &[], Some(recall), integers, 0),
                 true,
             );
         }
@@ -249,17 +257,87 @@ fn main() {
             let language = [Filter::parse("language=l3").unwrap()];
             row(
                 "exact, language=l3",
-                &timed(&index, &queries, &language, None, integers),
+                &timed(&index, &queries, &language, None, integers, 0),
                 false,
             );
             let prefix = [Filter::parse("path^=dir5/").unwrap()];
             row(
                 "exact, path^=dir5/",
-                &timed(&index, &queries, &prefix, None, integers),
+                &timed(&index, &queries, &prefix, None, integers, 0),
                 false,
             );
         }
         drop(index);
         let _ = std::fs::remove_file(Path::new(&file));
+    }
+
+    // the same records as an index of several segments, each with
+    // integers and groups of its own, as runs of `aildb index` leave
+    // one: the records in their order, cut into equal parts
+    let segments: usize = env("SEGMENTS", 16).clamp(1, n);
+    let plain = dir.path().join("plain.aildb");
+    build(
+        &plain,
+        &Input {
+            records: &records,
+            vectors: Some(&vectors),
+            dimension: Some(d as u32),
+            measure,
+            integers: false,
+            groups: None,
+        },
+    )
+    .unwrap();
+    let source = Index::open(&plain).unwrap();
+    let whole = &source.segments()[0];
+    let all = source.records(whole).unwrap();
+    let rows = Rows::whole(d * 4, source.vectors(whole));
+    let file = dir.path().join("index.aildb");
+    let started = Instant::now();
+    let mut writer = Writer::create(&file, source.header()).unwrap();
+    for k in 0..segments {
+        let (first, end) = (k * n / segments, (k + 1) * n / segments);
+        let part = Rows::whole(d * 4, &source.vectors(whole)[first * d * 4..end * d * 4]);
+        let arranged = arrange(&part, d, default_count(end - first), measure).unwrap();
+        let runs: Vec<&[u8]> = arranged
+            .order
+            .iter()
+            .map(|&i| rows.row(first + i as usize))
+            .collect();
+        let records: Vec<_> = arranged
+            .order
+            .iter()
+            .map(|&i| all.get(first + i as usize).unwrap().to_owned())
+            .collect();
+        writer
+            .add(&NewSegment {
+                vectors: &runs,
+                records: &records,
+                data: None,
+                integers: true,
+                groups: Some(&arranged.part),
+            })
+            .unwrap();
+    }
+    let bytes = writer.publish().unwrap();
+    drop(writer);
+    let build_s = started.elapsed().as_secs_f64();
+    let index = Index::open(&file).unwrap();
+    let started = Instant::now();
+    index.verify().unwrap();
+    let check_s = started.elapsed().as_secs_f64();
+    for (search, recall) in [
+        ("exact".to_string(), None),
+        (format!("recall {recall}"), Some(recall)),
+    ] {
+        let t = timed(&index, &queries, &[], recall, true, 0);
+        let found = match recall {
+            Some(_) => format!("{:.3} near, {:.3} anywhere", t.found[0], t.found[1]),
+            None => "all".to_string(),
+        };
+        println!(
+            "| int8, groups, {segments} segments | {build_s:.1} | {bytes} | {check_s:.2} | {search} | {:.2} | {:.2} | {found} | {:.4} |",
+            t.p50, t.p99, t.scored
+        );
     }
 }

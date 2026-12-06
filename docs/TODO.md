@@ -28,8 +28,12 @@ decided in `.agents/knowledge/status/open-items.md`.
   beside them.
 - [ ] The groups of an index that is appended to: each segment has
   its own or none until a run of `index` compacts, which it does
-  after 16 segments. What a search by `recall` finds in an index of
-  up to 16 segments is not measured.
+  after 16 segments. Until then a search by `recall` of queries
+  unlike the records finds far less than of one segment, 0.069
+  against 0.548 of the ten nearest at 1,000,000 records
+  (`docs/performance.md`): a table for the index and not for each
+  segment, or probes shared among the segments by the distance of
+  their groups.
 
 ## 5. Embeddings in the process
 
@@ -59,8 +63,10 @@ decided in `.agents/knowledge/status/open-items.md`.
   runs them there, and no run of it was made. Names beyond ASCII and
   a path of more than 260 bytes have a test that passed on Linux.
 - [ ] The numbers at which a run compacts, 16 segments and more
-  records taken out than kept, were chosen without a measurement of
-  a search of many segments, which `make bench` has not.
+  records taken out than kept: `make bench` has an exact search of
+  16 segments within a tenth of that of one, and no other number of
+  segments; what a compaction of a large index costs a run is not
+  measured.
 - [ ] The records of one language together in a segment, if a
   measurement shows that a filter by language reads less.
 
@@ -87,8 +93,8 @@ decided in `.agents/knowledge/status/open-items.md`.
   the integers of 8 bits met it on the machine of
   `docs/performance.md`.
 - [ ] What `make bench` does not measure: a cold search, a search
-  through the command, `l2` and `dot`, fewer threads, an index of
-  several segments, the memory of a build.
+  through the command, `l2` and `dot`, numbers of threads between
+  one and all, the memory of a build.
 - [ ] `recall` for queries that are unlike the records: it found
   about half of the ten nearest for such queries of `make bench` and
   0.82 for the queries in words of the corpus `ail`. A table measured

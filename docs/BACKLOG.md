@@ -232,6 +232,10 @@ What is done, under the step of `TODO.md` it was an item of.
   result `recall 0.95` and a search without the integers of 8 bits
   give. `docs/evaluation.md` has the run of 2026-12-06 with
   nomic-embed-text.
+- [x] `make bench` with an exact search on one thread and with the
+  same records as 16 segments, each with integers and groups, exact
+  and with `recall`; the three runs made again
+  (`docs/performance.md`, 2026-12-06).
 
 ## 10. Distribution
 
