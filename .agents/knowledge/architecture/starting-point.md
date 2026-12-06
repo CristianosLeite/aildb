@@ -19,6 +19,12 @@ that needs nothing else. This page has the decisions it starts from
   are those of aildb in AIL: the documents the code follows in
   `docs/`, the work in `docs/TODO.md` and `docs/BACKLOG.md`, the
   knowledge base. aildb in AIL is not changed.
+- **It is version 0.3.0 of aildb, in the repository of aildb**
+  (2026-12-06). It was begun in a directory of its own, `aildb-rs`,
+  so that the engine in AIL stayed whole while this one was
+  written; it is not a second product. A snapshot of a version
+  before it is not read, which a change of the second number of the
+  version says.
 - **One executable.** With no argument it opens the desktop
   interface, with a command it is the command line, and `aildb mcp`
   is the MCP server. Reason: one file to install on each platform.

@@ -7,9 +7,11 @@ macOS, with a command line, a server of the Model Context Protocol and a
 desktop interface, and it computes the embeddings itself from a model
 file on the disk. Nothing else is installed and no server is run.
 
-This repository is the engine written in Rust. It follows
-[aildb in AIL](https://github.com/CristianosLeite/aildb), whose files it
-does not read: the file format and the interface were designed again.
+This is the engine written in Rust, which is to be released as version
+0.3.0 of [aildb](https://github.com/CristianosLeite/aildb), in that
+repository. The versions before it were written in AIL; it does not
+read their files: the file format and the interface were designed
+again.
 
 It is being written. [docs/TODO.md](docs/TODO.md) has the steps and what
 each is to have; [AGENTS.md](AGENTS.md) says how the repository is

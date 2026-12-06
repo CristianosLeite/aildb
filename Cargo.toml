@@ -1,11 +1,11 @@
 [package]
 name = "aildb"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.90"
 description = "A local, file-based vector database in one executable"
 license = "Apache-2.0"
-repository = "https://github.com/CristianosLeite/aildb-rs"
+repository = "https://github.com/CristianosLeite/aildb"
 default-run = "aildb"
 
 [lib]
