@@ -2,5 +2,7 @@
 //! by one writer at a time, written again by a compaction.
 
 pub mod reader;
+pub mod writer;
 
 pub use reader::{Index, Report, Segment};
+pub use writer::{NewSegment, Writer};

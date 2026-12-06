@@ -1,0 +1,97 @@
+# Durability
+
+What a writer of an index leaves when it is interrupted, and what it
+assumes of the system for a loss of power. The file is
+[format.md](format.md).
+
+## One writer
+
+A writer takes a lock before it reads or writes anything: an exclusive
+lock of the system on the file `<index>.lock`, which it makes if it is
+not there and never removes. A second writer does not wait: it ends
+with status 5. The lock goes when the process ends, however it ends.
+The lock is advisory and of one machine: two machines that write one
+file on a share are not kept apart.
+
+A reader takes no lock and is never kept out.
+
+## A new file
+
+`build`, `compact` and the first `index` write a file that is new:
+
+1. The whole file, its header, its segments and its root, is written
+   to `<index>.tmp`.
+2. `<index>.tmp` is synced.
+3. It is renamed to `<index>`, which replaces what was there in one
+   step.
+4. The directory is synced.
+
+Until step 3 the name has what it had, or nothing. A writer that ends
+before it leaves `<index>.tmp`, which the next one writes anew, and a
+writer that fails removes it. If step 2 fails, nothing is renamed and
+the status is 4. If step 4 fails, the new file has the name and the
+system did not confirm that the rename is on the disk: the status is 6.
+
+## An append
+
+A later `index` appends to the file:
+
+1. What the file has after its root in use, which a writer that was
+   interrupted left, is cut off. Where the system does not cut a file
+   that a reader has mapped, zeros are written there and synced:
+   zeros are no block.
+2. The new segments are written at the end and synced.
+3. A root is written after them, and the file is synced again.
+
+A reader takes the last root that is whole
+([format.md](format.md#which-root-a-reader-takes)), and a root is
+whole only with its CRC-32. So a writer that ends anywhere before the
+last byte of the root has changed nothing of the index: the file has
+bytes after the root in use, which `check` counts and the next writer
+cuts off. Nothing before the old end of the file is ever written
+again, so no interruption damages what was published.
+
+The segments are synced before the root is written because a search
+does not sum the parts of a segment: a root that reached the disk when
+the segments it names did not would be taken, and would name bytes
+that were never written.
+
+If the sync of step 2 fails the status is 4 and no root is written. If
+the sync of step 3 fails the root is in the file and the system did
+not confirm that it is on the disk: the status is 6.
+
+## A reader while a file changes
+
+A reader maps the file and uses nothing after the root it took. An
+append writes after that root, and a cut takes away only what is after
+the root in use, so the bytes a reader uses do not change under it. A
+reader that started before a publication answers from the index
+before it.
+
+`compact` and `build` put another file under the name. On Linux and
+macOS a reader keeps the file it mapped. On Windows the rename is the
+one the Rust standard library asks for, which replaces a file that is
+open; that a file which is mapped is replaced there is to be shown by
+a test with two processes on Windows, which no run has made yet.
+
+## A loss of power
+
+The assumptions are those of a file system that keeps what `fsync`
+confirmed:
+
+- After a sync that the system confirmed, the bytes are on the disk.
+- A rename within one directory replaces the name in one step, and is
+  on the disk once the directory is synced.
+- Bytes that were appended and not synced may be there, may be
+  missing, or may be other bytes; the length of the file may have
+  grown without them. A block of such bytes fails its CRC-32 and the
+  reader stops before it.
+
+On macOS `fsync` does not ask the drive to empty its cache; what is
+synced there survives a crash of the system and may not survive a loss
+of power. On Windows the directory is not synced: NTFS logs a rename
+itself.
+
+A disk that loses or changes bytes it confirmed is found by
+`aildb check`, which sums every part, and not by a search
+([format.md](format.md#integrity-checks)).

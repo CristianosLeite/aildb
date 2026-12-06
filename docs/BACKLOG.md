@@ -33,3 +33,14 @@ What is done, under the step of `TODO.md` it was an item of.
   heads of its segments checked; `verify` sums every part, checks the
   zeros, the vectors, the records, the data and the sequences of the
   roots (2026-12-06).
+- [x] The writer of a file, `src/store/writer.rs`: a new file
+  written beside its name, synced and renamed, and an append that
+  cuts what an interrupted writer left, syncs its segments and then
+  writes and syncs a root; records taken out as ranges, and a segment
+  of which nothing is left dropped from the root (2026-12-06).
+- [x] The lock of a writer, the file `<index>.lock`, and status 5 for
+  a second one (2026-12-06).
+- [x] `docs/durability.md`: the steps of a new file and of an append,
+  what an interruption leaves at each, the statuses 4 and 6, a reader
+  while the file changes, and what is assumed of the system
+  (2026-12-06).

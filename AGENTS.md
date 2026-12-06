@@ -17,6 +17,7 @@ The repository was made on 2026-12-06 and is local: it has no remote yet. To pub
 The documents the code follows, each changed in the commit that changes what it describes:
 
 - `docs/format.md`: the file of an index, version 1: the header, the blocks (a segment of vectors, records and data; a root of segments, ranges taken out and sections), which root a reader takes, the CRC-32 of each part and who checks it, the validation of `check`, the limits.
+- `docs/durability.md`: the lock of a writer, the steps of a new file and of an append and what an interruption leaves at each, a reader while the file changes, what is assumed for a loss of power.
 
 How it is built and tested:
 
@@ -28,7 +29,7 @@ Where things are:
 
 - `src/main.rs` is the entry point, which with `src/cli/` is all that prints and ends the process. `src/lib.rs` is the library, which a program that names aildb as a dependency calls.
 - `src/format/`: the file as bytes, with nothing that opens one: `mod.rs` (the header, a block header, the measure, the limits), `segment.rs` (the head of a segment and the layout of its parts), `record.rs` (the records part, a name and typed fields for each record, and the data part), `root.rs` (a root) and `bytes.rs` (numbers read within their bounds, the CRC-32). Their tests are `tests/format_header.rs`, `format_segment.rs`, `format_record.rs` and `format_root.rs`.
-- `src/store/`: the file on a disk. `reader.rs` is an index open for reading: the mapping, the root in use, the parts of a segment, and `verify`, what `check` does. Its test is `tests/store_reader.rs`; `tests/common/mod.rs` puts a file together from the codec with no code of the store.
+- `src/store/`: the file on a disk. `reader.rs` is an index open for reading: the mapping, the root in use, the parts of a segment, and `verify`, what `check` does. `writer.rs` is the one writer: the lock (`<index>.lock`), a new file written as `<index>.tmp` and renamed, an append, records taken out, and the publication with its syncs. `src/hook.rs` is the stop points of a writer, which do nothing without the feature `failpoints`. The tests are `tests/store_reader.rs` and `tests/store_writer.rs`; `tests/common/mod.rs` puts a file together from the codec with no code of the store.
 - `src/error.rs`: the error of the library and the exit status of each kind.
 - `src/status.rs`: the exit statuses (0, 2 usage, 3 invalid file or input, 4 I/O, 5 another writer, 6 written without confirmed durability, 7 the embedding engine failed).
 

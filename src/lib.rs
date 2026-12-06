@@ -7,5 +7,6 @@
 
 pub mod error;
 pub mod format;
+pub mod hook;
 pub mod status;
 pub mod store;

@@ -20,6 +20,11 @@ path = "src/main.rs"
 crc32fast = "1.5.6"
 memmap2 = "0.9.12"
 
+[features]
+# stop points for the tests of a writer that is killed; no part of the
+# executable that is distributed
+failpoints = []
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
