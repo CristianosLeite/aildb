@@ -12,8 +12,10 @@ it were written in AIL, and their sources are in the history of this
 repository, at the tag `v0.2.3`; their files are not read: the file
 format and the interface were designed again.
 
-It is being written. [docs/TODO.md](docs/TODO.md) has the steps and what
-each is to have; [AGENTS.md](AGENTS.md) says how the repository is
+[docs/usage.md](docs/usage.md) has the commands and
+[docs/install.md](docs/install.md) the way from an archive to a
+directory that is searched. [docs/TODO.md](docs/TODO.md) has what is
+left to do, and [AGENTS.md](AGENTS.md) says how the repository is
 worked on.
 
 aildb is distributed under the Apache License 2.0 ([LICENSE](LICENSE)).
