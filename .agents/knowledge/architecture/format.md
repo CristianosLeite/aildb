@@ -1,0 +1,48 @@
+---
+title: The file format
+last-verified: 2026-12-06
+sources: docs/format.md, src/format/
+status: current
+---
+
+# The file format
+
+`docs/format.md` is the format; this page has why it is so. All of it
+was chosen on 2026-12-06 and waits for review.
+
+- **Blocks with a header of their own.** A reader finds the root in
+  use by going from block to block from the start, which reads 32
+  bytes for each. Rejected: a trailer at the end of the file that
+  points to the root, which an append that was cut short destroys, so
+  that a reader would have to search backwards for bytes that look
+  like one.
+- **A head that a search checks and parts that it does not sum.** The
+  CRC-32 of the vectors of 1,000,000 records of 768 dimensions is a
+  read of 3 GB, which an approximate search exists to avoid. So the
+  block header sums the head, the head sums each part, and only
+  `check` and `compact` sum the parts. Everything is read within its
+  bounds, so a damaged part gives a wrong answer or an error, not a
+  read outside the file. aildb in AIL summed the whole file for every
+  search; that is given up.
+- **No fields declared for the whole file.** Each segment has its own
+  keys, and a record names a key by its place among them. A file that
+  is appended to can then take a record with a key no earlier segment
+  had, and no root has to carry a schema.
+- **Three types of a value.** A text, a signed integer of 64 bits and
+  a binary64, which are what a filter compares.
+- **Records in rows.** A filter reads every record it tests. Fields
+  in columns would make a filter of one field read less; that waits
+  for a measurement that asks for it.
+- **Sections.** The identity of the model, the configuration and the
+  manifest of an indexed directory are bytes with a name in the root,
+  so the format does not change when a command keeps one more thing.
+- **Ranges of records taken out.** An indexed file is a run of
+  records, so what a refresh takes out is a few ranges.
+- **Numbers read byte by byte.** `from_le_bytes` on slices, with no
+  cast of the mapping to a slice of numbers: no `unsafe` but the
+  mapping itself, and the same code on a machine of the other byte
+  order.
+- **CRC-32 by the crate `crc32fast`.** The sum zlib computes, so a
+  test can compute it apart.
+- **The data are stored as they are.** Compression of them is an
+  item of step 6, where the text of a chunk is first kept.

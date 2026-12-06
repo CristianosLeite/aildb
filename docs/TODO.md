@@ -10,19 +10,9 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 2. The file and its store
 
-- [ ] `docs/format.md`: the file of an index. A header (the dimension,
-  the measure, the identity of the model, the fields of a record),
-  segments that nothing changes (vectors of binary32, a column of
-  8-bit integers for the scan, records of a name and typed fields,
-  the data of a record if it is kept, the groups of the segment) and
-  a root appended at each publication (the segments that are alive,
-  the records taken out, the manifest and the configuration of an
-  indexed directory), each part with a CRC-32. What a reader
-  validates, and the limits.
 - [ ] `docs/durability.md`: what an append that was interrupted
   leaves, which root a reader takes, what is synced and when, the
   lock of a writer, and what is assumed for a loss of power.
-- [ ] The writer and the reader of the header, a segment and a root.
 - [ ] The reader of a file: mapped, the last valid root found from
   the end, every part validated.
 - [ ] The lock of a writer, and status 5 for a second one.
@@ -88,6 +78,8 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] Runs that fail, overlap or are killed.
 - [ ] `aildb search --text`: a query in words, embedded by the model
   of the index; the text of a record given back with it.
+- [ ] The data part compressed, if a measurement of an indexed
+  directory shows what it saves.
 - [ ] Names of files beyond ASCII and a path of 260 bytes or more on
   Windows, a test each.
 

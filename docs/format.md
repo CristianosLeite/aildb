@@ -1,0 +1,264 @@
+# The file of an index
+
+An index is one file. It is written once, by `aildb build` or the first
+`aildb index`, and after that it is only added to at its end: a
+publication appends what is new and a root that says what the index now
+is, and nothing that was written is changed. `aildb compact` writes the
+file again without what no root names any more and puts it in the place
+of the old one. This page is the format, version 1. The format is not
+fixed before the first release: until then a change of it changes this
+page and no version number.
+
+A program that reads a file checks what [Validation](#validation) asks
+before it uses a byte of it.
+
+## Layout
+
+Every number is an unsigned integer, little-endian, unless it is said
+to be signed or a binary32 or binary64 of IEEE 754, which are
+little-endian too. The file is a header of 32 bytes and then blocks,
+one after another with nothing between them. A block is a block header
+of 32 bytes and a body whose length is a multiple of 8, so every block
+and every part of one starts at a multiple of 8.
+
+| Part | Starts at | Bytes |
+|---|---|---|
+| header | 0 | 32 |
+| block | 32 | 32 and its body |
+| block | the end of the block before | 32 and its body |
+
+There are two kinds of block. A **segment** has records and their
+vectors. A **root** names the segments that the index is made of and
+the records of them that were taken out, and carries the sections,
+bytes with a name that the command which wrote the file keeps there.
+A file has at least one root.
+
+## Header
+
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 8 | `89 41 49 4C 44 42 0D 0A`, the byte 0x89, `AILDB`, a carriage return and a line feed |
+| 8 | 4 | the version, 1 |
+| 12 | 4 | the dimension, the number of elements of every vector, 1 to 65536 |
+| 16 | 4 | the measure: 0 `cosine`, 1 `l2`, 2 `dot` |
+| 20 | 4 | 0 |
+| 24 | 4 | the CRC-32 of the bytes 0 to 23 |
+| 28 | 4 | 0 |
+
+## Block header
+
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 4 | `41 42 4C 4B`, `ABLK` |
+| 4 | 4 | the kind: 1 a segment, 2 a root |
+| 8 | 8 | the length of the body, a multiple of 8 |
+| 16 | 8 | the length of the head, the first bytes of the body, at most the length of the body |
+| 24 | 4 | the CRC-32 of the head |
+| 28 | 4 | the CRC-32 of the bytes 0 to 27 of this block header |
+
+The head is what a reader checks of a block before it uses it: the
+whole body of a root, and of a segment the table that says where its
+parts are and what the CRC-32 of each is.
+
+## Segment
+
+The head of a segment:
+
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 8 | the number of records, at least 1 |
+| 8 | 4 | the number of parts |
+| 12 | 4 | 0 |
+| 16 | 24 for each part | the parts |
+
+and a part in it:
+
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 4 | the kind of the part |
+| 4 | 4 | the CRC-32 of its bytes |
+| 8 | 8 | where it starts, counted from the start of the body, a multiple of 8 |
+| 16 | 8 | its length in bytes |
+
+The parts are in the table in the order of their kinds, each kind at
+most once, and in the body in the same order: the first starts where
+the head ends, each next one at the first multiple of 8 at or after the
+end of the one before, and the body ends at the first multiple of 8 at
+or after the end of the last. The bytes between two parts are zeros.
+
+| Kind | Part | Is it there |
+|---|---|---|
+| 1 | vectors | always |
+| 2 | records | always |
+| 3 | data | if the data of a record are kept |
+
+### Vectors
+
+The vector of each record in the order of the records, each element a
+binary32, so `4 * dimension * records` bytes. Every element is finite.
+In a file of the measure `cosine` every vector has the length 1, as
+near as binary32 has it: `build` divides a vector by its length before
+it stores it. In a file of the other measures a vector is stored as it
+was given.
+
+### Records
+
+A record is a name and fields, and a field is a key and a value that is
+a text, an integer or a real number. The part is three things one after
+another:
+
+1. The keys of the segment: their number in 4 bytes, and for each its
+   length in 2 bytes and its bytes; then zeros to the next multiple
+   of 8. A key is 1 to 255 bytes of UTF-8. The keys are distinct and
+   in the order of their bytes.
+2. The offsets: one of 8 bytes for each record and one more. The
+   record `i` is the bytes from the offset `i` to the offset `i + 1`
+   of what follows. The first is 0, none is less than the one before,
+   and the last is the length of what follows.
+3. The records. One is the length of its name in 2 bytes, the name,
+   the number of its fields in 2 bytes, and the fields:
+
+   | Bytes | Value |
+   |---|---|
+   | 2 | the key, its place among the keys of the segment, from 0 |
+   | 1 | the type: 1 a text, 2 an integer, 3 a real number |
+   | as the type says | a text: its length in 4 bytes and its bytes; an integer: 8 bytes, signed; a real number: a binary64, finite |
+
+   A name is 1 to 65535 bytes of UTF-8, and a text is UTF-8. The
+   fields of a record are in the order of their keys, and a key is in
+   a record at most once. A record ends where its last field ends.
+
+Names need not be distinct.
+
+### Data
+
+The data of a record are bytes that a search gives back with it: the
+text that was embedded, for one. The part is the offsets, as in the
+records part, and the bytes. A record that has no data has two equal
+offsets.
+
+## Root
+
+The whole body of a root is its head.
+
+| At | Bytes | Value |
+|---|---|---|
+| 0 | 8 | the sequence: 1 in the first root of a file, and in each later one 1 more than in the root before |
+| 8 | 8 | the number of records of the index: those of its segments less those taken out |
+| 16 | 4 | the number of segments |
+| 20 | 4 | the number of sections |
+| 24 | | the segments, then the sections |
+
+A segment in a root:
+
+| Bytes | Value |
+|---|---|
+| 8 | where its block header starts in the file |
+| 8 | the number of its records |
+| 8 | the number of ranges taken out |
+| 16 for each range | the first record of the range, from 0, and how many records it has, at least 1 |
+
+The segments are in the order they are in the file, and each is a whole
+block of the kind 1 that ends before the root starts. The ranges of a
+segment are in order, and each starts after the end of the one before
+and at least one record further. They do not take out every record of
+the segment: such a segment is left out of the root.
+
+A section:
+
+| Bytes | Value |
+|---|---|
+| 2 | the length of its name |
+| the name | 1 to 64 bytes, each a lower-case letter of ASCII, a digit or `-` |
+| | zeros to the next multiple of 8 |
+| 8 | the length of its bytes |
+| its bytes | |
+| | zeros to the next multiple of 8 |
+
+The sections are in the order of their names, which are distinct. What
+is in a section is the business of the command that writes it; this
+format gives it a place and a CRC-32.
+
+An index of no records is a root with no segment.
+
+## Which root a reader takes
+
+A reader goes from block to block from the byte 32. A block is whole
+when its header has its own CRC-32, a kind that is known and lengths
+that the rules above allow, and its body ends at or before the end of
+the file. The reader stops at the first block that is not whole or at
+the end of the file. Of the roots it passed it takes the last whose
+head has the CRC-32 that the block header says. The index is what that
+root says, and what is in the file after it is not used.
+
+So an append that was cut short, which leaves a block without its end
+or a segment that no root names, leaves the index as it was, and the
+next writer cuts the file at the end of the root in use before it
+appends ([durability.md](durability.md)). A file in which no root is
+found is not valid.
+
+## Integrity checks
+
+The CRC-32 is that of IEEE 802.3 (the polynomial 0x04C11DB7 reflected,
+start and final XOR 0xFFFFFFFF), which zlib computes.
+
+It covers every byte that is used but the zeros between parts, which
+are checked to be zeros: the header and each block header sum
+themselves, the head of a block is summed in its block header, and
+each part of a segment in the head.
+
+Who checks what:
+
+- A **search** checks the header, the block headers it passes, the
+  head of the root it takes and the head of each segment of that
+  root. It does not sum the parts: it would read the whole file for
+  a search that is to read little of it. Whatever it reads of a part
+  it reads within the bounds of that part, so a part that was damaged
+  gives a wrong answer or the status 3 and never a read outside the
+  file.
+- **`aildb check`** sums every part too, and checks everything under
+  [Validation](#validation).
+- A **writer** checks what a search checks before it appends, and
+  `compact` what `check` checks before it replaces the file.
+
+That a search does not sum the vectors is a choice that waits for
+review.
+
+## Validation
+
+`check` accepts a file when all of this holds, and says the first thing
+that does not:
+
+1. The header: the magic, the version, a dimension and a measure in
+   their ranges, the zeros, the CRC-32.
+2. A root is found.
+3. The root in use: its segments and sections as [Root](#root) says,
+   nothing after the last section but zeros to the multiple of 8, and
+   the number of records equal to that of the segments less the
+   ranges.
+4. Each segment of that root: the head as [Segment](#segment) says,
+   its number of records the one the root says, the CRC-32 of each
+   part, the zeros between the parts, the length of the vectors, every
+   element finite, every key, name, text and real number as
+   [Records](#records) says, and the offsets of the records and of the
+   data.
+5. The roots before the one in use have sequences that rise by 1 up
+   to it.
+
+`check` also says how many bytes after the root in use the file has.
+They are no fault: a writer leaves them when it is interrupted.
+
+## Limits
+
+| What | At most |
+|---|---|
+| the dimension | 65536 |
+| the records of an index | 2^40 |
+| the segments of a root | 65536 |
+| the sections of a root | 256 |
+| the keys of a segment | 65535 |
+| the fields of a record | 65535 |
+| a key | 255 bytes |
+| a name | 65535 bytes |
+| a text | 2^32 - 1 bytes |
+| the name of a section | 64 bytes |

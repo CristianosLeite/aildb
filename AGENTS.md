@@ -12,7 +12,11 @@ Two things hold above every other choice: an index is one portable file, and no 
 
 ## State
 
-The repository was made on 2026-12-06 and is local: it has no remote yet. To publish it and to give the tag of a release are the owner's. `docs/TODO.md` has the ten steps in the order they are taken and what each is to have; `docs/BACKLOG.md` has what is done, under its step. Step 1, the skeleton, is on the branch `skeleton`: the crate, `make test`, the workflow, the rules and the knowledge base. Much of what is built is chosen by the agent and waits for review: `.agents/knowledge/status/open-items.md` lists it.
+The repository was made on 2026-12-06 and is local: it has no remote yet. To publish it and to give the tag of a release are the owner's. `docs/TODO.md` has the ten steps in the order they are taken and what each is to have; `docs/BACKLOG.md` has what is done, under its step. Step 1, the skeleton, is on the branch `skeleton`: the crate, `make test`, the workflow, the rules and the knowledge base. Step 2, the file and its store, is being written on the branch `store`, which stands on it. Much of what is built is chosen by the agent and waits for review: `.agents/knowledge/status/open-items.md` lists it.
+
+The documents the code follows, each changed in the commit that changes what it describes:
+
+- `docs/format.md`: the file of an index, version 1: the header, the blocks (a segment of vectors, records and data; a root of segments, ranges taken out and sections), which root a reader takes, the CRC-32 of each part and who checks it, the validation of `check`, the limits.
 
 How it is built and tested:
 
@@ -23,6 +27,8 @@ How it is built and tested:
 Where things are:
 
 - `src/main.rs` is the entry point, which with `src/cli/` is all that prints and ends the process. `src/lib.rs` is the library, which a program that names aildb as a dependency calls.
+- `src/format/`: the file as bytes, with nothing that opens one: `mod.rs` (the header, a block header, the measure, the limits), `segment.rs` (the head of a segment and the layout of its parts), `record.rs` (the records part, a name and typed fields for each record, and the data part), `root.rs` (a root) and `bytes.rs` (numbers read within their bounds, the CRC-32). Each has its tests beside it.
+- `src/error.rs`: the error of the library and the exit status of each kind.
 - `src/status.rs`: the exit statuses (0, 2 usage, 3 invalid file or input, 4 I/O, 5 another writer, 6 written without confirmed durability, 7 the embedding engine failed).
 
 ## Rules
