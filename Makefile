@@ -21,6 +21,8 @@
 #                  that archive run in a container without Rust, git
 #                  and network
 # make image        the image localhost/aildb:<version> of Containerfile
+# make image-check [MODEL=FILE]
+#                  containers of that image without a network
 CARGO ?= cargo
 N ?= 100000
 D ?= 768
@@ -59,4 +61,7 @@ dist-check:
 image:
 	tools/image.sh
 
-.PHONY: all test test-model bench eval dist dist-check image
+image-check:
+	MODEL=$(MODEL) tools/image-check.sh
+
+.PHONY: all test test-model bench eval dist dist-check image image-check

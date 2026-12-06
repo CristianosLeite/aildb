@@ -113,7 +113,5 @@ decided in `.agents/knowledge/status/open-items.md`.
   for a processor that is not x86-64.
 - [ ] The image built and run by podman, on a host with SELinux, and
   with a graphics card given to the container.
-- [ ] A check of the image as a command, as `make dist-check` is of
-  the archive.
 - [ ] The release of 0.3.0: the branch `rust-engine` merged into
   `main`, the tag, and the archives of the three systems.

@@ -30,6 +30,8 @@ What was chosen for step 10 on 2026-12-06. It waits for review.
 - **The expected scores of `dist-check` were computed apart**, in
   Python: 0.9 and 0.2 over the square root of 0.86, rounded to
   binary32.
-- **The image is checked by hand so far**, under another name than
-  `localhost/aildb`, which on the development machine is the image
-  of the engine in AIL.
+- **The image is checked by `make image-check`** (2026-12-06), which
+  is run under another name than `localhost/aildb` (`TAG=`) on the
+  development machine, where that name is the image of the engine in
+  AIL. Each step is a container of its own, as a user runs the
+  image, and git is run by naming it as the entry point.

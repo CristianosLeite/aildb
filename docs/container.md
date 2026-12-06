@@ -4,7 +4,8 @@
 of it: Debian 12 with git and the executable, without the window.
 
 ```
-make image          # localhost/aildb:<version> and :latest
+make image                    # localhost/aildb:<version> and :latest
+make image-check [MODEL=FILE] # containers of it, without a network
 ```
 
 podman builds it or, where there is none, docker; `CONTAINER=` names
@@ -52,10 +53,19 @@ podman itself, where only docker was at hand.
 
 ## What was checked
 
+`make image-check` runs containers of the image without a network,
+each with a directory of the host at `/work` and the user of the
+host. They print the version, build an index of three records, check
+it, search it by a vector with a filter and with the data, compact
+it, and answer a call of the MCP server, and `aildb` without a
+command prints its help, since the image has no window. The git of
+the image makes a work tree of three files and one that it ignores.
+With `MODEL=FILE`, whose directory is mounted to be read, that tree
+is indexed, three records with `"git":true`, and a search in words
+finds the file it is to find. What the containers print is compared
+with lines that are in the script, and every file they left is to be
+the user's.
+
 On 2026-12-06, with docker 29.10.1 on Linux, the image was built
-under another name than its own, 255 MB, and containers of it without
-a network, with the user of the host, printed the version, indexed a
-copy of `docs` of this repository with the GGUF of nomic-embed-text
-mounted read-only (93 records), searched it in words, and answered a
-call of the MCP server; the index on the host was the user's. The
-image has no window: `aildb` without a command prints its help there.
+under another name than its own (`TAG=`), and `make image-check`
+passed without a model and with the GGUF of nomic-embed-text v1.5.
