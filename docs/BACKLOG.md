@@ -198,3 +198,18 @@ What is done, under the step of `TODO.md` it was an item of.
   result `recall 0.95` and a search without the integers of 8 bits
   give. `docs/evaluation.md` has the run of 2026-12-06 with
   nomic-embed-text.
+
+## 10. Distribution
+
+- [x] `make dist`, `tools/dist.sh`: the sources of a revision taken
+  out of git, built, and packed with `LICENSE`, `NOTICE` and `BUILD`.
+  On Linux the executable is built in a container of Debian 12 with
+  the C++ library linked in (the feature `static-stdcxx`), so it asks
+  for `GLIBC_2.36` at most (2026-12-06).
+- [x] `make dist-check`, `tools/dist-check.sh`: the archive run in a
+  container without Rust, git and network, its lines compared, and
+  with `MODEL=` a directory indexed and searched there (2026-12-06).
+- [x] `Containerfile`, `make image` and `docs/container.md`: an image
+  of the executable without the window, with git (2026-12-06).
+- [x] `docs/install.md`: from the archive and a model file to a
+  directory searched in words (2026-12-06).

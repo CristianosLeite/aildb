@@ -50,4 +50,6 @@ its headers, bindgen ends with `'stdbool.h' file not found`;
 them. The first build compiles llama.cpp and takes minutes.
 
 The debug executable is about 118 MB with llama.cpp in it, and needs
-`libstdc++`, `libgcc_s`, `libm` and `libc` of the system.
+`libstdc++`, `libgcc_s`, `libm` and `libc` of the system; with the
+feature `static-stdcxx` the first is linked in
+([distribution](distribution.md)).

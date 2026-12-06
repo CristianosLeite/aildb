@@ -76,7 +76,8 @@ compiler, and reads its header with libclang. It is the feature
 engine, whose commands that embed end with status 7.
 
 OpenMP is not used, so the executable needs no library of it beside
-itself.
+itself. With the feature `static-stdcxx` the C++ library is linked in
+too, as it is in the archive of a release for Linux.
 
 ## What was checked
 

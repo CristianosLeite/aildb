@@ -37,6 +37,9 @@ llama = ["dep:llama-cpp-2"]
 cuda = ["llama", "llama-cpp-2/cuda"]
 vulkan = ["llama", "llama-cpp-2/vulkan"]
 metal = ["llama", "llama-cpp-2/metal"]
+# the C++ library linked into the executable, so that it needs none
+# beside it; the archive of a release for Linux is built with it
+static-stdcxx = ["llama", "llama-cpp-2/static-stdcxx"]
 # an engine that needs no model file, for the tests; no part of the
 # executable that is distributed
 fake-embedder = []

@@ -10,6 +10,7 @@ The pages here are about aildb in Rust. The decisions of aildb in AIL, which thi
 - [The index of a directory](architecture/index-directory.md) — one file with the configuration and the manifest in its root, no cache of vectors, records found by their field `path`, batches that are published, what makes an index anew, the refresh before a search by text
 - [The MCP server](architecture/mcp.md) — the protocol written here and no SDK, one process of the client with the model loaded, the file mapped again by its length, time and number, a failed search as a result
 - [The window](architecture/gui.md) — iced with its thread pool, the state and the work apart so that a test needs no display, work started when its task runs, no subprocess, `aildb` without a command
+- [Distribution](architecture/distribution.md) — the archive for Linux built in a container of Debian 12 with the C++ library linked in, one archive a system built on that system, the image without the window
 
 ## testing
 - [Measurements and evaluation](testing/measurements.md) — what the bench times and what it leaves out, queries near and anywhere, a run on an idle machine, the corpora taken as they were

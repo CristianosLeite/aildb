@@ -15,6 +15,12 @@
 #                  the retrieval evaluation of docs/evaluation.md; it
 #                  needs git, the network the first time, and a
 #                  model file
+# make dist [REV=]  the archive of a release for this system, in
+#                  build/dist; on Linux built in a container
+# make dist-check [MODEL=FILE]
+#                  that archive run in a container without Rust, git
+#                  and network
+# make image        the image localhost/aildb:<version> of Containerfile
 CARGO ?= cargo
 N ?= 100000
 D ?= 768
@@ -44,4 +50,13 @@ bench:
 eval:
 	tools/eval.sh $(MODEL) $(CORPORA)
 
-.PHONY: all test test-model bench eval
+dist:
+	tools/dist.sh
+
+dist-check:
+	MODEL=$(MODEL) tools/dist-check.sh
+
+image:
+	tools/image.sh
+
+.PHONY: all test test-model bench eval dist dist-check image

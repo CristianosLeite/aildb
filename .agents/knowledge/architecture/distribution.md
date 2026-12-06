@@ -1,0 +1,35 @@
+---
+title: Distribution
+last-verified: 2026-12-06
+sources: tools/dist.sh, tools/dist-check.sh, tools/image.sh, Containerfile, docs/install.md, docs/container.md
+status: current
+---
+
+# Distribution
+
+What was chosen for step 10 on 2026-12-06. It waits for review.
+
+- **The archive for Linux is built in a container.** An executable
+  built on the development machine asked for `GLIBC_2.43`, the C
+  library of that machine, and would not start on an older system.
+  Built on Debian 12 it asks for `GLIBC_2.36`. Rejected: a static
+  executable with musl, which llama.cpp and the window were not
+  tried with.
+- **The C++ library is linked in** (`static-stdcxx`, a feature of
+  the crate of llama.cpp), so the executable needs `libc`, `libm`
+  and `libgcc_s`, which every system with that C library has.
+- **One archive a system, built on that system.** llama.cpp is not
+  cross-compiled. Windows and macOS wait for a run of
+  `tools/dist.sh` there, or for a job of the workflow.
+- **One `Containerfile` for the archive and the image.** The build
+  stage takes the features as an argument: with the window for the
+  archive (the stage `export`), without it for the image.
+- **The image has git**, which `aildb index` asks for the files of
+  a work tree, and lets it read a tree of any owner, since a mounted
+  directory is seldom the container's user's.
+- **The expected scores of `dist-check` were computed apart**, in
+  Python: 0.9 and 0.2 over the square root of 0.86, rounded to
+  binary32.
+- **The image is checked by hand so far**, under another name than
+  `localhost/aildb`, which on the development machine is the image
+  of the engine in AIL.

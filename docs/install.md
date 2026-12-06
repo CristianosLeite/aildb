@@ -1,0 +1,100 @@
+# Installing aildb
+
+From the archive of a release and a model file to a directory that is
+searched in words. Nothing else is installed: no runtime, no server,
+no second program.
+
+## The archive
+
+A release has an archive for each system,
+`aildb-<version>-<machine>-<system>.tar.gz`, with a `.sha256` beside
+it. In it are the executable `aildb` (`aildb.exe` on Windows),
+`LICENSE`, `NOTICE` and `BUILD`, which says the revision it was built
+from.
+
+```
+sha256sum -c aildb-0.3.0-x86_64-linux.tar.gz.sha256
+tar -xzf aildb-0.3.0-x86_64-linux.tar.gz
+aildb-0.3.0-x86_64-linux/aildb --version
+```
+
+The executable can be put anywhere; a directory of `PATH` lets it be
+typed as `aildb`.
+
+The executable for Linux needs the C library of the system and
+nothing else for its commands and its MCP server; `BUILD` and
+`make dist-check` say which version at least. Its window also needs
+what a window needs on that system, Wayland or X11 and a graphics
+driver.
+
+## A model
+
+aildb computes embeddings with a model file of GGUF
+([embedding.md](embedding.md)). One is fetched once, from wherever
+its authors publish it, and kept anywhere; nomic-embed-text is the
+one the evaluation of this repository uses. Its prefixes are
+`search_document: ` and `search_query: `.
+
+## A directory searched in words
+
+```
+aildb index ~/projects/mine -m ~/models/nomic-embed-text.gguf \
+      --document-prefix "search_document: " --query-prefix "search_query: "
+aildb search ~/projects/mine --text "where is the configuration read" -k 5 --data
+```
+
+The first command makes `~/projects/mine/.aildb`, which is the whole
+index: the model, the prefixes and the list of the files are in it
+([index.md](index.md)). A later `aildb index ~/projects/mine`, with
+no option, embeds what changed, and a search does that by itself
+before it searches.
+
+To change the model, name another: `aildb index ~/projects/mine -m
+OTHER.gguf` makes the index anew. In a work tree of git, `.aildb`
+and `.aildb.lock` are best named in `.gitignore`.
+
+## The window
+
+`aildb` with no command opens the window, where the same is done
+with the mouse ([desktop.md](desktop.md)).
+
+## The MCP server
+
+```
+claude mcp add aildb -- /path/to/aildb mcp -d ~/projects/mine
+```
+
+adds the search of the directory to Claude Code; [mcp.md](mcp.md)
+has the other clients, and the window has the lines to copy.
+
+## Built from the sources
+
+With Rust, CMake, a C++ compiler and libclang:
+
+```
+make            # target/release/aildb
+make test
+```
+
+`make dist` writes the archive of the system it is run on into
+`build/dist`. On Linux the executable is built in a container of
+Debian 12, so that it runs on systems as old as that, and with the
+C++ library linked in; `make dist-check` runs the archive in a
+container that has no Rust, no git and no network.
+
+## What was checked
+
+On 2026-12-06, on Linux with docker: `make dist` built the archive
+for x86-64 Linux in the container of `Containerfile`, 8376033 bytes,
+and `make dist-check` ran it in a container of Debian 12 without a
+network, where no Rust and no git is: `build`, `check`, `search` by a
+vector with a filter, `compact` and a call of the MCP server printed
+the lines that are expected, of which the scores were computed apart.
+With `MODEL=` the GGUF of nomic-embed-text it also indexed a
+directory there and found a file by words. It said that the
+executable asks for `GLIBC_2.36` at most and for `libc`, `libm` and
+`libgcc_s`.
+
+No archive for Windows or for macOS was built, and the archive for
+Linux was not run on a system older than Debian 12 or on another
+processor than x86-64.

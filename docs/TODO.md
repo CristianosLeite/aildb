@@ -38,8 +38,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   run it.
 - [ ] Several texts in one batch of the engine: each text is a run
   of the model of its own.
-- [ ] The executable needs the C++ library of the system beside it
-  (`libstdc++`); the crate has a feature to link it in, not tried.
 - [ ] An image as the data of a record, embedded by a model whose
   texts and images share one space. It begins with an experiment: if
   llama.cpp gives no such embedding that can be used, the item stays
@@ -99,13 +97,14 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 10. Distribution
 
-- [ ] `make dist`: an archive for each platform, with `LICENSE`,
-  `NOTICE` and the revision it was built from.
-- [ ] `make dist-check`: the archive run in a container without Rust,
-  git and network.
-- [ ] `Containerfile` and `docs/container.md`: an image of the
-  executable built without the interface. SELinux and a graphics card
-  given by podman are said to be unverified until a machine with them
-  runs the check.
-- [ ] `docs/install.md`: from the archive and a model file to a
-  directory searched in words.
+- [ ] The archives for Windows and for macOS: `tools/dist.sh` builds
+  the one of the system it is run on, and was run on Linux alone. A
+  job of the workflow that builds the three for a tag.
+- [ ] The archive for Linux on a system older than Debian 12, and
+  for a processor that is not x86-64.
+- [ ] The image built and run by podman, on a host with SELinux, and
+  with a graphics card given to the container.
+- [ ] A check of the image as a command, as `make dist-check` is of
+  the archive.
+- [ ] How the history of this repository gets into the repository of
+  aildb for the release of 0.3.0.

@@ -1,0 +1,5 @@
+# what a build in a container is not given
+target
+build
+.git
+.cargo
