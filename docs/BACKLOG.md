@@ -155,3 +155,15 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] `aildb search DIRECTORY --text`: the index refreshed, the words
   embedded by its model with the prefix of a query, the text of a
   record with `--data` (2026-12-06).
+
+## 7. The MCP server
+
+- [x] `aildb mcp -d DIRECTORY` and `aildb mcp -s FILE`, `src/mcp`:
+  the protocol on lines of JSON, written here with no SDK, and the
+  tool `search` with a query in words or a vector, a limit, filters
+  and `recall`; a result is a name, its fields and its text
+  (2026-12-06).
+- [x] The model loaded once and the file mapped between two calls;
+  the file mapped again after an append and after a compaction, and
+  the index of a directory refreshed before a call with the model
+  that is loaded; `tests/mcp.rs` has each (2026-12-06).

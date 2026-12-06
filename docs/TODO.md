@@ -63,11 +63,10 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 7. The MCP server
 
-- [ ] `aildb mcp -d DIRECTORY` and `aildb mcp -s FILE`: the tool
-  `search` with a query, a limit, filters and `recall`; a result is a
-  name, its fields and its text.
-- [ ] The model and the mapping kept between two calls, and the file
-  read again after an append and after a compaction, a test of each.
+- [ ] The server added to Claude Code and to Codex and called from
+  each: the lines of `docs/mcp.md` for them were not tried.
+- [ ] The tests of `tests/mcp.rs` on Windows, where a file that is
+  replaced has no number that tells it from the one before.
 
 ## 8. The desktop interface
 

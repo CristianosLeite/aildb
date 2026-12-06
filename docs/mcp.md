@@ -1,0 +1,114 @@
+# The MCP server
+
+`aildb mcp` is a server of the Model Context Protocol on its standard
+input and output: an agent that speaks the protocol, such as Claude
+Code or Codex, starts it and calls its one tool, `search`. It is the
+same executable as the commands; there is no other program and no
+server that stays when the client ends.
+
+```
+aildb mcp -d DIRECTORY [--stale] [-t N] [--gpu-layers N]
+aildb mcp -s FILE [-m MODEL [--query-prefix TEXT]] [-t N] [--gpu-layers N]
+```
+
+| Option | Is |
+|---|---|
+| `-d`, `--directory DIRECTORY` | a directory that `aildb index` indexed ([index.md](index.md)); a query is words |
+| `--stale` | with `-d`: search the index as it is, without a refresh before each call |
+| `-s`, `--snapshot FILE` | the file of an index, such as one that `aildb build` wrote |
+| `-m`, `--model FILE` | with `-s`: the model that embeds a query in words. Without it a query is a vector |
+| `--query-prefix TEXT` | with `-s` and `-m`: what is put before the words of a query |
+| `-t`, `--threads N`, `--gpu-layers N` | of the engine, as for `aildb embed` |
+
+## What stays between two calls
+
+The process is the client's: it lives as long as the session. The
+model is loaded once, when the server starts, and the file of the
+index stays mapped. Before a call the server looks at the file, and
+maps it again if it has another length or time or, where the system
+tells, is another file: so it reads what another process appended,
+and the new file that `aildb compact` or a run that made the index
+anew put in the place of the old one.
+
+With `-d` and without `--stale` each call first refreshes the index
+as `aildb index DIRECTORY` does, with the model that is loaded: a
+file that was written since the call before is found. If another
+process holds the lock the call does not wait, and searches what is
+published. If the index was made anew with another model, that model
+is loaded in the place of the one the server had.
+
+## The tool
+
+`search` takes:
+
+| Argument | Is |
+|---|---|
+| `query` | what to find, in words; with `-s` and no `-m` it is `vector` instead, a number for each dimension of the index |
+| `limit` | how many results at most, 1 to 100; 10 if it is not given |
+| `filters` | strings, the filters of `aildb search` ([usage.md](usage.md#filters)): for a directory `language=rust`, `path^=src/`, `start>=100` |
+| `recall` | a share above 0 and at most 1, as `-r` of `aildb search`: fewer groups are scored and results may be missed. Without it the search is exact |
+
+Its result has the records as text, for the model that reads it, and
+as `structuredContent`:
+
+```
+{"results":[{"rank":1,"score":0.8731268,"name":"src/store/reader.rs:41-80",
+  "fields":{"end":80,"language":"rust","path":"src/store/reader.rs","start":41},
+  "text":"..."}]}
+```
+
+`text` is the data of the record, the text of a chunk for a
+directory, or `null` for an index that keeps none.
+
+## What is a failure
+
+A server that cannot serve does not start: a directory without an
+index, a file that is no index, a model that cannot be loaded or has
+another dimension than the index end the command with the status and
+the line of [usage.md](usage.md#exit-statuses), before a client is
+answered.
+
+A search that cannot be made, for arguments that are wrong, an engine
+that fails or a file that became invalid, is a result with
+`isError` true and a text that starts with `The search failed:`; the
+server goes on. A tool that is not `search` is the error -32602 of
+the protocol, a method the server has not -32601, a line that is no
+JSON -32700. A notification is not answered. When the input ends the
+server ends with status 0.
+
+The versions of the protocol that are answered as asked are
+2025-06-18, 2025-03-26 and 2024-11-05; a client that asks for another
+is answered with the first.
+
+## How it is added to a client
+
+The directory is indexed once, with its model, and the server is
+named by the path of the executable. For Claude Code:
+
+```
+aildb index /path/to/repository -m /path/to/model.gguf
+claude mcp add aildb -- /path/to/aildb mcp -d /path/to/repository
+```
+
+For Codex, in `~/.codex/config.toml`:
+
+```
+[mcp_servers.aildb]
+command = "/path/to/aildb"
+args = ["mcp", "-d", "/path/to/repository"]
+```
+
+Neither was tried with this server yet.
+
+## What was checked
+
+`tests/mcp.rs` starts the command with the engine of the tests and
+speaks the protocol on its pipes: the handshake and the list of the
+tools, searches with a limit, filters and `recall`, a file written
+between two calls, an append and a compaction by another process and
+an index made anew with another model between two calls, `--stale`,
+the messages a client gets wrong, the file of an index by a vector
+and by words, and the servers that do not start. By hand on
+2026-12-06 a session with the GGUF of nomic-embed-text answered four
+searches of an indexed directory. No client of other authors was
+connected to it.

@@ -224,6 +224,19 @@ fn take_out(writer: &mut Writer, places: &[(u64, u64)]) -> Result<()> {
 /// The index of `dir` made, or refreshed for what changed in the
 /// directory since its last run.
 pub fn run(dir: &Path, options: &Options, progress: &mut dyn FnMut(Progress)) -> Result<Summary> {
+    run_with(dir, options, None, progress)
+}
+
+/// `run` with an engine that is loaded already, if `given` is one: it
+/// must be the engine of the model the run is to use, which the caller
+/// knows from the configuration of the index. Without it the model is
+/// loaded when there is something to embed.
+pub fn run_with(
+    dir: &Path,
+    options: &Options,
+    given: Option<&mut dyn Embedder>,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<Summary> {
     let started = now();
     let meta = std::fs::metadata(dir)
         .map_err(|e| Error::io(format!("cannot read {}", dir.display()), e))?;
@@ -362,9 +375,14 @@ pub fn run(dir: &Path, options: &Options, progress: &mut dyn FnMut(Progress)) ->
     // the engine is loaded only if something is to be embedded, or a
     // new file needs the dimension
     let embeds = todo.iter().any(|t| !t.chunks.is_empty());
-    let mut engine: Option<Box<dyn Embedder>> = match embeds || held.is_none() {
-        true => Some(embed::open(&config.model, &options.engine)?),
-        false => None,
+    let mut owned: Box<dyn Embedder>;
+    let mut engine: Option<&mut dyn Embedder> = match (given, embeds || held.is_none()) {
+        (Some(e), _) => Some(e),
+        (None, true) => {
+            owned = embed::open(&config.model, &options.engine)?;
+            Some(owned.as_mut())
+        }
+        (None, false) => None,
     };
     let mut writer = match held {
         Some(w) => w,
@@ -409,7 +427,7 @@ pub fn run(dir: &Path, options: &Options, progress: &mut dyn FnMut(Progress)) ->
         let batch = &todo[at..end];
         if count > 0 {
             let engine = engine
-                .as_mut()
+                .as_deref_mut()
                 .ok_or_else(|| Error::Embedding("the engine was not loaded".into()))?;
             let mut records = Vec::with_capacity(count);
             let mut texts: Vec<&str> = Vec::with_capacity(count);
@@ -531,6 +549,35 @@ impl Texts {
         }
         let engine = embed::open(&config.model, engine)?;
         Ok(Texts { config, engine })
+    }
+
+    /// The index refreshed with the engine that is loaded, as `run`
+    /// does it. If the index is then of another model, that model is
+    /// loaded in the place of the one that was.
+    pub fn refresh(&mut self, dir: &Path, engine: &embed::Options) -> Result<Summary> {
+        let options = Options {
+            engine: *engine,
+            ..Default::default()
+        };
+        let done = run_with(dir, &options, Some(self.engine.as_mut()), &mut |_| {});
+        self.reload(dir, engine)?;
+        done
+    }
+
+    /// The configuration read again from the index, and the model
+    /// loaded again if it is another.
+    pub fn reload(&mut self, dir: &Path, engine: &embed::Options) -> Result<()> {
+        let path = index_path(dir);
+        let config = {
+            let index = Index::open(&path)?;
+            state(&index.root().sections, &path)?.0
+        };
+        if config.model_sha256 != self.config.model_sha256 {
+            *self = Texts::open(dir, engine)?;
+        } else {
+            self.config = config;
+        }
+        Ok(())
     }
 
     /// The vector of a query in words.

@@ -8,6 +8,7 @@ aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE] [--int8] [-g [N]]
 aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--no-int8] [--data]
 aildb index DIRECTORY [-m MODEL] [OPTIONS]
 aildb search DIRECTORY --text WORDS [--stale] [OPTIONS]
+aildb mcp (-d DIRECTORY | -s FILE [-m MODEL]) [OPTIONS]
 aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [TEXT]...
 aildb check FILE
 aildb compact FILE
@@ -152,6 +153,12 @@ pass.
 the file `.aildb` in it, with the embedding engine in the executable.
 Its options, its line and what a run does again are in
 [index.md](index.md).
+
+## mcp
+
+`aildb mcp` serves the tool `search` to a client of the Model Context
+Protocol on the standard input and output, for an indexed directory
+or the file of an index: [mcp.md](mcp.md).
 
 ## embed
 

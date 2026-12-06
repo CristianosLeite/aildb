@@ -6,6 +6,7 @@ mod check;
 mod compact;
 mod embed;
 mod index;
+mod mcp;
 mod search;
 
 use std::io::Write;
@@ -159,6 +160,33 @@ enum Command {
         #[arg(long, value_name = "N")]
         gpu_layers: Option<u32>,
     },
+    /// Serve the tool search to an MCP client, on the standard input
+    /// and output
+    Mcp {
+        /// A directory that aildb index indexed
+        #[arg(short, long, value_name = "DIRECTORY", conflicts_with_all = ["snapshot", "model", "query_prefix"])]
+        directory: Option<PathBuf>,
+        /// The file of an index
+        #[arg(short, long, value_name = "FILE")]
+        snapshot: Option<PathBuf>,
+        /// With -s, the model that embeds a query in words; without
+        /// it a query is a vector
+        #[arg(short, long, value_name = "FILE")]
+        model: Option<String>,
+        /// With -s and -m, what is put before the words of a query
+        #[arg(long, value_name = "TEXT")]
+        query_prefix: Option<String>,
+        /// With -d, search the index as it is, without a refresh
+        /// before each call
+        #[arg(long)]
+        stale: bool,
+        /// The threads of the processor; 0 is one for each processor
+        #[arg(short, long, value_name = "N", default_value_t = 0)]
+        threads: usize,
+        /// The layers of the model that go to a graphics card
+        #[arg(long, value_name = "N")]
+        gpu_layers: Option<u32>,
+    },
     /// Write an index again without what was taken out of it
     Compact {
         /// The file of the index
@@ -305,6 +333,38 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             },
             out,
         ),
+        Command::Mcp {
+            directory,
+            snapshot,
+            model,
+            query_prefix,
+            stale,
+            threads,
+            gpu_layers,
+        } => {
+            let engine = aildb::embed::Options {
+                threads,
+                gpu_layers,
+            };
+            let target = match (directory, snapshot) {
+                (Some(dir), None) => Ok(aildb::mcp::Target::Directory { dir, stale }),
+                (None, Some(path)) if !stale && (model.is_some() || query_prefix.is_none()) => {
+                    Ok(aildb::mcp::Target::File {
+                        path,
+                        model,
+                        query_prefix: query_prefix.unwrap_or_default(),
+                    })
+                }
+                (None, Some(_)) => Err(Error::Usage(
+                    "--stale is of -d, and --query-prefix of -s with -m".into(),
+                )),
+                _ => Err(Error::Usage(
+                    "the server is of a directory, -d DIRECTORY, or of the file of an index, -s FILE"
+                        .into(),
+                )),
+            };
+            target.and_then(|t| mcp::run(t, engine, out))
+        }
         Command::Compact { file } => compact::run(&file, out),
     };
     match done.and_then(|()| flush(out)) {
