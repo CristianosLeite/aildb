@@ -42,6 +42,11 @@ decided in `.agents/knowledge/status/open-items.md`.
   texts and images share one space. It begins with an experiment: if
   llama.cpp gives no such embedding that can be used, the item stays
   here with what was found.
+  Found on 2026-12-06, before any experiment: the crate of llama.cpp
+  has the interface for it (`mtmd`, a feature that is not built
+  here), and the development machine has no model file of that kind,
+  so nothing was run. It waits for such a model, a GGUF file and its
+  projector.
 
 ## 6. The index of a directory
 
