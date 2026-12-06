@@ -35,6 +35,11 @@ text: UTF-8, with no byte below 0x20 but a tab, a line feed, a form
 feed and a carriage return, and no 0x7F. A file of more than 1048576
 bytes is not read.
 
+A PDF file, one whose name ends with `.pdf` in either case and whose
+bytes begin with `%PDF-`, is read for the text of its pages, up to
+67108864 bytes. One that cannot be read as a PDF file gives no
+record, and one of that name that is text is cut as text.
+
 ## How a file is cut
 
 A chunk is whole lines of a file: at most 40 lines and at most 1500
@@ -53,6 +58,11 @@ The record of a chunk:
 | `start`, `end` | the two lines, integers |
 | `language` | what the end of the path names, such as `rust` for `.rs` and `markdown` for `.md`; `text` for one that names none |
 | data | the text of the chunk, unless `--store off` |
+
+A chunk of a PDF file is the text of a page. Its `start` and `end`
+are both the number of the page, from 1, its `language` is `pdf`, and
+a page of more text than the limits allow is several chunks of that
+page. A page without text, as one that is a picture, gives none.
 
 The text the model is given is the prefix of a document and the text
 of the chunk.
@@ -167,12 +177,13 @@ a vector.
 
 ## What is not done yet
 
-A PDF file and an image file give no record. Nothing of the data of
-a record is compressed.
+An image file gives no record, and a PDF file none for a page that is
+a picture of text. Nothing of the data of a record is compressed.
 
 ## What was checked
 
-`tests/index_chunk.rs`, `tests/index_tree.rs` and
+`tests/index_pdf.rs` cuts a PDF file that the test writes byte by
+byte, and files that are none. `tests/index_chunk.rs`, `tests/index_tree.rs` and
 `tests/index_state.rs` are of the cut, of the files that are taken
 (a walk, links, a work tree of git made by the test, names beyond
 ASCII and a path of more than 260 bytes) and of the two sections.
@@ -186,3 +197,8 @@ executable of `cargo build --release`: the six documents of `docs/`
 at that day were 50 records in a file of 205608 bytes, a second run
 embedded nothing, and searches in words found the sections that
 answer them.
+
+By hand the same day: fifteen PDF files of other repositories on the
+machine, the fixtures of a PDF reader and the release notes of a
+program, were 205 records, four of the files gave none, and a search
+in words found pages of the release notes.

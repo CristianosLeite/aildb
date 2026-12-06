@@ -155,6 +155,10 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] `aildb search DIRECTORY --text`: the index refreshed, the words
   embedded by its model with the prefix of a query, the text of a
   record with `--data` (2026-12-06).
+- [x] A PDF file cut page by page (the crate `pdf-extract`): the
+  number of a page is the two lines of its records and its language
+  is `pdf`; a file that cannot be read gives no record and writes
+  nothing (2026-12-06).
 
 ## 7. The MCP server
 

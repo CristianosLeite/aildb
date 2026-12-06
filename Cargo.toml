@@ -22,6 +22,7 @@ crc32fast = "1.5.6"
 iced = { version = "0.14.0", default-features = false, features = ["wgpu", "tiny-skia", "thread-pool", "x11", "wayland", "advanced-shaping"], optional = true }
 llama-cpp-2 = { version = "0.1.161", default-features = false, optional = true }
 memmap2 = "0.9.12"
+pdf-extract = "0.12.1"
 rayon = "1.12.0"
 rfd = { version = "0.17.2", optional = true }
 serde_json = { version = "1.0.156", features = ["preserve_order"] }

@@ -18,7 +18,7 @@ use crate::format::{Header, Measure};
 use crate::search::groups::{arrange, default_count, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::{Index, NewSegment, Writer};
-use chunk::{Chunk, Limits, MAX_FILE};
+use chunk::{Chunk, Limits, MAX_FILE, MAX_PDF};
 use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
 
 /// The chunks that are embedded and written before the index is
@@ -303,7 +303,9 @@ pub fn run_with(
             chunks: 0,
         };
         let mut chunks = Vec::new();
-        if entry.bytes <= MAX_FILE {
+        let is_pdf = chunk::names_pdf(&entry.path);
+        let most = if is_pdf { MAX_PDF } else { MAX_FILE };
+        if entry.bytes <= most {
             let Ok(bytes) = std::fs::read(dir.join(&entry.path)) else {
                 // it went away since it was listed
                 seen.remove(entry.path.as_str());
@@ -323,7 +325,12 @@ pub fn run_with(
                 manifest.files.insert(entry.path.clone(), filed);
                 continue;
             }
-            if bytes.len() as u64 <= MAX_FILE
+            if bytes.len() as u64 > most {
+                // it grew since it was listed
+            } else if let Some(pages) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten()
+            {
+                chunks = pages;
+            } else if bytes.len() as u64 <= MAX_FILE
                 && let Some(text) = chunk::text(&bytes)
             {
                 chunks = chunk::cut(text, config.limits);

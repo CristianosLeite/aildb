@@ -52,3 +52,21 @@ What was chosen for step 6 on 2026-12-06. It waits for review.
 `requires` of clap is not applied to an option whose required option
 conflicts with one that is given, so `--stale` without `--text` is
 refused by the command itself.
+
+## PDF files (2026-12-06)
+
+- **The crate `pdf-extract`**, which gives the text of each page.
+  It ends its thread for some files it cannot read; the call is
+  wrapped (`quietly` in `src/index/chunk.rs`) so that such a file
+  gives no record, and the hook that writes a line for a thread that
+  ended so is taken away for the length of the call, since a command
+  writes one line of an error and no other. It is put back after it;
+  a thread that ended at the same moment elsewhere in the process
+  would say nothing.
+- **A page is a chunk, and its number is both lines of the record**,
+  as in aildb in AIL, so a search filters and prints pages with the
+  fields it has.
+- **A file is a PDF file by its name and its first bytes both**: a
+  text file named `.pdf` is cut as text.
+- **Up to 64 MiB**, since such a file has pictures where another has
+  text; a text file stays at 1 MiB.

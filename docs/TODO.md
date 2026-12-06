@@ -45,8 +45,9 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 6. The index of a directory
 
-- [ ] A PDF file cut page by page, the number of a page as the lines
-  of its record.
+- [ ] A PDF file whose pages are pictures of text gives no record,
+  and so does one the reader cannot read: which files those are in
+  practice, and whether another reader takes more of them.
 - [ ] An image file as one record; it waits for the image embedding
   of step 5.
 - [ ] The data part compressed, if a measurement of an indexed

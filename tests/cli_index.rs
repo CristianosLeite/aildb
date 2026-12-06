@@ -307,3 +307,40 @@ fn many_chunks_in_groups_and_integers() {
         0
     );
 }
+
+#[test]
+fn a_pdf_file_is_indexed_by_its_pages() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    let bytes = common::pdf_file(&[
+        &["The zebra has stripes."],
+        &[],
+        &["A hammer drives a nail."],
+    ]);
+    put(&dir, "papers/animals.pdf", &bytes);
+    // a file of that name that is none is taken for what it is
+    put(&dir, "notes.pdf", b"only text\n");
+    put(&dir, "broken.pdf", b"%PDF-1.4\n\x00\x01 nothing");
+    let r = line(&index(&dir, &["-m", "fake:16"]));
+    assert_eq!(r["files"], 3);
+    assert_eq!(r["passed_over"], 1);
+    assert_eq!(
+        names(&dir),
+        [
+            "notes.pdf:1-1",
+            "papers/animals.pdf:1-1",
+            "papers/animals.pdf:3-3"
+        ]
+    );
+    let index_file = Index::open(&dir.join(".aildb")).unwrap();
+    let s = &index_file.segments()[0];
+    let records = index_file.records(s).unwrap();
+    let at = (0..records.len())
+        .find(|i| records.get(*i).unwrap().name == "papers/animals.pdf:3-3")
+        .unwrap();
+    let fields = format!("{:?}", records.get(at).unwrap().to_owned().fields);
+    assert!(fields.contains("\"language\": Text(\"pdf\")"), "{fields}");
+    let data = index_file.data(s).unwrap().unwrap();
+    let text = std::str::from_utf8(data.get(at).unwrap()).unwrap();
+    assert!(text.contains("A hammer drives a nail."), "{text:?}");
+}

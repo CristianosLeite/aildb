@@ -4,6 +4,10 @@
 /// A file of more bytes than this is passed over.
 pub const MAX_FILE: u64 = 1 << 20;
 
+/// A PDF file of more bytes than this is passed over: such a file
+/// has pictures where another has text.
+pub const MAX_PDF: u64 = 64 << 20;
+
 /// The limits of a chunk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
@@ -103,6 +107,55 @@ pub fn cut(text: &str, limits: Limits) -> Vec<Chunk> {
     out
 }
 
+/// Whether the path names a PDF file, by its end.
+pub fn names_pdf(path: &str) -> bool {
+    path.len() >= 4 && path.as_bytes()[path.len() - 4..].eq_ignore_ascii_case(b".pdf")
+}
+
+/// The chunks of a PDF file, or nothing for bytes that are no PDF
+/// file or that cannot be read as one. A chunk is the text of a page,
+/// and its two lines are the number of that page, from 1; a page of
+/// more text than the limits allow is cut as a text is, into chunks of
+/// that one page. A page without text, as a page that is a picture
+/// is, gives no chunk.
+pub fn pdf(bytes: &[u8], limits: Limits) -> Option<Vec<Chunk>> {
+    if !bytes.starts_with(b"%PDF-") {
+        return None;
+    }
+    // the reader ends the thread for some files it cannot read: such
+    // a file is one that cannot be read, and not the end of a run
+    let pages = quietly(|| pdf_extract::extract_text_from_mem_by_pages(bytes))?.ok()?;
+    let mut out = Vec::new();
+    for (i, page) in pages.iter().enumerate() {
+        // what is no text in a string of a file is left out
+        let clean: String = page
+            .chars()
+            .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+            .collect();
+        for piece in cut(&clean, limits) {
+            out.push(Chunk {
+                start: i + 1,
+                end: i + 1,
+                text: piece.text,
+            });
+        }
+    }
+    Some(out)
+}
+
+/// What `read` returns, or nothing if it ended its thread. While it
+/// runs, a thread that ends so writes no line on the standard error:
+/// a file that cannot be read is no failure of the program.
+fn quietly<T>(read: impl FnOnce() -> T + std::panic::UnwindSafe) -> Option<T> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let done = std::panic::catch_unwind(read);
+    std::panic::set_hook(hook);
+    done.ok()
+}
+
 /// The language that the end of a path names, `text` for one that
 /// names none.
 pub fn language(path: &str) -> &'static str {
@@ -144,6 +197,7 @@ pub fn language(path: &str) -> &'static str {
         "zig" => "zig",
         "mk" => "make",
         "tex" => "tex",
+        "pdf" => "pdf",
         "txt" => "text",
         _ => "text",
     }
