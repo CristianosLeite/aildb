@@ -30,3 +30,5 @@ jobs:
       - run: cargo test
       # the writer killed at its stop points, which only this build has
       - run: cargo test --features failpoints --test "kill_*"
+      # the scores as the optimized loop computes them
+      - run: cargo test --release --test oracle_search --test search_threads

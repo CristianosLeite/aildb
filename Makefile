@@ -1,6 +1,7 @@
 # make        the executable, target/release/aildb
 # make test   what a pull request must pass: the format of the sources,
-#             the lints and every test; no model file and no network
+#             the lints and every test, the scores also in a release
+#             build; no model file and no network
 CARGO ?= cargo
 
 all:
@@ -11,5 +12,6 @@ test:
 	$(CARGO) clippy --all-targets -- -D warnings
 	$(CARGO) test
 	$(CARGO) test --features failpoints --test "kill_*"
+	$(CARGO) test --release --test oracle_search --test search_threads
 
 .PHONY: all test

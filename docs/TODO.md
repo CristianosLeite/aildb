@@ -22,8 +22,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 - [ ] The scan on the column of 8-bit integers, the best scored again
   from binary32; how many of the exact result it keeps is measured.
-- [ ] A test against an implementation of the three measures that
-  shares no code with the engine.
 
 ## 4. The approximate search
 

@@ -79,3 +79,10 @@ What is done, under the step of `TODO.md` it was an item of.
   of 4096, each thread keeping its nearest, and what they kept put
   together; the result is that of one thread, bit for bit
   (2026-12-06).
+- [x] `tests/oracle_search.rs`: what `search` prints against scores
+  that the test computes from `docs/format.md` with no code of the
+  engine, for the three measures, at dimensions about the 16 partial
+  sums (1, 2, 15, 16, 17, 31, 32, 33, 100), at 768 and 1024, and for
+  more records than one task of a thread. It passes in a debug build
+  and in a release build, where the loop uses vector registers
+  (2026-12-06).
