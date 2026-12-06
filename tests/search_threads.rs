@@ -55,6 +55,7 @@ fn index(dir: &std::path::Path, measure: Measure) -> Index {
     w.remove(0, 100, 5000).unwrap();
     w.remove(1, 0, 1).unwrap();
     w.publish().unwrap();
+    drop(w);
     Index::open(&path).unwrap()
 }
 

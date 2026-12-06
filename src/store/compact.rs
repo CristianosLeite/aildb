@@ -86,6 +86,7 @@ pub fn compact(path: &Path) -> Result<Compacted> {
         })?;
     }
     let bytes_after = writer.publish()?;
+    drop(writer);
     Ok(Compacted {
         records: records.len() as u64,
         bytes_before,

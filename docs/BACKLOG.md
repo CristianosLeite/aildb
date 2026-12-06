@@ -115,6 +115,9 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] `check` computes every record's distance from the mean of its
   group and refuses a radius that does not hold it, without which a
   search would leave out a group with a result in it (2026-12-06).
+- [x] A writer publishes more than once with the lock held, and one
+  of a new file appends to it after its first publication
+  (2026-12-06), for a run of `index` that publishes part by part.
 
 ## 5. Embeddings in the process
 

@@ -77,6 +77,7 @@ fn index(dir: &std::path::Path, measure: Measure, sets: &[(&[Vec<f32>], bool)]) 
         .unwrap();
     }
     w.publish().unwrap();
+    drop(w);
     let index = Index::open(&path).unwrap();
     index.verify().unwrap();
     index

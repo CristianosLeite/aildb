@@ -257,11 +257,12 @@ impl Writer {
     }
 
     /// What was added and taken out becomes the index, and the length
-    /// of its file is returned: the segments are
+    /// of its file is returned. The writer can go on after it, and
+    /// what it adds then is of the index at its next publication: the segments are
     /// synced, a root is written and synced, and a new file takes its
     /// name. `Error::Unconfirmed` says that the index is the new one
     /// and that the system did not confirm it is on the disk.
-    pub fn publish(mut self) -> Result<u64> {
+    pub fn publish(&mut self) -> Result<u64> {
         self.root.segments.retain(|s| s.live() > 0);
         self.root.sequence += 1;
         self.root.validate()?;
@@ -273,7 +274,9 @@ impl Writer {
         self.file
             .write_all(&block)
             .map_err(|e| self.write_error(e))?;
-        let len = self.end + block.len() as u64;
+        self.end += block.len() as u64;
+        self.unsynced = false;
+        let len = self.end;
         crate::hook::stop("root-written");
         let synced = self.file.sync_all();
         if !self.new {
@@ -295,7 +298,10 @@ impl Writer {
                 e,
             )
         })?;
-        self.new = false; // the file has its name: nothing is to be removed
+        // the file has its name: nothing is to be removed, and what
+        // follows is appended to it
+        self.new = false;
+        self.target = self.path.clone();
         crate::hook::stop("renamed");
         sync_directory(&self.path).map(|()| len).map_err(|e| {
             Error::Unconfirmed(

@@ -61,6 +61,7 @@ fn create_then_append() {
     // nothing has the name until the publication
     assert!(!path.exists());
     w.publish().unwrap();
+    drop(w);
     assert!(!dir.path().join("i.aildb.tmp").exists());
     assert_eq!(names(&path), ["a0", "a1", "a2"]);
     let first = std::fs::read(&path).unwrap();
@@ -71,6 +72,7 @@ fn create_then_append() {
     w.remove(0, 1, 1).unwrap();
     w.sections().insert("config".into(), b"two".to_vec());
     w.publish().unwrap();
+    drop(w);
     assert_eq!(names(&path), ["a0", "a2", "b0", "b1"]);
     let index = Index::open(&path).unwrap();
     assert_eq!(index.root().sequence, 2);
@@ -96,6 +98,7 @@ fn data_are_kept() {
     })
     .unwrap();
     w.publish().unwrap();
+    drop(w);
     let index = Index::open(&path).unwrap();
     index.verify().unwrap();
     let d = index.data(&index.segments()[0]).unwrap().unwrap();
@@ -126,6 +129,7 @@ fn a_writer_that_does_not_publish_changes_nothing() {
     let mut w = Writer::create(&path, header()).unwrap();
     add(&mut w, "a", 3);
     w.publish().unwrap();
+    drop(w);
     let len = std::fs::metadata(&path).unwrap().len();
     // an append: the segment is in the file and not in the index
     let mut w = Writer::append(&path).unwrap();
@@ -139,12 +143,14 @@ fn a_writer_that_does_not_publish_changes_nothing() {
     assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
     add(&mut w, "c", 1);
     w.publish().unwrap();
+    drop(w);
     assert_eq!(names(&path), ["a0", "a1", "a2", "c0"]);
     // a new file in the place of one: the old one is whole until then
     let mut w = Writer::create(&path, header()).unwrap();
     add(&mut w, "z", 1);
     assert_eq!(names(&path), ["a0", "a1", "a2", "c0"]);
     w.publish().unwrap();
+    drop(w);
     assert_eq!(names(&path), ["z0"]);
 }
 
@@ -156,6 +162,7 @@ fn records_taken_out() {
     add(&mut w, "a", 6);
     add(&mut w, "b", 2);
     w.publish().unwrap();
+    drop(w);
 
     let mut w = Writer::append(&path).unwrap();
     // ranges that touch and overlap become one
@@ -173,6 +180,7 @@ fn records_taken_out() {
     // a segment of which nothing is left leaves the root
     w.remove(1, 0, 2).unwrap();
     w.publish().unwrap();
+    drop(w);
     let index = Index::open(&path).unwrap();
     assert_eq!(index.segments().len(), 1);
     assert_eq!(names(&path), ["a5"]);
@@ -244,6 +252,7 @@ fn segments_that_cannot_be_written() {
     );
     // nothing of them reached the file: it publishes as an empty index
     w.publish().unwrap();
+    drop(w);
     assert!(names(&path).is_empty());
 }
 
@@ -286,4 +295,32 @@ fn a_file_that_is_no_index_is_not_appended_to() {
         std::fs::read(&path).unwrap(),
         b"some text that is no index of aildb, long enough"
     );
+}
+
+#[test]
+fn a_writer_publishes_more_than_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    let mut w = Writer::create(&path, header()).unwrap();
+    add(&mut w, "a", 2);
+    let first = w.publish().unwrap();
+    // the file has its name, and the writer still has the lock
+    assert_eq!(names(&path), ["a0", "a1"]);
+    assert!(!dir.path().join("i.aildb.tmp").exists());
+    assert!(matches!(Writer::append(&path), Err(Error::Busy(_))));
+    add(&mut w, "b", 1);
+    w.remove(0, 0, 1).unwrap();
+    // what was added is of the index at the next publication
+    assert_eq!(names(&path), ["a0", "a1"]);
+    let second = w.publish().unwrap();
+    assert!(second > first);
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), second);
+    assert_eq!(names(&path), ["a1", "b0"]);
+    let index = Index::open(&path).unwrap();
+    assert_eq!(index.root().sequence, 2);
+    assert_eq!(index.tail(), 0);
+    drop(index);
+    drop(w);
+    // a writer that is dropped after a publication removes nothing
+    assert_eq!(names(&path), ["a1", "b0"]);
 }

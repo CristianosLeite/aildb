@@ -166,6 +166,7 @@ fn segments_and_records_taken_out() {
     segment(&mut w, "a", &[1.0, 2.0, 3.0, 4.0]);
     segment(&mut w, "b", &[2.0, 9.0]);
     w.publish().unwrap();
+    drop(w);
     let names = |r: &Ran| -> Vec<String> {
         r.out
             .lines()
@@ -179,6 +180,7 @@ fn segments_and_records_taken_out() {
     w.remove(0, 1, 2).unwrap();
     segment(&mut w, "c", &[2.5]);
     w.publish().unwrap();
+    drop(w);
     let r = search(&path, &["-x", "2"]);
     assert_eq!(names(&r), ["b0", "c0", "a0", "a3", "b1"]);
     // no data are kept: null
@@ -248,7 +250,11 @@ fn queries_that_are_refused() {
             2,
             "the number of results 65537 is not 1 to 65536",
         ),
-        (&[], 2, "a search needs a query: -q FILE or -x NUMBERS"),
+        (
+            &[],
+            2,
+            "a search needs a query: -q FILE or -x NUMBERS",
+        ),
         (
             &["-q", odd.to_str().unwrap()],
             3,

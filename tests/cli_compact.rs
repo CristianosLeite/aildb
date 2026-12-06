@@ -21,6 +21,7 @@ fn what_was_taken_out_is_gone() {
         let mut w = Writer::append(&path).unwrap();
         w.sections().insert("config".into(), b"kept".to_vec());
         w.publish().unwrap();
+        drop(w);
     }
     let before = std::fs::metadata(&path).unwrap().len();
 

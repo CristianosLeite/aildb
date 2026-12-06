@@ -51,6 +51,12 @@ bytes after the root in use, which `check` counts and the next writer
 cuts off. Nothing before the old end of the file is ever written
 again, so no interruption damages what was published.
 
+A writer may publish more than once: steps 2 and 3 again, with the
+lock held all the while. A writer of a new file appends to the file
+after its first publication gave it the name. So a long run of
+`index` publishes what it has done part by part, and a run that is
+ended keeps every part that it published.
+
 The segments are synced before the root is written because a search
 does not sum the parts of a segment: a root that reached the disk when
 the segments it names did not would be taken, and would name bytes
