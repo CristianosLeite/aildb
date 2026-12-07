@@ -117,7 +117,45 @@ GeForce RTX 3050 Laptop GPU of 4 GB, beside an Intel Core i7-12700H:
 with nomic-embed-text v1.5 took 8.2 and 8.6 seconds on the card, with
 at most 448 MiB of its memory in use, and 78.1 seconds with
 `--gpu-layers 0`, each measured with `time`. The test with a model
-file passed in that build. `vulkan` and `metal` were not built.
+file passed in that build. `metal` was not built.
+
+`vulkan` needs `glslc`, the library of Vulkan with its headers, and
+the headers of SPIR-V (on Ubuntu the packages `glslc`,
+`libvulkan-dev` and `spirv-headers`). Its executable is 60 MB and
+asks for `libvulkan.so.1` where it is started. On the same machine,
+on the same day, it listed three devices:
+
+```
+{"name":"Vulkan0","kind":"igpu","backend":"Vulkan","description":"Intel(R) Iris(R) Xe Graphics (ADL GT2)","memory":49558093824,"memory_free":44602228736}
+{"name":"Vulkan1","kind":"gpu","backend":"Vulkan","description":"NVIDIA GeForce RTX 3050 Laptop GPU","memory":4294967296,"memory_free":3965911040}
+{"name":"CPU","kind":"cpu","backend":"CPU","description":"12th Gen Intel(R) Core(TM) i7-12700H","memory":66077458432,"memory_free":66077458432}
+```
+
+The same index of 381 chunks, measured with `time`:
+
+| `--device` | seconds |
+|---|---|
+| `igpu` | 59.1, 58.4 |
+| `gpu` | 6.0, 5.9, and 11.7 the first time |
+| none | 5.9, 5.9, 5.9 |
+| `cpu` | 75.8 |
+
+Without `--device` llama.cpp took the card of its own. The card in
+the processor is a quarter faster than the processor and ten times
+slower than the other card: it computes on the memory the processor
+computes on. The first run on a device is slower, since its driver
+compiles the programs of llama.cpp and keeps them; the driver of
+NVIDIA wrote a line of its own to the standard error then. A search
+in words that loads the model for one query took 1.4 seconds on
+`igpu` and 9.7 on `gpu` the first time and about 0.2 seconds on
+each device after it, 0.18 to 0.48.
+
+The vectors of a device are not those of another bit for bit. The
+three indexes gave the same two best records for a query, with
+scores that differ in the fourth decimal place (0.6756, 0.6758 and
+0.6755), and the index made on `igpu` another third record, whose
+score is within 0.0004 of the one the others gave. An index is best
+made and searched with one device.
 
 ## How it is built
 

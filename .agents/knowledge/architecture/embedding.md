@@ -83,3 +83,15 @@ feature `static-stdcxx` the first is linked in
   there. The device is not kept with an index, as the threads and
   the layers are not: it is of the machine, not of the index. Waits
   for review.
+- **The card of a processor gains little, and a scan nothing**
+  (2026-12-06, measured on an i7-12700H with Iris Xe). The model by
+  Vulkan on it embeds a quarter faster than the processor. A scan of
+  the vectors written for it with cubecl on wgpu was slower than the
+  scan of the processor, since both read the same memory and the
+  card must first be given a copy of the index; so the search stays
+  on the processor and the card is for the model alone, by a
+  feature that is off unless it is asked for. `docs/TODO.md` has the
+  figures of that experiment, whose program was not kept.
+- **No build for a card is the one that is distributed.** The one
+  for Vulkan is linked to `libvulkan.so.1` and does not start
+  without it, and the one for CUDA is 729 MB.

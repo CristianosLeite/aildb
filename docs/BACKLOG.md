@@ -161,6 +161,10 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] `aildb devices`, the devices the engine can compute on, and
   `--device NAME` of the commands that embed, by a name or by `cpu`,
   `gpu` or `igpu` (2026-12-06).
+- [x] The feature `vulkan` built and run on the card of the
+  processor and on the card beside it: the index of 381 chunks in
+  58.4 seconds on the first, 5.9 on the second, 75.8 on the
+  processor (`docs/embedding.md`, 2026-12-06).
 
 ## 6. The index of a directory
 

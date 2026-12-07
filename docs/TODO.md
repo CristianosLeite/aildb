@@ -37,11 +37,19 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 5. Embeddings in the process
 
-- [ ] The features `vulkan` and `metal` are declared and were not
-  built: each needs its toolkit, and `metal` a machine of Apple.
-  `cuda` was built and run (`docs/embedding.md`); its executable is
-  729 MB, and no archive of a release nor the image is built with
-  it.
+- [ ] The feature `metal` is declared and was not built: it needs a
+  machine of Apple. `cuda` and `vulkan` were built and run
+  (`docs/embedding.md`); no archive of a release nor the image is
+  built with either: the executable for CUDA is 729 MB, and the one
+  for Vulkan does not start where there is no `libvulkan.so.1`.
+- [ ] The work of the processor that is not the model, on a card: a
+  scan of 100,000 vectors of 768 dimensions as a kernel of cubecl on
+  wgpu, in a program that was not kept, took 12.1 ms at the median
+  on the card of the processor and 8.0 ms on the other, after 0.39
+  seconds to give the card the vectors, where `make bench` has 7.75
+  ms on the processor and 4.27 ms with the integers of 8 bits
+  (2026-12-06). Not taken up; the means of `build -g` were not
+  tried.
 - [ ] An image as the data of a record, embedded by a model whose
   texts and images share one space. It begins with an experiment: if
   llama.cpp gives no such embedding that can be used, the item stays
