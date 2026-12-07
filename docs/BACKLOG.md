@@ -153,9 +153,10 @@ What is done, under the step of `TODO.md` it was an item of.
   are written to files beside the index as the records are read, and
   the index is written from those files, mapped; a key has the number
   of its first appearance there, and its number in the segment when
-  the record is written to the index. A file of vectors that `cosine`
-  changes is copied beside the index with the length 1, and one that
-  has it already is read where it is. A build takes the lock before
+  the record is written to the index. The vectors of a file are
+  divided by their lengths for `cosine` as they are written; with
+  groups they are copied beside the index with the length 1 first,
+  unless they have it where they are. A build takes the lock before
   it reads. `tests/memory.rs` builds 40,000 records, of 16,800,000
   bytes of fields, as many of data and 40,960,000 of vectors, with
   `dot` and with `cosine`, plain and with groups, and 9,000 records

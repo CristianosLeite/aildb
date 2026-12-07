@@ -71,9 +71,12 @@ each, its data and the vector it gives to files beside the index,
 `FILE.tmp.records`, `FILE.tmp.data`, `FILE.tmp.ends` and
 `FILE.tmp.vectors`, and with `-g` two numbers for each record to
 `FILE.tmp.of` and `FILE.tmp.order`; the index is written from them
-and they are removed. A file of vectors is read where it is, and for
-`cosine` is copied to `FILE.tmp.vectors` only if a vector of it has
-not the length 1 already. The disk has room for those files beside
+and they are removed. A file of vectors is read where it is. For
+`cosine` each of its vectors is divided by its length as it is
+written to the index; with `-g`, which reads the vectors in the order
+of their groups, they are copied to `FILE.tmp.vectors` with the
+length 1 first, unless every one has it already. The disk has room
+for those files beside
 the index, about as many bytes as the index has. A build takes the
 lock of the index before it reads the records, so one that is
 started while another process writes ends with 5 at once.

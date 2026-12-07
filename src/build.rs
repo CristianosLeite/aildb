@@ -177,6 +177,37 @@ fn unit(i: usize, row: &[u8], one: &mut Vec<f32>, bytes: &mut Vec<u8>) -> Result
     Ok(())
 }
 
+/// The vectors of a file, rows of `width` bytes, each divided by its
+/// length as it is fed: what the cosine stores of them, with no copy
+/// of them kept. Every feed divides them again, and gives the same
+/// bytes.
+struct Units<'a> {
+    rows: &'a [u8],
+    width: usize,
+}
+
+impl Part for Units<'_> {
+    fn feed(&self, to: &mut Sink) -> Result<()> {
+        let (mut one, mut bytes) = (Vec::new(), Vec::new());
+        let mut piece = Vec::with_capacity(PIECE + self.width);
+        for (i, row) in self.rows.chunks_exact(self.width).enumerate() {
+            unit(i, row, &mut one, &mut bytes)?;
+            piece.extend_from_slice(&bytes);
+            if piece.len() >= PIECE {
+                to(&piece)?;
+                piece.clear();
+            }
+        }
+        match piece.is_empty() {
+            true => Ok(()),
+            false => to(&piece),
+        }
+    }
+}
+
+/// The bytes of a piece that `Units` feeds.
+const PIECE: usize = 1 << 20;
+
 /// The vectors of `map`, rows of `width` bytes, with the length 1:
 /// `map` itself if every one has it as it is given, and otherwise a
 /// copy of them in the file `<beside>.vectors`.
@@ -319,6 +350,8 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
             to.flush().map_err(vectors_error)?;
         }
     }
+    // whether the vectors are divided by their lengths as they are fed
+    let mut divided = false;
     let vectors = match (input.vectors, kept_vectors) {
         (Some(path), _) => {
             let d = dimension.ok_or_else(|| {
@@ -333,9 +366,15 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
             }
             match (map, input.measure) {
                 (None, _) => Held::Nothing,
-                // a vector that has the length 1 already is left where
-                // it is, which is on the disk
-                (Some(map), Measure::Cosine) => units(map, d * 4, &tmp)?,
+                // the groups are made of the vectors as they are
+                // stored, read in any order: a copy with the length 1,
+                // unless they have it where they are, on the disk
+                (Some(map), Measure::Cosine) if input.groups.is_some() => units(map, d * 4, &tmp)?,
+                // without groups they are divided as they are written
+                (Some(map), Measure::Cosine) => {
+                    divided = true;
+                    Held::Given(map)
+                }
                 (Some(map), Measure::L2 | Measure::Dot) => {
                     for (i, row) in map.chunks_exact(d * 4).enumerate() {
                         if f32s(row).any(|x| !x.is_finite()) {
@@ -422,6 +461,10 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
     };
     let runs = [all];
     let as_they_are = Runs(&runs);
+    let with_length_1 = Units {
+        rows: all,
+        width: d * 4,
+    };
     let in_groups = arranged.as_ref().map(|a| Ordered {
         rows: &rows,
         order: &a.order,
@@ -430,9 +473,10 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
     if count > 0 {
         writer.add_parts(&Parts {
             records: count as u64,
-            vectors: match &in_groups {
-                Some(o) => o,
-                None => &as_they_are,
+            vectors: match (&in_groups, divided) {
+                (Some(o), _) => o,
+                (None, true) => &with_length_1,
+                (None, false) => &as_they_are,
             },
             fields: &fields_part,
             data: keeps.then_some(&data_part as &dyn Part),
