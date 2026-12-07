@@ -35,7 +35,10 @@ system did not confirm that the rename is on the disk: the status is 6.
 A writer of a new file keeps beside it, while it writes, what it
 would otherwise hold in memory for each record: for a segment with
 groups the files `<index>.tmp.of` and `<index>.tmp.order`, two
-numbers for each record. They are made after the lock is taken, they
+numbers for each record, and for `build` the files
+`<index>.tmp.records`, `<index>.tmp.data`, `<index>.tmp.ends` and
+`<index>.tmp.vectors`, what it read of the records
+([usage.md](usage.md#build)). They are made after the lock is taken, they
 are mapped, they are no part of the index and they are not synced. A
 writer that ends removes them, also when it fails. One that is killed
 leaves them, and the next writer that needs one writes it anew; they

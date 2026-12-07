@@ -72,3 +72,14 @@ was chosen on 2026-12-06 and waits for review.
   nothing needs while a mapping is read in any order. A compaction
   takes the lock before it reads, where it took it when it wrote: an
   append between the two was lost. Waits for review.
+- **A build through files beside the index** (2026-12-06). `build`
+  writes what it reads of each record to scratch files and the
+  segment from their mappings, so it holds one line. The keys of a
+  segment are in their order, which is known only at the last
+  record: a record is written with the number its key had when it
+  was first seen, and `rekey` gives it the number of the segment as
+  it is fed to the writer. The cost is the bytes of the index once
+  more on the disk while it is built, and one more pass. Rejected:
+  two passes over the records, which reads the JSON twice and cannot
+  read a pipe; and the keys in the order they are first seen, which
+  is another file for the same input. Waits for review.

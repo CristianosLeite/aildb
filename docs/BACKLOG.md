@@ -148,6 +148,20 @@ What is done, under the step of `TODO.md` it was an item of.
   is moved. `tests/memory.rs` builds 40,960,000 bytes of vectors with
   `dot` and integers under 16,000 KiB for the data of the process,
   and with groups under 24,000 (2026-12-06).
+- [x] `build` in memory that does not grow with its input: the name
+  and the fields of each record, its data and the vector it gives
+  are written to files beside the index as the records are read, and
+  the index is written from those files, mapped; a key has the number
+  of its first appearance there, and its number in the segment when
+  the record is written to the index. A file of vectors that `cosine`
+  changes is copied beside the index with the length 1, and one that
+  has it already is read where it is. A build takes the lock before
+  it reads. `tests/memory.rs` builds 40,000 records, of 16,800,000
+  bytes of fields, as many of data and 40,960,000 of vectors, with
+  `dot` and with `cosine`, plain and with groups, and 9,000 records
+  that give 18,432,000 bytes of vectors themselves, each with 16,000
+  KiB for the data of the process and each the file that a build
+  without a limit writes (2026-12-06).
 
 ## 5. Embeddings in the process
 

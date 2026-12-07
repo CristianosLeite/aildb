@@ -10,11 +10,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 4. The approximate search
 
-- [ ] `build` in memory that does not grow with its input at all:
-  it holds the name, the fields and the data of every record, the
-  vectors that the records themselves give, and those of a file of
-  vectors that `cosine` changes; `-g` holds a number for each record
-  beside them.
 - [ ] The groups of an index that is appended to: each segment has
   its own or none until a run of `index` compacts, which it does
   after 16 segments. Until then a search by `recall` of queries

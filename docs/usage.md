@@ -44,7 +44,7 @@ had until the new index is whole
 | Option | Is |
 |---|---|
 | `-r`, `--records FILE` | the records, one object of JSON a line |
-| `-v`, `--vectors FILE` | the vectors of the records, in their order, each element a binary32, little-endian, with nothing between them; for records that have no `vector`. The file is mapped: for `l2` and `dot`, which store the vectors as they are given, a build holds none of them in memory, and for `cosine` it holds those it changes to make their length 1 |
+| `-v`, `--vectors FILE` | the vectors of the records, in their order, each element a binary32, little-endian, with nothing between them; for records that have no `vector`. The file is mapped and the index is written from it |
 | `-d`, `--dimension N` | the number of elements of a vector; needed with `-v` and for no records, and otherwise checked against the first record |
 | `-m`, `--measure NAME` | how vectors are compared: `cosine`, which is the default, `l2` or `dot` |
 | `--int8` | write the vectors as integers of 8 bits too: a byte more for each element, a quarter more of the vectors. A search then reads the integers of every record and the vector only of those that can be in its result, and prints what it prints without them ([format.md](format.md#a-search-through-the-integers)) |
@@ -63,6 +63,20 @@ For the measure `cosine` each vector is divided by its length before it
 is stored, and a vector of the length 0 is refused; for `l2` and `dot`
 a vector is stored as it is given. An element that is not finite, or
 that binary32 cannot hold, is refused.
+
+The memory a build takes does not grow with its input: it holds one
+line of the records, their keys and, with `-g`, the means of the
+groups. As it reads the records it writes the name and the fields of
+each, its data and the vector it gives to files beside the index,
+`FILE.tmp.records`, `FILE.tmp.data`, `FILE.tmp.ends` and
+`FILE.tmp.vectors`, and with `-g` two numbers for each record to
+`FILE.tmp.of` and `FILE.tmp.order`; the index is written from them
+and they are removed. A file of vectors is read where it is, and for
+`cosine` is copied to `FILE.tmp.vectors` only if a vector of it has
+not the length 1 already. The disk has room for those files beside
+the index, about as many bytes as the index has. A build takes the
+lock of the index before it reads the records, so one that is
+started while another process writes ends with 5 at once.
 
 It prints one line:
 
