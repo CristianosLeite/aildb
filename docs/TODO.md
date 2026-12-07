@@ -21,6 +21,10 @@ decided in `.agents/knowledge/status/open-items.md`.
   a segment of few records has fewer groups than its records have
   clusters, and their means say little. Groups made for the index
   and not for each segment, by a run that appends, were not tried.
+- [ ] A search by `recall` with the measure `l2`: for queries unlike
+  every record it found 0.115 of the ten nearest of 100,000 records
+  in one segment, where `cosine` found 0.934 and `dot` 0.938
+  (`docs/performance.md`, 2026-12-07). Why was not looked for.
 
 ## 5. Embeddings in the process
 
@@ -54,13 +58,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   practice, and whether another reader takes more of them.
 - [ ] An image file as one record; it waits for the image embedding
   of step 5.
-- [ ] The numbers at which a run compacts, 16 segments and more
-  records taken out than kept: `make bench` has an exact search of
-  16 segments within a tenth of that of one, and no other number of
-  segments; what a compaction of a large index costs a run is not
-  measured.
-- [ ] The records of one language together in a segment, if a
-  measurement shows that a filter by language reads less.
 
 ## 7. The MCP server
 
@@ -81,9 +78,9 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   50 ms with 0.95 of the ten best records. The exact search with
   the integers of 8 bits met it on the machine of
   `docs/performance.md`.
-- [ ] What `make bench` does not measure: a cold search, a search
-  through the command, `l2` and `dot`, numbers of threads between
-  one and all, the memory of a build.
+- [ ] The rows of `make bench` that are of the threads, of the
+  command and of the segments, on a machine that is no virtual one:
+  they were run under WSL 2, where every thread is slower than four.
 - [ ] `make eval-large`: a collection of 1,000,000 records of real
   text. It needs a public corpus and hours of embedding, and is run
   when a machine is given to it.

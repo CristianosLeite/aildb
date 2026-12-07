@@ -8,7 +8,7 @@
 #                  release build; no model file and no network
 # make test-model MODEL=FILE
 #                  the tests that need a model file of GGUF
-# make bench [N=100000] [D=768] [CENTRES=256] [QUERIES=200] [MEASURE=cosine] [RECALL=0.95]
+# make bench [N=100000] [D=768] [CENTRES=256] [QUERIES=200] [MEASURE=cosine] [RECALL=0.95] [SEGMENTS=16]
 #                  the measurements of docs/performance.md, on
 #                  vectors that are generated
 # make eval MODEL=FILE [CORPORA="ail aildb hiredis"]
@@ -33,6 +33,7 @@ CENTRES ?= 256
 QUERIES ?= 200
 MEASURE ?= cosine
 RECALL ?= 0.95
+SEGMENTS ?= 16
 TESTING = --features fake-embedder,failpoints
 
 all:
@@ -50,7 +51,7 @@ test-model:
 	AILDB_TEST_MODEL=$(abspath $(MODEL)) $(CARGO) test -- --ignored
 
 bench:
-	N=$(N) D=$(D) CENTRES=$(CENTRES) QUERIES=$(QUERIES) MEASURE=$(MEASURE) RECALL=$(RECALL) $(CARGO) bench --bench search
+	N=$(N) D=$(D) CENTRES=$(CENTRES) QUERIES=$(QUERIES) MEASURE=$(MEASURE) RECALL=$(RECALL) SEGMENTS=$(SEGMENTS) $(CARGO) bench --bench search
 
 eval:
 	tools/eval.sh $(MODEL) $(CORPORA)

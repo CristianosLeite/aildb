@@ -238,6 +238,16 @@ What is done, under the step of `TODO.md` it was an item of.
   corpus `ail` the data are a tenth of the file and `xz -9` would
   take less than a twelfth of it away, so the data stay as they are
   (`docs/index.md`, 2026-12-07).
+- [x] The numbers at which a run compacts, measured: `make bench
+  SEGMENTS=` for 4, 16, 64 and 256 segments of 100,000 records, and
+  `aildb compact` of each. An exact search costs little more from 4
+  segments to 256, a search with `recall` finds least about 16, and
+  a compaction takes what a build with groups takes, whatever the
+  number. The 16 segments stay (`docs/performance.md`, 2026-12-07).
+- [x] The records of one language together in a segment, measured
+  and not done: an index of the records of one language alone is not
+  searched faster than the whole index with the filter
+  (`docs/performance.md`, 2026-12-07).
 
 ## 7. The MCP server
 
@@ -315,6 +325,12 @@ What is done, under the step of `TODO.md` it was an item of.
   0.934 where it had found 0.624 at 100,000, and 0.99 where it had
   found 0.82 for the queries in words of the corpus `ail`
   (`docs/performance.md`, `docs/evaluation.md`, 2026-12-06).
+- [x] What `make bench` did not measure: the exact search on 1, 2, 4
+  and 8 threads, and a table of the executable itself, a build and a
+  compaction with the memory they took, searches that start a
+  process, and those after the file left the memory of the system.
+  It was run with `l2` and with `dot` too (`docs/performance.md`,
+  2026-12-07).
 
 ## 10. Distribution
 

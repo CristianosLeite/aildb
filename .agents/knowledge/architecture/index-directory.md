@@ -84,5 +84,12 @@ refused by the command itself.
   run can come between; it then finds a whole index, and this run
   leaves the file as it is. The compaction is told whether to make
   groups, by the configuration and the number of records, since no
-  segment of a small run has any. The two numbers are a guess: a
-  search of 16 segments was not measured. Waits for review.
+  segment of a small run has any. The two numbers were a guess. On
+  2026-12-07 4, 16, 64 and 256 segments of 100,000 records were
+  measured (`docs/performance.md`): an exact search costs little
+  more from 4 to 256, a search with `recall` finds least about 16,
+  and a compaction costs a build with groups. Nothing asked for
+  another number, so 16 stays. Waits for review.
+- **The records of a language are not kept together**
+  (2026-12-07): an index of one language alone was not searched
+  faster than the whole index with the filter.

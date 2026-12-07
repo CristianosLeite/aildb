@@ -3,11 +3,20 @@
 //! Vectors that lie about centres are generated, an index of them is
 //! built three ways (plain, with integers of 8 bits, with those and
 //! groups), each is checked, and searches of it are timed warm: exact,
-//! on every thread and on one, with `recall`, and with a filter. For
-//! the searches that may miss records the share of the ten nearest
-//! that they found is counted. The same records are then written as
-//! an index of `SEGMENTS` segments (16), each with integers and
-//! groups of its own, and searched.
+//! on every thread and on 1, 2, 4 and 8, with `recall`, and with a
+//! filter. For the searches that may miss records the share of the
+//! ten nearest that they found is counted. The same records are then
+//! written as an index of `SEGMENTS` segments (16), each with integers
+//! and groups of its own, and searched; and the eighth of them that a
+//! filter by the language leaves, as an index of its own.
+//!
+//! A second table is of the executable itself, started for each line:
+//! a build, with the most anonymous memory the process was seen with
+//! (Linux says it), searches with the start of the process and its
+//! output in their time, the same searches each after the file was
+//! taken out of the memory of the system (`dd` with `iflag=nocache`,
+//! where there is one), and the compaction of the index of several
+//! segments.
 //!
 //! The environment says how much: `N` records (100000), `D` dimensions
 //! (768), `CENTRES` (256), `QUERIES` (200), half of them near a centre
@@ -144,6 +153,49 @@ fn timed(
     }
 }
 
+/// The anonymous memory of the process `pid` as the system says it
+/// now, in bytes: what it holds that is no page of a file. Linux
+/// alone has the file that says it.
+fn anonymous(pid: u32) -> Option<u64> {
+    let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    let line = status.lines().find(|l| l.starts_with("RssAnon:"))?;
+    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib * 1024)
+}
+
+/// `aildb` run with `args` to its end: its seconds, and the most
+/// anonymous memory it was seen with, asked every 2 milliseconds.
+fn command(args: &[&std::ffi::OsStr]) -> (f64, Option<u64>) {
+    let started = Instant::now();
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_aildb"))
+        .args(args)
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut most = None;
+    let status = loop {
+        if let Some(now) = anonymous(child.id()) {
+            most = Some(most.map_or(now, |m: u64| m.max(now)));
+        }
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    };
+    assert!(status.success(), "aildb {args:?}");
+    (started.elapsed().as_secs_f64(), most)
+}
+
+/// The pages of `file` taken out of the memory of the system, so that
+/// the next read of it is from the disk: whether `dd` did it.
+fn forget(file: &Path) -> bool {
+    std::process::Command::new("dd")
+        .arg(format!("if={}", file.display()))
+        .args(["iflag=nocache", "count=0", "status=none"])
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 fn main() {
     // cargo gives a bench its own arguments, which are not read
     let n: usize = env("N", 100_000);
@@ -161,22 +213,33 @@ fn main() {
         .collect();
     let records = dir.path().join("records.jsonl");
     let vectors = dir.path().join("vectors.f32");
+    // the records of one language, an eighth of them, apart: what an
+    // index of them alone costs a search, which is the least that a
+    // filter by the language could cost
+    let records_of_one = dir.path().join("records-l3.jsonl");
+    let vectors_of_one = dir.path().join("vectors-l3.f32");
     {
-        let mut r = std::io::BufWriter::new(std::fs::File::create(&records).unwrap());
-        let mut v = std::io::BufWriter::new(std::fs::File::create(&vectors).unwrap());
+        let create = |path| std::io::BufWriter::new(std::fs::File::create(path).unwrap());
+        let (mut r, mut v) = (create(&records), create(&vectors));
+        let (mut r1, mut v1) = (create(&records_of_one), create(&vectors_of_one));
         for i in 0..n {
             let c = &middle[rng.next() as usize % centres];
-            for x in c {
-                v.write_all(&(x + rng.noise() * 0.35).to_le_bytes())
-                    .unwrap();
-            }
-            writeln!(
-                r,
+            let line = format!(
                 "{{\"name\":\"r{i}\",\"fields\":{{\"language\":\"l{}\",\"path\":\"dir{}/f{i}\",\"n\":{i}}}}}",
                 i % 8,
                 i % 16
-            )
-            .unwrap();
+            );
+            for x in c {
+                let bytes = (x + rng.noise() * 0.35).to_le_bytes();
+                v.write_all(&bytes).unwrap();
+                if i % 8 == 3 {
+                    v1.write_all(&bytes).unwrap();
+                }
+            }
+            writeln!(r, "{line}").unwrap();
+            if i % 8 == 3 {
+                writeln!(r1, "{line}").unwrap();
+            }
         }
     }
     let queries: Vec<Vec<f32>> = (0..asked)
@@ -239,11 +302,21 @@ fn main() {
             false,
         );
         if integers && !groups {
-            row(
-                "exact, 1 thread",
-                &timed(&index, &queries, &[], None, integers, 1),
-                false,
-            );
+            let all = std::thread::available_parallelism().map_or(1, |t| t.get());
+            for threads in [1, 2, 4, 8] {
+                if threads >= all {
+                    break;
+                }
+                let text = match threads {
+                    1 => "exact, 1 thread".to_string(),
+                    n => format!("exact, {n} threads"),
+                };
+                row(
+                    &text,
+                    &timed(&index, &queries, &[], None, integers, threads),
+                    false,
+                );
+            }
         }
         if groups {
             let text = format!("recall {recall}");
@@ -340,4 +413,110 @@ fn main() {
             t.p50, t.p99, t.scored
         );
     }
+    drop(index);
+    drop(source);
+
+    // the records of one language as an index of their own
+    if n >= 8 {
+        let file = dir.path().join("one.aildb");
+        let started = Instant::now();
+        let built = build(
+            &file,
+            &Input {
+                records: &records_of_one,
+                vectors: Some(&vectors_of_one),
+                dimension: Some(d as u32),
+                measure,
+                integers: true,
+                groups: Some(0),
+            },
+        )
+        .unwrap();
+        let build_s = started.elapsed().as_secs_f64();
+        let index = Index::open(&file).unwrap();
+        let started = Instant::now();
+        index.verify().unwrap();
+        let check_s = started.elapsed().as_secs_f64();
+        let t = timed(&index, &queries, &[], None, true, 0);
+        println!(
+            "| int8, groups, of language=l3 alone | {build_s:.1} | {} | {check_s:.2} | exact | {:.2} | {:.2} | all | {:.4} |",
+            built.bytes, t.p50, t.p99, t.scored
+        );
+    }
+
+    // the executable itself: a build with the memory it took, and
+    // searches with the start of the process and its output in their
+    // time, warm and then each after the file was taken out of the
+    // memory of the system
+    println!();
+    println!("| by the command | s | memory MiB | p50 ms | p99 ms |");
+    println!("|---|---|---|---|---|");
+    let dimension = d.to_string();
+    let file = dir.path().join("command.aildb");
+    let mebibytes = |m: Option<u64>| match m {
+        Some(m) => format!("{:.1}", m as f64 / (1 << 20) as f64),
+        None => "-".to_string(),
+    };
+    for (name, more) in [
+        ("build --int8", &["--int8"][..]),
+        ("build --int8 -g", &["--int8", "-g"]),
+    ] {
+        let mut args: Vec<&std::ffi::OsStr> = vec![
+            "build".as_ref(),
+            file.as_os_str(),
+            "-r".as_ref(),
+            records.as_os_str(),
+            "-v".as_ref(),
+            vectors.as_os_str(),
+            "-d".as_ref(),
+            dimension.as_ref(),
+            "-m".as_ref(),
+            measure.name().as_ref(),
+        ];
+        args.extend(more.iter().map(std::ffi::OsStr::new));
+        let (seconds, memory) = command(&args);
+        println!("| {name} | {seconds:.1} | {} | | |", mebibytes(memory));
+    }
+    let texts: Vec<String> = queries
+        .iter()
+        .map(|q| {
+            let numbers: Vec<String> = q.iter().map(|x| x.to_string()).collect();
+            numbers.join(",")
+        })
+        .collect();
+    let search = |text: &String| {
+        let args: [&std::ffi::OsStr; 6] = [
+            "search".as_ref(),
+            file.as_os_str(),
+            "-x".as_ref(),
+            text.as_ref(),
+            "-k".as_ref(),
+            "10".as_ref(),
+        ];
+        command(&args).0 * 1000.0
+    };
+    for text in texts.iter().take(4) {
+        search(text);
+    }
+    let (p50, p99) = milliseconds(texts.iter().take(50).map(search).collect());
+    println!("| search, exact | | | {p50:.2} | {p99:.2} |");
+    let mut cold = Vec::new();
+    for text in texts.iter().take(8) {
+        if !forget(&file) {
+            break;
+        }
+        cold.push(search(text));
+    }
+    if cold.len() == 8 {
+        let (p50, p99) = milliseconds(cold);
+        println!("| search, exact, cold | | | {p50:.2} | {p99:.2} |");
+    }
+    // and the index of several segments written again as one, as a
+    // run of `aildb index` does when it has left too many
+    let several = dir.path().join("index.aildb");
+    let (seconds, memory) = command(&["compact".as_ref(), several.as_os_str()]);
+    println!(
+        "| compact, {segments} segments | {seconds:.1} | {} | | |",
+        mebibytes(memory)
+    );
 }

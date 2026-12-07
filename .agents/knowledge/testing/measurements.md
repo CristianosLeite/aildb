@@ -1,6 +1,6 @@
 ---
 title: Measurements and evaluation
-last-verified: 2026-12-06
+last-verified: 2026-12-07
 sources: benches/search.rs, examples/eval.rs, tools/eval.sh, docs/performance.md, docs/evaluation.md
 status: current
 ---
@@ -16,6 +16,19 @@ What was chosen for step 9 on 2026-12-06. It waits for review.
 - **The time is of the library**, from a query vector to the hits
   with their names read. The start of a process and its output are
   the command's and are not in it.
+- **A second table is of the executable** (2026-12-07), which the
+  bench starts as a test does: a build and a compaction, searches
+  that are each a process, and those after `dd` with `iflag=nocache`
+  took the file out of the memory of the system, which asks for no
+  right that a user has not. The memory of a build is the most
+  `RssAnon` of `/proc/PID/status` that was seen every 2 ms: the
+  pages of the files it maps are not its own to count.
+- **A system that is a virtual machine does not tell near times
+  apart** (2026-12-07). Under WSL 2 an exact search on 16 threads
+  took 35 ms where 4 threads took 14 ms and the machine of the first
+  tables 4 ms. What was measured there for the segments, the threads
+  and the command is in the document with that said, and the rows
+  wait for a run on a machine that is none.
 - **Half of the queries are near a centre and half anywhere.** The
   first are like the records, and `recall` gives them what it names.
   The second are unlike every record, and show that the share
