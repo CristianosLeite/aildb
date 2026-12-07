@@ -24,7 +24,16 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] A search by `recall` with the measure `l2`: for queries unlike
   every record it found 0.115 of the ten nearest of 100,000 records
   in one segment, where `cosine` found 0.934 and `dot` 0.938
-  (`docs/performance.md`, 2026-12-07). Why was not looked for.
+  (`docs/performance.md`, 2026-12-07). The groups are taken in the
+  order of their means, and with `l2` the mean of a group that is
+  spread wide is near many queries while its records are not: the
+  one group that was read first had 0.022 of the records and 0.138
+  of the ten nearest. An order by the squared distance of the mean
+  and the squared radius, tried in a program that was not kept, read
+  0.004 of the records for 0.307 of them with one probe and found
+  0.542 with `recall 0.95`, but 0.483 with 32 probes where the order
+  of the means finds all: the groups that are spread wide hold most
+  of the nearest and came last. Neither is the order to keep.
 
 ## 5. Embeddings in the process
 

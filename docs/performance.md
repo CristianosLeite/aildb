@@ -316,11 +316,13 @@ back.
 **`l2` and `dot`** cost an exact search what `cosine` does, within
 what that system tells apart. A search with `recall` is another
 matter for `l2`: for queries unlike every record it found 0.115 of
-the ten nearest where `cosine` found 0.934 and `dot` 0.938. Why was
-not looked for: the search with `recall` had been measured with
-`cosine` alone. It is left so, with the item of the groups in
-`docs/TODO.md`; a search with `l2` that must not miss is made
-without `recall`.
+the ten nearest where `cosine` found 0.934 and `dot` 0.938. The
+search with `recall` had been measured with `cosine` alone. With
+`l2` the groups differ much in how wide they are spread, and the
+mean of a wide one is near many queries while its records are not,
+so the groups that are read first are not those of the nearest
+records; `docs/TODO.md` has what was tried. It is left so: a search
+with `l2` that must not miss is made without `recall`.
 
 **The number of segments** costs an exact search a step from one
 segment to several, 20.58 ms to 44.11 ms at the median for four on

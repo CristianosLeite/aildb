@@ -92,6 +92,19 @@ waits for review.
   groups of a segment are fewer than the clusters of its records, as
   in the 16 segments of `make bench`, the means say little and the
   search still misses records, though fewer. Waits for review.
+- **With `l2` the order of the means misleads** (2026-12-07). A
+  product with the mean of a group is the mean of the products with
+  its records; a squared distance to it is not the mean of theirs,
+  which has the squared distance of each record from its mean added.
+  So a group that is spread wide, as the groups of the vectors of
+  `make bench` are with `l2`, has a mean that is near queries its
+  records are far from, and a search by `recall` of queries unlike
+  the records found 0.115 of the ten nearest at 100,000 records.
+  Rejected after a trial: the order by the squared distance of the
+  mean and the squared radius, which found more with few probes and
+  less with many, since the wide groups hold most of the nearest
+  and came last (`docs/TODO.md`). Left open; the exact search is not
+  touched by it.
 - **`check` computes every distance to a mean.** A radius that is too
   small makes an exact search wrong without any sum being wrong, so
   it is checked from the vectors.
