@@ -66,6 +66,63 @@ fn what_was_taken_out_is_gone() {
     assert!(!dir.path().join("i.tmp").exists());
 }
 
+/// Two processes: this one has the file mapped while `aildb compact`,
+/// another, puts a new file under its name. The reader keeps the file
+/// it mapped, with the records that were taken out, on every system:
+/// Windows too replaces a file that is mapped, by the rename that the
+/// standard library asks for there.
+#[test]
+fn a_reader_keeps_the_file_it_mapped() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut m = Maker::new();
+    m.segment("a", 300, true).segment("b", 200, true).root();
+    m.segments[0].removed = vec![(10, 250)];
+    m.root();
+    let path = m.write(dir.path(), "i");
+    let old = Index::open(&path).unwrap();
+    let before = old.verify().unwrap();
+    assert_eq!((before.records, before.removed), (250, 250));
+
+    for _ in 0..2 {
+        // the second time the file that is replaced is one that a
+        // compaction wrote
+        let r = on("compact", &path);
+        assert_eq!(r.err, "");
+        assert_eq!(r.code, Some(0));
+        // every byte of the old file is read again through the mapping
+        assert_eq!(old.verify().unwrap(), before);
+        let s = &old.segments()[0];
+        assert_eq!(old.records(s).unwrap().get(299).unwrap().name, "a299");
+        assert_eq!(
+            old.data(s).unwrap().unwrap().get(11).unwrap(),
+            b"data of a11"
+        );
+    }
+    // and whoever opens the name has the new one
+    let new = Index::open(&path).unwrap();
+    let after = new.verify().unwrap();
+    assert_eq!(
+        (after.records, after.removed, after.segments, after.sequence),
+        (250, 0, 1, 1)
+    );
+    assert!(after.bytes < before.bytes);
+    assert_eq!(
+        new.records(&new.segments()[0])
+            .unwrap()
+            .get(10)
+            .unwrap()
+            .name,
+        "a260"
+    );
+    drop((old, new));
+    let mut left: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["i", "i.lock"]);
+}
+
 #[test]
 fn an_index_left_with_no_records() {
     let dir = tempfile::tempdir().unwrap();

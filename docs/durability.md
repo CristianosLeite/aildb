@@ -75,10 +75,16 @@ reader that started before a publication answers from the index
 before it.
 
 `compact` and `build` put another file under the name. On Linux and
-macOS a reader keeps the file it mapped. On Windows the rename is the
-one the Rust standard library asks for, which replaces a file that is
-open; that a file which is mapped is replaced there is to be shown by
-a test with two processes on Windows, which no run has made yet.
+macOS a reader keeps the file it mapped. On Windows it keeps it too:
+the rename is the one the Rust standard library asks for, which on
+NTFS replaces a file that is open and mapped, and the system removes
+the old file when its last reader lets go of it.
+`tests/cli_compact.rs` has it as a test with two processes, a reader
+that has the file mapped while `aildb compact` replaces it twice; it
+passed on Windows 11, on NTFS, on 2026-12-06, and the workflow runs
+it on the three systems. A file system of Windows that has no such
+rename was not tried: a compaction that cannot rename there ends with
+status 4 and leaves the index as it was.
 
 ## A loss of power
 

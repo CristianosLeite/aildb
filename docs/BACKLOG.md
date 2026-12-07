@@ -64,6 +64,10 @@ What is done, under the step of `TODO.md` it was an item of.
   mapped, in the order of the groups too. `tests/memory.rs`
   compacts 40,960,000 bytes of vectors with 16,000 KiB for the data
   of the process (2026-12-06).
+- [x] A reader that has the file mapped while `compact` replaces it,
+  a test of two processes in `tests/cli_compact.rs`: the reader keeps
+  the file it mapped, on Windows too, where the test passed on
+  Windows 11 and NTFS (2026-12-06).
 
 ## 3. The exact search
 

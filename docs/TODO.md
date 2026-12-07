@@ -10,8 +10,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 2. The file and its store
 
-- [ ] On Windows, a reader that has the file mapped while `compact`
-  replaces it: a test with two processes, run on Windows.
 - [ ] `compact` in memory that does not grow with the index at all:
   it holds the name and the fields of every record it keeps, and the
   records part it writes, while the vectors and the data are read
