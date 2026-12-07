@@ -83,10 +83,16 @@ C++ library linked in; `make dist-check` runs the archive in a
 container that has no Rust, no git and no network.
 
 For a tag `v<version>` that is pushed, the workflow
-`.github/workflows/release.yml` runs `make dist` on Linux, on Windows
-and on macOS and keeps the three archives, each with its `.sha256`,
-as artifacts of the run; it publishes nothing. It was not run yet: no
-tag of this engine was pushed.
+`.github/workflows/release.yml` runs `make dist` on Linux and on
+macOS, each for x86-64 and for ARM of 64 bits, and on Windows, and
+keeps the five archives, each with its `.sha256`, as artifacts of
+the run; it publishes nothing. Each archive is unpacked there and its
+executable says its version and its devices, and one for Linux is
+run by `make dist-check`. The workflow runs too for a pull request
+that changes it or what builds an archive, and when it is started by
+hand. A job of it builds the feature `metal` on a machine of Apple
+and runs the tests of `aildb embed` with it; no archive has that
+feature.
 
 ## What was checked
 

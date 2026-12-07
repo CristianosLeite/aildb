@@ -1,24 +1,46 @@
-# The archives of a release, for a tag v<version>: make dist on Linux,
-# on Windows and on macOS, each of which builds the archive of its own
-# system (tools/dist.sh), kept as artifacts of the run. Nothing is
-# published: a release and what is attached to it are made by hand.
-# The archive for Linux is also run in a container without Rust, git
-# and network (make dist-check).
+# The archives of a release, for a tag v<version>: make dist on Linux
+# for both processors, on Windows and on macOS for both processors,
+# each of which builds the archive of its own system and machine
+# (tools/dist.sh), kept as artifacts of the run. Nothing is published:
+# a release and what is attached to it are made by hand. An archive
+# for Linux is also run in a container without Rust, git and network
+# (make dist-check).
+#
+# It runs too for a pull request that changes what builds an archive,
+# so that the workflow is tried before the tag that needs it, and when
+# it is started by hand.
 name: release
 
 on:
   push:
     tags: ['v*']
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - tools/dist.sh
+      - tools/dist-check.sh
+      - Containerfile
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   dist:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - windows-latest
+          - macos-latest
+          - macos-15-intel
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -30,6 +52,13 @@ jobs:
       - run: REV="$GITHUB_SHA" make dist
       - if: runner.os == 'Linux'
         run: make dist-check
+      # the executable of the archive says what it is, where it was
+      # built
+      - run: |
+          mkdir -p build/dist/try
+          tar -xzf build/dist/aildb-*.tar.gz -C build/dist/try
+          build/dist/try/aildb-*/aildb* --version
+          build/dist/try/aildb-*/aildb* devices
       - uses: actions/upload-artifact@v4
         with:
           name: aildb-${{ matrix.os }}
@@ -37,3 +66,16 @@ jobs:
             build/dist/aildb-*.tar.gz
             build/dist/aildb-*.tar.gz.sha256
           if-no-files-found: error
+
+  # The feature `metal`, which only a machine of Apple builds: the
+  # executable for the card, the devices it lists, and the tests of
+  # the engine with it. No archive of a release is built with it.
+  metal:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo build --release --locked --features metal
+      - run: target/release/aildb devices
+      - run: cargo test --release --locked --features metal --test cli_embed
