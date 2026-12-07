@@ -15,6 +15,9 @@
 #                  the retrieval evaluation of docs/evaluation.md; it
 #                  needs git, the network the first time, and a
 #                  model file
+# make parts INDEX=FILE
+#                  the bytes of an index by the kind of their part, and
+#                  its data compressed
 # make dist [REV=]  the archive of a release for this system, in
 #                  build/dist; on Linux built in a container
 # make dist-check [MODEL=FILE]
@@ -52,6 +55,9 @@ bench:
 eval:
 	tools/eval.sh $(MODEL) $(CORPORA)
 
+parts:
+	tools/parts.sh $(INDEX)
+
 dist:
 	tools/dist.sh
 
@@ -64,4 +70,4 @@ image:
 image-check:
 	MODEL=$(MODEL) tools/image-check.sh
 
-.PHONY: all test test-model bench eval dist dist-check image image-check
+.PHONY: all test test-model bench eval parts dist dist-check image image-check

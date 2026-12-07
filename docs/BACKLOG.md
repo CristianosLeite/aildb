@@ -232,6 +232,12 @@ What is done, under the step of `TODO.md` it was an item of.
   every test on the three systems for the pull request 54, its run
   47723131031, and all of them passed, names beyond ASCII and a path
   of more than 260 bytes among them (2026-12-07).
+- [x] What a compression of the data part would save, measured:
+  `make parts INDEX=FILE` prints the bytes of an index by the kind
+  of their part and its data compressed whole. For the index of the
+  corpus `ail` the data are a tenth of the file and `xz -9` would
+  take less than a twelfth of it away, so the data stay as they are
+  (`docs/index.md`, 2026-12-07).
 
 ## 7. The MCP server
 

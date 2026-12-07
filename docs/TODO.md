@@ -54,8 +54,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   practice, and whether another reader takes more of them.
 - [ ] An image file as one record; it waits for the image embedding
   of step 5.
-- [ ] The data part compressed, if a measurement of an indexed
-  directory shows what it saves.
 - [ ] The numbers at which a run compacts, 16 segments and more
   records taken out than kept: `make bench` has an exact search of
   16 segments within a tenth of that of one, and no other number of

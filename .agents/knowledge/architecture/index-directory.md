@@ -48,6 +48,14 @@ What was chosen for step 6 on 2026-12-06. It waits for review.
   refresh.
 - **The measure is `cosine`**, and the vectors of the engine are
   normalized by the run.
+- **The data are not compressed** (2026-12-07). They are a tenth of
+  the index of the corpus `ail`, 2.0 of 20.8 million bytes, and
+  compressed whole by `xz -9` they would be 0.45 million: less than
+  a twelfth of the file at the most, and a compression that lets a
+  search read one record saves less. Against it stand a second kind
+  of data part in the format and a search that decompresses what it
+  prints. `make parts` measures it for any index
+  (`docs/index.md`). Waits for review.
 
 `requires` of clap is not applied to an option whose required option
 conflicts with one that is given, so `--stale` without `--text` is

@@ -189,7 +189,39 @@ a vector.
 ## What is not done yet
 
 An image file gives no record, and a PDF file none for a page that is
-a picture of text. Nothing of the data of a record is compressed.
+a picture of text.
+
+## The data are not compressed
+
+The text of a chunk is kept as it is. `make parts INDEX=FILE`
+(`tools/parts.sh`, `examples/parts.rs`) prints the bytes of an index
+by the kind of their part, and what the data of its records are when
+they are compressed whole, which is more than a part that a search
+reads one record of could be. On 2026-12-07, at the revision
+`557128f` with the command of this commit, for the index of the
+corpus `ail` of [evaluation.md](evaluation.md), 4326 records of 768
+dimensions with the integers of 8 bits, it printed:
+
+```
+vectors 13289472
+records 470017
+data 2047907
+integers 3322408
+groups 379720
+other 1243980
+file 20753504
+records 4326, segments 5
+data of the records 2013259
+data of the records, gzip -9 551926
+data of the records, xz -9 448052
+```
+
+The data are a tenth of the file, and the best of the two would take
+1.6 of its 20.8 million bytes away, less than a twelfth; without the
+integers it is still less than a tenth of the 17.4 million. The
+vectors are what an index is made of. For that a search would
+decompress what it prints, and a file of the format would have two
+kinds of data part, so the data stay as they are.
 
 ## What was checked
 
@@ -201,7 +233,7 @@ ASCII and a path of more than 260 bytes) and of the two sections.
 `tests/cli_index.rs` and `tests/cli_search_text.rs` run the two
 commands with the engine of the tests, and `tests/kill_index.rs` ends
 a run at the stop points of a publication and after a part was
-published. Those were run on Linux alone.
+published.
 
 By hand on 2026-12-06, with the GGUF of nomic-embed-text and the
 executable of `cargo build --release`: the six documents of `docs/`
