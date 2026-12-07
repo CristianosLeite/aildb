@@ -8,15 +8,18 @@ use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use super::reader::Index;
+use super::scratch::Numbers;
 use crate::error::{Error, Result};
 use crate::format::bytes::pad8;
 use crate::format::record::{Record, encode};
 use crate::format::root::{Root, SegmentRef};
+use crate::format::rows::Rows;
 use crate::format::segment::{PartKind, SegmentHead};
 use crate::format::{Header, MAX_RECORDS};
+use crate::search::int8::{PIECE, head, steps};
 
 /// `path` with `suffix` after its last name.
-fn beside(path: &Path, suffix: &str) -> PathBuf {
+pub fn beside(path: &Path, suffix: &str) -> PathBuf {
     let mut name = OsString::from(path.as_os_str());
     name.push(suffix);
     PathBuf::from(name)
@@ -59,53 +62,107 @@ pub struct NewSegment<'a> {
     pub groups: Option<&'a [u8]>,
 }
 
-/// Where the bytes of a part of a segment come from. A part is made
-/// piece by piece, so that none is in memory whole beside what the
-/// caller holds.
-enum Source<'a> {
-    /// The runs as they are.
-    Runs(&'a [&'a [u8]]),
-    /// The integers part of the vectors in the runs, with its scale.
-    Integers(f32, &'a [&'a [u8]]),
-    /// The data part of one run of bytes for each record.
-    Blobs(&'a [&'a [u8]]),
+/// What takes the bytes of a part, piece by piece.
+pub type Sink<'s> = dyn FnMut(&[u8]) -> Result<()> + 's;
+
+/// The bytes of a part of a segment, given piece by piece so that the
+/// part is never in memory whole. A writer asks for them more than
+/// once, and every time they are the same bytes.
+pub trait Part {
+    fn feed(&self, to: &mut Sink) -> Result<()>;
 }
 
-impl Source<'_> {
-    /// The bytes of the part given to `to`, in their order.
-    fn feed(&self, to: &mut dyn FnMut(&[u8]) -> std::io::Result<()>) -> std::io::Result<()> {
-        use crate::search::int8::{PIECE, head, steps};
-        match self {
-            Source::Runs(runs) => runs.iter().try_for_each(|r| to(r)),
-            Source::Integers(scale, runs) => {
-                to(&head(*scale))?;
-                let mut some = Vec::with_capacity(PIECE / 4);
-                for piece in runs.iter().flat_map(|r| r.chunks(PIECE)) {
-                    some.clear();
-                    steps(*scale, piece, &mut some);
-                    to(&some)?;
-                }
-                Ok(())
-            }
-            Source::Blobs(items) => {
-                // as `format::record::encode_blobs` writes them: where
-                // each ends, and then the bytes
-                let mut ends = Vec::with_capacity(PIECE);
-                let mut end = 0u64;
-                ends.extend_from_slice(&end.to_le_bytes());
-                for item in items.iter() {
-                    end += item.len() as u64;
-                    ends.extend_from_slice(&end.to_le_bytes());
-                    if ends.len() >= PIECE {
-                        to(&ends)?;
-                        ends.clear();
-                    }
-                }
-                to(&ends)?;
-                items.iter().try_for_each(|i| to(i))
-            }
-        }
+/// Runs of bytes that follow each other.
+pub struct Runs<'a>(pub &'a [&'a [u8]]);
+
+impl Part for Runs<'_> {
+    fn feed(&self, to: &mut Sink) -> Result<()> {
+        self.0.iter().try_for_each(|r| to(r))
     }
+}
+
+/// The rows `order` names, in that order.
+pub struct Ordered<'a> {
+    pub rows: &'a Rows<'a>,
+    pub order: &'a Numbers,
+}
+
+impl Part for Ordered<'_> {
+    fn feed(&self, to: &mut Sink) -> Result<()> {
+        self.order
+            .iter()
+            .try_for_each(|i| to(self.rows.row(i as usize)))
+    }
+}
+
+/// A part of offsets and bytes, one run of bytes for each record: the
+/// data part, and after the keys the records part
+/// (`format::record::encode_blobs`).
+pub struct Items<'a> {
+    /// What the part has before its offsets.
+    pub before: &'a [u8],
+    /// Gives the bytes of each record to what it is called with, in
+    /// the order of the records.
+    pub each: &'a dyn Fn(&mut Sink) -> Result<()>,
+}
+
+impl Part for Items<'_> {
+    fn feed(&self, to: &mut Sink) -> Result<()> {
+        to(self.before)?;
+        // where each ends, and then the bytes
+        let mut ends = Vec::with_capacity(PIECE);
+        let mut end = 0u64;
+        ends.extend_from_slice(&end.to_le_bytes());
+        (self.each)(&mut |item| {
+            end += item.len() as u64;
+            ends.extend_from_slice(&end.to_le_bytes());
+            if ends.len() >= PIECE {
+                to(&ends)?;
+                ends.clear();
+            }
+            Ok(())
+        })?;
+        to(&ends)?;
+        (self.each)(to)
+    }
+}
+
+/// The integers part of the vectors that `vectors` gives, with its
+/// scale.
+struct Integers<'a> {
+    scale: f32,
+    vectors: &'a dyn Part,
+}
+
+impl Part for Integers<'_> {
+    fn feed(&self, to: &mut Sink) -> Result<()> {
+        to(&head(self.scale))?;
+        let mut some = Vec::with_capacity(PIECE / 4);
+        self.vectors.feed(&mut |run| {
+            for piece in run.chunks(PIECE) {
+                some.clear();
+                steps(self.scale, piece, &mut some);
+                to(&some)?;
+            }
+            Ok(())
+        })
+    }
+}
+
+/// A segment that is to be written, as its parts. Its records are not
+/// checked: `add` checks those it is given, and `build` and a
+/// compaction give what they checked.
+pub struct Parts<'a> {
+    pub records: u64,
+    /// The elements of the vectors, 4 bytes each, in the order of the
+    /// records; every piece is whole elements.
+    pub vectors: &'a dyn Part,
+    /// The records part (`docs/format.md`, "Records").
+    pub fields: &'a dyn Part,
+    /// The data part, if the data are kept.
+    pub data: Option<&'a dyn Part>,
+    pub integers: bool,
+    pub groups: Option<&'a [u8]>,
 }
 
 pub struct Writer {
@@ -127,7 +184,13 @@ impl Writer {
     /// A writer of a new file at `path`, which replaces what is there
     /// when it is published. Until then `path` is as it was.
     pub fn create(path: &Path, header: Header) -> Result<Writer> {
-        let lock = lock(path)?;
+        Writer::create_held(path, header, lock(path)?)
+    }
+
+    /// `create`, for whoever took the lock of `path` already, with
+    /// `lock`, to write files of its own beside the index before the
+    /// header was known.
+    pub fn create_held(path: &Path, header: Header, lock: File) -> Result<Writer> {
         let target = beside(path, ".tmp");
         let mut file = File::create(&target)
             .map_err(|e| Error::io(format!("cannot create {}", target.display()), e))?;
@@ -215,9 +278,6 @@ impl Writer {
         if n == 0 {
             return Err(Error::invalid("a segment of no records cannot be written"));
         }
-        if self.root.live().saturating_add(n) > MAX_RECORDS {
-            return Err(Error::invalid("an index has more than 2^40 records"));
-        }
         let width = self.header.dimension as usize * 4;
         let bytes: u64 = s.vectors.iter().map(|r| r.len() as u64).sum();
         if bytes != n * width as u64 || s.vectors.iter().any(|r| r.len() % width != 0) {
@@ -234,52 +294,111 @@ impl Writer {
         for r in s.records {
             r.validate()?;
         }
-        let records = encode(s.records)?;
-        let records = [&records[..]];
-        let mut parts = vec![
-            (PartKind::Vectors, Source::Runs(s.vectors)),
-            (PartKind::Records, Source::Runs(&records)),
-        ];
-        if let Some(d) = s.data {
-            parts.push((PartKind::Data, Source::Blobs(d)));
+        let fields = encode(s.records)?;
+        let fields = [&fields[..]];
+        let each = |to: &mut Sink| s.data.unwrap_or(&[]).iter().try_for_each(|i| to(i));
+        let data = Items {
+            before: &[],
+            each: &each,
+        };
+        self.add_parts(&Parts {
+            records: n,
+            vectors: &Runs(s.vectors),
+            fields: &Runs(&fields),
+            data: s.data.map(|_| &data as &dyn Part),
+            integers: s.integers,
+            groups: s.groups,
+        })
+    }
+
+    /// `add`, for a segment whose parts are given piece by piece: the
+    /// writer holds none of them.
+    pub fn add_parts(&mut self, s: &Parts) -> Result<()> {
+        let n = s.records;
+        if n == 0 {
+            return Err(Error::invalid("a segment of no records cannot be written"));
         }
-        if s.integers {
-            let scale = crate::search::int8::scale_of(s.vectors);
-            parts.push((PartKind::Integers, Source::Integers(scale, s.vectors)));
-        }
-        let groups = s.groups.map(|g| [g]);
-        if let Some(g) = &groups {
-            crate::search::groups::Groups::open(g[0], n, self.header.dimension as usize)?;
-            parts.push((PartKind::Groups, Source::Runs(g)));
+        if self.root.live().saturating_add(n) > MAX_RECORDS {
+            return Err(Error::invalid("an index has more than 2^40 records"));
         }
         // each part is made twice, once for its length and its sum,
         // which the head before the parts has, and once into the file:
         // nothing that was written is written over
-        let mut sums: Vec<(PartKind, u64, u32)> = Vec::with_capacity(parts.len());
-        for (kind, source) in &parts {
+        let sum = |part: &dyn Part, each: &mut dyn FnMut(&[u8])| -> Result<(u64, u32)> {
             let mut hasher = crc32fast::Hasher::new();
             let mut len = 0u64;
-            let fed: std::io::Result<()> = source.feed(&mut |b| {
+            part.feed(&mut |b| {
                 hasher.update(b);
                 len += b.len() as u64;
+                each(b);
                 Ok(())
-            });
-            fed.map_err(|e| self.write_error(e))?;
-            sums.push((*kind, len, hasher.finalize()));
+            })?;
+            Ok((len, hasher.finalize()))
+        };
+        // the scale of the integers is found as the vectors are summed
+        let (mut scale, mut whole) = (0f32, true);
+        let (len, crc) = sum(s.vectors, &mut |b| {
+            let (elements, rest) = b.as_chunks::<4>();
+            whole &= rest.is_empty();
+            if s.integers {
+                for e in elements {
+                    scale = scale.max(f32::from_le_bytes(*e).abs());
+                }
+            }
+        })?;
+        if !whole || len != n * self.header.dimension as u64 * 4 {
+            return Err(Error::invalid(format!(
+                "{len} bytes of vectors are not {n} vectors of the dimension {}",
+                self.header.dimension
+            )));
+        }
+        let integers = Integers {
+            scale: if scale == 0.0 { 1.0 } else { scale },
+            vectors: s.vectors,
+        };
+        let groups = s.groups.map(|g| [g]);
+        let groups = groups.as_ref().map(|g| Runs(g));
+        let mut parts: Vec<(PartKind, &dyn Part)> = vec![
+            (PartKind::Vectors, s.vectors),
+            (PartKind::Records, s.fields),
+        ];
+        if let Some(d) = s.data {
+            parts.push((PartKind::Data, d));
+        }
+        if s.integers {
+            parts.push((PartKind::Integers, &integers));
+        }
+        if let (Some(g), Some(part)) = (s.groups, &groups) {
+            crate::search::groups::Groups::open(g, n, self.header.dimension as usize)?;
+            parts.push((PartKind::Groups, part));
+        }
+        let mut sums: Vec<(PartKind, u64, u32)> = vec![(PartKind::Vectors, len, crc)];
+        for (kind, part) in &parts[1..] {
+            let (len, crc) = sum(*part, &mut |_| {})?;
+            sums.push((*kind, len, crc));
         }
         let (block, head) = SegmentHead::layout(n, &sums);
         let zeros = [0u8; 8];
-        let write = || -> std::io::Result<()> {
-            let mut out = BufWriter::with_capacity(1 << 20, &self.file);
-            out.write_all(&block.encode())?;
-            out.write_all(&head)?;
-            for ((_, source), (_, len, _)) in parts.iter().zip(&sums) {
-                source.feed(&mut |b| out.write_all(b))?;
-                out.write_all(&zeros[..pad8(*len as usize) - *len as usize])?;
+        let failed = |e| self.write_error(e);
+        let mut out = BufWriter::with_capacity(1 << 20, &self.file);
+        out.write_all(&block.encode()).map_err(failed)?;
+        out.write_all(&head).map_err(failed)?;
+        for ((_, part), (_, len, _)) in parts.iter().zip(&sums) {
+            let mut written = 0u64;
+            part.feed(&mut |b| {
+                written += b.len() as u64;
+                out.write_all(b).map_err(failed)
+            })?;
+            if written != *len {
+                return Err(Error::invalid(
+                    "a part of a segment was not the same bytes when it was written",
+                ));
             }
-            out.flush()
-        };
-        write().map_err(|e| self.write_error(e))?;
+            out.write_all(&zeros[..pad8(*len as usize) - *len as usize])
+                .map_err(failed)?;
+        }
+        out.flush().map_err(failed)?;
+        drop(out);
         self.root.segments.push(SegmentRef {
             offset: self.end,
             records: n,

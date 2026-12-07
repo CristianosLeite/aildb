@@ -342,7 +342,8 @@ fn rows_put_in_another_order() {
         2,
         1,
         Measure::L2,
+        None,
     )
     .unwrap();
-    assert_eq!(arranged.order, [0, 1, 2]);
+    assert_eq!(arranged.order.to_vec(), [0, 1, 2]);
 }

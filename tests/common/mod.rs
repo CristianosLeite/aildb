@@ -93,16 +93,31 @@ pub struct Ran {
 
 /// `aildb` started with `args` and, if there are any, the variables
 /// `env` in its environment.
+///
+/// A run that ends with 5, another writer, is started again for two
+/// seconds. A test that let go of a lock may find it held for an
+/// instant more: another test of the same process that starts a child
+/// at that moment has a copy of the open lock from its fork to its
+/// exec. A command that ends with 5 has done nothing, so the last run
+/// is the only one that counts, and a test that expects 5 gets it
+/// after those two seconds.
 pub fn aildb_env(args: &[&std::ffi::OsStr], env: &[(&str, &str)]) -> Ran {
-    let o = std::process::Command::new(env!("CARGO_BIN_EXE_aildb"))
-        .args(args)
-        .envs(env.iter().copied())
-        .output()
-        .unwrap();
-    Ran {
-        code: o.status.code(),
-        out: String::from_utf8(o.stdout).unwrap(),
-        err: String::from_utf8(o.stderr).unwrap(),
+    let started = std::time::Instant::now();
+    loop {
+        let o = std::process::Command::new(env!("CARGO_BIN_EXE_aildb"))
+            .args(args)
+            .envs(env.iter().copied())
+            .output()
+            .unwrap();
+        if o.status.code() == Some(5) && started.elapsed().as_secs() < 2 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            continue;
+        }
+        return Ran {
+            code: o.status.code(),
+            out: String::from_utf8(o.stdout).unwrap(),
+            err: String::from_utf8(o.stderr).unwrap(),
+        };
     }
 }
 

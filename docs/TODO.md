@@ -8,15 +8,6 @@ has no section here. The decisions behind the steps are in
 `.agents/knowledge/architecture/`, and the questions still to be
 decided in `.agents/knowledge/status/open-items.md`.
 
-## 2. The file and its store
-
-- [ ] `compact` in memory that does not grow with the index at all:
-  it holds the name and the fields of every record it keeps, and the
-  records part it writes, while the vectors and the data are read
-  from the mapping.
-
-## 3. The exact search
-
 ## 4. The approximate search
 
 - [ ] `build` in memory that does not grow with its input at all:

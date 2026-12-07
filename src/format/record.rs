@@ -82,6 +82,23 @@ pub fn encode(records: &[Record]) -> Result<Vec<u8>> {
         .collect();
     keys.sort_unstable();
     keys.dedup();
+    let mut out = encode_keys(&keys)?;
+    let mut blob = Vec::new();
+    put_u64(&mut out, 0);
+    for r in records {
+        // every key of a record was put among the keys above
+        let place = |k: &String| keys.binary_search(&k.as_str()).unwrap_or(0) as u16;
+        put_record(&mut blob, r, &place);
+        put_u64(&mut out, blob.len() as u64);
+    }
+    out.extend_from_slice(&blob);
+    Ok(out)
+}
+
+/// The first thing of a records part: the keys of the segment, which
+/// are distinct and in the order of their bytes, and the zeros after
+/// them.
+pub fn encode_keys(keys: &[&str]) -> Result<Vec<u8>> {
     if keys.len() > MAX_KEYS {
         return Err(Error::invalid(format!(
             "the records have more than {MAX_KEYS} keys"
@@ -89,41 +106,87 @@ pub fn encode(records: &[Record]) -> Result<Vec<u8>> {
     }
     let mut out = Vec::new();
     put_u32(&mut out, keys.len() as u32);
-    for k in &keys {
+    for k in keys {
         put_u16(&mut out, k.len() as u16);
         out.extend_from_slice(k.as_bytes());
     }
     put_pad8(&mut out);
-    let mut blob = Vec::new();
-    put_u64(&mut out, 0);
-    for r in records {
-        put_u16(&mut blob, r.name.len() as u16);
-        blob.extend_from_slice(r.name.as_bytes());
-        put_u16(&mut blob, r.fields.len() as u16);
-        for (k, v) in &r.fields {
-            // every key of a record was put among the keys above
-            let i = keys.binary_search(&k.as_str()).unwrap_or(0);
-            put_u16(&mut blob, i as u16);
-            match v {
-                Value::Text(t) => {
-                    blob.push(1);
-                    put_u32(&mut blob, t.len() as u32);
-                    blob.extend_from_slice(t.as_bytes());
-                }
-                Value::Integer(n) => {
-                    blob.push(2);
-                    blob.extend_from_slice(&n.to_le_bytes());
-                }
-                Value::Real(x) => {
-                    blob.push(3);
-                    blob.extend_from_slice(&x.to_le_bytes());
-                }
+    Ok(out)
+}
+
+/// The record `r`, which `validate` accepted, put after `out` as a
+/// records part has one; `place` gives the number that is written for
+/// a key.
+pub fn put_record(out: &mut Vec<u8>, r: &Record, place: &dyn Fn(&String) -> u16) {
+    put_u16(out, r.name.len() as u16);
+    out.extend_from_slice(r.name.as_bytes());
+    put_u16(out, r.fields.len() as u16);
+    for (k, v) in &r.fields {
+        put_u16(out, place(k));
+        match v {
+            Value::Text(t) => {
+                out.push(1);
+                put_u32(out, t.len() as u32);
+                out.extend_from_slice(t.as_bytes());
+            }
+            Value::Integer(n) => {
+                out.push(2);
+                out.extend_from_slice(&n.to_le_bytes());
+            }
+            Value::Real(x) => {
+                out.push(3);
+                out.extend_from_slice(&x.to_le_bytes());
             }
         }
-        put_u64(&mut out, blob.len() as u64);
     }
-    out.extend_from_slice(&blob);
-    Ok(out)
+}
+
+/// The fields of the record `bytes`, as a records part has one: `f` is
+/// given, for each, where in `bytes` the two bytes of its key are, and
+/// the number they write.
+pub fn keys_of(bytes: &[u8], f: &mut dyn FnMut(usize, u16)) -> Result<()> {
+    let mut rd = Rd::new(bytes, "a record");
+    let len = rd.u16()? as usize;
+    rd.take(len)?;
+    for _ in 0..rd.u16()? {
+        let at = rd.at();
+        let key = rd.u16()?;
+        match rd.u8()? {
+            1 => {
+                let len = rd.u32()? as usize;
+                rd.take(len)?;
+            }
+            2 | 3 => {
+                rd.take(8)?;
+            }
+            _ => {
+                return Err(Error::invalid(
+                    "a field of a record has a type that is not known",
+                ));
+            }
+        }
+        f(at, key);
+    }
+    Ok(())
+}
+
+/// The record `bytes` put after `out` with another number for the key
+/// of each field: the key `k` is written as `keys[k]`. A writer that
+/// puts records of several segments, or records whose keys it did not
+/// know when it kept them, into one segment gives each key its place
+/// among the keys of that segment so.
+pub fn rekey(bytes: &[u8], keys: &[u16], out: &mut Vec<u8>) -> Result<()> {
+    let start = out.len();
+    out.extend_from_slice(bytes);
+    let mut unknown = false;
+    keys_of(bytes, &mut |at, key| match keys.get(key as usize) {
+        Some(k) => out[start + at..start + at + 2].copy_from_slice(&k.to_le_bytes()),
+        None => unknown = true,
+    })?;
+    match unknown {
+        true => Err(Error::invalid("a record has a key its segment has not")),
+        false => Ok(()),
+    }
 }
 
 /// A records part that is read in place.
@@ -193,6 +256,11 @@ impl<'a> Records<'a> {
 
     pub fn keys(&self) -> &[&'a str] {
         &self.keys
+    }
+
+    /// The bytes of the record `i`, as the part has them.
+    pub fn bytes(&self, i: usize) -> Result<&'a [u8]> {
+        self.slice(i)
     }
 
     fn slice(&self, i: usize) -> Result<&'a [u8]> {

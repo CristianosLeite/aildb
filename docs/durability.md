@@ -32,6 +32,15 @@ writer that fails removes it. If step 2 fails, nothing is renamed and
 the status is 4. If step 4 fails, the new file has the name and the
 system did not confirm that the rename is on the disk: the status is 6.
 
+A writer of a new file keeps beside it, while it writes, what it
+would otherwise hold in memory for each record: for a segment with
+groups the files `<index>.tmp.of` and `<index>.tmp.order`, two
+numbers for each record. They are made after the lock is taken, they
+are mapped, they are no part of the index and they are not synced. A
+writer that ends removes them, also when it fails. One that is killed
+leaves them, and the next writer that needs one writes it anew; they
+can be removed when no writer runs.
+
 ## An append
 
 A later `index` appends to the file:

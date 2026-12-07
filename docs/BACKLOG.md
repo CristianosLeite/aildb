@@ -68,6 +68,16 @@ What is done, under the step of `TODO.md` it was an item of.
   a test of two processes in `tests/cli_compact.rs`: the reader keeps
   the file it mapped, on Windows too, where the test passed on
   Windows 11 and NTFS (2026-12-06).
+- [x] `compact` in memory that does not grow with the index: a
+  writer takes a segment as parts that are fed piece by piece
+  (`Writer::add_parts`), and a compaction feeds the names, the fields
+  and the data of the records from the mapping of the old file as it
+  feeds the vectors; the two numbers a segment with groups has for
+  each record are in files beside the index. It takes the lock
+  before it reads the index. `tests/memory.rs` compacts 40,000
+  records, of 16,800,000 bytes of fields, as many of data and
+  40,960,000 of vectors, plain and with groups, with 16,000 KiB for
+  the data of the process (2026-12-06).
 
 ## 3. The exact search
 

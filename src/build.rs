@@ -273,14 +273,11 @@ pub fn build(out: &Path, input: &Input) -> Result<Built> {
         // the vectors stay where they are, and the segment is written
         // from them in the order of the groups
         let rows = Rows::whole(d * 4, vectors);
-        let arranged = arrange(&rows, d, want, input.measure)?;
-        runs = arranged
-            .order
-            .iter()
-            .map(|&i| rows.row(i as usize))
-            .collect();
-        records = reorder(records, &arranged.order);
-        data = reorder(data, &arranged.order);
+        let arranged = arrange(&rows, d, want, input.measure, None)?;
+        let order = arranged.order.to_vec();
+        runs = order.iter().map(|&i| rows.row(i as usize)).collect();
+        records = reorder(records, &order);
+        data = reorder(data, &order);
         groups = Some(arranged.part);
     }
     let keeps = data.iter().any(Option::is_some);

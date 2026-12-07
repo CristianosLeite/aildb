@@ -298,16 +298,16 @@ fn main() {
     for k in 0..segments {
         let (first, end) = (k * n / segments, (k + 1) * n / segments);
         let part = Rows::whole(d * 4, &source.vectors(whole)[first * d * 4..end * d * 4]);
-        let arranged = arrange(&part, d, default_count(end - first), measure).unwrap();
+        let arranged = arrange(&part, d, default_count(end - first), measure, None).unwrap();
         let runs: Vec<&[u8]> = arranged
             .order
             .iter()
-            .map(|&i| rows.row(first + i as usize))
+            .map(|i| rows.row(first + i as usize))
             .collect();
         let records: Vec<_> = arranged
             .order
             .iter()
-            .map(|&i| all.get(first + i as usize).unwrap().to_owned())
+            .map(|i| all.get(first + i as usize).unwrap().to_owned())
             .collect();
         writer
             .add(&NewSegment {

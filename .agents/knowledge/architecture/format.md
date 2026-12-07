@@ -57,3 +57,18 @@ was chosen on 2026-12-06 and waits for review.
   `compact` holds no vector: `Rows` reads the runs of the old file as
   one sequence, also for `arrange`, whose order then names rows of
   the mapping. Waits for review.
+- **A segment as parts that are fed, and nothing of a record held**
+  (2026-12-06). `Writer::add_parts` takes each part as something
+  that gives its bytes piece by piece, as often as it is asked. A
+  compaction feeds the records of the old file from the mapping; a
+  record is the bytes it was, with the number of each key written
+  again (`rekey`) where its segment had other keys than the new one.
+  The two numbers that `arrange` has for each record, its group and
+  its place in the new order, are in files beside the index
+  (`store/scratch.rs`), mapped shared, so they are pages of a file
+  and no memory of the process. `tests/memory.rs` compacts under a
+  limit that is below the vectors, the fields and the data, each.
+  Rejected: an external sort of the records by their group, which
+  nothing needs while a mapping is read in any order. A compaction
+  takes the lock before it reads, where it took it when it wrote: an
+  append between the two was lost. Waits for review.

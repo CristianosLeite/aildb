@@ -212,8 +212,15 @@ left, and the sections keep their bytes; the sequence of the new file is 1. It p
 The old file is checked first as `check` checks it, and a file that is
 not valid is left as it is, with status 3. The new file takes the name
 in one step: a reader sees the old index or the new one
-([durability.md](durability.md#a-new-file)). The vectors and the data
-of the records are read where the old file is mapped, so the memory a
-compaction takes does not grow with them: it holds the name and the
-fields of every record that is kept, and for an index with groups a
-number for each record and the means.
+([durability.md](durability.md#a-new-file)).
+
+The memory a compaction takes does not grow with the index. The
+vectors, the names, the fields and the data of the records are read
+where the old file is mapped, as the new file is written, and none
+of them is held. It takes the lock of the index before it reads it,
+so nothing that another writer publishes meanwhile is lost: a
+compaction while another process writes ends with 5. For an index
+with groups it holds the means, and keeps two numbers for each
+record in the files `FILE.tmp.of` and `FILE.tmp.order`, which it
+removes; the disk has room for the new file beside the old one, and
+for those.

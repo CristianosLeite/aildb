@@ -516,10 +516,14 @@ pub fn run_with(
                     dimension,
                     default_count(count),
                     Measure::Cosine,
+                    // a part of a run is few records: their numbers
+                    // are in memory
+                    None,
                 )?;
-                permute(&mut bytes, dimension * 4, &arranged.order);
-                records = reorder(records, &arranged.order);
-                data = reorder(data, &arranged.order);
+                let order = arranged.order.to_vec();
+                permute(&mut bytes, dimension * 4, &order);
+                records = reorder(records, &order);
+                data = reorder(data, &order);
                 groups = Some(arranged.part);
             }
             writer.add(&NewSegment {
