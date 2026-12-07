@@ -136,5 +136,16 @@ and started its executable:
 | `aildb-0.3.0-x86_64-macos.tar.gz` | `macos-15` | 4388880 | `CPU`, `MTL0` |
 
 `make dist-check` passed there for both archives for Linux, in a
-container of Debian 12. No archive was run on another machine than
-the one that built it.
+container of Debian 12.
+
+Its second run that day, 47746807805 at `96099f0`, was the first
+with the executable for Linux built on AlmaLinux 8, on both
+processors. Each of the two archives for Linux asked for
+`GLIBC_2.28` and passed `make dist-check` in `almalinux:8`,
+`debian:11-slim`, `ubuntu:20.04`, `ubuntu:22.04`, `rockylinux:9`,
+`debian:12-slim` and `fedora:latest`, and on each of the five
+machines the executable of the archive built an index of three
+records, checked it, searched it, with the scores 0.970495 and
+0.21566555 that are expected, and compacted it. No archive was run
+on another machine than the one that built it, but for those for
+Linux in their containers.
