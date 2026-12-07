@@ -193,6 +193,10 @@ What is done, under the step of `TODO.md` it was an item of.
   processor and on the card beside it: the index of 381 chunks in
   58.4 seconds on the first, 5.9 on the second, 75.8 on the
   processor (`docs/embedding.md`, 2026-12-06).
+- [x] The device of a machine named once: an index keeps no device,
+  since it is carried to machines whose devices are others, and the
+  variable `AILDB_DEVICE` names it for every command that takes
+  `--device`, which goes before it (2026-12-06).
 
 ## 6. The index of a directory
 

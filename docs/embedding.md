@@ -82,8 +82,14 @@ a part of the processor, `accelerator` or `unknown`; `memory` and
 built for no card has the processor alone. `--device` of `embed`,
 `index`, `search --text` and `mcp` takes one of them, and a device
 that is not there ends the command with status 7 and the names of
-those that are. `--device cpu` is `--gpu-layers 0`. The option is
-not kept with an index: each command names its device.
+those that are. `--device cpu` is `--gpu-layers 0`.
+
+A device is not kept with an index. It is of the machine, and an
+index is a file that is carried to another: a name such as `Vulkan1`
+is another card there, or none. A machine names its device once in
+the variable `AILDB_DEVICE` of the environment, which each of those
+commands takes where it is given no `--device`; the option goes
+before the variable. A command that embeds nothing does not read it.
 
 ## A graphics card
 

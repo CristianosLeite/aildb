@@ -83,6 +83,14 @@ feature `static-stdcxx` the first is linked in
   there. The device is not kept with an index, as the threads and
   the layers are not: it is of the machine, not of the index. Waits
   for review.
+- **The variable `AILDB_DEVICE` names the device of a machine**
+  (2026-12-06), for the commands that take `--device`, which goes
+  before it. An index that named a device would name one of the
+  machine that made it, and the same name is another card, or none,
+  where the file is carried; a variable is set once where the cards
+  are, also in the configuration of a client of the MCP server.
+  Rejected: the device as a part of the configuration of an indexed
+  directory. Waits for review.
 - **The card of a processor gains little, and a scan nothing**
   (2026-12-06, measured on an i7-12700H with Iris Xe). The model by
   Vulkan on it embeds a quarter faster than the processor. A scan of

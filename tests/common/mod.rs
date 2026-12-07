@@ -106,6 +106,8 @@ pub fn aildb_env(args: &[&std::ffi::OsStr], env: &[(&str, &str)]) -> Ran {
     loop {
         let o = std::process::Command::new(env!("CARGO_BIN_EXE_aildb"))
             .args(args)
+            // what the machine of the test names is not the test's
+            .env_remove("AILDB_DEVICE")
             .envs(env.iter().copied())
             .output()
             .unwrap();

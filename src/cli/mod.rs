@@ -71,7 +71,7 @@ enum Command {
         gpu_layers: Option<u32>,
         /// The device the model is computed on, a name of `aildb
         /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
-        #[arg(long, value_name = "NAME")]
+        #[arg(long, value_name = "NAME", env = "AILDB_DEVICE")]
         device: Option<String>,
         /// The texts; without one, each line of the standard input
         texts: Vec<String>,
@@ -106,7 +106,7 @@ enum Command {
         gpu_layers: Option<u32>,
         /// The device the model is computed on, a name of `aildb
         /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
-        #[arg(long, value_name = "NAME")]
+        #[arg(long, value_name = "NAME", env = "AILDB_DEVICE")]
         device: Option<String>,
         /// How many records are printed
         #[arg(short = 'k', long, value_name = "N", default_value_t = 10)]
@@ -171,7 +171,7 @@ enum Command {
         gpu_layers: Option<u32>,
         /// The device the model is computed on, a name of `aildb
         /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
-        #[arg(long, value_name = "NAME")]
+        #[arg(long, value_name = "NAME", env = "AILDB_DEVICE")]
         device: Option<String>,
     },
     /// Serve the tool search to an MCP client, on the standard input
@@ -202,7 +202,7 @@ enum Command {
         gpu_layers: Option<u32>,
         /// The device the model is computed on, a name of `aildb
         /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
-        #[arg(long, value_name = "NAME")]
+        #[arg(long, value_name = "NAME", env = "AILDB_DEVICE")]
         device: Option<String>,
     },
     /// Write an index again without what was taken out of it

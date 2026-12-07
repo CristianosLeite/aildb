@@ -141,6 +141,30 @@ fn the_devices_of_the_engine() {
         "{}",
         r.err
     );
+    // the variable names the device where no option does
+    let model = cut.to_str().unwrap();
+    let named = [("AILDB_DEVICE", "Warp9")];
+    let args: [&std::ffi::OsStr; 4] = ["embed", "-m", model, "x"].map(std::ffi::OsStr::new);
+    let by_variable = common::aildb_env(&args, &named);
+    assert_eq!(by_variable.code, Some(7));
+    assert_eq!(by_variable.err, r.err);
+    // the option goes before it: the device is there, and the model
+    // is what fails
+    let args: [&std::ffi::OsStr; 6] =
+        ["embed", "-m", model, "--device", "cpu", "x"].map(std::ffi::OsStr::new);
+    let by_option = common::aildb_env(&args, &named);
+    assert_eq!(by_option.code, Some(7));
+    assert!(
+        by_option
+            .err
+            .starts_with(&format!("aildb: cannot load the model {}: ", cut.display())),
+        "{}",
+        by_option.err
+    );
+    // and a command that embeds nothing does not read it
+    let listed = common::aildb_env(&["devices".as_ref()], &named);
+    assert_eq!(listed.code, Some(0));
+    assert_eq!(listed.out.lines().count(), devices.len());
 }
 
 /// With a model file: `AILDB_TEST_MODEL=FILE cargo test -- --ignored`.
