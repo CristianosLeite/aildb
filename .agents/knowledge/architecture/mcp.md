@@ -25,8 +25,11 @@ What was chosen for step 7 on 2026-12-06. It waits for review.
   its inode number is another.** An append changes the length, a
   compaction the file. On Windows there is no such number in the
   standard library, and a file replaced by one of the same length
-  within the grain of the clock would not be seen; it is an item of
-  `docs/TODO.md`.
+  and the same time would not be seen. It is left so (2026-12-06):
+  the time of a file on NTFS has a grain of 100 nanoseconds, and a
+  compaction writes its file anew, so the two times are the same
+  only if the clock stood still. `tests/mcp.rs` passed on Windows
+  in the workflow, its append and its compaction among it.
 - **With `-d` a call refreshes the index first**, with the engine
   that is loaded (`index::run_with`), so that an agent that edits
   files finds its own edits. `--stale` is for a directory that

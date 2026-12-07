@@ -70,9 +70,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   of step 5.
 - [ ] The data part compressed, if a measurement of an indexed
   directory shows what it saves.
-- [ ] The tests of step 6 run on Windows and on macOS: the workflow
-  runs them there, and no run of it was made. Names beyond ASCII and
-  a path of more than 260 bytes have a test that passed on Linux.
 - [ ] The numbers at which a run compacts, 16 segments and more
   records taken out than kept: `make bench` has an exact search of
   16 segments within a tenth of that of one, and no other number of
@@ -85,8 +82,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 - [ ] The server added to Claude Code and to Codex and called from
   each: the lines of `docs/mcp.md` for them were not tried.
-- [ ] The tests of `tests/mcp.rs` on Windows, where a file that is
-  replaced has no number that tells it from the one before.
 
 ## 8. The desktop interface
 

@@ -199,6 +199,10 @@ What is done, under the step of `TODO.md` it was an item of.
   out than kept, compacts the file, in groups if the index is to
   have them and has 1024 records or more; its line has `compacted`
   (2026-12-06).
+- [x] The tests of step 6 on Windows and on macOS: the workflow ran
+  every test on the three systems for the pull request 54, its run
+  47723131031, and all of them passed, names beyond ASCII and a path
+  of more than 260 bytes among them (2026-12-07).
 
 ## 7. The MCP server
 
@@ -211,6 +215,10 @@ What is done, under the step of `TODO.md` it was an item of.
   the file mapped again after an append and after a compaction, and
   the index of a directory refreshed before a call with the model
   that is loaded; `tests/mcp.rs` has each (2026-12-06).
+- [x] The tests of `tests/mcp.rs` on Windows: they passed there in
+  the same run of the workflow. A file that is replaced is told from
+  the one before by its length and its time there, which is left so
+  (`.agents/knowledge/architecture/mcp.md`, 2026-12-07).
 
 ## 8. The desktop interface
 
