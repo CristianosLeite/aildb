@@ -146,6 +146,18 @@ processors. Each of the two archives for Linux asked for
 `debian:12-slim` and `fedora:latest`, and on each of the five
 machines the executable of the archive built an index of three
 records, checked it, searched it, with the scores 0.970495 and
-0.21566555 that are expected, and compacted it. No archive was run
-on another machine than the one that built it, but for those for
-Linux in their containers.
+0.21566555 that are expected, and compacted it.
+
+The archive for Windows of the run 47753227972, 3059705 bytes, built
+on `windows-latest` from `4f8e650`, the merge of the pull request at
+`41d53f0` that the workflow makes, was run that day on
+another machine, Windows 11 of the build 26300 on a Core i7-12700H,
+where it was fetched and its SHA-256 compared. With the GGUF of
+nomic-embed-text v1.5 (SHA-256 `970aa74c…`) it indexed the twelve
+documents of `docs/` as 133 records in 57 seconds, `check` passed,
+and `search --text` gave `docs/durability.md:47-65` first for a
+question of what an interruption leaves. `aildb devices` listed
+`CPU` alone. The vector `aildb embed` gave for one text had the
+cosine 0.9999993 with the one of an executable for Linux with the
+same model file. No archive for macOS was run on another machine
+than the one that built it.
