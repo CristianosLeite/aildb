@@ -198,6 +198,14 @@ What is done, under the step of `TODO.md` it was an item of.
   since it is carried to machines whose devices are others, and the
   variable `AILDB_DEVICE` names it for every command that takes
   `--device`, which goes before it (2026-12-06).
+- [x] The feature `metal` built and run: a job of `release.yml`
+  builds it on a machine of Apple, lists its devices and runs the
+  test with a model file, which passed, the vectors of the card
+  0.999997 of those of the processor. The archives for macOS compute
+  on the card without the feature. No archive nor the image is built
+  with `cuda` or `vulkan`: the executable for CUDA is 729 MB, and
+  the one for Vulkan does not start where there is no
+  `libvulkan.so.1` (`docs/embedding.md`, 2026-12-07).
 
 ## 6. The index of a directory
 

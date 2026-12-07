@@ -28,11 +28,10 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 5. Embeddings in the process
 
-- [ ] The feature `metal` is declared and was not built: it needs a
-  machine of Apple. `cuda` and `vulkan` were built and run
-  (`docs/embedding.md`); no archive of a release nor the image is
-  built with either: the executable for CUDA is 729 MB, and the one
-  for Vulkan does not start where there is no `libvulkan.so.1`.
+- [ ] Metal on a card of Apple that is no virtual one: the feature
+  was built and its test passed on a runner of GitHub, whose virtual
+  card took three times what its processor took
+  (`docs/embedding.md`).
 - [ ] The work of the processor that is not the model, on a card: a
   scan of 100,000 vectors of 768 dimensions as a kernel of cubecl on
   wgpu, in a program that was not kept, took 12.1 ms at the median

@@ -102,4 +102,15 @@ feature `static-stdcxx` the first is linked in
   figures of that experiment, whose program was not kept.
 - **No build for a card is the one that is distributed.** The one
   for Vulkan is linked to `libvulkan.so.1` and does not start
-  without it, and the one for CUDA is 729 MB.
+  without it, and the one for CUDA is 729 MB. The archives for macOS
+  are the exception that was not chosen: llama.cpp is built with
+  Metal there without the feature, and they list the device `MTL0`
+  (2026-12-07).
+- **The feature `metal` is tried by the workflow, on a virtual
+  card** (2026-12-07): no machine of Apple was at hand, and a runner
+  of GitHub has one. Its step with a model file does not fail the
+  run, since what a virtual card computes and how fast is read and
+  not asked for. It fetches the model file of 16 bits: with the one
+  of 4 bits a text alone is 0.997 of what it is among others, on the
+  processor as on the card, and the test with a model file, which
+  asks for 0.9999, fails.

@@ -123,7 +123,44 @@ GeForce RTX 3050 Laptop GPU of 4 GB, beside an Intel Core i7-12700H:
 with nomic-embed-text v1.5 took 8.2 and 8.6 seconds on the card, with
 at most 448 MiB of its memory in use, and 78.1 seconds with
 `--gpu-layers 0`, each measured with `time`. The test with a model
-file passed in that build. `metal` was not built.
+file passed in that build.
+
+`metal` is built and run by a job of the workflow
+`.github/workflows/release.yml`, on a machine of Apple that GitHub
+runs: `macos-26-arm64`, an Apple M1 that is a virtual machine, whose
+card is a virtual one too. On 2026-12-07, at the revision `64246d9`,
+its run 47751190476:
+
+```
+{"name":"MTL0","kind":"gpu","backend":"MTL","description":"Apple Paravirtual device","memory":5010800640,"memory_free":5010784256}
+{"name":"CPU","kind":"cpu","backend":"CPU","description":"Apple M1 (Virtual)","memory":7516192768,"memory_free":7516192768}
+```
+
+With nomic-embed-text v1.5 in 16 bits the test with a model file
+passed there, the model on the card. One text embedded on the card
+and on the processor gave vectors whose cosine is 0.999997, and
+embedded among two others and alone 0.999997 on the card and 1
+within the fifteenth decimal place on the processor. `aildb index`
+of the twelve documents of `docs`, 126 chunks, took 46.6 seconds
+with `--device gpu` and 14.8 seconds with `--device cpu`, each
+measured with `time`, and a search in words gave the same two
+records from both with scores that differ in the fourth decimal
+place. So the feature builds and computes what the processor
+computes; that the card was the slower of the two is of a virtual
+card, and a card of Apple that is none was not at hand.
+
+The executable for macOS that is built without the feature lists the
+device `MTL0` too, on either processor: llama.cpp is built with Metal
+there by itself, so the archives of a release for macOS compute on
+the card ([install.md](install.md)).
+
+A model file of fewer bits is less the same from one batch to
+another. With the file of 4 bits of that model (`Q4_K_M`), in the run
+47749515971 of the day, the text among two others and alone gave
+0.9971 on the card and 0.9971 on the processor, and the card against
+the processor 0.9959; the test, which asks for 0.9999, failed with
+it on both. An index is best made and searched by one command with
+one model file, as `aildb index` does.
 
 `vulkan` needs `glslc`, the library of Vulkan with its headers, and
 the headers of SPIR-V (on Ubuntu the packages `glslc`,
