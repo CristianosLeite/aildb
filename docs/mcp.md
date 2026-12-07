@@ -98,7 +98,17 @@ command = "/path/to/aildb"
 args = ["mcp", "-d", "/path/to/repository"]
 ```
 
-Neither was tried with this server yet.
+Codex asks before each call of a tool of a server; `codex exec`,
+which has no one to ask, refuses the call ("MCP tool call requires
+approval") unless it is started with `--approve-for-me`.
+
+Where the executable is one of Linux and the client runs on Windows,
+the command is `wsl.exe` and the rest are its arguments, with the
+paths as Linux has them:
+
+```
+claude mcp add aildb -- wsl.exe -d Ubuntu -- /path/to/aildb mcp -d /path/to/repository
+```
 
 ## What was checked
 
@@ -110,5 +120,27 @@ an index made anew with another model between two calls, `--stale`,
 the messages a client gets wrong, the file of an index by a vector
 and by words, and the servers that do not start. By hand on
 2026-12-06 a session with the GGUF of nomic-embed-text answered four
-searches of an indexed directory. No client of other authors was
-connected to it.
+searches of an indexed directory.
+
+On 2026-12-07 the two clients were tried on Windows 11, each with the
+lines above:
+
+- Claude Code 2.1.337, with the executable of the archive for Linux
+  of `make dist` at the revision `557128f`, started through
+  `wsl.exe`, and the twelve documents of `docs/` indexed with the
+  GGUF of nomic-embed-text v1.5. `claude mcp get aildb` said
+  `Connected`, and a session that was asked for what an interruption
+  leaves when the power is lost called `search` with those words and
+  a limit of 2 and was given `durability.md:101-121` and
+  `durability.md:1-21`.
+- Codex 0.172.0, with an executable built on Windows without the
+  embedding engine, at the revision `c2174b9`, and `mcp -s` of an
+  index of three records: `codex mcp get aildb` showed the server,
+  and `codex exec --approve-for-me` called `search` with a vector and
+  a limit of 2 and was given `north` with 0.970495 and `up` with
+  0.21566555, the scores of `tools/image-check.sh`. Without
+  `--approve-for-me` the call was refused, as said above. With
+  `wsl.exe` as the command Codex gave its model no tool of the
+  server, and why was not found; no executable with the embedding
+  engine was built on Windows, so Codex was not tried with a search
+  in words.

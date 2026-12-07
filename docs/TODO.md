@@ -64,8 +64,10 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 7. The MCP server
 
-- [ ] The server added to Claude Code and to Codex and called from
-  each: the lines of `docs/mcp.md` for them were not tried.
+- [ ] Codex with a server that is started through `wsl.exe`, which
+  gave its model no tool, and with a search in words: it was tried
+  with an executable for Windows that has no embedding engine
+  (`docs/mcp.md`).
 
 ## 8. The desktop interface
 
