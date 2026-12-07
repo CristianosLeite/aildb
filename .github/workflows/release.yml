@@ -50,15 +50,30 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal
       - run: REV="$GITHUB_SHA" make dist
+      # in the oldest system the archive is built for, and in others
       - if: runner.os == 'Linux'
-        run: make dist-check
-      # the executable of the archive says what it is, where it was
-      # built
+        run: |
+          make dist-check
+          for image in debian:11-slim ubuntu:20.04 ubuntu:22.04 rockylinux:9 debian:12-slim fedora:latest; do
+            IMAGE=docker.io/library/$image make dist-check
+          done
+      # the executable of the archive, where it was built: what it
+      # is, and an index built, checked and searched, with the score
+      # that tools/dist-check.sh expects
       - run: |
           mkdir -p build/dist/try
           tar -xzf build/dist/aildb-*.tar.gz -C build/dist/try
-          build/dist/try/aildb-*/aildb* --version
-          build/dist/try/aildb-*/aildb* devices
+          cd build/dist/try
+          aildb=$(ls aildb-*/aildb*)
+          "$aildb" --version
+          "$aildb" devices
+          printf '%s\n' '{"name":"east","vector":[1,0,0]}' \
+            '{"name":"north","vector":[0,1,0]}' '{"name":"up","vector":[0,0,1]}' > records.jsonl
+          "$aildb" build i.aildb -r records.jsonl --int8
+          "$aildb" check i.aildb
+          "$aildb" search i.aildb -x 0.1,0.9,0.2 -k 2 | tee got
+          grep -q '"score":0.970495,"name":"north"' got
+          "$aildb" compact i.aildb
       - uses: actions/upload-artifact@v4
         with:
           name: aildb-${{ matrix.os }}
@@ -79,3 +94,22 @@ jobs:
       - run: cargo build --release --locked --features metal
       - run: target/release/aildb devices
       - run: cargo test --release --locked --features metal --test cli_embed
+      # with a model file, which is fetched: the test that needs one,
+      # and the documents indexed on the card and on the processor.
+      # The card of a runner is a virtual one, so what this step
+      # finds is read in its log and does not fail the run
+      - continue-on-error: true
+        run: |
+          curl -L --fail --retry 3 -o "$RUNNER_TEMP/model.gguf" \
+            https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf
+          shasum -a 256 "$RUNNER_TEMP/model.gguf"
+          AILDB_TEST_MODEL="$RUNNER_TEMP/model.gguf" \
+            cargo test --release --locked --features metal --test cli_embed -- --ignored
+          for device in gpu cpu; do
+            cp -R docs "$RUNNER_TEMP/docs-$device"
+            time target/release/aildb index "$RUNNER_TEMP/docs-$device" \
+              -m "$RUNNER_TEMP/model.gguf" --device "$device" \
+              --document-prefix "search_document: " --query-prefix "search_query: "
+            target/release/aildb search "$RUNNER_TEMP/docs-$device" --stale \
+              --text "what an interruption leaves when the power is lost" -k 2
+          done

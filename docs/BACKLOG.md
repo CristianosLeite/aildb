@@ -347,3 +347,13 @@ What is done, under the step of `TODO.md` it was an item of.
   image` passed as they were, and `tools/image-check.sh` gives such
   a podman `--userns=keep-id`, without which no container could
   write what is mounted (`docs/container.md`, 2026-12-07).
+- [x] The archives for Windows and for macOS, and those of both
+  processors: `release.yml` runs for a pull request that changes
+  what builds an archive too, and its first run built the five
+  archives, of Linux and of macOS for x86-64 and for ARM of 64 bits
+  and of Windows, and started each (`docs/install.md`, 2026-12-07).
+- [x] The archive for Linux on a system older than Debian 12: built
+  there it did not start on Debian 11, Ubuntu 20.04 and 22.04 and
+  Rocky Linux 9. The build stage of `Containerfile` is AlmaLinux 8
+  since, the executable asks for `GLIBC_2.28`, and `make dist-check`
+  passes in each of those (2026-12-07).

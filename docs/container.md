@@ -83,4 +83,6 @@ and `make image-check` failed, each container ending with `cannot
 open i.aildb.lock: Permission denied`, since the script gave a
 container the number of the user of the host. With
 `--userns=keep-id` for such a podman, which the script now gives, it
-passed without a model and with the same model file.
+passed without a model and with the same model file. It passed so
+again the same day with the image whose executable is built on
+AlmaLinux 8 ([install.md](install.md)).

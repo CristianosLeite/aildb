@@ -5,13 +5,18 @@
 #   make dist    the stage `export`, whose one file is the executable
 #                of the archive for Linux
 #
-# The first stage is Debian 12, so the executable needs no newer C
-# library than that one has; the C++ library is linked in.
+# The first stage is AlmaLinux 8, whose C library is of the version
+# 2.28, so the executable needs no newer one than that; the C++
+# library is linked in. The compiler is the GCC 13 that the system
+# has beside its own, since llama.cpp is not built by GCC 8, and Rust
+# is the stable toolchain of rustup.
 
-FROM docker.io/library/rust:1-bookworm AS build
-RUN apt-get update \
- && apt-get install -y --no-install-recommends cmake clang libclang-dev \
- && rm -rf /var/lib/apt/lists/*
+FROM docker.io/library/almalinux:8 AS build
+RUN dnf install -y gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ \
+      gcc-toolset-13-libstdc++-devel cmake make clang-devel \
+ && dnf clean all
+ENV PATH=/root/.cargo/bin:/opt/rh/gcc-toolset-13/root/usr/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
 WORKDIR /src
 COPY . .
 # which parts the executable has

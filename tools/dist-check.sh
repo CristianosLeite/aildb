@@ -3,9 +3,10 @@
 # run where there is no Rust, no git and no network: make dist-check.
 #
 # The archive is checked against its .sha256 and unpacked, and a
-# container of IMAGE (debian:12-slim) without a network has its
-# executable build an index, check it and search it, and compares what
-# they print with what is expected. It also says which C library the
+# container of IMAGE without a network has its executable build an
+# index, check it and search it, and compares what they print with
+# what is expected. IMAGE is almalinux:8 unless it is named, the
+# oldest system the archive is built for. It also says which C library the
 # executable asks for. The engine is not asked for an embedding: that
 # needs a model file, which make dist-check MODEL=FILE gives it, and
 # then a directory is indexed and searched in words too.
@@ -18,7 +19,7 @@ top=$(cd "$(dirname "$0")/.." && pwd)
 cd "$top"
 archive=${1-}
 [ -n "$archive" ] || archive=$(ls build/dist/aildb-*-linux.tar.gz | head -1)
-image=${IMAGE-docker.io/library/debian:12-slim}
+image=${IMAGE-docker.io/library/almalinux:8}
 container=${CONTAINER-}
 if [ -z "$container" ]; then
 	container=docker

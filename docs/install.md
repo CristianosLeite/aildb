@@ -22,8 +22,9 @@ The executable can be put anywhere; a directory of `PATH` lets it be
 typed as `aildb`.
 
 The executable for Linux needs the C library of the system and
-nothing else; `BUILD` and `make dist-check` say which version at
-least.
+nothing else, of the version 2.28 or a later one: Debian 10, Ubuntu
+18.10, the systems of Red Hat Enterprise Linux 8 and what came after
+each. `make dist-check` says which version the executable asks for.
 
 ## A model
 
@@ -78,9 +79,10 @@ make test
 
 `make dist` writes the archive of the system it is run on into
 `build/dist`. On Linux the executable is built in a container of
-Debian 12, so that it runs on systems as old as that, and with the
+AlmaLinux 8, so that it runs on systems as old as that, and with the
 C++ library linked in; `make dist-check` runs the archive in a
-container that has no Rust, no git and no network.
+container of that system that has no Rust, no git and no network,
+and `IMAGE=NAME make dist-check` in one of another.
 
 For a tag `v<version>` that is pushed, the workflow
 `.github/workflows/release.yml` runs `make dist` on Linux and on
@@ -107,6 +109,32 @@ directory there and found a file by words. It said that the
 executable asks for `GLIBC_2.36` at most and for `libc`, `libm` and
 `libgcc_s`.
 
-No archive for Windows or for macOS was built, and the archive for
-Linux was not run on a system older than Debian 12 or on another
-processor than x86-64.
+That archive, built on Debian 12, did not start on an older system.
+On 2026-12-07, with podman 5.7.0, `IMAGE=NAME make dist-check` ended
+with ``version `GLIBC_2.36' not found`` in `debian:11-slim`,
+`ubuntu:20.04`, `ubuntu:22.04` and `rockylinux:9`, and passed in
+`fedora:latest`. Since that day the executable is built on AlmaLinux
+8. With the `Containerfile` of that change, on the sources of
+`4ad0d23`, `make dist` built an archive of 3860804 bytes whose
+executable asks for `GLIBC_2.28` at most and for `libc`, `libm`,
+`libdl`, `libpthread` and `libgcc_s`, and `make dist-check` passed
+in `almalinux:8`, there with the model file too, and in
+`debian:11-slim`, `ubuntu:20.04`, `ubuntu:22.04`, `rockylinux:9`,
+`debian:12-slim` and `fedora:latest`.
+
+The workflow was first run on 2026-12-07, for the pull request 54 at
+`4ad0d23`, its run 47742854232, where the executable for Linux was
+still built on Debian 12. Each of its five machines built its archive
+and started its executable:
+
+| archive | machine | bytes of its artifact | devices |
+|---|---|---|---|
+| `aildb-0.3.0-x86_64-linux.tar.gz` | `ubuntu-26.04` | 3803029 | `CPU` |
+| `aildb-0.3.0-aarch64-linux.tar.gz` | `ubuntu-24.04-arm` | 3606296 | `CPU` |
+| `aildb-0.3.0-x86_64-windows.tar.gz` | `windows-2025-vs2026` | 3041572 | `CPU` |
+| `aildb-0.3.0-aarch64-macos.tar.gz` | `macos-26-arm64` | 4078672 | `CPU`, `MTL0` |
+| `aildb-0.3.0-x86_64-macos.tar.gz` | `macos-15` | 4388880 | `CPU`, `MTL0` |
+
+`make dist-check` passed there for both archives for Linux, in a
+container of Debian 12. No archive was run on another machine than
+the one that built it.

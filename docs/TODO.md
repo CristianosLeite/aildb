@@ -90,14 +90,10 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 
 ## 10. Distribution
 
-- [ ] The archives for Windows and for macOS: `tools/dist.sh` builds
-  the one of the system it is run on, and was run on Linux alone.
-  The workflow `release.yml` runs it on the three systems for a tag
-  and was not run: its first run is that of the tag of 0.3.0, and
-  what fails there is fixed then.
-- [ ] The archive for Linux on a system older than Debian 12, and
-  for a processor that is not x86-64.
+- [ ] An archive run on another machine than the one that built it:
+  those for Windows and for macOS were started by the workflow where
+  they were built, and no more.
 - [ ] The image on a host with SELinux, and with a graphics card
   given to the container: no machine with either was at hand.
 - [ ] The release of 0.3.0: the branch `rust-engine` merged into
-  `main`, the tag, and the archives of the three systems.
+  `main`, the tag, and the five archives of the workflow.
