@@ -43,13 +43,21 @@ if [ -n "${MODEL-}" ]; then
 	models="-v $(cd "$(dirname "$MODEL")" && pwd):/models:ro"
 	model=/models/$(basename "$MODEL")
 fi
+# the user of the host in a container. podman that is not run by root
+# gives a container numbers of its own for its users, and the number
+# of the user of the host is then another user there, who may not
+# write what is mounted: --userns=keep-id keeps the number
+user="--user $(id -u):$(id -g)"
+case $(basename "$container") in
+	podman) [ "$(id -u)" -eq 0 ] || user="--userns=keep-id $user" ;;
+esac
 # a container of the image: its command is aildb unless ENTRY names
 # another, and its directory is /work or below it
 run() {
 	at=$1
 	shift
 	# shellcheck disable=SC2086
-	"$container" run --rm -i --network none --user "$(id -u):$(id -g)" \
+	"$container" run --rm -i --network none $user \
 		-v "$work/w:/work" $models -w "/work$at" ${ENTRY:+--entrypoint "$ENTRY"} "$tag" "$@"
 }
 bytes='s/"bytes[a-z_]*":[0-9]*/"bytes":N/g'

@@ -30,9 +30,16 @@ container keeps nothing. It names the model by the path it was given,
 so the model is mounted at the same path every time. A container
 needs no network.
 
-The files a container writes are its user's: with docker, which runs
-as root, `--user "$(id -u):$(id -g)"` makes them the user's of the
-host. The image lets git read a work tree of any owner.
+The files a container writes are its user's. With podman that is not
+run by root, the user of a container is the user of the host, and
+nothing more is asked: the lines above write files that are the
+user's. With docker, which runs as root,
+`--user "$(id -u):$(id -g)"` makes them the user's of the host. That
+option alone is wrong for such a podman, where the number of the
+user of the host is another user in a container, who may not write
+what is mounted: `aildb` then ends with `cannot open ./.aildb.lock:
+Permission denied`. `--userns=keep-id` beside it keeps the number.
+The image lets git read a work tree of any owner.
 
 The MCP server in a container speaks on its standard input and
 output, so a client starts it with `-i`:
@@ -46,10 +53,10 @@ container of its session.
 
 ## What is not verified
 
-A host with SELinux, where a mounted directory needs `:z`; a graphics
-card given to the container, for which the image would have to be
-built with a feature of a card ([embedding.md](embedding.md)); and
-podman itself, where only docker was at hand.
+A host with SELinux, where a mounted directory needs `:z`, and a
+graphics card given to the container, for which the image would have
+to be built with a feature of a card ([embedding.md](embedding.md)):
+no machine with either was at hand.
 
 ## What was checked
 
@@ -69,3 +76,11 @@ the user's.
 On 2026-12-06, with docker 29.10.1 on Linux, the image was built
 under another name than its own (`TAG=`), and `make image-check`
 passed without a model and with the GGUF of nomic-embed-text v1.5.
+
+On 2026-12-07, with podman 5.7.0 that is not run by root, on Linux
+under WSL 2, at the revision `ba33079`: `make image` built the image,
+and `make image-check` failed, each container ending with `cannot
+open i.aildb.lock: Permission denied`, since the script gave a
+container the number of the user of the host. With
+`--userns=keep-id` for such a podman, which the script now gives, it
+passed without a model and with the same model file.

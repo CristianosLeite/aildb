@@ -95,7 +95,7 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   what fails there is fixed then.
 - [ ] The archive for Linux on a system older than Debian 12, and
   for a processor that is not x86-64.
-- [ ] The image built and run by podman, on a host with SELinux, and
-  with a graphics card given to the container.
+- [ ] The image on a host with SELinux, and with a graphics card
+  given to the container: no machine with either was at hand.
 - [ ] The release of 0.3.0: the branch `rust-engine` merged into
   `main`, the tag, and the archives of the three systems.

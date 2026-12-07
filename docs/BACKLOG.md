@@ -337,3 +337,8 @@ What is done, under the step of `TODO.md` it was an item of.
   by `make dist-check`, and the archives kept as artifacts; not run
   yet. `tools/dist.sh` takes `shasum` where there is no `sha256sum`
   (2026-12-06).
+- [x] The archive and the image built and checked by podman, 5.7.0
+  and not run by root: `make dist`, `make dist-check` and `make
+  image` passed as they were, and `tools/image-check.sh` gives such
+  a podman `--userns=keep-id`, without which no container could
+  write what is mounted (`docs/container.md`, 2026-12-07).
