@@ -116,6 +116,40 @@ mean reciprocal rank 0.2885
 of the ten nearest: recall 0.95 found 1.0000, a search without the integers 1.0000
 ```
 
+### The corpus `ail` with the search that reads on
+
+A search with `recall` reads on beyond the groups of its table since
+2026-12-06 ([format.md](format.md#what-a-search-may-leave-out)). On
+that day `make eval MODEL=<the same file> CORPORA=ail`, at the
+revision `c2174b9` with the search of this commit, on an index of
+the corpus that an earlier
+revision had made, on the same processor under WSL 2, printed:
+
+```
+== ail, https://github.com/CristianosLeite/ail.git at a5b4559c2cffbef49538a668579a3820d5e16da5
+{"files":2982,"records":4326,"added":0,"changed":0,"removed":0,"unchanged":2982,"embedded":0,"passed_over":474,"rebuilt":false,"compacted":false,"git":true,"bytes":20753504}
+     1  print an unsigned number in decimal
+     2  wait for a child process to end and kill it after a time limit
+     3  run a thread on one CPU only
+     1  add a value to the heap
+     1  take the oldest value out of the queue
+     4  what do I need to install to build the compiler
+    16  read a whole file into a buffer
+     6  list the names in a directory
+    12  look up a key in the hash map
+    10  under which license is the project published
+
+records 4326, queries 10
+in the first 1: 3, 5: 6, 10: 8
+mean reciprocal rank 0.4496
+of the ten nearest: recall 0.95 found 0.9900, a search without the integers 1.0000
+```
+
+The run before it on that system, of the search that read the groups
+of its table alone, printed the same places and
+`recall 0.95 found 0.8200`. The two other corpora have no segment in
+groups, and a search with `recall` of them is the exact search.
+
 ## What it says
 
 - The places are those of a model of general use on chunks of 40
@@ -130,7 +164,8 @@ of the ten nearest: recall 0.95 found 1.0000, a search without the integers 1.00
   of them in the two that have no groups. The share that `recall`
   names is measured with records as queries, and a query in a
   person's words is less like the records than a record is
-  ([performance.md](performance.md)).
+  ([performance.md](performance.md)). The search that reads on by
+  what the query finds found 0.99 of them.
 - A file is cut by its lines alone. aildb in AIL cut `.aiw` and
   `.md` files of its two own corpora at functions and headings, so
   its figures for them are not of the same chunks.

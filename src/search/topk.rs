@@ -54,6 +54,11 @@ impl TopK {
             .flatten()
     }
 
+    /// The kept records, in no order.
+    pub fn kept(&self) -> impl Iterator<Item = &Scored> {
+        self.heap.iter()
+    }
+
     /// How many records were given to `push`, kept or not.
     pub fn pushed(&self) -> u64 {
         self.pushed

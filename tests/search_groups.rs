@@ -213,6 +213,77 @@ fn probes_and_the_table() {
     }
 }
 
+/// How many of `exact` are in `found`.
+fn among(found: &[(String, u32)], exact: &[(String, u32)]) -> usize {
+    let exact: BTreeSet<_> = exact.iter().collect();
+    found.iter().filter(|h| exact.contains(h)).count()
+}
+
+#[test]
+fn recall_reads_on_where_the_table_is_not_enough() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(24);
+    let (text, vectors) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    for measure in [Measure::Cosine, Measure::L2, Measure::Dot] {
+        let path = build(dir.path(), "g", &file, measure, &["-g", "40"]);
+        let index = Index::open(&path).unwrap();
+        let groups = index.groups(&index.segments()[0]).unwrap().unwrap();
+        let probes = groups.probes_for(0.5);
+        let (mut by_table, mut by_recall, mut read_more) = (0, 0, 0);
+        for round in 0..40 {
+            // a query that is like no record
+            let q: Vec<f32> = (0..DIMENSION).map(|_| numbers.unit()).collect();
+            let (exact, _) = run(&index, &q, 10, None, None);
+            let (table, t) = run(&index, &q, 10, Some(probes), None);
+            let (recall, r) = run(&index, &q, 10, None, Some(0.5));
+            // the groups of the table and then others: no record that
+            // the table gives is lost
+            assert!(r.passed >= t.passed, "{}, {round}", measure.name());
+            assert!(
+                among(&recall, &exact) >= among(&table, &exact),
+                "{}, {round}",
+                measure.name()
+            );
+            by_table += among(&table, &exact);
+            by_recall += among(&recall, &exact);
+            read_more += usize::from(r.passed > t.passed);
+            // and the threads change nothing of it
+            let one = Query {
+                vector: &q,
+                limit: 10,
+                filters: &[],
+                integers: true,
+                probes: None,
+                recall: Some(0.5),
+                threads: 1,
+            };
+            let (hits, counts) = search_counted(&index, &one).unwrap();
+            assert_eq!(named(&index, &hits), recall);
+            assert_eq!(counts.passed, r.passed);
+        }
+        assert!(read_more > 0, "{}", measure.name());
+        assert!(
+            by_recall > by_table,
+            "{}: {by_recall} of 400 by recall, {by_table} by the table",
+            measure.name()
+        );
+        println!(
+            "{}: {by_recall} of 400 by recall, {by_table} by the probes of the table",
+            measure.name()
+        );
+        // a query at a record still leaves most of the index unread
+        if measure != Measure::Dot {
+            let (_, r) = run(&index, &vectors[7], 10, None, Some(0.5));
+            assert!(r.passed < COUNT as u64 / 4, "{}", measure.name());
+        }
+        // a number of probes is that number of groups and no other
+        let (_, one) = run(&index, &vectors[7], 10, Some(1), None);
+        let largest = (0..groups.len()).map(|g| groups.range(g).1).max().unwrap();
+        assert!(one.passed <= largest);
+    }
+}
+
 #[test]
 fn the_same_input_gives_the_same_file() {
     let dir = tempfile::tempdir().unwrap();

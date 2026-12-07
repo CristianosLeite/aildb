@@ -13,11 +13,14 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] The groups of an index that is appended to: each segment has
   its own or none until a run of `index` compacts, which it does
   after 16 segments. Until then a search by `recall` of queries
-  unlike the records finds far less than of one segment, 0.069
-  against 0.548 of the ten nearest at 1,000,000 records
-  (`docs/performance.md`): a table for the index and not for each
-  segment, or probes shared among the segments by the distance of
-  their groups.
+  unlike the records finds less than of one segment. The search
+  reads on over the groups of every segment by one bound since
+  2026-12-06, and found 0.332 against 0.910 of the ten nearest at
+  1,000,000 records, where it had found 0.069 against 0.548
+  (`docs/performance.md`). What is left is of the groups themselves:
+  a segment of few records has fewer groups than its records have
+  clusters, and their means say little. Groups made for the index
+  and not for each segment, by a run that appends, were not tried.
 
 ## 5. Embeddings in the process
 
@@ -81,11 +84,6 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 - [ ] What `make bench` does not measure: a cold search, a search
   through the command, `l2` and `dot`, numbers of threads between
   one and all, the memory of a build.
-- [ ] `recall` for queries that are unlike the records: it found
-  about half of the ten nearest for such queries of `make bench` and
-  0.82 for the queries in words of the corpus `ail`. A table measured
-  with queries apart from the records, or a way to give `build` the
-  queries.
 - [ ] `make eval-large`: a collection of 1,000,000 records of real
   text. It needs a public corpus and hours of embedding, and is run
   when a machine is given to it.

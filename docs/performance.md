@@ -97,6 +97,48 @@ groups of its own.
 | int8, groups, 16 segments | 0.2 | 40180200 | 0.03 | exact | 0.66 | 1.07 | all | 0.0248 |
 | int8, groups, 16 segments | 0.2 | 40180200 | 0.03 | recall 0.95 | 0.29 | 0.52 | 1.000 near, 0.437 anywhere | 0.2012 |
 
+### The search with `recall` that reads on
+
+The rows `recall 0.95` above are of a search that read the groups its
+table names and no other. Since 2026-12-06 it reads on where the
+query asks for it
+([format.md](format.md#what-a-search-may-leave-out)). The rows below
+are of `make bench` before and after that change, both run on
+2026-12-06 on one system, which is another than that of the tables
+above: the same processor with 16 threads and 15 GB of memory, Linux
+6.18 under WSL 2, in a container, rustc 1.100.1, the machine doing
+nothing else. Its times are to be compared with each other and not
+with those above; the shares that were found are of the records and
+the queries alone, and those of the rows *before* are the ones above.
+*Before* is the revision `c2174b9`, *after* is that revision with the
+search of this commit.
+
+`make bench N=1000000 D=768 CENTRES=1024`:
+
+| index | search | | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|
+| int8, groups | exact | before | 83.00 | 196.97 | all | 0.0031 |
+| int8, groups | exact | after | 80.63 | 157.69 | all | 0.0031 |
+| int8, groups | recall 0.95 | before | 2.41 | 25.35 | 0.970 near, 0.548 anywhere | 0.6023 |
+| int8, groups | recall 0.95 | after | 2.98 | 50.30 | 1.000 near, 0.910 anywhere | 0.1260 |
+| int8, groups, 16 segments | exact | before | 102.93 | 140.26 | all | 0.0012 |
+| int8, groups, 16 segments | exact | after | 94.88 | 140.82 | all | 0.0012 |
+| int8, groups, 16 segments | recall 0.95 | before | 28.39 | 40.71 | 0.996 near, 0.069 anywhere | 0.1753 |
+| int8, groups, 16 segments | recall 0.95 | after | 37.75 | 94.04 | 0.996 near, 0.332 anywhere | 0.0320 |
+
+`make bench N=100000 D=768`:
+
+| index | search | | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|
+| int8, groups | exact | before | 23.50 | 78.67 | all | 0.0126 |
+| int8, groups | exact | after | 28.00 | 71.29 | all | 0.0126 |
+| int8, groups | recall 0.95 | before | 0.62 | 2.77 | 0.950 near, 0.624 anywhere | 0.7576 |
+| int8, groups | recall 0.95 | after | 0.81 | 23.36 | 1.000 near, 0.934 anywhere | 0.3768 |
+| int8, groups, 16 segments | exact | before | 50.13 | 76.92 | all | 0.0055 |
+| int8, groups, 16 segments | exact | after | 53.08 | 112.99 | all | 0.0055 |
+| int8, groups, 16 segments | recall 0.95 | before | 27.13 | 61.00 | 1.000 near, 0.194 anywhere | 0.2343 |
+| int8, groups, 16 segments | recall 0.95 | after | 35.59 | 92.30 | 1.000 near, 0.515 anywhere | 0.0715 |
+
 ## What they say
 
 **The target.** The target that was proposed, and still waits for
@@ -106,9 +148,14 @@ records. On this machine:
 
 - the exact search with the integers of 8 bits meets it with every
   one of the ten nearest: 33.16 ms;
-- the search with `recall 0.95` meets it at 2.11 ms for queries that
-  are like the records, of which it found 0.970, and does not for
-  queries that are unlike every record, of which it found 0.548;
+- the search with `recall 0.95` that read the groups of its table
+  alone met it at 2.11 ms for queries that are like the records, of
+  which it found 0.970, and did not for queries that are unlike
+  every record, of which it found 0.548. The search that reads on
+  found all of the first and 0.910 of the second, still short of
+  0.95, at a 99th percentile twice that of the search before it on
+  the system both were measured on, and a third of that of the exact
+  search there;
 - the exact search of a plain index does not: 75.54 ms.
 
 **The integers of 8 bits** more than halve an exact search of a
@@ -122,9 +169,15 @@ the search that may miss records, twenty-six times faster at a
 million.
 
 **`recall` is a share measured on the records themselves** when the
-index is built. A query unlike every record finds less than the
-share it asks for, here about half. A search that must not miss is
-made without it.
+index is built, and a search that read the groups of that table
+alone found about half of the ten nearest for a query unlike every
+record. A search now reads on by what the query itself finds, which
+costs a query that is like the records little, 2.98 ms against 2.41
+ms at the median of a million, and gives the others most of what
+they missed: 0.910 against 0.548 at a million records, 0.934 against
+0.624 at a hundred thousand. Their searches are the slow ones of the
+99th percentile, 50.30 ms against 25.35 ms. It is still a search
+that may miss; one that must not is made without `recall`.
 
 **A filter** makes a search faster by the share of the records it
 leaves, less the cost of reading the fields.
@@ -140,10 +193,15 @@ meet the target with it.
 **Sixteen segments** cost an exact search little: 35.12 ms against
 33.70 ms for one segment with groups. A search with `recall` loses
 more. It takes the probes of the table of each segment, so it is
-three times slower, 4.57 ms against 2.11 ms, and for queries that are
-unlike every record it found 0.069 of the ten nearest where one
+slower, and for queries that are unlike every record the search that
+read those groups alone found 0.069 of the ten nearest where one
 segment found 0.548: each segment gives the share of its own nearest
-records, few of which are among the ten nearest of all. For queries
+records, few of which are among the ten nearest of all. The search
+that reads on found 0.332 where one segment found 0.910. A segment
+of a sixteenth of the records has a quarter of the groups, here
+fewer groups than the records have centres, so the mean of a group
+says little of where its records are, and the share that a query
+measures reaches fewer of the groups that hold a result. For queries
 that are like the records it found 0.996. So `aildb index` compacts
 an index that has more than 16 segments ([index.md](index.md)), and
 an index that is searched with `recall` is better compacted before.

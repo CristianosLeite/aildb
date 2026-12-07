@@ -196,6 +196,7 @@ impl<'a> Groups<'a> {
                             group,
                             near: d,
                             least,
+                            mean: (d * d) as f32,
                         }
                     }
                     Measure::Cosine | Measure::Dot => {
@@ -212,6 +213,7 @@ impl<'a> Groups<'a> {
                             group,
                             near: -p,
                             least: ((-most) as f32).next_down(),
+                            mean: (-p) as f32,
                         }
                     }
                 }
@@ -231,6 +233,9 @@ pub struct Ranked {
     /// The least that a record of the group can be far, as `TopK`
     /// orders records.
     pub least: f32,
+    /// How far the mean itself is, as `TopK` orders records: what a
+    /// record at the mean would have.
+    pub mean: f32,
 }
 
 /// The distance of a mean and a vector, in binary64.

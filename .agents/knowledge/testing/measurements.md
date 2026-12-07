@@ -19,8 +19,16 @@ What was chosen for step 9 on 2026-12-06. It waits for review.
 - **Half of the queries are near a centre and half anywhere.** The
   first are like the records, and `recall` gives them what it names.
   The second are unlike every record, and show that the share
-  `recall` names does not hold for them: 0.548 at a million records.
-  One number for both would hide it.
+  `recall` names does not hold for them: 0.548 at a million records
+  for the search that read the groups of its table alone, 0.910 for
+  the one that reads on. One number for both would hide it.
+- **A change of the search is measured before and after on one
+  system** (2026-12-06). The tables of `docs/performance.md` are of a
+  system that was not at hand when `recall` was changed, so the rows
+  of that change are of two runs on another, named there, and its
+  times are compared with each other alone. The shares that are
+  found do not depend on the system: the run before the change gave
+  those of the tables.
 - **A run is made on a machine that does nothing else.** A first run
   at a million records was made while a compilation ran, and its
   99th percentile of the plain exact search was 126 ms; alone it was

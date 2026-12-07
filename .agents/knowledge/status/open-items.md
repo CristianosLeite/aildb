@@ -11,4 +11,5 @@ in `docs/TODO.md`.
 - [ ] 2026-12-06 — Whether llama.cpp gives an embedding of an image that shares a space with texts: the experiment of step 5
 - [x] 2026-12-07 — Nothing was run on Windows or on macOS: the workflow ran every test on the three systems for the pull request 54, and they passed. The replacement of a mapped file on Windows has a test, which passed on Windows 11 (`docs/durability.md`)
 - [ ] 2026-12-06 — A search does not sum the parts of a segment, only `check` does ([page](../architecture/format.md)): to be reviewed
+- [ ] 2026-12-06 — A search by `recall` reads groups beyond those of its table, by a share that it measures in the query; chosen by the agent, to be reviewed with its figures in `docs/performance.md` ([page](../architecture/search.md))
 - [ ] 2026-12-06 — The window is a program of its own, `aildb-desktop`, and no command of this executable ([page](../architecture/starting-point.md))

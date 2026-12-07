@@ -159,6 +159,84 @@ struct Unit<'a> {
     /// The least that a record of it can be far; no bound is the
     /// negative infinity.
     least: f32,
+    /// For a group of a search by `recall`: how far its mean is, as
+    /// `TopK` orders records, and its radius.
+    group: Option<(f32, f32)>,
+}
+
+/// For a search by `recall`, which of the groups that the table did not
+/// take are read too (`docs/format.md`, "A search by the groups").
+///
+/// Each of the nearest records that the groups of the table gave is
+/// nearer to the query than the mean of its own group, by a share of
+/// the radius of that group; `share` is the greatest of those shares.
+/// A group is read if a record that is nearer than its mean by that
+/// share of its radius would be among the nearest. The share is of
+/// this query: one that is like the records of a group finds them
+/// farther than their mean, and reads few other groups, and one that
+/// is unlike every record reads many. It is at most 1, with which
+/// this is the bound of an exact search. The groups of the table are
+/// read whole before the others are chosen, so which thread scored
+/// what changes nothing of the choice.
+struct Reach {
+    measure: Measure,
+    /// The length of the query.
+    length: f64,
+    share: f64,
+}
+
+impl Reach {
+    /// A value of `TopK` as a length that a radius is added to.
+    fn line(&self, far: f32) -> f64 {
+        match self.measure {
+            Measure::L2 => f64::from(far.max(0.0)).sqrt(),
+            Measure::Cosine | Measure::Dot => f64::from(far),
+        }
+    }
+
+    fn scale(&self, radius: f32) -> f64 {
+        match self.measure {
+            Measure::L2 => f64::from(radius),
+            Measure::Cosine | Measure::Dot => self.length * f64::from(radius),
+        }
+    }
+
+    fn new(measure: Measure, q: &[f32], taken: &[Unit], top: &TopK) -> Reach {
+        let length = q
+            .iter()
+            .map(|x| f64::from(*x) * f64::from(*x))
+            .sum::<f64>()
+            .sqrt();
+        let mut reach = Reach {
+            measure,
+            length,
+            share: 0.0,
+        };
+        let mut most: Option<f64> = None;
+        for found in top.kept() {
+            let of = taken.iter().find(|u| {
+                u.n == found.segment as usize
+                    && u.ranges
+                        .iter()
+                        .any(|(first, count)| (*first..first + count).contains(&found.record))
+            });
+            if let Some((mean, radius)) = of.and_then(|u| u.group) {
+                let scale = reach.scale(radius);
+                if scale > 0.0 {
+                    let share = (reach.line(mean) - reach.line(found.far)) / scale;
+                    most = Some(most.map_or(share, |m| m.max(share)));
+                }
+            }
+        }
+        reach.share = most.unwrap_or(0.0).min(1.0);
+        reach
+    }
+
+    /// Whether a group may hold a record that is not farther than
+    /// `bound`.
+    fn can(&self, (mean, radius): (f32, f32), bound: f32) -> bool {
+        self.line(mean) - self.share * self.scale(radius) <= self.line(bound)
+    }
 }
 
 /// The records of the units cut into tasks.
@@ -272,6 +350,7 @@ pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)
                 s,
                 ranges: s.live_ranges(),
                 least: f32::NEG_INFINITY,
+                group: None,
             });
             continue;
         };
@@ -281,16 +360,26 @@ pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)
             (None, Some(r)) => groups.probes_for(r),
             (None, None) => ranked.len(),
         };
-        for r in ranked.iter().take(take) {
+        // with `recall`, a group after those of the table is read too
+        // if `Reach` says so of it, once those of the table are read;
+        // until then it is ordered by its mean
+        let all = match query.probes {
+            Some(_) => take,
+            None => ranked.len(),
+        };
+        for (place, r) in ranked.iter().take(all).enumerate() {
             let (first, count) = groups.range(r.group);
             units.push(Unit {
                 n,
                 s,
                 ranges: s.live_within(first, count),
-                least: match approximate {
-                    true => f32::NEG_INFINITY,
-                    false => r.least,
+                least: match (approximate, place < take) {
+                    (true, true) => f32::NEG_INFINITY,
+                    (true, false) => r.mean,
+                    (false, _) => r.least,
                 },
+                group: (approximate && query.probes.is_none())
+                    .then(|| (r.mean, groups.radius(r.group))),
             });
         }
     }
@@ -387,9 +476,13 @@ pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)
             .unwrap_or(units.len());
         let (mut top, mut counts) = run(&tasks_of(&units[..split]))?;
         let bound = top.bound().unwrap_or(f32::INFINITY);
+        let reach = Reach::new(measure, &q, &units[..split], &top);
         let rest: Vec<Unit> = units[split..]
             .iter()
-            .filter(|u| u.least <= bound)
+            .filter(|u| match u.group {
+                Some(group) => reach.can(group, bound),
+                None => u.least <= bound,
+            })
             .cloned()
             .collect();
         let (more, read) = run(&tasks_of(&rest))?;

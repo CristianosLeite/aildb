@@ -100,7 +100,7 @@ prints the nearest, nearest first.
 | `-f`, `--filter FILTER` | score only the records that pass the filter; given more than once, a record must pass every one ([Filters](#filters)) |
 | `-t`, `--threads N` | on how many threads the records are scored; 0, which is the default, is one for each processor. The result is the same for every number |
 | `-p`, `--probes N` | in an index built with `-g`, score only the `N` groups nearest the query. The result may miss records ([format.md](format.md#what-a-search-may-leave-out)) |
-| `-r`, `--recall SHARE` | as `-p`, with the number of groups that found this share, above 0 and at most 1, of the ten nearest records when the index was built; `-r 1` takes as many as found all of them |
+| `-r`, `--recall SHARE` | as `-p`, with the number of groups that found this share, above 0 and at most 1, of the ten nearest records when the index was built, and then every other group that may still hold one of the nearest, by how far the records found lie from the means of their groups: a query that is unlike the records reads more groups. `-r 1` starts with as many as found all of them. The result may miss records |
 | `--no-int8` | score every record from its vector, also in an index built with `--int8`; the result is the same |
 | `--data` | print the data of each record |
 
@@ -123,10 +123,13 @@ the result:
 
 Without `-p` and `-r` the result is exact: the nearest records of the
 whole index, whatever the index was built with. With one of them the
-search reads less and may miss some of those records; the share that
-`-r` names was measured with records of the index as queries, and a
-query that is unlike the records can find less. In an index without
-groups the two options change nothing.
+search reads less and may miss some of those records. The share that
+`-r` names was measured with records of the index as queries; for a
+query that is unlike the records a search by `-r` reads more groups
+than were measured, as many as the query itself shows it needs, and
+is slower for it, and it can still find less than the share
+([performance.md](performance.md)). In an index without groups the
+two options change nothing.
 
 Two records of the same score are in the order they have in the index.
 For the measure `cosine` the query may have any length but 0. An index

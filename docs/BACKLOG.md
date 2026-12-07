@@ -294,6 +294,15 @@ What is done, under the step of `TODO.md` it was an item of.
   same records as 16 segments, each with integers and groups, exact
   and with `recall`; the three runs made again
   (`docs/performance.md`, 2026-12-06).
+- [x] `recall` for queries that are unlike the records: after the
+  groups of its table a search reads every group in which a record
+  as far before its mean as those found are before theirs would be
+  among the nearest, a share that the query itself measures
+  (`docs/format.md`). Of the ten nearest it found 0.910 where it had
+  found 0.548 for such queries of `make bench` at 1,000,000 records,
+  0.934 where it had found 0.624 at 100,000, and 0.99 where it had
+  found 0.82 for the queries in words of the corpus `ail`
+  (`docs/performance.md`, `docs/evaluation.md`, 2026-12-06).
 
 ## 10. Distribution
 

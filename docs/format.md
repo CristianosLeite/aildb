@@ -187,7 +187,9 @@ with probes takes. Its numbers of probes rise, from at least 1 to at
 most the groups, and its shares do not fall and are 0 to 1. The
 queries of the measurement are at most 64 records of the segment
 itself, so the table says what a query that is like the records
-finds; a query that is unlike them may find less.
+finds; for a query that is unlike them a search by a share reads
+more groups than the table says
+([What a search may leave out](#what-a-search-may-leave-out)).
 
 How `build` cuts a segment into groups is no part of the format: any
 groups that hold what is said here are valid.
@@ -371,6 +373,50 @@ it has `k` records nearer than itself and is not scored. Every other
 record is scored from its vector as [Scores](#scores) says, and the
 result is taken from those. With fewer than `k` records every one is
 scored.
+
+### What a search may leave out
+
+In a segment that has groups a search need not read every group.
+
+**A search that is exact** leaves a group out when no record of it
+can be in the result. With `m` for the mean of a group, `radius` for
+its radius and `r` for the rounding above: for `l2` no record of the
+group is nearer to the query than the distance of the query and `m`
+less `radius`, and for `cosine` and `dot` none has a greater product
+with the query than the product of the query and `m` plus the length
+of the query times `radius`, each bound made wider by `r`. The search
+reads groups in the order of their bounds until it has `k` records,
+and then every group whose bound is not above the `k`-th of them. The
+result is the same records with the same scores as without groups.
+
+**A search with probes** (`--probes N`) reads, of each segment with
+groups, the `N` groups whose means are nearest the query, by the
+distance for `l2` and by the product for `cosine` and `dot`, and no
+other. A segment without groups is read whole. The result may miss
+records.
+
+**A search with a share** (`--recall SHARE`) reads first, of each
+segment with groups, the fewest groups for which the table of the
+segment has at least that share, every group if no entry has it, in
+the same order; and, while those hold fewer than `k` records, the
+next groups in the order of their means. Then it reads on where the
+query asks for it. Each of the `k` nearest records found so far is
+nearer to the query than the mean of its own group by a share of the
+radius of that group: for `l2`, the distance of the query and the
+mean less the distance of the record, over the radius; for `cosine`
+and `dot`, the product with the record less the product with the
+mean, over the length of the query times the radius. A group of the
+radius 0 is not counted. With `s` for the greatest of those shares,
+and at most 1, a group that was not read is read if a record nearer
+than its mean by `s` of its radius would not be farther than the
+`k`-th record found: the distance to its mean less `s * radius` is
+not above the distance of that record, or the product with its mean
+plus `s` times the length of the query times its radius is not below
+the product of that record. With fewer than `k` records found every
+group is read. A query that is like the records of a group has them
+farther than their mean and reads few groups more; a query that is
+unlike every record reads many. The result may still miss records,
+and is the same on every run and with every number of threads.
 
 ## Limits
 

@@ -68,6 +68,30 @@ waits for review.
   is the share that each number found for 64 records of the segment
   as queries and their ten nearest. It says nothing certain of a
   query unlike the records, which the documents say.
+- **`--recall` reads on by what the query found** (2026-12-06). The
+  table is measured with records as queries, so it gives the fewest
+  probes that serve such a query, and a query unlike the records, as
+  one in a person's words is, found less: 0.82 of the ten nearest of
+  the corpus `ail`. After the groups of the table a search now reads
+  every group in which a record as far before its mean, by the share
+  of the radius, as the records found are before theirs would be
+  among the nearest (`docs/format.md`, "What a search may leave
+  out"). The share is measured in the query itself, so nothing is
+  added to the file and no number is chosen. The groups of the table
+  are read whole first, which makes the choice the same on every
+  thread. `--probes` stays a number of groups and nothing more.
+  Rejected: the mean itself as the bound of a group, which read no
+  group more, since the nearest records of a group lie well before
+  its mean; the share of the nearest record alone, which found less
+  than the greatest share of the `k` found (0.445 against 0.515 of
+  the queries anywhere of `make bench N=100000` in 16 segments); a
+  table measured with queries made of two records, which asks for
+  two probes where such a query needs many; and a share kept in the
+  file for each value of `recall`, which a measurement with records
+  as queries would again set to the least. What it leaves: where the
+  groups of a segment are fewer than the clusters of its records, as
+  in the 16 segments of `make bench`, the means say little and the
+  search still misses records, though fewer. Waits for review.
 - **`check` computes every distance to a mean.** A radius that is too
   small makes an exact search wrong without any sum being wrong, so
   it is checked from the vectors.
