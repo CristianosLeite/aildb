@@ -110,6 +110,39 @@ fn files_that_are_no_model() {
     assert_eq!(r.code, Some(2));
 }
 
+#[cfg(feature = "llama")]
+#[test]
+fn the_devices_of_the_engine() {
+    let r = aildb(&["devices".as_ref()]);
+    assert_eq!(r.err, "");
+    assert_eq!(r.code, Some(0));
+    let devices: Vec<serde_json::Value> = r
+        .out
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    // every build has the processor, and each device its name and kind
+    assert!(devices.iter().any(|d| d["kind"] == "cpu"));
+    for d in &devices {
+        assert!(!d["name"].as_str().unwrap().is_empty());
+        assert!(d["memory"].is_u64() && d["backend"].is_string());
+    }
+    // a device that is not there is refused before the model is read,
+    // with the names of those that are
+    let dir = tempfile::tempdir().unwrap();
+    let cut = common::write(dir.path(), "cut.gguf", b"GGUF\x03\x00\x00\x00");
+    let r = embed(&["-m", cut.to_str().unwrap(), "--device", "Warp9", "x"]);
+    assert_eq!(r.code, Some(7));
+    let first = devices[0]["name"].as_str().unwrap();
+    assert!(
+        r.err
+            .starts_with("aildb: this aildb has no device Warp9; it has ")
+            && r.err.contains(first),
+        "{}",
+        r.err
+    );
+}
+
 /// With a model file: `AILDB_TEST_MODEL=FILE cargo test -- --ignored`.
 /// Texts that mean the same are nearer each other than texts that do
 /// not, and the same text is the same vector on every run.
@@ -156,6 +189,23 @@ fn a_model_file() {
     );
     let again = embed(&args);
     assert_eq!(again.out, r.out);
+    // the processor asked for by its kind, and by a name in any case
+    let name = aildb(&["devices".as_ref()]);
+    let name: serde_json::Value = serde_json::from_str(
+        name.out
+            .lines()
+            .find(|l| l.contains("\"kind\":\"cpu\""))
+            .unwrap(),
+    )
+    .unwrap();
+    let name = name["name"].as_str().unwrap().to_lowercase();
+    for device in ["cpu", name.as_str()] {
+        let mut with = vec!["--device", device];
+        with.extend_from_slice(&args);
+        let on = embed(&with);
+        assert_eq!(on.code, Some(0), "{device}: {}", on.err);
+        assert_eq!(on.out.lines().count(), 3);
+    }
     // a text embedded alone is, nearly, what it is among others
     for (i, text) in texts.iter().enumerate() {
         let alone = embed(&["-m", model.as_str(), text]);

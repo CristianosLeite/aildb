@@ -7,8 +7,8 @@ same executable as the commands; there is no other program and no
 server that stays when the client ends.
 
 ```
-aildb mcp -d DIRECTORY [--stale] [-t N] [--gpu-layers N]
-aildb mcp -s FILE [-m MODEL [--query-prefix TEXT]] [-t N] [--gpu-layers N]
+aildb mcp -d DIRECTORY [--stale] [-t N] [--gpu-layers N] [--device NAME]
+aildb mcp -s FILE [-m MODEL [--query-prefix TEXT]] [-t N] [--gpu-layers N] [--device NAME]
 ```
 
 | Option | Is |
@@ -18,7 +18,7 @@ aildb mcp -s FILE [-m MODEL [--query-prefix TEXT]] [-t N] [--gpu-layers N]
 | `-s`, `--snapshot FILE` | the file of an index, such as one that `aildb build` wrote |
 | `-m`, `--model FILE` | with `-s`: the model that embeds a query in words. Without it a query is a vector |
 | `--query-prefix TEXT` | with `-s` and `-m`: what is put before the words of a query |
-| `-t`, `--threads N`, `--gpu-layers N` | of the engine, as for `aildb embed` |
+| `-t`, `--threads N`, `--gpu-layers N`, `--device NAME` | of the engine, as for `aildb embed` |
 
 ## What stays between two calls
 

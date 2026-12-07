@@ -158,6 +158,9 @@ What is done, under the step of `TODO.md` it was an item of.
   llama.cpp writes while it starts a card is turned off, and
   `--gpu-layers 0` gives the card no operation either
   (`docs/embedding.md`, 2026-12-06).
+- [x] `aildb devices`, the devices the engine can compute on, and
+  `--device NAME` of the commands that embed, by a name or by `cpu`,
+  `gpu` or `igpu` (2026-12-06).
 
 ## 6. The index of a directory
 

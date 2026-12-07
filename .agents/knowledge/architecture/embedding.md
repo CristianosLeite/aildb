@@ -75,3 +75,11 @@ feature `static-stdcxx` the first is linked in
   give an executable that does not link, `undefined symbol:
   cudaGetDeviceProperties_v2`, unless `PATH`, `CUDACXX` and
   `CUDA_PATH` name one of them.
+- **A device is named, and by its kind** (2026-12-06). A machine may
+  have a card of its own and one in its processor, and llama.cpp
+  then has a device for each; the option takes the name llama.cpp
+  gives, which `aildb devices` lists, or a kind, so that a command
+  line need not know that the card of a processor is `Vulkan1`
+  there. The device is not kept with an index, as the threads and
+  the layers are not: it is of the machine, not of the index. Waits
+  for review.

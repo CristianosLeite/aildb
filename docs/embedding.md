@@ -27,7 +27,7 @@ A text of more tokens than the model takes is embedded by its start.
 ## aildb embed
 
 ```
-aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [TEXT]...
+aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [--device NAME] [TEXT]...
 ```
 
 prints the embedding of each text, a line of JSON each, in their
@@ -44,6 +44,7 @@ order:
 | `--query` | the texts are queries; a model that makes no difference of them gives the same vectors |
 | `-t`, `--threads N` | the threads of the processor; 0, the default, is one for each processor |
 | `--gpu-layers N` | how many layers of the model go to a graphics card, in an executable built for one; all of them if it is not given |
+| `--device NAME` | the device the model is computed on: a name that `aildb devices` prints, in either case, or `cpu`, `gpu` or `igpu` for the first device of that kind. Without it llama.cpp chooses among the devices of the executable |
 
 Without a `TEXT` each line of the standard input is a text. The
 vectors are as the model gives them, not divided by their lengths;
@@ -65,6 +66,24 @@ an Intel Core i7-12700H with 20 threads, `aildb index` of a copy of
 `docs` and `src` at `a0d3c3b`, 55 files and 381 chunks, took 1 minute
 57 seconds with a run of the model for each text and 1 minute 19
 seconds with the texts together, each measured once with `time`.
+
+## The devices
+
+`aildb devices` prints a line for each device the engine of the
+executable can compute on:
+
+```
+{"name":"CPU","kind":"cpu","backend":"CPU","description":"12th Gen Intel(R) Core(TM) i7-12700H","memory":66077458432,"memory_free":66077458432}
+```
+
+`kind` is `cpu`, `gpu` for a card of its own, `igpu` for one that is
+a part of the processor, `accelerator` or `unknown`; `memory` and
+`memory_free` are bytes, as the device says them. An executable
+built for no card has the processor alone. `--device` of `embed`,
+`index`, `search --text` and `mcp` takes one of them, and a device
+that is not there ends the command with status 7 and the names of
+those that are. `--device cpu` is `--gpu-layers 0`. The option is
+not kept with an index: each command names its device.
 
 ## A graphics card
 

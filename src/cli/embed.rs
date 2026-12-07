@@ -46,3 +46,21 @@ pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
     }
     Ok(())
 }
+
+/// `aildb devices`: a line for each device of the engine.
+pub fn devices(out: &mut dyn Write) -> Result<()> {
+    for d in aildb::embed::devices()? {
+        super::line(
+            out,
+            &serde_json::json!({
+                "name": d.name,
+                "kind": d.kind,
+                "backend": d.backend,
+                "description": d.description,
+                "memory": d.memory,
+                "memory_free": d.memory_free,
+            }),
+        )?;
+    }
+    Ok(())
+}

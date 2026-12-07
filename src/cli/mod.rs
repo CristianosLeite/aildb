@@ -69,9 +69,15 @@ enum Command {
         /// The layers of the model that go to a graphics card
         #[arg(long, value_name = "N")]
         gpu_layers: Option<u32>,
+        /// The device the model is computed on, a name of `aildb
+        /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
+        #[arg(long, value_name = "NAME")]
+        device: Option<String>,
         /// The texts; without one, each line of the standard input
         texts: Vec<String>,
     },
+    /// List the devices the embedding engine can compute on
+    Devices,
     /// Check every byte of an index and say what it has
     Check {
         /// The file of the index
@@ -98,6 +104,10 @@ enum Command {
         /// card
         #[arg(long, value_name = "N")]
         gpu_layers: Option<u32>,
+        /// The device the model is computed on, a name of `aildb
+        /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
+        #[arg(long, value_name = "NAME")]
+        device: Option<String>,
         /// How many records are printed
         #[arg(short = 'k', long, value_name = "N", default_value_t = 10)]
         limit: usize,
@@ -159,6 +169,10 @@ enum Command {
         /// The layers of the model that go to a graphics card
         #[arg(long, value_name = "N")]
         gpu_layers: Option<u32>,
+        /// The device the model is computed on, a name of `aildb
+        /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
+        #[arg(long, value_name = "NAME")]
+        device: Option<String>,
     },
     /// Serve the tool search to an MCP client, on the standard input
     /// and output
@@ -186,6 +200,10 @@ enum Command {
         /// The layers of the model that go to a graphics card
         #[arg(long, value_name = "N")]
         gpu_layers: Option<u32>,
+        /// The device the model is computed on, a name of `aildb
+        /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
+        #[arg(long, value_name = "NAME")]
+        device: Option<String>,
     },
     /// Open the window, as aildb does when it is started without a
     /// command
@@ -257,6 +275,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             query,
             threads,
             gpu_layers,
+            device,
             texts,
         } => embed::run(
             &embed::Args {
@@ -266,11 +285,13 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 options: aildb::embed::Options {
                     threads,
                     gpu_layers,
+                    device,
                 },
                 texts: &texts,
             },
             out,
         ),
+        Command::Devices => embed::devices(out),
         Command::Check { file } => check::run(&file, out),
         Command::Search {
             file,
@@ -279,6 +300,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             text,
             stale,
             gpu_layers,
+            device,
             limit,
             filter,
             threads,
@@ -296,6 +318,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 engine: aildb::embed::Options {
                     threads,
                     gpu_layers,
+                    device,
                 },
                 limit,
                 filters: &filter,
@@ -319,6 +342,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             int8,
             threads,
             gpu_layers,
+            device,
         } => index::run(
             &directory,
             &aildb::index::Options {
@@ -333,6 +357,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 engine: aildb::embed::Options {
                     threads,
                     gpu_layers,
+                    device,
                 },
                 stop: None,
             },
@@ -346,10 +371,12 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             stale,
             threads,
             gpu_layers,
+            device,
         } => {
             let engine = aildb::embed::Options {
                 threads,
                 gpu_layers,
+                device,
             };
             let target = match (directory, snapshot) {
                 (Some(dir), None) => Ok(aildb::mcp::Target::Directory { dir, stale }),

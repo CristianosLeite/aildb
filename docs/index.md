@@ -72,7 +72,7 @@ of the chunk.
 ```
 aildb index DIRECTORY [-m MODEL] [--document-prefix TEXT] [--query-prefix TEXT]
                       [--lines N] [--bytes N] [--store on|off] [--groups on|off]
-                      [--int8 on|off] [-t N] [--gpu-layers N]
+                      [--int8 on|off] [-t N] [--gpu-layers N] [--device NAME]
 ```
 
 | Option | Is |
@@ -84,7 +84,7 @@ aildb index DIRECTORY [-m MODEL] [--document-prefix TEXT] [--query-prefix TEXT]
 | `--store on\|off` | whether the text of a chunk is kept as the data of its record; `on` in a new index |
 | `--groups on\|off` | whether a segment of 1024 records or more is written in groups ([format.md](format.md)); `on` in a new index |
 | `--int8 on\|off` | whether the vectors are written as integers of 8 bits too; `off` in a new index |
-| `-t`, `--threads N`, `--gpu-layers N` | of the engine, as for `aildb embed`; they are not kept |
+| `-t`, `--threads N`, `--gpu-layers N`, `--device NAME` | of the engine, as for `aildb embed`; they are not kept |
 
 What an option says is kept in the index, and a run without the
 option does as the run before it. The model is kept as it was named:
@@ -166,7 +166,7 @@ written from then on, change no record.
 ## A search by text
 
 ```
-aildb search DIRECTORY --text WORDS [--stale] [--gpu-layers N] [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--data]
+aildb search DIRECTORY --text WORDS [--stale] [--gpu-layers N] [--device NAME] [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--data]
 ```
 
 The index is refreshed as `aildb index DIRECTORY` does it, the words

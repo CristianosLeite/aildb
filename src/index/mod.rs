@@ -626,7 +626,7 @@ impl Texts {
     /// loaded in the place of the one that was.
     pub fn refresh(&mut self, dir: &Path, engine: &embed::Options) -> Result<Summary> {
         let options = Options {
-            engine: *engine,
+            engine: engine.clone(),
             ..Default::default()
         };
         let done = run_with(dir, &options, Some(self.engine.as_mut()), &mut |_| {});

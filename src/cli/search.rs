@@ -76,7 +76,7 @@ fn words(args: &Args, text: &str) -> Result<Vec<f32>> {
     }
     if !args.stale {
         let options = aildb::index::Options {
-            engine: args.engine,
+            engine: args.engine.clone(),
             ..Default::default()
         };
         match aildb::index::run(dir, &options, &mut |_| {}) {

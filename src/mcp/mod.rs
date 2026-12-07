@@ -73,7 +73,7 @@ impl Server {
     pub fn new(target: Target, engine: embed::Options) -> Result<Server> {
         let mut server = Server {
             target,
-            engine,
+            engine: engine.clone(),
             texts: None,
             model: None,
             open: None,
@@ -291,7 +291,7 @@ impl Server {
 
     /// The vector of a query in words.
     fn embed(&mut self, text: &str) -> Result<Vec<f32>> {
-        let engine = self.engine;
+        let engine = self.engine.clone();
         match &self.target {
             Target::Directory { dir, stale } => {
                 let texts = self

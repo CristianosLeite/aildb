@@ -33,7 +33,7 @@ pub trait Embedder: Send {
 }
 
 /// How an engine is asked to run.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Options {
     /// The threads of the processor it computes on; 0 is one for each
     /// processor.
@@ -41,6 +41,41 @@ pub struct Options {
     /// How many layers of the model go to a graphics card, in an
     /// executable built for one; `None` is all of them.
     pub gpu_layers: Option<u32>,
+    /// The device the model is computed on: a name of `devices`, in
+    /// either case, or `cpu`, `gpu` or `igpu` for the first device of
+    /// that kind. `None` leaves the choice to llama.cpp.
+    pub device: Option<String>,
+}
+
+/// A device that the engine of this executable can compute on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Device {
+    /// The name llama.cpp gives it, as `Vulkan0`.
+    pub name: String,
+    /// `cpu`, `gpu`, `igpu`, `accelerator` or `unknown`.
+    pub kind: &'static str,
+    /// The part of llama.cpp that computes on it, as `Vulkan`.
+    pub backend: String,
+    pub description: String,
+    /// Its memory and what of it is free, in bytes; 0 where the
+    /// device does not say.
+    pub memory: u64,
+    pub memory_free: u64,
+}
+
+/// The devices of the engine, in the order llama.cpp has them. An
+/// executable that was built for no card has the processor alone.
+pub fn devices() -> Result<Vec<Device>> {
+    #[cfg(feature = "llama")]
+    {
+        llama::devices()
+    }
+    #[cfg(not(feature = "llama"))]
+    {
+        Err(Error::Embedding(
+            "this aildb was built without its embedding engine".into(),
+        ))
+    }
 }
 
 /// The engine for the model that `model` names: a file of GGUF.

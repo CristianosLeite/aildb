@@ -48,6 +48,29 @@ fn backend() -> Result<&'static LlamaBackend> {
         .map_err(|e| Error::Embedding(format!("llama.cpp did not start: {e}")))
 }
 
+/// The devices llama.cpp can compute on.
+pub fn devices() -> Result<Vec<super::Device>> {
+    use llama_cpp_2::LlamaBackendDeviceType as Type;
+    backend()?;
+    Ok(llama_cpp_2::list_llama_ggml_backend_devices()
+        .into_iter()
+        .map(|d| super::Device {
+            name: d.name,
+            kind: match d.device_type {
+                Type::Cpu => "cpu",
+                Type::Gpu => "gpu",
+                Type::IntegratedGpu => "igpu",
+                Type::Accelerator => "accelerator",
+                _ => "unknown",
+            },
+            backend: d.backend,
+            description: d.description,
+            memory: d.memory_total as u64,
+            memory_free: d.memory_free as u64,
+        })
+        .collect())
+}
+
 /// The most texts that one run of the model embeds.
 const TOGETHER: usize = 32;
 
@@ -77,7 +100,34 @@ impl Llama {
         }
         let backend = backend()?;
         let mut params = LlamaModelParams::default();
-        if let Some(layers) = options.gpu_layers {
+        let mut layers = options.gpu_layers;
+        if let Some(asked) = &options.device {
+            let all = devices()?;
+            let found = all.iter().position(|d| {
+                d.name.eq_ignore_ascii_case(asked) || (d.kind != "unknown" && d.kind == asked)
+            });
+            match found {
+                // the processor is every layer kept from a card
+                Some(i) if all[i].kind == "cpu" => layers = Some(0),
+                Some(i) => {
+                    params = params.with_devices(&[i]).map_err(|e| {
+                        Error::Embedding(format!("cannot take the device {asked}: {e}"))
+                    })?;
+                }
+                None if asked == "cpu" => layers = Some(0),
+                None => {
+                    let names: Vec<&str> = all.iter().map(|d| d.name.as_str()).collect();
+                    return Err(Error::Embedding(format!(
+                        "this aildb has no device {asked}; it has {}",
+                        match names.is_empty() {
+                            true => "the processor alone".to_string(),
+                            false => names.join(", "),
+                        }
+                    )));
+                }
+            }
+        }
+        if let Some(layers) = layers {
             params = params.with_n_gpu_layers(layers);
         }
         let model = LlamaModel::load_from_file(backend, path, &params)
@@ -90,7 +140,7 @@ impl Llama {
         Ok(Llama {
             model,
             threads: i32::try_from(threads).unwrap_or(i32::MAX),
-            processor: options.gpu_layers == Some(0),
+            processor: layers == Some(0),
             context,
         })
     }

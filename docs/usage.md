@@ -11,7 +11,8 @@ aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-p N | -r SHARE
 aildb index DIRECTORY [-m MODEL] [OPTIONS]
 aildb search DIRECTORY --text WORDS [--stale] [OPTIONS]
 aildb mcp (-d DIRECTORY | -s FILE [-m MODEL]) [OPTIONS]
-aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [TEXT]...
+aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [--device NAME] [TEXT]...
+aildb devices
 aildb check FILE
 aildb compact FILE
 aildb --version

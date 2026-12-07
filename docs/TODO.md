@@ -52,6 +52,9 @@ decided in `.agents/knowledge/status/open-items.md`.
   so nothing was run. It waits for such a model, a GGUF file and its
   projector.
 
+- [ ] The window has no input for the device of the engine, and an
+  index keeps none: each command names it.
+
 ## 6. The index of a directory
 
 - [ ] A PDF file whose pages are pictures of text gives no record,
