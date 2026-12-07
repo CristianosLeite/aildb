@@ -102,8 +102,11 @@ jobs:
         shell: bash {0}
         run: |
           cd "$RUNNER_TEMP"
+          # the file of 16 bits: with one of 4 bits a text alone is
+          # 0.997 of what it is among others on either device, and
+          # the test asks for 0.9999
           curl -sL --fail --retry 3 -o model.gguf \
-            https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf
+            https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.f16.gguf
           shasum -a 256 model.gguf
           aildb=$GITHUB_WORKSPACE/target/release/aildb
           # a text among others and alone, on each device, and how
