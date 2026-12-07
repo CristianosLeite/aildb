@@ -110,6 +110,10 @@ paths as Linux has them:
 claude mcp add aildb -- wsl.exe -d Ubuntu -- /path/to/aildb mcp -d /path/to/repository
 ```
 
+A client that waits a set time for a server to start, as Codex does
+(`startup_timeout_sec`), may give its model no tool when the
+distribution has to be started first.
+
 ## What was checked
 
 `tests/mcp.rs` starts the command with the engine of the tests and
@@ -141,6 +145,22 @@ lines above:
   0.21566555, the scores of `tools/image-check.sh`. Without
   `--approve-for-me` the call was refused, as said above. With
   `wsl.exe` as the command Codex gave its model no tool of the
-  server, and why was not found; no executable with the embedding
-  engine was built on Windows, so Codex was not tried with a search
-  in words.
+  server that time, and why was not found.
+- Codex 0.172.0 again, later that day, with a search in words and
+  the twelve documents of `docs/` indexed with the same model, the
+  server given by `-c mcp_servers.aildb.command=` and
+  `-c mcp_servers.aildb.args=` on the line of `codex exec
+  --approve-for-me`. With the executable of the archive for Windows
+  of the workflow, its run 47753227972, and `mcp -d`, it called
+  `search` with the words of a question and a limit of 2 and was
+  given `docs/durability.md:47-65` with 0.7640898 and
+  `docs/durability.md:66-82` with 0.6649828, what `aildb search
+  --text` printed for those words. With `wsl.exe` as the command and
+  the executable for Linux of `557128f` it called the tool too and
+  was given the same two records, with 0.7641282 and 0.6650288. A
+  server that has not answered within the time Codex gives it to
+  start (`startup_timeout_sec` of its table) gives the model no
+  tool, and `codex exec` prints nothing of it: with 0.05 seconds
+  there the model said that it had no such tool. The server started
+  through `wsl.exe` answered `initialize` 0.37 seconds after it was
+  started; a distribution that is not running yet takes longer.

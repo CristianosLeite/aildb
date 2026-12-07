@@ -277,6 +277,12 @@ What is done, under the step of `TODO.md` it was an item of.
   words, with the executable for Linux through `wsl.exe`, and Codex
   by a vector, with an executable for Windows; `codex exec` calls a
   tool only with `--approve-for-me` (2026-12-07).
+- [x] Codex with a search in words, with the executable of the
+  archive for Windows and with the one for Linux through `wsl.exe`:
+  each call gave the two records `aildb search --text` gives. A
+  server that misses the time Codex gives it to start gives the
+  model no tool and no message, which is what a first trial through
+  `wsl.exe` had shown (`docs/mcp.md`, 2026-12-07).
 
 ## 8. The desktop interface
 

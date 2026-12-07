@@ -67,13 +67,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] An image file as one record; it waits for the image embedding
   of step 5.
 
-## 7. The MCP server
-
-- [ ] Codex with a server that is started through `wsl.exe`, which
-  gave its model no tool, and with a search in words: it was tried
-  with an executable for Windows that has no embedding engine
-  (`docs/mcp.md`).
-
 ## 8. The desktop interface
 
 The window is the program `aildb-desktop`, in a repository of its
