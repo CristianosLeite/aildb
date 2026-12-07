@@ -26,6 +26,8 @@ cd "$top"
 : "${INDEX_OPTIONS=--int8 on}"
 
 cargo build --release --example eval --bin aildb
+# where cargo put them
+bin=${CARGO_TARGET_DIR:-target}/release
 mkdir -p build/eval
 report=build/eval/report.txt
 {
@@ -44,12 +46,16 @@ for corpus in "$@"; do
 		git -C "$dir" fetch -q --depth 1 origin "$revision"
 		git -C "$dir" checkout -q --detach FETCH_HEAD
 	fi
+	# what a corpus printed goes to the report when all of it is
+	# there: a step that fails ends the run with what it said
+	part=build/eval/$corpus.txt
 	{
 		echo
 		echo "== $corpus, $url at $revision"
 		# shellcheck disable=SC2086
-		target/release/aildb index "$dir" -m "$model" \
+		"$bin/aildb" index "$dir" -m "$model" \
 			--document-prefix "$DOCUMENT_PREFIX" --query-prefix "$QUERY_PREFIX" $INDEX_OPTIONS
-		target/release/examples/eval "$dir" "example/eval/$corpus.tsv"
-	} | tee -a "$report"
+		"$bin/examples/eval" "$dir" "example/eval/$corpus.tsv"
+	} > "$part" || { cat "$part"; exit 1; }
+	tee -a "$report" < "$part"
 done
