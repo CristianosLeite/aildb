@@ -81,9 +81,11 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 - [ ] The rows of `make bench` that are of the threads, of the
   command and of the segments, on a machine that is no virtual one:
   they were run under WSL 2, where every thread is slower than four.
-- [ ] `make eval-large`: a collection of 1,000,000 records of real
-  text. It needs a public corpus and hours of embedding, and is run
-  when a machine is given to it.
+- [ ] A collection of 1,000,000 chunks of text that this engine
+  embeds, at 768 dimensions and with queries in words: `make
+  eval-large` is of a million word vectors that were published, of
+  300 dimensions. It needs a public corpus and hours of embedding,
+  and is run when a machine is given to it.
 
 ## 10. Distribution
 

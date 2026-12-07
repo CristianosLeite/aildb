@@ -54,3 +54,13 @@ What was chosen for step 9 on 2026-12-06. It waits for review.
   once; the script only clones and indexes.
 - **`build/` is where the corpora are cloned**, and is ignored by
   git.
+- **The large collection is vectors that were published, not text
+  that is embedded** (2026-12-07): the word vectors of fastText, a
+  million of 300 dimensions, named by an address and a SHA-256 and
+  fetched. A million chunks embedded here are hours of a machine,
+  and what was to be known first is whether `recall` holds for
+  vectors that a model made and no generator: it found 0.9806 for
+  0.95. Every thousandth word is a query and no record, so no query
+  finds itself. Rejected: queries that are records, which a search
+  finds in their own group. The run with text that is embedded here
+  stays in `docs/TODO.md`. Waits for review.

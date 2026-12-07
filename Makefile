@@ -15,6 +15,10 @@
 #                  the retrieval evaluation of docs/evaluation.md; it
 #                  needs git, the network the first time, and a
 #                  model file
+# make eval-large   the evaluation of a large collection of
+#                  docs/evaluation.md, a million word vectors that are
+#                  fetched: it needs curl, unzip and the network the
+#                  first time, and no model file
 # make parts INDEX=FILE
 #                  the bytes of an index by the kind of their part, and
 #                  its data compressed
@@ -56,6 +60,9 @@ bench:
 eval:
 	tools/eval.sh $(MODEL) $(CORPORA)
 
+eval-large:
+	tools/eval-large.sh
+
 parts:
 	tools/parts.sh $(INDEX)
 
@@ -71,4 +78,4 @@ image:
 image-check:
 	MODEL=$(MODEL) tools/image-check.sh
 
-.PHONY: all test test-model bench eval parts dist dist-check image image-check
+.PHONY: all test test-model bench eval eval-large parts dist dist-check image image-check

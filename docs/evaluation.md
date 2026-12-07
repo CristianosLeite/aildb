@@ -150,6 +150,40 @@ of its table alone, printed the same places and
 `recall 0.95 found 0.8200`. The two other corpora have no segment in
 groups, and a search with `recall` of them is the exact search.
 
+## A large collection
+
+The three corpora are a few thousand records each. `make eval-large`
+(`tools/eval-large.sh`, `examples/eval_large.rs`) is of a million
+vectors that a model made of real text: the word vectors of fastText
+that `example/eval-large/collection.pin` names by their address and
+their SHA-256, 999,994 words of 300 dimensions, which their authors
+publish under CC BY-SA 3.0 and which are fetched and not kept in
+this repository. No model embeds anything, so it asks for no model
+file and no hours: what it measures is the search, not the places of
+a query in words. Every thousandth word is a query and no record, so
+a query is like the records without being one of them; the rest are
+built into an index with the integers of 8 bits and groups, by
+`aildb build`. The example then searches it for each query exactly
+and with `recall`, and says the times and the share of the ten
+nearest that `recall` found.
+
+On 2026-12-07, at the revision `0f8ee0a` with the command of this
+commit, on the system of the last subsection of
+[performance.md](performance.md), a processor of 16 threads under
+WSL 2, in a container, it printed:
+
+```
+collection wiki-news-300d-1M.vec.zip, sha256 bdeb85f44892c505953e3654183e9cb0d792ee51be0992460593e27198d746f8
+aildb 0f8ee0a2971fa5fe191755798bf5df45cc7e9212, 2026-12-07
+998995 records and 999 queries of 300 dimensions, 0 lines left out
+{"records":998995,"dimension":300,"measure":"cosine","bytes":1530532888}
+built in 69 s
+records 998995, dimension 300, segments 1, queries 999, threads 16
+exact: p50 63.99 ms, p99 92.00 ms
+recall 0.95: found 0.9806 of the ten nearest, p50 31.64 ms, p99 97.34 ms, read 0.1007 of the records
+recall 0.99: found 0.9965 of the ten nearest, p50 42.63 ms, p99 104.80 ms, read 0.3060 of the records
+```
+
 ## What it says
 
 - The places are those of a model of general use on chunks of 40
@@ -166,6 +200,16 @@ groups, and a search with `recall` of them is the exact search.
   person's words is less like the records than a record is
   ([performance.md](performance.md)). The search that reads on by
   what the query finds found 0.99 of them.
+- Of a million vectors of real text, a search with `recall` found
+  what it was asked for and more: 0.9806 for 0.95 and 0.9965 for
+  0.99, of queries that are words like the records and none of them.
+  It read a tenth and three tenths of the records for it. Its time
+  at the 99th percentile was that of the exact search on that
+  system, 97.34 ms against 92.00 ms, and half of it at the median:
+  the queries that read on are the slow ones. The vectors are of
+  300 dimensions and of words, not of 768 and of chunks of text, so
+  the latency target of [performance.md](performance.md) is not
+  what this run is of.
 - A file is cut by its lines alone. aildb in AIL cut `.aiw` and
   `.md` files of its two own corpora at functions and headings, so
   its figures for them are not of the same chunks.

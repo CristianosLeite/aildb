@@ -331,6 +331,12 @@ What is done, under the step of `TODO.md` it was an item of.
   process, and those after the file left the memory of the system.
   It was run with `l2` and with `dot` too (`docs/performance.md`,
   2026-12-07).
+- [x] `make eval-large`, `tools/eval-large.sh` and
+  `examples/eval_large.rs`: a million word vectors of fastText,
+  fetched by their address and checked by their SHA-256, every
+  thousandth a query, built and searched exactly and with `recall`,
+  which found 0.9806 of the ten nearest for 0.95 and 0.9965 for 0.99
+  (`docs/evaluation.md`, 2026-12-07).
 
 ## 10. Distribution
 
