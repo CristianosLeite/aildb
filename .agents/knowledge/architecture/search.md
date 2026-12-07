@@ -1,6 +1,6 @@
 ---
 title: The search
-last-verified: 2026-12-06
+last-verified: 2026-12-07
 sources: docs/format.md, src/search/, tests/oracle_search.rs, tests/search_int8.rs
 status: current
 ---
@@ -103,8 +103,36 @@ waits for review.
   Rejected after a trial: the order by the squared distance of the
   mean and the squared radius, which found more with few probes and
   less with many, since the wide groups hold most of the nearest
-  and came last (`docs/TODO.md`). Left open; the exact search is not
-  touched by it.
+  and came last: the radius is of the farthest record, which a few
+  strays make large.
+- **With `l2` a search by `recall` adds the spread of a group**
+  (2026-12-07). What is missing from the mean is the mean squared
+  distance of the records of the group from it. The file does not
+  have it, so the search computes it from 2 records of each group,
+  the same for every query, and expects a record at the squared
+  distance of the mean plus that (`docs/format.md`). The groups of
+  the table are still those of the nearest means, as the table was
+  measured, so what they give bounds little; the others are read in
+  the order of what is expected of them, in steps of 8, 16, 32 groups
+  and so on, each chosen by the records found before it. Found:
+  0.895 of the ten nearest where it was 0.115, reading 0.065 of the
+  records where it read 0.021 (`docs/performance.md`; the shares
+  read are of a run that counted them and was not kept). Rejected
+  after trials on that bench: the least a record can have for any
+  distance from its mean up to the radius, which found all and read
+  0.38 of the records; that with the least distance taken from the
+  records found, 0.956 for 0.155; the order of what is expected for
+  the groups of the table too, which lost queries like the records
+  in 16 segments (0.889 from 1.000), where a group has the records
+  of many centres and those of one are far nearer than the others;
+  steps of 8 groups each, which took 648 ms a search in 16 segments;
+  the steps for `cosine` too, which found less there (0.430 from
+  0.515). 4 records for the spread cost a query like the records
+  1.7 ms where 2 cost 1.3 ms and none 0.8 ms. What it leaves: in 16
+  segments it finds 0.909 and is slower than the exact search, since
+  most groups are read; and the spread would be exact, and free for
+  a search, as a number of the groups part, which is a change of the
+  format. Waits for review.
 - **`check` computes every distance to a mean.** A radius that is too
   small makes an exact search wrong without any sum being wrong, so
   it is checked from the vectors.

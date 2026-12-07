@@ -221,6 +221,25 @@ are of the measure:
 | dot | search, exact, cold | | | 254.51 | 871.49 |
 | dot | compact, 16 segments | 12.5 | 5.5 | | |
 
+A search by `recall` with `l2` expects the records of a group
+farther than its mean since the commit that has this paragraph, and
+a search of any measure scores fewer vectors after the first groups
+([format.md](format.md), "What a search may leave out"). The same
+three runs, made again that day on that system with the search of
+that commit, which follows `b4def62`, gave for the searches with
+`recall`:
+
+| measure | index | search | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|
+| l2 | int8, groups | exact | 32.52 | 63.90 | all | 0.0254 |
+| l2 | int8, groups | recall 0.95 | 4.52 | 26.69 | 0.998 near, 0.895 anywhere | 0.2491 |
+| l2 | int8, groups, 16 segments | exact | 86.61 | 127.37 | all | 0.0117 |
+| l2 | int8, groups, 16 segments | recall 0.95 | 133.71 | 261.96 | 1.000 near, 0.909 anywhere | 0.0407 |
+| cosine | int8, groups | recall 0.95 | 0.72 | 20.78 | 1.000 near, 0.934 anywhere | 0.2820 |
+| cosine | int8, groups, 16 segments | recall 0.95 | 31.94 | 82.59 | 1.000 near, 0.515 anywhere | 0.0614 |
+| dot | int8, groups | recall 0.95 | 6.12 | 30.72 | 1.000 near, 0.938 anywhere | 0.1390 |
+| dot | int8, groups, 16 segments | recall 0.95 | 51.09 | 105.23 | 0.981 near, 0.694 anywhere | 0.0169 |
+
 `make bench SEGMENTS=4`, `SEGMENTS=64` and `SEGMENTS=256`, the
 measure `cosine`, with the rows of 16 segments from above; the one
 segment is that of the run with 64:
@@ -314,15 +333,25 @@ of the files it writes and maps are the system's to keep or to give
 back.
 
 **`l2` and `dot`** cost an exact search what `cosine` does, within
-what that system tells apart. A search with `recall` is another
+what that system tells apart. A search with `recall` was another
 matter for `l2`: for queries unlike every record it found 0.115 of
 the ten nearest where `cosine` found 0.934 and `dot` 0.938. The
 search with `recall` had been measured with `cosine` alone. With
 `l2` the groups differ much in how wide they are spread, and the
 mean of a wide one is near many queries while its records are not,
 so the groups that are read first are not those of the nearest
-records; `docs/TODO.md` has what was tried. It is left so: a search
-with `l2` that must not miss is made without `recall`.
+records. Since the search adds to the distance of a mean how far
+apart the records of its group lie, and reads on in steps, it finds
+0.895 of them, for a median of 4.52 ms where it was 0.98 ms and the
+exact search takes 32.52 ms; the queries that are like the records
+lost nothing. In 16 segments it finds 0.909 where it found 0.395,
+but there it is slower than the exact search, 133.71 ms against
+86.61 ms at the median: a segment of few records has groups that
+say little, most of them are read, and a search with `recall` scores
+more of what it reads than an exact one. An index of `l2` that is
+searched with `recall` is compacted first, as one of the other
+measures is; a search that must not miss is made without `recall`.
+The measures `cosine` and `dot` find what they found.
 
 **The number of segments** costs an exact search a step from one
 segment to several, 20.58 ms to 44.11 ms at the median for four on

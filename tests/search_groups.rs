@@ -285,6 +285,62 @@ fn recall_reads_on_where_the_table_is_not_enough() {
 }
 
 #[test]
+fn recall_with_l2_where_a_group_is_spread_wide() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(25);
+    // of many dimensions, where a vector is about as far from every
+    // centre, and about fewer centres than the index has groups for:
+    // a group has the records of several, its mean lies between them
+    // and is nearer to a query than any of its records
+    const WIDE: usize = 64;
+    let centres: Vec<Vec<f32>> = (0..40)
+        .map(|_| (0..WIDE).map(|_| numbers.unit()).collect())
+        .collect();
+    let mut text = String::new();
+    let mut vectors = Vec::new();
+    for i in 0..COUNT {
+        let v: Vec<f32> = centres[i % 40]
+            .iter()
+            .map(|c| c + 0.3 * numbers.unit())
+            .collect();
+        let list: Vec<String> = v.iter().map(|x| x.to_string()).collect();
+        text.push_str(&format!(
+            "{{\"name\":\"{i}\",\"vector\":[{}]}}\n",
+            list.join(",")
+        ));
+        vectors.push(v);
+    }
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    let path = build(dir.path(), "g", &file, Measure::L2, &["-g", "25"]);
+    let index = Index::open(&path).unwrap();
+    let groups = index.groups(&index.segments()[0]).unwrap().unwrap();
+    let probes = groups.probes_for(0.9);
+    let (mut by_table, mut by_recall, mut read) = (0, 0, 0);
+    for _ in 0..40 {
+        let q: Vec<f32> = (0..WIDE).map(|_| numbers.unit()).collect();
+        let (exact, _) = run(&index, &q, 10, None, None);
+        let (table, _) = run(&index, &q, 10, Some(probes), None);
+        let (recall, r) = run(&index, &q, 10, None, Some(0.9));
+        by_table += among(&table, &exact);
+        by_recall += among(&recall, &exact);
+        read += r.passed;
+    }
+    println!(
+        "{by_recall} of 400 by recall, {by_table} by the {probes} probes of the table, {read} of {} records read",
+        40 * COUNT
+    );
+    // by the distances of the means alone it found 260 of the 400
+    assert!(by_recall >= 320, "{by_recall} of 400 by recall");
+    assert!(by_recall > by_table);
+    assert!(read < 40 * COUNT as u64 / 2, "{read} records read");
+    // a query at a record still leaves most of the index unread
+    let (found, r) = run(&index, &vectors[7], 10, None, Some(0.9));
+    let (exact, _) = run(&index, &vectors[7], 10, None, None);
+    assert_eq!(found, exact);
+    assert!(r.passed < COUNT as u64 / 4);
+}
+
+#[test]
 fn the_same_input_gives_the_same_file() {
     let dir = tempfile::tempdir().unwrap();
     let mut numbers = Numbers(23);

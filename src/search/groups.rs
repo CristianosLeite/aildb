@@ -23,6 +23,10 @@ pub const MAX_GROUPS: usize = 65536;
 /// for.
 pub const TABLE_NEAREST: usize = 10;
 
+/// From how many records of a group a search by `recall` with `l2`
+/// says how far apart its records lie.
+pub const SPREAD_OF: u64 = 2;
+
 /// The groups part of a segment, read in place.
 pub struct Groups<'a> {
     count: usize,
@@ -112,6 +116,31 @@ impl<'a> Groups<'a> {
     pub fn mean(&self, i: usize) -> &'a [u8] {
         let width = self.dimension * 4;
         &self.means[i * width..(i + 1) * width]
+    }
+
+    /// How far apart the records of the group `i` lie: the mean of
+    /// the squared distances of the mean and at most `SPREAD_OF` of
+    /// its records, which are taken at even steps from its first.
+    /// `vectors` is the vectors part of the segment. The part does not
+    /// say it, so a search computes it, from records that are the same
+    /// for every query.
+    pub fn spread(&self, i: usize, vectors: &[u8]) -> f64 {
+        let width = self.dimension * 4;
+        let mean: Vec<f32> = crate::format::bytes::f32s(self.mean(i)).collect();
+        let (first, count) = self.range(i);
+        let taken = count.min(SPREAD_OF);
+        let (mut sum, mut seen) = (0.0, 0u64);
+        for k in 0..taken {
+            let at = (first + k * count / taken) as usize * width;
+            if let Some(v) = vectors.get(at..at + width) {
+                sum += f64::from(squared_distance(&mean, v));
+                seen += 1;
+            }
+        }
+        match seen {
+            0 => 0.0,
+            n => sum / n as f64,
+        }
     }
 
     fn entry(&self, i: usize) -> (u32, f32) {

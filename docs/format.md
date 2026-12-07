@@ -400,22 +400,43 @@ segment with groups, the fewest groups for which the table of the
 segment has at least that share, every group if no entry has it, in
 the same order; and, while those hold fewer than `k` records, the
 next groups in the order of their means. Then it reads on where the
-query asks for it. Each of the `k` nearest records found so far is
-nearer to the query than the mean of its own group by a share of the
-radius of that group: for `l2`, the distance of the query and the
-mean less the distance of the record, over the radius; for `cosine`
-and `dot`, the product with the record less the product with the
-mean, over the length of the query times the radius. A group of the
-radius 0 is not counted. With `s` for the greatest of those shares,
-and at most 1, a group that was not read is read if a record nearer
-than its mean by `s` of its radius would not be farther than the
-`k`-th record found: the distance to its mean less `s * radius` is
-not above the distance of that record, or the product with its mean
-plus `s` times the length of the query times its radius is not below
-the product of that record. With fewer than `k` records found every
-group is read. A query that is like the records of a group has them
-farther than their mean and reads few groups more; a query that is
-unlike every record reads many. The result may still miss records,
+query asks for it, by where the records of a group are expected and
+by a scale of how much they differ in it.
+
+For `cosine` and `dot` a record is expected at the product of the
+query and the mean of its group, and the scale is the length of the
+query times the radius. Each of the `k` nearest records found so far
+has a greater product than expected by a share of the scale of its
+own group; a group whose scale is 0 is not counted. With `s` for the
+greatest of those shares, and at most 1, a group that was not read is
+read if the product with its mean plus `s` times its scale is not
+below the product of the `k`-th record found.
+
+For `l2` the mean alone does not say where the records are: the
+squared distance of the query and a record is that of the query and
+the mean, plus the squared distance of the record and the mean, less
+twice the product of what the query and the record are away from the
+mean. A group whose records lie far apart has a mean that is nearer
+to a query than its records are. So a record is expected at the
+squared distance of the query and the mean plus the spread of the
+group, which is the mean of the squared distances of the mean and of
+at most 2 of its records, the record `first + j * count / n` for `j`
+from 0 and `n` the lesser of 2 and the `count` of the group; and the
+scale is twice the root of the
+squared distance of the mean times the spread. Each of the `k`
+nearest records found so far is nearer than expected by a share of
+the scale of its own group, and `s` is the greatest of those shares,
+at most 1. The groups that were not read, of every segment together,
+are put in the order of what is expected of each less `s` times its
+scale, and are read in
+steps of 8 groups, 16, 32 and so on: before each step the `k`-th
+record found so far is taken, a group of the step is read if its
+value is not above the squared distance of that record, and the
+search ends at a step of which no group is read.
+
+With fewer than `k` records found every group is read. A query that
+is like the records of a group reads few groups more; a query that
+is unlike every record reads many. The result may still miss records,
 and is the same on every run and with every number of threads.
 
 ## Limits

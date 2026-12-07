@@ -133,6 +133,14 @@ What is done, under the step of `TODO.md` it was an item of.
   segment as queries which share of the ten nearest each number of
   probes finds and writes the table in the groups part; a search
   takes the fewest probes that found the share (2026-12-06).
+- [x] A search by `recall` with the measure `l2`: the mean of a
+  group that is spread wide is nearer to a query than its records
+  are, and for queries unlike every record the search found 0.115
+  of the ten nearest of 100,000 records where `cosine` found 0.934.
+  It now expects a record at the squared distance of the mean plus
+  the spread of the group, which it computes from 2 of its records,
+  and reads the other groups in that order, in steps. It finds 0.895
+  (`docs/format.md`, `docs/performance.md`, 2026-12-07).
 - [x] `check` computes every record's distance from the mean of its
   group and refuses a radius that does not hold it, without which a
   search would leave out a group with a result in it (2026-12-06).
