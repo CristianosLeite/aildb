@@ -13,8 +13,7 @@ What was chosen for step 10 on 2026-12-06. It waits for review.
   built on the development machine asked for `GLIBC_2.43`, the C
   library of that machine, and would not start on an older system.
   Built on Debian 12 it asks for `GLIBC_2.36`. Rejected: a static
-  executable with musl, which llama.cpp and the window were not
-  tried with.
+  executable with musl, which llama.cpp was not tried with.
 - **The C++ library is linked in** (`static-stdcxx`, a feature of
   the crate of llama.cpp), so the executable needs `libc`, `libm`
   and `libgcc_s`, which every system with that C library has.
@@ -24,8 +23,10 @@ What was chosen for step 10 on 2026-12-06. It waits for review.
   (2026-12-06); it makes no release, which is made by hand, and it
   was not run.
 - **One `Containerfile` for the archive and the image.** The build
-  stage takes the features as an argument: with the window for the
-  archive (the stage `export`), without it for the image.
+  stage takes the features as an argument, and both are built with
+  the same ones since the window left the executable (2026-12-06):
+  the stage `export` is the archive's executable, the last stage
+  the image.
 - **The image has git**, which `aildb index` asks for the files of
   a work tree, and lets it read a tree of any owner, since a mounted
   directory is seldom the container's user's.

@@ -25,10 +25,15 @@ that needs nothing else. This page has the decisions it starts from
   written; it is not a second product. A snapshot of a version
   before it is not read, which a change of the second number of the
   version says.
-- **One executable.** With no argument it opens the desktop
-  interface, with a command it is the command line, and `aildb mcp`
-  is the MCP server. Reason: one file to install on each platform.
-  The interface is written with iced.
+- **One executable.** With a command it is the command line, and
+  `aildb mcp` is the MCP server. Reason: one file to install on each
+  platform. Until 2026-12-06 it was the desktop interface too, opened
+  with no argument and written with iced; since then the window is
+  the program `aildb-desktop`, in a repository of its own, which has
+  the library of this package in it. Reason: the engine then has no
+  dependency of a window, needs nothing of a display where it is
+  started, and has one set of features for its archive and its
+  image; whoever wants the window installs it. Waits for review.
 - **Embeddings in the process.** llama.cpp is linked into the
   executable and reads a model file of GGUF that the configuration of
   an index names by a path. Reason: no server and no second program;

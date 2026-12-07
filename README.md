@@ -3,9 +3,11 @@
 aildb is a local, file-based vector database: it turns data into
 embeddings, stores them in one portable file and gives the nearest
 records back for a query. It is one executable for Linux, Windows and
-macOS, with a command line, a server of the Model Context Protocol and a
-desktop interface, and it computes the embeddings itself from a model
-file on the disk. Nothing else is installed and no server is run.
+macOS, with a command line and a server of the Model Context Protocol,
+and a library for a program in Rust, and it computes the embeddings
+itself from a model file on the disk. Nothing else is installed and
+no server is run. Its desktop client is a program of its own,
+[aildb-desktop](https://github.com/CristianosLeite/aildb-desktop).
 
 Since its version 0.3.0 aildb is written in Rust. The versions before
 it were written in AIL, and their sources are in the history of this

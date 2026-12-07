@@ -62,7 +62,7 @@ bytes='s/"bytes[a-z_]*":[0-9]*/"bytes":N/g'
 	run "" compact i.aildb | sed "$bytes"
 	printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"vector":[0,0,1],"limit":1}}}' |
 		run "" mcp -s i.aildb | grep -o '"name":"[a-z]*"' | tail -1
-	# the window is no part of the image
+	# no command is a usage error, with the help
 	run "" 2>&1 | head -1
 	ENTRY=git run /tree init -q .
 	ENTRY=git run /tree add .

@@ -229,6 +229,12 @@ What is done, under the step of `TODO.md` it was an item of.
   published and says so in its summary (2026-12-06).
 - [x] The records of the browser page by page, 200 a page, read
   without a second check of the file (2026-12-06).
+- [x] The window moved out of the executable, to the package
+  `aildb-desktop` in a repository of its own, which names aildb as a
+  dependency: `src/gui`, its tests and `docs/desktop.md` are no
+  longer here, the feature `gui` and the command `gui` are gone, and
+  `aildb` without a command is a usage error in every build. The
+  items above say what the window was when it left (2026-12-06).
 
 ## 9. Measurements and evaluation
 

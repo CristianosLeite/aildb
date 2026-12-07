@@ -11,3 +11,4 @@ in `docs/TODO.md`.
 - [ ] 2026-12-06 — Whether llama.cpp gives an embedding of an image that shares a space with texts: the experiment of step 5
 - [ ] 2026-12-06 — Nothing was run on Windows or on macOS: the workflow runs the tests there once the repository has a remote; until then the code for them is only compiled (`cargo check --target x86_64-pc-windows-msvc`). The replacement of a mapped file on Windows has no test yet (`docs/durability.md`)
 - [ ] 2026-12-06 — A search does not sum the parts of a segment, only `check` does ([page](../architecture/format.md)): to be reviewed
+- [ ] 2026-12-06 — The window is a program of its own, `aildb-desktop`, and no command of this executable ([page](../architecture/starting-point.md))

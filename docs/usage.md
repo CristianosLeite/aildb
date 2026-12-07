@@ -4,8 +4,6 @@
 and prints, and how it ends.
 
 ```
-aildb
-aildb gui
 aildb build FILE -r RECORDS [-v VECTORS] [-d N] [-m MEASURE] [--int8] [-g [N]]
 aildb search FILE (-q QUERY | -x NUMBERS) [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--no-int8] [--data]
 aildb index DIRECTORY [-m MODEL] [OPTIONS]
@@ -149,12 +147,6 @@ with one of those in it cannot be asked for.
 A filter that has no sign or no key, or that compares with what is not
 a finite number, ends the command with 2. `-k` counts the records that
 pass.
-
-## gui
-
-`aildb` without a command, or `aildb gui`, opens the window:
-[desktop.md](desktop.md). In an executable built without it, `aildb`
-without a command is a usage error.
 
 ## index
 

@@ -48,7 +48,7 @@ if [ "$system" = linux ] && [ -z "${NATIVE-}" ]; then
 		command -v podman >/dev/null 2>&1 && container=podman
 	fi
 	"$container" build -f "$dist/src/Containerfile" --target export \
-		--build-arg FEATURES=llama,gui --output "type=local,dest=$dist/out" "$dist/src"
+		--build-arg FEATURES=llama --output "type=local,dest=$dist/out" "$dist/src"
 	built="the container of Containerfile, by $container"
 else
 	(cd "$dist/src" && cargo build --release --locked)

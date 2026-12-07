@@ -1,7 +1,7 @@
 # aildb in a container
 
 `Containerfile` builds aildb with no Rust on the machine, and an image
-of it: Debian 12 with git and the executable, without the window.
+of it: Debian 12 with git and the executable.
 
 ```
 make image                    # localhost/aildb:<version> and :latest
@@ -58,7 +58,7 @@ each with a directory of the host at `/work` and the user of the
 host. They print the version, build an index of three records, check
 it, search it by a vector with a filter and with the data, compact
 it, and answer a call of the MCP server, and `aildb` without a
-command prints its help, since the image has no window. The git of
+command prints its help. The git of
 the image makes a work tree of three files and one that it ignores.
 With `MODEL=FILE`, whose directory is mounted to be read, that tree
 is indexed, three records with `"git":true`, and a search in words

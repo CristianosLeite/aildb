@@ -108,8 +108,8 @@ Built with `cuda`, the executable has the libraries of CUDA in it
 but for the one of the driver, and is 729 MB where the one for the
 processor is 25 MB. A search by text that loads the model for one
 query is slower with it, about 0.4 seconds against 0.06, since the
-card is started for each process; the server of MCP and the window
-load the model once.
+card is started for each process; the server of MCP loads the model
+once.
 
 On 2026-12-06 `cuda` was built with CUDA 13.3 and run on an NVIDIA
 GeForce RTX 3050 Laptop GPU of 4 GB, beside an Intel Core i7-12700H:

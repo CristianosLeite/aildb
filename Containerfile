@@ -1,9 +1,9 @@
 # The executable built in a container, and an image of it.
 #
-#   make image   the last stage: aildb without its window, with git,
-#                for docs/container.md
+#   make image   the last stage: aildb with git, for
+#                docs/container.md
 #   make dist    the stage `export`, whose one file is the executable
-#                of the archive for Linux, with the window
+#                of the archive for Linux
 #
 # The first stage is Debian 12, so the executable needs no newer C
 # library than that one has; the C++ library is linked in.
@@ -14,8 +14,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
-# which parts the executable has: the engine, and for an archive the
-# window too
+# which parts the executable has
 ARG FEATURES=llama
 RUN cargo build --release --locked --no-default-features \
       --features "$FEATURES,static-stdcxx" \

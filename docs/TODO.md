@@ -60,8 +60,8 @@ decided in `.agents/knowledge/status/open-items.md`.
   so nothing was run. It waits for such a model, a GGUF file and its
   projector.
 
-- [ ] The window has no input for the device of the engine, and an
-  index keeps none: each command names it.
+- [ ] An index keeps no device of the engine: each command names
+  it.
 
 ## 6. The index of a directory
 
@@ -92,11 +92,8 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 8. The desktop interface
 
-- [ ] The window used by a person, on Linux, on Windows and on macOS:
-  the dialogs of the system, the console that Windows makes for an
-  executable started from the desktop, the clipboard.
-- [ ] `tests/gui_window.rs` on the machines of the workflow, which
-  may have no adapter for the renderer that draws without a display.
+The window is the program `aildb-desktop`, in a repository of its
+own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 
 ## 9. Measurements and evaluation
 

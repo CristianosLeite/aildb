@@ -22,10 +22,8 @@ The executable can be put anywhere; a directory of `PATH` lets it be
 typed as `aildb`.
 
 The executable for Linux needs the C library of the system and
-nothing else for its commands and its MCP server; `BUILD` and
-`make dist-check` say which version at least. Its window also needs
-what a window needs on that system, Wayland or X11 and a graphics
-driver.
+nothing else; `BUILD` and `make dist-check` say which version at
+least.
 
 ## A model
 
@@ -55,8 +53,10 @@ and `.aildb.lock` are best named in `.gitignore`.
 
 ## The window
 
-`aildb` with no command opens the window, where the same is done
-with the mouse ([desktop.md](desktop.md)).
+aildb has no window. The same is done with the mouse in
+`aildb-desktop`, a program of its own that has the engine in it and
+is built and installed apart
+(https://github.com/CristianosLeite/aildb-desktop).
 
 ## The MCP server
 
@@ -65,7 +65,7 @@ claude mcp add aildb -- /path/to/aildb mcp -d ~/projects/mine
 ```
 
 adds the search of the directory to Claude Code; [mcp.md](mcp.md)
-has the other clients, and the window has the lines to copy.
+has the other clients.
 
 ## Built from the sources
 
