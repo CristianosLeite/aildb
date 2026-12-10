@@ -245,3 +245,52 @@ By hand the same day: fifteen PDF files of other repositories on the
 machine, the fixtures of a PDF reader and the release notes of a
 program, were 205 records, four of the files gave none, and a search
 in words found pages of the release notes.
+
+`make pdfs DIR=DIRECTORY` (`tools/pdfs.sh`, `examples/pdfs.rs`) says
+which PDF files give no record and whether another reader takes more
+of them. It cuts every file under the directory whose name ends with
+`.pdf` as a run does and counts the files by what came of them, and
+gives each to `pdftotext` of poppler, for at most 30 seconds: a
+reader has a text of a file when it gave 16 characters of it that
+are no white space. A file that was not read is given to the crate
+once more, and counted by how that ended. It prints no name of a
+file. On 2026-12-09, at the revision `5533174` with the command of
+this commit and `pdftotext` 26.01.0, for the home directory of the
+development machine, whose PDF files are those of repositories, of
+programs and of documents:
+
+```
+546 files named as PDF files
+
+| what came of a file | files | pdftotext has a text | characters | of pdftotext |
+|---|---|---|---|---|
+| chunks | 407 | 402 | 8199165 | 8238181 |
+| read, no chunk | 57 | 1 | 0 | 27 |
+| not read | 75 | 17 | 0 | 1326789 |
+| no PDF file | 7 | 0 | 0 | 0 |
+| too large | 0 | 0 | 0 | 0 |
+
+15216 chunks of 5143 pages
+
+| how the reader ended on a file not read | files | pdftotext has a text | of pdftotext |
+|---|---|---|---|
+| error: PDF error: decryption error: the supplied | 2 | 0 | 0 |
+| panic: MediaBox | 63 | 7 | 448 |
+| panic: called `Option::unwrap()` on a `None` val | 1 | 1 | 254874 |
+| panic: index out of bounds: the len is 0 but the | 2 | 2 | 1069906 |
+| panic: required | 7 | 7 | 1561 |
+```
+
+Of the files that give chunks the two readers take the same text
+within one character in two hundred. A file that is read and gives
+no chunk is one of pictures or of no text at all: the other reader
+has a text of one of 57, and of 27 characters, so no reader of text
+takes more of them, and one that reads the letters of a picture
+would. Of the 75 that are not read, 63 end at a page that has no
+`MediaBox`, and the other reader has a text of 7 of those, 448
+characters in all; 2 ask for a password. What another reader takes
+and this one loses is three files, where the crate ends on a font or
+a string it does not expect: 1,324,780 characters, against the
+8,199,165 that were taken. The reader stays the crate, since another
+one is another program to install or another language to link; those
+three are faults of the crate to be mended in it.

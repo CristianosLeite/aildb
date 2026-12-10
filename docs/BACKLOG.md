@@ -268,6 +268,13 @@ What is done, under the step of `TODO.md` it was an item of.
   number of a page is the two lines of its records and its language
   is `pdf`; a file that cannot be read gives no record and writes
   nothing (2026-12-06).
+- [x] Which PDF files give no record, and whether another reader
+  takes more of them: `make pdfs` cuts the PDF files of a directory
+  and gives each to `pdftotext`. Of 546 files of the development
+  machine 407 gave chunks, 57 were read and had no text, of which
+  the other reader took nothing either, and 75 were not read, of
+  which it took three files of any length; the reader stays
+  (`docs/index.md`, 2026-12-09).
 - [x] A run that leaves more than 16 segments, or more records taken
   out than kept, compacts the file, in groups if the index is to
   have them and has 1024 records or more; its line has `compacted`

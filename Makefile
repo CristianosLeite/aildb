@@ -30,6 +30,9 @@
 # make image        the image localhost/aildb:<version> of Containerfile
 # make image-check [MODEL=FILE]
 #                  containers of that image without a network
+# make pdfs DIR=DIRECTORY
+#                  what the reader of an index takes of the PDF files
+#                  of a directory, beside pdftotext
 CARGO ?= cargo
 N ?= 100000
 D ?= 768
@@ -66,6 +69,9 @@ eval-large:
 parts:
 	tools/parts.sh $(INDEX)
 
+pdfs:
+	tools/pdfs.sh $(DIR)
+
 dist:
 	tools/dist.sh
 
@@ -78,4 +84,4 @@ image:
 image-check:
 	MODEL=$(MODEL) tools/image-check.sh
 
-.PHONY: all test test-model bench eval eval-large parts dist dist-check image image-check
+.PHONY: all test test-model bench eval eval-large parts pdfs dist dist-check image image-check

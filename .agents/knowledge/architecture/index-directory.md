@@ -1,7 +1,7 @@
 ---
 title: The index of a directory
-last-verified: 2026-12-06
-sources: docs/index.md, src/index/, tests/cli_index.rs, tests/kill_index.rs
+last-verified: 2026-12-09
+sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs
 status: current
 ---
 
@@ -81,6 +81,19 @@ refused by the command itself.
   text file named `.pdf` is cut as text.
 - **Up to 64 MiB**, since such a file has pictures where another has
   text; a text file stays at 1 MiB.
+- **The reader stays the crate** (2026-12-09). `make pdfs` gave 546
+  PDF files of the development machine to it and to `pdftotext`
+  (`docs/index.md`). The files that give no chunk though they are
+  read, 57, have no text for the other reader either: they are
+  pictures, and only a reader of the letters of a picture would take
+  them, which is a model and not a reader of PDF. Of the 75 that are
+  not read the other reader takes a text of 17, and all but 2,009
+  characters of it are three files on which the crate panics (an
+  index out of bounds, an `unwrap`). Rejected: `pdftotext` as a
+  second reader, since it is a program to install where the
+  executable is to need none, and a library of C++ under the GPL to
+  link otherwise. Those three faults are to be mended in the crate.
+  Waits for review.
 - **A run compacts by itself** (2026-12-06) when it leaves more than
   16 segments or more records taken out than kept. The writer is
   dropped first and the compaction takes the lock again, so another

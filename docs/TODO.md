@@ -26,9 +26,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 ## 6. The index of a directory
 
-- [ ] A PDF file whose pages are pictures of text gives no record,
-  and so does one the reader cannot read: which files those are in
-  practice, and whether another reader takes more of them.
 - [ ] An image file as one record; it waits for the image embedding
   of step 5.
 
