@@ -167,13 +167,17 @@ written from then on, change no record.
   of that run is published. Only a file that is no longer there when
   it is read is one that went away. A name that is listed and cannot
   be looked at, for the permissions of a directory on the way to it,
-  ends the run the same way before anything is read, and so does a
-  file that the index has records of and git lists no more because
-  it cannot open its directory: git leaves out the files it does not
-  track there with no more than a warning. A file of such a
-  directory that the index has no record of is not seen. A search by
-  text and a call of the MCP server, which refresh the index first,
-  fail the same way until the file is read or is left out.
+  ends the run the same way before anything is read. So does a
+  directory whose names cannot be listed: git leaves out the files it
+  does not track there with no more than a warning, `could not open
+  directory`, and a run that finds it in what git said takes its
+  list for one that is not whole. A run does not rest on those words
+  alone: of every file that the index has records of and git lists
+  no more, it looks at the file and lists each directory on the way
+  to it, and it takes the file for one that went away, or that git
+  is told to ignore, only if it can. A search by text and a call of
+  the MCP server, which refresh the index first, fail the same way
+  until the file is read or is left out.
 - If the engine fails, the run ends with status 7. The parts it
   published are of the index, and the next run does what is left.
 - A run that is killed leaves the index as its last publication made

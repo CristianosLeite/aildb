@@ -86,6 +86,26 @@ refused by the command itself.
   program that runs two indexes on two threads can meet the same
   moment, and gets the status of a lock that is held.
 
+## A file that is there and is not listed (2026-12-10)
+
+- **Only a file that is seen to be gone takes its records out.** A
+  run took every path of the index that its listing had not for a
+  file that went away, and a listing fails in parts: a file that
+  cannot be read, a name that cannot be looked at, and, in a work
+  tree of git, a directory that git cannot open, whose files it does
+  not track it leaves out with a warning and status 0. Each is now
+  an error of status 4 before anything is published, also when the
+  index is made anew.
+- **Two checks for the list of git.** The warning `could not open
+  directory`, read with `LC_ALL=C`, ends the listing; and of every
+  path that the index has and the list has not, the file is looked
+  at and each directory on the way to it is listed
+  (`tree::left_out`), which holds if a git says it in other words.
+  The second alone does not see a file that was never in the index.
+  Rejected: to take any line that git writes for an error, since a
+  warning of its configuration would end every run. Waits for
+  review.
+
 ## PDF files (2026-12-06)
 
 - **The crate `pdf-extract`**, which gives the text of each page.

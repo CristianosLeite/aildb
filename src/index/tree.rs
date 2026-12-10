@@ -37,7 +37,7 @@ pub struct Listed {
 /// git, tracked or not and not ignored, and otherwise every file below
 /// it. A link is never followed and never taken.
 pub fn list(dir: &Path) -> Result<Listed> {
-    let (paths, git) = match git_paths(dir) {
+    let (paths, git) = match git_paths(dir)? {
         Some(paths) => (paths, true),
         None => {
             let mut paths = Vec::new();
@@ -106,11 +106,25 @@ fn plain_file(dir: &Path, path: &str) -> Result<Option<(u64, i128)>> {
 }
 
 /// Looks at a path that an index has records of and the listing has
-/// not: an error if it cannot be looked at. Git leaves out, with no
-/// more than a warning, the files it does not track below a directory
-/// that it cannot open, and such a file did not go away.
+/// not: an error if it cannot be looked at, or if it is a file still
+/// and a directory on the way to it cannot be listed. Git leaves out,
+/// with no more than a warning, the files it does not track below a
+/// directory that it cannot open, and such a file did not go away;
+/// this does not wait for the words of that warning.
 pub fn left_out(dir: &Path, path: &str) -> Result<()> {
-    plain_file(dir, path).map(|_| ())
+    if plain_file(dir, path)?.is_none() {
+        return Ok(());
+    }
+    let mut at = dir.to_path_buf();
+    let mut names = path.split('/').peekable();
+    while let Some(name) = names.next() {
+        std::fs::read_dir(&at)
+            .map_err(|e| Error::io(format!("cannot list {}", at.display()), e))?;
+        if names.peek().is_some() {
+            at.push(name);
+        }
+    }
+    Ok(())
 }
 
 /// Whether an error says that a name is not there: it is none, or a
@@ -131,39 +145,56 @@ pub fn modified(meta: &std::fs::Metadata) -> i128 {
 
 /// The paths that git lists for the directory, `None` for one that is
 /// not UTF-8; nothing if git is not there or the directory is in no
-/// work tree.
-fn git_paths(dir: &Path) -> Option<Vec<Option<String>>> {
+/// work tree. A directory that git could not open, and so left out
+/// with a warning, is an error: its list is not whole.
+fn git_paths(dir: &Path) -> Result<Option<Vec<Option<String>>>> {
     let git = |args: &[&str]| {
         Command::new("git")
             .arg("-C")
             .arg(dir)
             .args(args)
+            // the warning is looked for in its words
+            .env("LC_ALL", "C")
             .stdin(Stdio::null())
-            .stderr(Stdio::null())
             .output()
             .ok()
             .filter(|o| o.status.success())
     };
-    let inside = git(&["rev-parse", "--is-inside-work-tree"])?;
+    let Some(inside) = git(&["rev-parse", "--is-inside-work-tree"]) else {
+        return Ok(None);
+    };
     if inside.stdout.trim_ascii() != b"true" {
-        return None;
+        return Ok(None);
     }
-    let listed = git(&[
+    let Some(listed) = git(&[
         "ls-files",
         "-z",
         "--cached",
         "--others",
         "--exclude-standard",
-    ])?;
-    Some(
+    ]) else {
+        return Ok(None);
+    };
+    let said = String::from_utf8_lossy(&listed.stderr);
+    if let Some(line) = said.lines().find(|l| l.contains(NOT_OPENED)) {
+        let line = line.trim_start_matches("warning: ");
+        return Err(Error::io(
+            format!("git cannot list {}", dir.display()),
+            std::io::Error::other(line.to_string()),
+        ));
+    }
+    Ok(Some(
         listed
             .stdout
             .split(|b| *b == 0)
             .filter(|p| !p.is_empty())
             .map(|p| String::from_utf8(p.to_vec()).ok())
             .collect(),
-    )
+    ))
 }
+
+/// What git says of a directory whose names it could not read.
+const NOT_OPENED: &str = "could not open directory";
 
 /// Every file below `dir`, by its own walk: no link, and nothing of a
 /// directory named `.git`.

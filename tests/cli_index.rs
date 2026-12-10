@@ -306,8 +306,9 @@ fn a_file_that_cannot_be_read_keeps_its_records() {
 
 /// A file below a directory that cannot be entered is no file that
 /// went away either, whether git lists it still, as one it tracks, or
-/// leaves it out, as one it does not: the run fails, and the index
-/// keeps its records.
+/// leaves it out, as one it does not, and whether the directory is
+/// closed to a name or only to the list of its names: the run fails,
+/// and the index keeps its records.
 #[cfg(unix)]
 #[test]
 fn a_file_that_cannot_be_looked_at_keeps_its_records() {
@@ -358,22 +359,26 @@ fn a_file_that_cannot_be_looked_at_keeps_its_records() {
         r.err
     );
     assert_eq!(names(&dir), before);
+    // closed altogether, and then open to a name and closed to a
+    // list of its names, where the file can still be looked at
     let apart = dir.join("apart");
-    std::fs::set_permissions(&apart, std::fs::Permissions::from_mode(0o000)).unwrap();
-    let r = index(&dir, &[]);
-    // nor does another configuration make the index without it
-    let other = index(&dir, &["-m", "fake:16"]);
-    std::fs::set_permissions(&apart, std::fs::Permissions::from_mode(0o755)).unwrap();
-    for r in [r, other] {
-        assert_eq!(r.code, Some(4));
-        assert_eq!(r.out, "");
-        assert!(
-            r.err.starts_with("aildb: cannot look at ") && r.err.contains("untracked.txt"),
-            "{}",
-            r.err
-        );
+    for mode in [0o000, 0o100] {
+        std::fs::set_permissions(&apart, std::fs::Permissions::from_mode(mode)).unwrap();
+        let r = index(&dir, &[]);
+        // nor does another configuration make the index without it
+        let other = index(&dir, &["-m", "fake:16"]);
+        std::fs::set_permissions(&apart, std::fs::Permissions::from_mode(0o755)).unwrap();
+        for r in [r, other] {
+            assert_eq!(r.code, Some(4), "{mode:o}");
+            assert_eq!(r.out, "");
+            assert!(
+                r.err.starts_with("aildb: ") && r.err.contains("apart"),
+                "{}",
+                r.err
+            );
+        }
+        assert_eq!(names(&dir), before);
     }
-    assert_eq!(names(&dir), before);
     // entered again, nothing of it changed
     let r = line(&index(&dir, &[]));
     assert_eq!(
@@ -383,6 +388,13 @@ fn a_file_that_cannot_be_looked_at_keeps_its_records() {
     // and a file that is no longer there takes its records with it
     std::fs::remove_file(nested.join("tracked.txt")).unwrap();
     assert_eq!(line(&index(&dir, &[]))["removed"], 1);
+    // as does one that is there and that git is told to ignore
+    put(&dir, ".gitignore", b"apart/\n");
+    let r = line(&index(&dir, &[]));
+    assert_eq!(
+        (r["added"].as_u64(), r["removed"].as_u64()),
+        (Some(1), Some(1))
+    );
 }
 
 #[test]
