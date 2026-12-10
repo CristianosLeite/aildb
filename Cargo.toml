@@ -1,0 +1,57 @@
+[package]
+name = "aildb"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.90"
+description = "A local, file-based vector database in one executable"
+license = "Apache-2.0"
+repository = "https://github.com/CristianosLeite/aildb"
+default-run = "aildb"
+
+[lib]
+name = "aildb"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aildb"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive", "env"] }
+crc32fast = "1.5.6"
+llama-cpp-2 = { version = "0.1.161", default-features = false, optional = true }
+llama-cpp-sys-2 = { version = "0.1.161", default-features = false, optional = true }
+memmap2 = "0.9.12"
+pdf-extract = "0.12.1"
+rayon = "1.12.0"
+serde_json = { version = "1.0.156", features = ["preserve_order"] }
+sha2 = "0.11.3"
+
+[features]
+default = ["llama"]
+# the embedding engine: llama.cpp built from its sources and linked in
+llama = ["dep:llama-cpp-2", "dep:llama-cpp-sys-2"]
+# a graphics card for the engine; each needs the toolkit of its name
+cuda = ["llama", "llama-cpp-2/cuda"]
+vulkan = ["llama", "llama-cpp-2/vulkan"]
+metal = ["llama", "llama-cpp-2/metal"]
+# the C++ library linked into the executable, so that it needs none
+# beside it; the archive of a release for Linux is built with it
+static-stdcxx = ["llama", "llama-cpp-2/static-stdcxx"]
+# an engine that needs no model file, for the tests; no part of the
+# executable that is distributed
+fake-embedder = []
+# stop points for the tests of a writer that is killed; no part of the
+# executable that is distributed
+failpoints = []
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[[bench]]
+name = "search"
+harness = false
+
+[dev-dependencies]
+tempfile = "3.27.0"

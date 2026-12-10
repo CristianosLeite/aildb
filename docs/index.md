@@ -1,559 +1,319 @@
 # The index of a directory
 
-`aildb index` makes the index of a directory from the files that are in
-it, and keeps it in the directory itself. Nothing runs between two
-commands: no service, no watcher of the filesystem. The index is as new as
-the last command that looked. [usage.md](usage.md#index) has the options,
-the line that is printed and the statuses, and [provider.md](provider.md)
-the embedding provider that gives the vectors.
+`aildb index DIRECTORY` makes the index of a directory and refreshes
+it: the files of the directory are cut into chunks, each chunk is
+embedded by the engine in the executable
+([embedding.md](embedding.md)) and is a record, and
+`aildb search DIRECTORY --text WORDS` finds the chunks nearest a query
+in words.
 
-```
-aildb index ~/src/project -i nomic-embed-text -d 768 \
-    -s 'document_prefix=search_document: ' -s 'query_prefix=search_query: ' \
-    -- aildb-llama -m ~/models/nomic-embed-text-v1.5.f16.gguf
-aildb index ~/src/project
-```
+## What is in the directory
 
-The first line is given once, the second whenever the index is to be made
-again.
+The index is one file, `DIRECTORY/.aildb`, a file of
+[format.md](format.md) with the measure `cosine`. Beside it a writer
+leaves `.aildb.lock`, the lock of its writers
+([durability.md](durability.md)), and has `.aildb.tmp` while it writes
+a new file. None of the three is a file that is indexed. There is no
+other file and no directory of the index: the configuration and the
+list of the files that were indexed are sections of the root of the
+file, so the file copied elsewhere is the whole index.
 
-## What is in `.aildb`
+## Which files
 
-Everything of the index of `DIRECTORY` is in `DIRECTORY/.aildb/`, which the
-command makes:
+In a work tree of git, the files that git lists for the directory:
+those it tracks and those it does not track and does not ignore
+(`git ls-files --cached --others --exclude-standard`). Outside a work
+tree, or where there is no git, every file below the directory but
+those of a directory named `.git`.
 
-| File | Is |
+A link is never followed and never taken, whether it is the file or a
+directory on the way to it. A name that is not UTF-8 is passed over.
+A path is kept with `/` between its names, on every system.
+
+Of those files a record is made of each chunk of each file that is
+text: UTF-8, with no byte below 0x20 but a tab, a line feed, a form
+feed and a carriage return, and no 0x7F. A file of more than 1048576
+bytes is not read.
+
+A PDF file, one whose name ends with `.pdf` in either case and whose
+bytes begin with `%PDF-`, is read for the text of its pages, up to
+67108864 bytes. One that cannot be read as a PDF file gives no
+record, and one of that name that is text is cut as text.
+
+## How a file is cut
+
+A chunk is whole lines of a file: at most 40 lines and at most 1500
+bytes, unless `--lines` and `--bytes` say other numbers. Once a chunk
+has half of either limit it ends at a line that is blank, so a
+paragraph or a function is seldom cut. A line of more bytes than the
+limit is cut into pieces at characters, each a chunk of that one
+line. A chunk of nothing but blank lines is not kept.
+
+The record of a chunk:
+
+| | Is |
 |---|---|
-| `index` | the snapshot ([format.md](format.md)): what `aildb search` and `aildb check` are given, and any program that reads a snapshot |
-| `index.lock` | the lock of a run, empty, never removed |
-| `config` | the configuration of the provider ([provider.md](provider.md#the-configuration-of-an-index)) |
-| `config.new` | there only while a change of the configuration is not ended: the configuration that the snapshot being published is of ([below](#runs-that-fail-overlap-or-are-killed)) |
-| `manifest` | of which files the snapshot was made, and the chunks of each ([below](#the-manifest)) |
-| `scratch/` | on Windows only: the files of the requests to the provider while they are asked, the texts of one request and the lock of the process that asks, for a provider that gives the texts to a program by a path. The directory and its files are the user's alone, whatever the rights of `.aildb`, and a directory that was there and that somebody else may change is not used. aildb removes the files when a request is over, and the next request those of a run that was killed ([provider.md](provider.md#the-file-of-a-request)) |
-| `cache/` | the vectors that are kept, in one file named by the identity of the configuration ([below](#the-vectors-that-are-kept)) |
-| `.gitignore` | one line, `*`, so that git ignores the directory and everything in it: an index does not make a work tree dirty, and is not committed by `git add .` |
+| name | `PATH:START-END`, the path from the directory and the first and the last line, from 1 |
+| `path` | the path, a text |
+| `start`, `end` | the two lines, integers |
+| `language` | what the end of the path names, such as `rust` for `.rs` and `markdown` for `.md`; `text` for one that names none |
+| data | the text of the chunk, unless `--store off` |
 
-The directory moves with the tree it is in and is removed with it. To
-start over, remove it. `manifest` and `cache/` may be removed alone at any
-time: what they save is work, and a run makes them again. `.gitignore` is written when it is not there and
-left alone when it is, so a line taken out of it stays out.
+A chunk of a PDF file is the text of a page. Its `start` and `end`
+are both the number of the page, from 1, its `language` is `pdf`, and
+a page of more text than the limits allow is several chunks of that
+page. A page without text, as one that is a picture, gives none.
 
-**The directory is the command's own, and nothing in it is a link.** A
-directory that came from somebody else, a checkout, can have a `.aildb`
-in it, and a symbolic link at that name or at the name of a file in it
-would lead what an index writes to another place, with your rights. So
-`.aildb` is opened from the indexed directory with no link followed at
-its name and kept open, and every file of the index is reached through
-that descriptor (a path in `/proc/self/fd` on Linux; on Windows the
-path of the directory, which Windows does not let be removed or renamed
-while it is open); before anything is written
-or read, each name in it is looked at. The directory `cache` is opened
-the same way, from `.aildb` with no link followed, when it is looked at
-or made, and kept open until the command ends: the file of kept vectors
-is read, written and removed through that descriptor, so a process that
-puts a link at the name `cache` while a run goes on changes nothing of
-where the run writes. What is there is to be regular
-files, a directory `cache` with regular files in it, and a directory
-`scratch`, whose files come and go while a provider is asked and are
-looked at by the command that asks. A name that is gone when it is
-asked what it is, a file that another command just removed or gave
-its last name, is no error. Anything else,
-a symbolic link, a directory at the name of a file, a pipe, ends `aildb
-index` and `aildb search --text` with status 4 and a line that names it,
-with nothing written and the provider not asked:
+The text the model is given is the prefix of a document and the text
+of the chunk.
+
+## The command
 
 ```
-aildb: d/.aildb/config.new: not a file of an index: a symbolic link, or something else that an index does not make, is at this name, and nothing was written; remove it
+aildb index DIRECTORY [-m MODEL] [--document-prefix TEXT] [--query-prefix TEXT]
+                      [--lines N] [--bytes N] [--store on|off] [--groups on|off]
+                      [--int8 on|off] [-t N] [--gpu-layers N] [--device NAME]
 ```
 
-The files that take the place of another when they are whole
-(`config.new`, `manifest.new`, the new file of kept vectors, the
-temporary file of the snapshot) are made new, with whatever is at their
-name removed first and never opened, and the lock, `.gitignore` and the
-file of kept vectors are opened with no link followed. The look at the
-names and the writing are two moments, and both go through the two open
-directories: a name that another process changes between them leads to
-no other directory, and a link that it puts at the name of a file is not
-written through, because that file is made new or opened with no link
-followed. The
-indexed directory itself is opened by the name you give it, through
-whatever links that has. A Linux without `/proc` has no index of a
-directory.
-
-## Which files are taken
-
-- **In a work tree of git**: the files git knows and the files it does
-  not ignore, which is what `git ls-files --cached --others
-  --exclude-standard` prints for the directory. A new file that was never
-  added is taken; a file that `.gitignore`, `.git/info/exclude` or the
-  user's own exclude file names is not. The rules are git's, asked of
-  git, not written again here. `DIRECTORY` may be a directory inside a
-  work tree; then the files are those below it.
-- **Anywhere else**: every file below the directory, hidden ones too. A
-  directory is in a work tree if `git -C DIRECTORY rev-parse
-  --is-inside-work-tree` says so; where git is not installed or says
-  nothing good, it is not.
-- **Never**: anything in a directory named `.aildb` or `.git`, at any
-  depth.
-- **Regular files only.** A symbolic link is neither followed nor taken,
-  whether it leads to a file or to a directory, in the tree or out of it;
-  a file that the link leads to is taken where it is, if it is in the
-  tree. A pipe, a socket and a device are not taken. A file that git
-  knows and that is no longer on disk is not taken.
-- **No link on the way to a file either.** Git names a file it knows by
-  the path it had, and a directory of that path may since have become a
-  symbolic link, to anywhere. So a path is not handed to the kernel
-  whole: each part is opened from the one before it, from the indexed
-  directory on, and a part that is a link ends it
-  (`src/lib/below.aiw`). Such a file is not taken, as one that is gone
-  is not. The file that is read is opened the same way and is the one
-  the kernel then says is a regular file, so a file that is replaced by
-  a link or a pipe between the listing and the reading is not read
-  through. The indexed directory itself may be named through links.
-- **The bytes are those on disk** when the command reads the file: an
-  edit that is not committed, and not even saved to git's index, is what
-  is indexed.
-
-The files are taken in the order of the bytes of their paths, and each is
-cut as [example.md](example.md#chunks) says for a file without `-c`: a text
-file by its lines, with the language its path names, a PDF file page by
-page, and a file that is neither passed over, with a line on standard
-error if its name says it should be text.
-
-The records of the snapshot are in the order of their languages, not of
-the paths: the records of one language are together, the languages in
-the order of the bytes of their names and the records of each in the
-order of the paths and the lines. A search with a language filter
-(`-l`) scores the records of that language alone, and with this order
-the vectors it scores are one run of the file, one after another.
-That is all the order promises. A search still reads the header, the
-strings and every record of the snapshot, whatever it is asked for.
-
-What it spares of reading from a drive is not promised and depends
-on the files and on the system. On Linux, where a snapshot is mapped,
-the kernel reads the pages around each page that is touched, beyond
-the run too; with the records of the languages mixed and one of four
-taken, that was the whole file, and with them in order about the
-part of the language ([BACKLOG.md](BACKLOG.md), step 13, has that
-measurement). A language that few records have, far from each other,
-had no such cost before either. On Windows a reader reads the whole
-snapshot into memory before it searches
-([durability.md](durability.md#on-windows)), so the order spares it
-no reading there. Results with the same score come in the order of the
-snapshot ([usage.md](usage.md)), so in that of the languages first.
-The manifest keeps the order of the paths. `build` writes the records
-in the order of its metadata, as it did, so a snapshot made with it
-has the order its maker chose.
-
-With `-g RECORDS` (2026-12-01), which the configuration keeps as its
-line `groups`, the snapshot is one of version 2
-([format.md](format.md#version-2-a-tree-of-groups)): the records are
-cut into groups of at most so many, as `build -g` cuts them
-([usage.md](usage.md)), but no group has records of two languages.
-The languages stay in their order and the records of each one after
-the other; within a language the records are in the order of the
-groups and no longer of the paths. A search then leaves out the
-groups that cannot hold a result, and `search --text -a` scores a
-limited number of them. The number is no part of the identity of the
-configuration, so no vector is asked for when it changes; it is a
-part of the state, so the snapshot is written again.
-
-On Windows a path of 260 bytes or more below the directory ends the
-run, and a file whose name is not ASCII is not in the index, with a
-line or without one ([usage.md](usage.md#on-windows)).
-
-## The revision
-
-A snapshot can name a source revision ([format.md](format.md)). `index`
-records one only when it says what was indexed: the name of the commit
-`HEAD`, if the directory is in a work tree of git, `git status --porcelain
--- .` prints nothing for it (no file changed, added, removed or unknown to
-git below the directory), and no file has other line ends on disk than in
-git (`git ls-files --eol`). In every other case the snapshot names no
-revision, and `source_revision` is `null`: the index is of a tree that no
-commit is.
-
-What a filter of git other than the one for line ends does to a file on
-its way to disk (`ident`, a filter of Git LFS) is not seen: such a tree is
-clean to git and its files are not the bytes of the commit.
-
-For an index that is to be made again from a revision, byte for byte,
-whatever is on disk, `make index` and `tools/index.sh` stay as they are
-([mcp.md](mcp.md)): they take the files out of git at a revision.
-
-## What a run does
-
-A run makes the snapshot what the files are now, and does as little for it
-as it can: a file that did not change is not read, a text whose vector is
-kept is not sent to the provider, and if nothing of what the snapshot is
-made of changed, no snapshot is written.
-
-1. The directory `.aildb` is made, and the lock of `index.lock` taken; a
-   run that finds it held ends with status 5. A temporary file that a
-   killed run left is removed.
-2. The configuration is that of the options, or the file is read. Its identity
-   ([provider.md](provider.md#the-identity-of-a-configuration)) names the
-   file of kept vectors, which is read.
-3. The manifest is read. It counts only if it has the identity of the
-   configuration and the size and the two sums of the snapshot that is
-   there; else the run goes on as if there were none.
-4. The files are listed. For each, the filesystem is asked for its size
-   and its two times, without opening it:
-   - **the same as in the manifest**, and changed before the run that
-     wrote the manifest began: the file is not read. Its chunks are those
-     of the manifest.
-   - **anything else**: the file is read and the SHA-256 of its bytes is
-     compared with the manifest. If it is the same, the file was only
-     touched, and its chunks are those of the manifest. If not, or if the
-     manifest has no such path, the file is cut again.
-   A file that was changed while the run of the manifest was going, or
-   after it began, is read once more by the next run: its times may be
-   those of bytes that were not the ones indexed.
-5. Each chunk has a key (below). The provider is asked for the vectors of
-   the keys that are not kept, each text once, `batch` texts a request
-   ([provider.md](provider.md#how-a-provider-is-run)), and what it gives
-   is added to the file of kept vectors before the next request.
-6. If the paths, the lines, the languages and the keys of all chunks, the
-   identity and the revision are those of the manifest, the snapshot is
-   left as it is; the manifest is written again if a file was touched.
-   Else a whole snapshot is written to a temporary file beside `index`,
-   flushed, read back, renamed to `index`, and the directory flushed, as
-   `build` does it ([durability.md](durability.md)); then the manifest is
-   written, to `manifest.new`, which is renamed. A configuration of the
-   options is written here, to `config.new`, which is renamed to
-   `config`: after the snapshot has its name and before `manifest.new`
-   is renamed, or when the snapshot is left as it is.
-7. The vectors that no chunk of this run used are taken out of the file
-   of kept vectors, and the files of other identities are removed.
-
-The line that is printed says what the run did: `embedded` is the number
-of texts the provider was asked for, and `published` whether a snapshot
-was given the name `index`. It is `false` too for a run that made a
-snapshot of the size and the two sums of the one that is there, when
-that one is whole: it is read once and checked as `aildb check` checks
-it, the file of the run is removed, and the snapshot that is there
-stays the file it is. One that was damaged, in its records, its tree
-or its vectors, has those numbers still, in its header; it fails that
-check and the file of the run takes its place.
-
-A snapshot of a version that wrote the records in the order of the
-paths, 0.2.2 and before, has another state than this version computes
-for the same files: the first run writes it again, in the order of the
-languages, from the vectors that are kept, and asks the provider for
-nothing.
-
-- **A file that was moved or copied asks for nothing**: the key of a
-  chunk has neither its path nor its lines, so the records get the new
-  path and the vectors that are kept.
-- **An edit of one file asks for its changed chunks**: the file is cut
-  again, and the chunks whose text is the same have their vectors.
-- **Another model, revision, dimension or setting is another identity**,
-  and so is another argument of the command of the provider after its
-  program: the manifest does not count and no kept vector is used, so
-  every text is asked for again, and the vectors of the old identity are
-  removed when the run has published. The program of the command, the
-  time and the number of texts of a request are no part of the identity.
-- **A directory with no file that can be cut** gives a snapshot of no
-  records, which is valid; so does the removal of the last file.
-- **A file that is passed over** has its line on standard error when it
-  is read, not in every run: the manifest remembers that it gave nothing.
-
-## Searching by text
-
-`aildb search DIRECTORY --text QUERY -k LIMIT` ([usage.md](usage.md#search---text))
-is the search of a directory: it makes the index what the files are now,
-asks the provider of the index for the vector of the query, and ranks.
-Nothing has to be run before it but the first `aildb index`, which names
-the provider.
-
-First, a search that finds what a run left half done, `config.new` or
-`manifest.new`, ends it under the lock
-([below](#runs-that-fail-overlap-or-are-killed)), so that the
-configuration it then reads is the one of the snapshot.
-
-Whether the index is up to date is found without reading a file and
-without the lock: the manifest must be of the configuration and of the
-snapshot that is there, and must have every file of the directory with the
-size and the two times it has now, older than the run that wrote the
-manifest, and no file besides. Then the search maps the snapshot and asks
-the provider for the query alone. The listing is the one of a run, so in a
-work tree it is two commands of git.
-
-If it is not up to date, the search takes the lock and does what a run of
-`aildb index` does, and then searches the snapshot that run left. If
-another run holds the lock, it waits for it, looking every 50 ms, for the
-time `-w` gives or the time of a request of the provider, and then looks
-at the files itself; a run that is still going after that is status 5.
-Waiting is what makes a search after an edit see the edit, and a first
-search has no older snapshot to fall back on. With the lock it reads the
-configuration again and looks once more whether the index is up to date:
-the run it waited for may have changed the provider, and has usually made
-the snapshot what the files are, so that nothing is left to do but the
-query, which is asked of the provider the configuration names then.
-
-- **The revision is not asked of git for an index that is up to date.**
-  A snapshot whose files did not change still has the revision it was
-  given, or none: a commit of files that were indexed uncommitted does
-  not give the snapshot its revision until `aildb index` runs, which
-  always asks.
-- **A search may write**: the snapshot, the manifest and the kept
-  vectors, when the files changed. A directory that cannot be written is
-  status 4 once its index is out of date.
-
-## The manifest
-
-`.aildb/manifest` is text. Five lines say of what it is the manifest, and
-then each file has a line, followed by a line for each of its chunks:
-
-```
-aildb-manifest	1
-identity	cee84538ae28a1e6746107edc55553f25ad7e03d2792a177ee9e1fdc986f6a35
-snapshot	4156	1653381763	2804466236
-started	1795536000123456789
-state	6a09e667f3bcc908bb67ae8584caa73b3c6ef372fe94f82ba54ff53a5f1d36f1
-file	a.md	30	1795535999000000000	1795535999000000000	8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4	0	2
-1	2	markdown	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-4	5	markdown	ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb
-```
-
-| Line | Has |
+| Option | Is |
 |---|---|
-| `identity` | the identity of the configuration whose vectors the snapshot has |
-| `snapshot` | the size of the snapshot in bytes, the CRC-32 of its header and metadata and that of its vectors, as its header has them ([format.md](format.md)) |
-| `started` | when the run that wrote the manifest began, in nanoseconds since 1970 |
-| `state` | the SHA-256 of what the snapshot is made of: for each file its path and the lines of its chunks, then the identity, the revision, and since the records are in the order of their languages a line feed and the word `languages`, and for a snapshot with groups a line feed, the word `groups`, a blank and the number of the configuration |
-| `file` | a path, the size of the file, the nanoseconds of its last change of contents and of its last change of anything, the SHA-256 of its bytes or `-` for a file of more bytes than are ever read, 0 or the reason why it gave no chunk, and the number of its chunks |
-| a chunk | its first line, its last line, its language and its key |
+| `-m`, `--model FILE` | the model, a file of GGUF. It is needed for a directory that has no index |
+| `--document-prefix TEXT` | what is put before the text of a chunk; nothing if it was never given |
+| `--query-prefix TEXT` | what is put before the words of a query |
+| `--lines N`, `--bytes N` | the most lines and the most bytes of a chunk, 1 or more and 64 to 65536 |
+| `--store on\|off` | whether the text of a chunk is kept as the data of its record; `on` in a new index |
+| `--groups on\|off` | whether a segment of 1024 records or more is written in groups ([format.md](format.md)), as many as the square root of the records of the index with it, of 16 records a group at the least; `on` in a new index |
+| `--int8 on\|off` | whether the vectors are written as integers of 8 bits too; `off` in a new index |
+| `-t`, `--threads N`, `--gpu-layers N`, `--device NAME` | of the engine, as for `aildb embed`; they are not kept |
 
-The numbers and digits above are an example of the layout, not of a run.
-A path that `build` would not take, with a control byte in it, has no
-line: it is passed over by every run.
+What an option says is kept in the index, and a run without the
+option does as the run before it. The model is kept as it was named:
+a path that is not from the root is found from the directory a later
+command is started in.
 
-A run believes a manifest only when its line `snapshot` is the snapshot
-that is there. The manifest of a new snapshot is written to
-`manifest.new` when the snapshot is whole in its temporary file, before
-it has its name, and gets the name `manifest` after. So a run that ends
-between the two, killed, has left what says that its snapshot was
-published: the next run that takes the lock gives `manifest.new` its
-name and publishes nothing. A `manifest.new` of a snapshot that never
-got its name is removed. If no manifest is of the snapshot, a file that
-was lost, the next run looks at every file again; it still has the kept
-vectors, and asks the provider for nothing it got before.
+The command prints one line:
 
-## The vectors that are kept
+```
+{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448}
+```
 
-`.aildb/cache/` has one file, named by the 64 digits of the identity of
-the configuration. It begins with `AILDBVEC`, the number 1 and the
-dimension, 16 bytes, and then has a record for each vector: a key of 32
-bytes, the vector as the provider gave it, binary32, not divided by its
-norm, and the CRC-32 of the two.
+| Member | Is |
+|---|---|
+| `files` | the files the index knows, with those that gave no record |
+| `records` | the records of the index |
+| `added`, `changed`, `removed`, `unchanged` | the files that were new, that had other bytes, that went away, and that were as the index had them |
+| `embedded` | the chunks this run embedded |
+| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text, is too long or is blank |
+| `rebuilt` | whether the index was made anew for another configuration |
+| `compacted` | whether the run wrote the file again as one segment |
+| `git` | whether git listed the files |
+| `bytes` | the length of the file |
 
-The **key** of a chunk is the SHA-256 of the identity, the word
-`documents` with a line feed, and the text of the chunk as the chunker
-writes it, a string of JSON. It is the exact input of the embedding: two
-chunks with the same text have one vector wherever they stand, and a
-vector of another identity has another key and another file.
+## What a run does again
 
-The file may be lost, and is read as far as it is good: a record that is
-cut short or does not have its sum ends it, and what follows is written
-over. A file that is no such file, or of another dimension, is begun
-again. Records are added at the end as the provider answers, so a run that
-is stopped keeps what it got; the file is written anew, without the
-vectors that no chunk used, when a run ends that had such.
+The index keeps, for each file, its length, the time it was last
+written and the SHA-256 of its bytes. A file whose length and time
+are those is not read, unless it was written when the run before
+began or after it, when a change could hide within the grain of the
+clock. A file that is read and has the bytes it had is not embedded.
+
+So a run embeds the chunks of the files that are new or have other
+bytes, and nothing else. It appends a segment with their records,
+takes the records those files had, and those of files that went
+away, out of the index, and writes a root. Nothing else of the file
+is written again, and a run that finds the directory as the index
+has it writes nothing. The records that were taken out stay in the
+file until `aildb compact DIRECTORY/.aildb`, which the index of a
+directory survives: the list of the files says nothing of where a
+record is.
+
+A run that embeds much publishes part by part, after each 1024 chunks
+or so, each part a segment.
+
+A run that leaves more than 16 segments in the index, or more records
+that were taken out than records that are kept, compacts the file
+when it has published: the index is then one segment, in groups if
+the index is to have them and has 1024 records or more, and
+`compacted` is true. So the segments of many small runs, none of
+which is large enough for groups of its own, become one that has
+them. The compaction checks the file and writes it whole, as `aildb
+compact` does; if another run has the file by then, it is left as it
+is, which is a whole index too.
+
+## Another configuration
+
+The vectors and the records of an index are of its model, by the
+SHA-256 of the file, of the prefix of a document, of the limits of a
+chunk and of `--store`. A run that names another of those makes the
+index anew: every file is embedded, and the new file takes the place
+of the old one at the first part that is published. The model file
+moved elsewhere or written again with the same bytes, another prefix
+of a query, and `--groups` and `--int8`, which are of the segments
+written from then on, change no record.
 
 ## Runs that fail, overlap or are killed
 
-- **A system that does not say the time** ends the run with status 4
-  and a line that says so, before the run does anything: the time a
-  run begins at is in the manifest, and a later run compares the
-  times of the files with it. The snapshot, its manifest and the
-  vectors that are kept stay as they were, and the provider is not
-  asked.
-- **A provider that fails** ends the run with status 7. `index` and
-  `manifest` are as they were; the vectors of the requests before the
-  failing one are kept, and the next run asks for the rest.
-- **Two runs of one directory**: the second finds the lock held and ends
-  with status 5 at once, having changed nothing. Runs of two directories
-  do not meet.
-- **A run that is killed** leaves, before the rename, the snapshot and
-  the manifest that were there, with a temporary file and perhaps a
-  `manifest.new` that the next run with the lock removes; that run
-  publishes a snapshot of the files as they are then. After the rename it
-  leaves the new snapshot with its manifest in `manifest.new`, which the
-  next run with the lock gives its name: nothing is published again, and
-  the snapshot stays the file it is.
-- **A configuration and its snapshot change together.** Options that
-  name another provider are a configuration that is not `config` until a
-  snapshot of it has its name. When the provider has answered for every
-  text, the configuration is written whole to `config.new`, and the
-  command is noted as allowed; then the snapshot is written and its
-  manifest, to `manifest.new`; then the snapshot gets its name; then
-  `config.new` and `manifest.new` get theirs, in that order. A
-  snapshot that would have the bytes of the one that is there, by its
-  size and its two sums, and that is whole, is not published: its file
-  is removed with
-  no `manifest.new` written, `config.new` gets its name, and the
-  manifest is written after. So a `manifest.new` beside `config.new`
-  is of a snapshot that was not there, or not whole, when it was
-  written, and it counts for the next run only if the snapshot that is
-  there is whole too, which that run checks: the sums of a header
-  alone are those of a damaged file as well. While
-  `config.new` waits, `manifest.new` is what says whether its snapshot
-  was published: it has the size and the sums of that snapshot. The
-  file named `manifest` does not say it, since it may name the same
-  provider and be of a run before, when the options changed the
-  records of a group alone. So:
-  - a provider that fails, and a configuration or a manifest that cannot
-    be written, end the run before anything is published: `config` and
-    `index` are what they were, and a search by text goes on with the
-    old provider. The vectors that the new one gave are kept, and the
-    same options given again ask for the rest;
-  - a run that ends after the snapshot has its name and before the last
-    rename, killed or because a rename failed, leaves the new snapshot,
-    `manifest.new`, and either the old `config` with `config.new` or
-    the new `config`. The next run that takes the lock, a search by
-    text among them, ends what was begun: a `manifest.new` that is of
-    the snapshot which is there says that the snapshot was published,
-    so `config.new` takes the name `config` if that manifest names its
-    identity, and then `manifest.new` the name `manifest`. Nothing is
-    embedded and nothing is published for it: the snapshot is the file
-    the killed run published;
-  - a run that ends before the snapshot has its name leaves
-    `config.new`, perhaps `manifest.new` and the temporary file, with
-    the old snapshot. No `manifest.new` is of the snapshot that is
-    there, so the next run that takes the lock removes them: the index
-    is what it was before the run, and the options are to be given
-    again. That is so with the file `manifest` removed too, and for
-    options that change the records of a group and give the snapshot
-    that is there again: such a run has no rename, and it is ended
-    only when `config.new` has its name.
+- Only one run writes an index at a time. A second one ends with
+  status 5 and has changed nothing. A run takes the lock before it
+  reads the index or lists the directory and holds it until it has
+  published, also when it makes the index anew for another
+  configuration: what it publishes is of the index and the directory
+  as no other run changed them meanwhile. The compaction that a run
+  ends with takes the lock again, and is left out if another run has
+  it.
+- A file that is listed and cannot be read, for its permissions or
+  for an error of the disk, ends the run with status 4 and the name
+  of the file: the index keeps the records it has of it, and nothing
+  of that run is published. Only a file that is no longer there when
+  it is read is one that went away. A name that is listed and cannot
+  be looked at, for the permissions of a directory on the way to it,
+  ends the run the same way before anything is read. So does a
+  directory whose names cannot be listed: git leaves out the files it
+  does not track there with no more than a warning, `could not open
+  directory`, and a run that finds it in what git said takes its
+  list for one that is not whole. A run does not rest on those words
+  alone: of every file that the index has records of and git lists
+  no more, it looks at the file and lists each directory on the way
+  to it, and it takes the file for one that went away, or that git
+  is told to ignore, only if it can. A search by text and a call of
+  the MCP server, which refresh the index first, fail the same way
+  until the file is read or is left out.
+- If the engine fails, the run ends with status 7. The parts it
+  published are of the index, and the next run does what is left.
+- A run that is killed leaves the index as its last publication made
+  it ([durability.md](durability.md)): the next run cuts off what was
+  written after it and embeds what is left.
+- A file `.aildb` that `aildb index` did not write is refused with
+  status 3 and is not changed.
 
-  The versions up to 0.2.3 gave `manifest.new` its name before
-  `config.new`, and one of them that ended between the two left a
-  published snapshot, its manifest and `config.new`. That is still
-  ended as it was: with no `manifest.new`, `config.new` takes its
-  name if the manifest is of the snapshot that is there and names its
-  identity, and that identity is not the one of `config`. With the
-  same identity as `config` the manifest may be of the run before, and
-  `config.new` is removed.
+## A search by text
 
-  A search by text that finds `config.new` or `manifest.new` does this
-  before it looks at the configuration: it takes the lock if no run
-  holds it, ends what was begun, gives the lock back, and only then
-  reads `config`, checks that its command is allowed and runs it. So in
-  the second case the provider that is asked is the one of the snapshot
-  that is there, and a program of the old provider that is gone, or no
-  longer allowed, does not end the search with status 2 while the
-  configuration of the snapshot waits in `config.new`. If a run holds
-  the lock, the two files are its own, and the search goes on with
-  `config` as it is. The temporary file of a killed run stays until a
-  run of index or a search that is not up to date takes the lock.
+```
+aildb search DIRECTORY --text WORDS [--stale] [--gpu-layers N] [--device NAME] [-k N] [-f FILTER]... [-p N | -r SHARE] [-t N] [--data]
+```
 
-  `aildb check` of `.aildb/index` in the second case reports the new
-  model while `config` still names the old one, until that next run.
+The index is refreshed as `aildb index DIRECTORY` does it, the words
+are embedded by the model of the index with the prefix of a query
+before them, and the result is that of `aildb search`
+([usage.md](usage.md#search)), with `--data` the text of each chunk.
+The filters are of the fields above: `-f language=rust`,
+`-f path^=src/`.
+
+`--stale` searches the index as it is. Without it, if another run
+holds the lock, the search does not wait and searches what is
+published.
+
+The model is loaded for each search. A directory without an index
+ends the search with status 3; a model file that has other bytes than
+those the index was made with, too, and `aildb index` makes the index
+again. `aildb search DIRECTORY -x NUMBERS` searches the same file by
+a vector.
+
+## What is not done yet
+
+An image file gives no record, and a PDF file none for a page that is
+a picture of text.
+
+## The data are not compressed
+
+The text of a chunk is kept as it is. `make parts INDEX=FILE`
+(`tools/parts.sh`, `examples/parts.rs`) prints the bytes of an index
+by the kind of their part, and what the data of its records are when
+they are compressed whole, which is more than a part that a search
+reads one record of could be. On 2026-12-07, at the revision
+`557128f` with the command of this commit, for the index of the
+corpus `ail` of [evaluation.md](evaluation.md), 4326 records of 768
+dimensions with the integers of 8 bits, it printed:
+
+```
+vectors 13289472
+records 470017
+data 2047907
+integers 3322408
+groups 379720
+other 1243980
+file 20753504
+records 4326, segments 5
+data of the records 2013259
+data of the records, gzip -9 551926
+data of the records, xz -9 448052
+```
+
+The data are a tenth of the file, and the best of the two would take
+1.6 of its 20.8 million bytes away, less than a twelfth; without the
+integers it is still less than a tenth of the 17.4 million. The
+vectors are what an index is made of. For that a search would
+decompress what it prints, and a file of the format would have two
+kinds of data part, so the data stay as they are.
 
 ## What was checked
 
-`tests/cli_index.aiw` makes a work tree of git and indexes it with
-`build/provider-fake`: the first index and its revision, the tree clean to
-git after it, a new file and an edited one that are not committed, a
-removal, an ignored path, a symbolic link, `.aildb` absent from the
-records, the revision absent while the tree is changed and back after a
-commit, options that replace the configuration, wrong usage, a
-configuration that cannot be read, and three providers that fail, after
-which `check` prints what it printed before. `tests/cli_index_plain.aiw`
-does it in a directory that is in no work tree, with hidden files, links,
-a pipe and a directory named `.git`; and `tests/cli_index.aiw` ends with
-a directory of a file git knows that became a link to a directory
-outside, whose file is not taken. `tests/lib_below.aiw` is the opening of
-a path part by part. `tests/lib_tree.aiw` is the listing
-and the revision alone, with line ends on disk that are not those of git.
+`tests/index_pdf.rs` cuts a PDF file that the test writes byte by
+byte, and files that are none. `tests/index_chunk.rs`, `tests/index_tree.rs` and
+`tests/index_state.rs` are of the cut, of the files that are taken
+(a walk, links, a work tree of git made by the test, names beyond
+ASCII and a path of more than 260 bytes) and of the two sections.
+`tests/cli_index.rs` and `tests/cli_search_text.rs` run the two
+commands with the engine of the tests, and `tests/kill_index.rs` ends
+a run at the stop points of a publication and after a part was
+published.
 
-`tests/cli_index_links.aiw` puts a symbolic link at `.aildb`, at each
-file that is written in it, at `cache` and at a file in it, and a file
-and a directory where the other is expected: each ends with status 4,
-the provider is not asked, and the file and the directory outside that
-the links lead to are as they were (before the fix the configuration
-and the manifest were written into the file outside); a search by text
-of a directory whose `.aildb` is a link to the index of another is
-refused the same way. `tests/cli_index_cache.aiw` has a provider that,
-when it is asked for vectors, moves `.aildb/cache` away and puts a link
-to a directory outside at its name: the vectors of the run are in the
-directory that was moved, the file of the directory outside is as it
-was, and the next run refuses the link (before the fix the vectors were
-written into the directory outside and its file was removed).
+By hand on 2026-12-06, with the GGUF of nomic-embed-text and the
+executable of `cargo build --release`: the six documents of `docs/`
+at that day were 50 records in a file of 205608 bytes, a second run
+embedded nothing, and searches in words found the sections that
+answer them.
 
-`tests/cli_index_refresh.aiw` counts what the provider is asked, from the
-log of `build/provider-fake`: nothing for files that did not change, with
-no file of `.aildb` written; nothing for a file that was touched, moved or
-copied; one text for one edited section; nothing at all once the last file
-is removed; every text for another setting, after which the vectors of the
-old identity are gone; and after a provider that fails at its second
-request, the snapshot that was there and, in the next run, the texts of
-the second request alone. It then removes the kept vectors, the manifest
-and the snapshot in turn. `tests/kill_index.aiw` kills a run of
-`build/aildb-stops` before its snapshot has its name, before it publishes,
-between the snapshot and its manifest and before the directory is flushed,
-and runs a second `index` of the directory while the first is stopped.
-`tests/lib_cache.aiw` and `tests/lib_manifest.aiw` are the two files alone.
-`tests/cli_search_pending.aiw` kills a change of the provider between its
-snapshot and its configuration, removes the program of the old provider,
-and searches: the search ends the change first and asks the new provider.
+By hand the same day: fifteen PDF files of other repositories on the
+machine, the fixtures of a PDF reader and the release notes of a
+program, were 205 records, four of the files gave none, and a search
+in words found pages of the release notes.
 
-`tests/cli_search_text.aiw` searches a directory by text from end to end:
-the first search of a directory with a configuration and no snapshot asks
-the provider for the documents and then for the query; the search after it
-for the query alone; the search right after an edit that is not committed
-for the one changed text and the query, and the edited file is the first
-result; then a new and a removed file, the filters, the current directory,
-wrong usage, a directory never indexed, a query that is not UTF-8, a
-provider that fails for the query and for the documents. What a search
-does beside a run of `index` is in three tests of their own since
-2026-11-30, each a process, so that none is near the ten seconds a test
-has: `tests/cli_search_text_wait.aiw` (an index held by a run that is
-stopped, and a search that waits for a run which changes the provider),
-`tests/cli_search_text_change.aiw` (a change of the provider that fails or
-is killed before it publishes) and `tests/cli_search_text_killed.aiw` (one
-killed after its snapshot is written). `tests/cli_index_groups_killed.aiw`
-(2026-12-01) is a run that changes the records of a group alone, killed
-before its snapshot is written, after the snapshot has its name and after
-`config.new` has its own; one whose snapshot has the bytes of the one
-that is there, killed at three places, with the manifest and without
-it; and what a version of the other order left.
-`tests/cli_index_damaged.aiw` is a snapshot with a byte of a record or of
-a vector changed: the next run that makes it writes it again, and a run
-killed before its rename is not taken for a published one.
-
-On 2026-11-24, with the two indexes of the clones above, `aildb search .
---text "compute the CRC-32 of a run of bytes" -k 3` printed from both
+`make pdfs DIR=DIRECTORY` (`tools/pdfs.sh`, `examples/pdfs.rs`) says
+which PDF files give no record and whether another reader takes more
+of them. It cuts every file under the directory whose name ends with
+`.pdf` as a run does and counts the files by what came of them, and
+gives each to `pdftotext` of poppler, for at most 30 seconds: a
+reader has a text of a file when it gave 16 characters of it that
+are no white space. A file that was not read is given to the crate
+once more, and counted by how that ended. It prints no name of a
+file. On 2026-12-09, at the revision `5533174` with the command of
+this commit and `pdftotext` 26.01.0, for the home directory of the
+development machine, whose PDF files are those of repositories, of
+programs and of documents:
 
 ```
-{"rank":1,"score":0.826291,"score_bits":"3fea70fa2af74f23","path":"src/lib/crc.aiw","start_line":44,"end_line":82}
-{"rank":2,"score":0.782079,"score_bits":"3fe906c996b4c515","path":"src/lib/crc.aiw","start_line":1,"end_line":10}
-{"rank":3,"score":0.762721,"score_bits":"3fe86835304a5326","path":"tests/lib_crc.aiw","start_line":11,"end_line":50}
+546 files named as PDF files
+
+| what came of a file | files | pdftotext has a text | characters | of pdftotext |
+|---|---|---|---|---|
+| chunks | 407 | 402 | 8199165 | 8238181 |
+| read, no chunk | 57 | 1 | 0 | 27 |
+| not read | 75 | 17 | 0 | 1326789 |
+| no PDF file | 7 | 0 | 0 | 0 |
+| too large | 0 | 0 | 0 | 0 |
+
+15216 chunks of 5143 pages
+
+| how the reader ended on a file not read | files | pdftotext has a text | of pdftotext |
+|---|---|---|---|
+| error: PDF error: decryption error: the supplied | 2 | 0 | 0 |
+| panic: MediaBox | 63 | 7 | 448 |
+| panic: called `Option::unwrap()` on a `None` val | 1 | 1 | 254874 |
+| panic: index out of bounds: the len is 0 but the | 2 | 2 | 1069906 |
+| panic: required | 7 | 7 | 1561 |
 ```
 
-with the scores of the index made through `aildb-ollama`; those of the
-one made through `aildb-llama` were 0.826321, 0.782175 and 0.762959 for
-the same three records, the two programs running the same model file. A
-function of four lines added to `src/lib/text.aiw` of the second clone,
-not committed, was the first result of the next search for what its
-comment says, at the lines 235 to 238, and that snapshot named no
-revision.
-
-On 2026-11-24, on an Intel Core i7-12700H with Linux 7.0.0, with the
-command `ail` of AIL at `d9e069e`, a clone of this repository at `0abc708`
-was indexed twice by `build/aildb` of the working tree, with
-nomic-embed-text, 768 dimensions, and the two prefixes as settings: once
-with `aildb-ollama` against Ollama 0.40.17, and once, in a second clone,
-with `aildb-llama` and `llama-embedding` built from llama.cpp `b12676` on
-the model file that Ollama keeps. Each printed
-
-```
-{"records":1015,"dimension":768,"model":"nomic-embed-text","source_revision":"0abc708d71aa47accfd3c48b54c2c9fd8d649e19","files":165,"embedded":1015}
-```
-
-and `aildb check` of the second printed the same records, dimension, model
-and revision. The run with llama.cpp, which loads the model for each of
-its 32 requests and computed on the processor, took many times as long as
-the one with Ollama.
+Of the files that give chunks the two readers take the same text
+within one character in two hundred. A file that is read and gives
+no chunk is one of pictures or of no text at all: the other reader
+has a text of one of 57, and of 27 characters, so no reader of text
+takes more of them, and one that reads the letters of a picture
+would. Of the 75 that are not read, 63 end at a page that has no
+`MediaBox`, and the other reader has a text of 7 of those, 448
+characters in all; 2 ask for a password. What another reader takes
+and this one loses is three files, where the crate ends on a font or
+a string it does not expect: 1,324,780 characters, against the
+8,199,165 that were taken. The reader stays the crate, since another
+one is another program to install or another language to link; those
+three are faults of the crate to be mended in it.

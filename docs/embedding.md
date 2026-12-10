@@ -1,0 +1,223 @@
+# The embedding engine
+
+aildb computes embeddings itself. llama.cpp is compiled from its
+sources and linked into the executable, and a model is a file of GGUF
+on the disk that a command is given by its path. No server is asked,
+no other program is started, and nothing is fetched from a network: the
+model file is the user's to get, once.
+
+## A model
+
+A model is a file of GGUF of a model that gives embeddings, such as
+nomic-embed-text. A file that does not start with the four bytes
+`GGUF`, or that llama.cpp cannot load, ends a command with status 7
+and the reason.
+
+The dimension of an index is that of its model. The identity of a
+model is the SHA-256 of its file: two files of the same bytes are one
+model wherever they are, and a file that was changed is another.
+
+Many models were trained with a prefix before each text, another for a
+document than for a query; nomic-embed-text has `search_document: `
+and `search_query: `. The engine adds none by itself: a command is
+given the prefix.
+
+A text of more tokens than the model takes is embedded by its start.
+
+## aildb embed
+
+```
+aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [--device NAME] [TEXT]...
+```
+
+prints the embedding of each text, a line of JSON each, in their
+order:
+
+```
+{"vector":[0.024301,-0.0118,...]}
+```
+
+| Option | Is |
+|---|---|
+| `-m`, `--model FILE` | the model |
+| `-p`, `--prefix TEXT` | what is put before each text |
+| `--query` | the texts are queries; a model that makes no difference of them gives the same vectors |
+| `-t`, `--threads N` | the threads of the processor; 0, the default, is one for each processor |
+| `--gpu-layers N` | how many layers of the model go to a graphics card, in an executable built for one; all of them if it is not given |
+| `--device NAME` | the device the model is computed on: a name that `aildb devices` prints, in either case, or `cpu`, `gpu` or `igpu` for the first device of that kind. Without it llama.cpp chooses among the devices of the executable |
+
+Without a `TEXT` each line of the standard input is a text. The
+vectors are as the model gives them, not divided by their lengths;
+`build` does that for the measure `cosine`. A number is written with
+the fewest digits that read back as the same binary32, so the lines
+can be the `vector` of the records of `aildb build`.
+
+The model is loaded once for a run of the command, and that load is
+most of the time of a run with few texts.
+
+Texts that follow each other are embedded in one run of the model, up
+to 32 of them and as many as have together no more tokens than the
+model takes for one text; a text of more tokens than that is embedded
+by its start. The vector of a text among others is not bit for bit
+the one of the text alone: for the model nomic-embed-text v1.5 the
+elements of 381 chunks differed by 0.00013 at the most and no two
+vectors of one chunk had a cosine below 0.999999. On 2026-12-06, on
+an Intel Core i7-12700H with 20 threads, `aildb index` of a copy of
+`docs` and `src` at `a0d3c3b`, 55 files and 381 chunks, took 1 minute
+57 seconds with a run of the model for each text and 1 minute 19
+seconds with the texts together, each measured once with `time`.
+
+## The devices
+
+`aildb devices` prints a line for each device the engine of the
+executable can compute on:
+
+```
+{"name":"CPU","kind":"cpu","backend":"CPU","description":"12th Gen Intel(R) Core(TM) i7-12700H","memory":66077458432,"memory_free":66077458432}
+```
+
+`kind` is `cpu`, `gpu` for a card of its own, `igpu` for one that is
+a part of the processor, `accelerator` or `unknown`; `memory` and
+`memory_free` are bytes, as the device says them. An executable
+built for no card has the processor alone. `--device` of `embed`,
+`index`, `search --text` and `mcp` takes one of them, and a device
+that is not there ends the command with status 7 and the names of
+those that are. `--device cpu` is `--gpu-layers 0`.
+
+A device is not kept with an index. It is of the machine, and an
+index is a file that is carried to another: a name such as `Vulkan1`
+is another card there, or none. A machine names its device once in
+the variable `AILDB_DEVICE` of the environment, which each of those
+commands takes where it is given no `--device`; the option goes
+before the variable. A command that embeds nothing does not read it.
+
+## A graphics card
+
+The executable is built for the processor. Built with one of the
+features `cuda`, `vulkan` and `metal` of the package, llama.cpp puts
+the layers of the model on a card:
+
+```
+cargo build --release --features cuda
+```
+
+Each needs the toolkit of its name where it is built. Where a machine
+has more than one toolkit of CUDA, the compiler and the libraries
+must be of the same one, or the executable does not link: `CUDACXX`
+names the compiler and `CUDA_PATH` the toolkit.
+
+`--gpu-layers 0` keeps everything on the processor: no layer goes to
+the card and no operation is given to it. Without the option every
+layer goes to the card.
+
+Built with `cuda`, the executable has the libraries of CUDA in it
+but for the one of the driver, and is 729 MB where the one for the
+processor is 25 MB. A search by text that loads the model for one
+query is slower with it, about 0.4 seconds against 0.06, since the
+card is started for each process; the server of MCP loads the model
+once.
+
+On 2026-12-06 `cuda` was built with CUDA 13.3 and run on an NVIDIA
+GeForce RTX 3050 Laptop GPU of 4 GB, beside an Intel Core i7-12700H:
+`aildb index` of a copy of `docs` and `src` at `a0d3c3b`, 381 chunks,
+with nomic-embed-text v1.5 took 8.2 and 8.6 seconds on the card, with
+at most 448 MiB of its memory in use, and 78.1 seconds with
+`--gpu-layers 0`, each measured with `time`. The test with a model
+file passed in that build.
+
+`metal` is built and run by a job of the workflow
+`.github/workflows/release.yml`, on a machine of Apple that GitHub
+runs: `macos-26-arm64`, an Apple M1 that is a virtual machine, whose
+card is a virtual one too. On 2026-12-07, at the revision `64246d9`,
+its run 47751190476:
+
+```
+{"name":"MTL0","kind":"gpu","backend":"MTL","description":"Apple Paravirtual device","memory":5010800640,"memory_free":5010784256}
+{"name":"CPU","kind":"cpu","backend":"CPU","description":"Apple M1 (Virtual)","memory":7516192768,"memory_free":7516192768}
+```
+
+With nomic-embed-text v1.5 in 16 bits the test with a model file
+passed there, the model on the card. One text embedded on the card
+and on the processor gave vectors whose cosine is 0.999997, and
+embedded among two others and alone 0.999997 on the card and 1
+within the fifteenth decimal place on the processor. `aildb index`
+of the twelve documents of `docs`, 126 chunks, took 46.6 seconds
+with `--device gpu` and 14.8 seconds with `--device cpu`, each
+measured with `time`, and a search in words gave the same two
+records from both with scores that differ in the fourth decimal
+place. So the feature builds and computes what the processor
+computes; that the card was the slower of the two is of a virtual
+card, and a card of Apple that is none was not at hand.
+
+The executable for macOS that is built without the feature lists the
+device `MTL0` too, on either processor: llama.cpp is built with Metal
+there by itself, so the archives of a release for macOS compute on
+the card ([install.md](install.md)).
+
+A model file of fewer bits is less the same from one batch to
+another. With the file of 4 bits of that model (`Q4_K_M`), in the run
+47749515971 of the day, the text among two others and alone gave
+0.9971 on the card and 0.9971 on the processor, and the card against
+the processor 0.9959; the test, which asks for 0.9999, failed with
+it on both. An index is best made and searched by one command with
+one model file, as `aildb index` does.
+
+`vulkan` needs `glslc`, the library of Vulkan with its headers, and
+the headers of SPIR-V (on Ubuntu the packages `glslc`,
+`libvulkan-dev` and `spirv-headers`). Its executable is 60 MB and
+asks for `libvulkan.so.1` where it is started. On the same machine,
+on the same day, it listed three devices:
+
+```
+{"name":"Vulkan0","kind":"igpu","backend":"Vulkan","description":"Intel(R) Iris(R) Xe Graphics (ADL GT2)","memory":49558093824,"memory_free":44602228736}
+{"name":"Vulkan1","kind":"gpu","backend":"Vulkan","description":"NVIDIA GeForce RTX 3050 Laptop GPU","memory":4294967296,"memory_free":3965911040}
+{"name":"CPU","kind":"cpu","backend":"CPU","description":"12th Gen Intel(R) Core(TM) i7-12700H","memory":66077458432,"memory_free":66077458432}
+```
+
+The same index of 381 chunks, measured with `time`:
+
+| `--device` | seconds |
+|---|---|
+| `igpu` | 59.1, 58.4 |
+| `gpu` | 6.0, 5.9, and 11.7 the first time |
+| none | 5.9, 5.9, 5.9 |
+| `cpu` | 75.8 |
+
+Without `--device` llama.cpp took the card of its own. The card in
+the processor is a quarter faster than the processor and ten times
+slower than the other card: it computes on the memory the processor
+computes on. The first run on a device is slower, since its driver
+compiles the programs of llama.cpp and keeps them; the driver of
+NVIDIA wrote a line of its own to the standard error then. A search
+in words that loads the model for one query took 1.4 seconds on
+`igpu` and 9.7 on `gpu` the first time and about 0.2 seconds on
+each device after it, 0.18 to 0.48.
+
+The vectors of a device are not those of another bit for bit. The
+three indexes gave the same two best records for a query, with
+scores that differ in the fourth decimal place (0.6756, 0.6758 and
+0.6755), and the index made on `igpu` another third record, whose
+score is within 0.0004 of the one the others gave. An index is best
+made and searched with one device.
+
+## How it is built
+
+The crate `llama-cpp-2` compiles llama.cpp with CMake and a C++
+compiler, and reads its header with libclang. It is the feature
+`llama` of the package, which is on unless it is turned off:
+`cargo build --no-default-features` gives an executable without the
+engine, whose commands that embed end with status 7.
+
+OpenMP is not used, so the executable needs no library of it beside
+itself. With the feature `static-stdcxx` the C++ library is linked in
+too, as it is in the archive of a release for Linux.
+
+## What was checked
+
+`tests/cli_embed.rs` runs `aildb embed` with the engine of the tests,
+which makes a vector from the words of a text and is compiled only
+with the feature `fake-embedder`; the executable that is distributed
+takes the name `fake:4` for a file. With the engine it checks the two
+kinds of file that are no model. One test needs a model file and is
+run by hand, `AILDB_TEST_MODEL=FILE cargo test --test cli_embed --
+--ignored`.

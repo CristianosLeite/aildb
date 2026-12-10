@@ -1,0 +1,234 @@
+//! llama.cpp, linked into the executable: a model file of GGUF loaded
+//! once, and the texts embedded on the processor or, in an executable
+//! built for one, on a graphics card.
+
+use std::num::NonZeroU32;
+use std::path::Path;
+use std::sync::OnceLock;
+
+use llama_cpp_2::context::params::LlamaContextParams;
+use llama_cpp_2::llama_backend::LlamaBackend;
+use llama_cpp_2::llama_batch::LlamaBatch;
+use llama_cpp_2::model::LlamaModel;
+use llama_cpp_2::model::params::LlamaModelParams;
+
+use super::{Embedder, Kind, Options};
+use crate::error::{Error, Result};
+
+/// llama.cpp is started once in a process, and says nothing on the
+/// standard error: what it has to say of a failure comes back as an
+/// error.
+fn backend() -> Result<&'static LlamaBackend> {
+    static BACKEND: OnceLock<std::result::Result<LlamaBackend, String>> = OnceLock::new();
+    // the log of llama.cpp and that of its tensor library, which a
+    // build for a graphics card writes to while it starts: both are
+    // turned off before anything is started
+    unsafe extern "C" fn quiet(
+        _level: llama_cpp_sys_2::ggml_log_level,
+        _text: *const std::os::raw::c_char,
+        _data: *mut std::os::raw::c_void,
+    ) {
+    }
+    BACKEND
+        .get_or_init(|| {
+            // SAFETY: the two calls keep a pointer to a function that
+            // lives as long as the process and reads nothing
+            unsafe {
+                llama_cpp_sys_2::llama_log_set(Some(quiet), std::ptr::null_mut());
+                llama_cpp_sys_2::ggml_log_set(Some(quiet), std::ptr::null_mut());
+            }
+            LlamaBackend::init()
+                .map(|mut b| {
+                    b.void_logs();
+                    b
+                })
+                .map_err(|e| e.to_string())
+        })
+        .as_ref()
+        .map_err(|e| Error::Embedding(format!("llama.cpp did not start: {e}")))
+}
+
+/// The devices llama.cpp can compute on.
+pub fn devices() -> Result<Vec<super::Device>> {
+    use llama_cpp_2::LlamaBackendDeviceType as Type;
+    backend()?;
+    Ok(llama_cpp_2::list_llama_ggml_backend_devices()
+        .into_iter()
+        .map(|d| super::Device {
+            name: d.name,
+            kind: match d.device_type {
+                Type::Cpu => "cpu",
+                Type::Gpu => "gpu",
+                Type::IntegratedGpu => "igpu",
+                Type::Accelerator => "accelerator",
+                _ => "unknown",
+            },
+            backend: d.backend,
+            description: d.description,
+            memory: d.memory_total as u64,
+            memory_free: d.memory_free as u64,
+        })
+        .collect())
+}
+
+/// The most texts that one run of the model embeds.
+const TOGETHER: usize = 32;
+
+pub struct Llama {
+    model: LlamaModel,
+    threads: i32,
+    /// Whether nothing is to be computed on a graphics card: no layer
+    /// was asked to go to one.
+    processor: bool,
+    /// The most tokens of a text that the model takes.
+    context: u32,
+}
+
+impl Llama {
+    pub fn load(path: &Path, options: &Options) -> Result<Llama> {
+        let name = path.display();
+        // llama.cpp ends the process for some files it cannot read:
+        // one that is not there or is no GGUF is refused here
+        let mut magic = [0u8; 4];
+        std::fs::File::open(path)
+            .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
+            .map_err(|e| Error::Embedding(format!("cannot read the model {name}: {e}")))?;
+        if &magic != b"GGUF" {
+            return Err(Error::Embedding(format!(
+                "the model {name} is no file of GGUF"
+            )));
+        }
+        let backend = backend()?;
+        let mut params = LlamaModelParams::default();
+        let mut layers = options.gpu_layers;
+        if let Some(asked) = &options.device {
+            let all = devices()?;
+            let found = all.iter().position(|d| {
+                d.name.eq_ignore_ascii_case(asked) || (d.kind != "unknown" && d.kind == asked)
+            });
+            match found {
+                // the processor is every layer kept from a card
+                Some(i) if all[i].kind == "cpu" => layers = Some(0),
+                Some(i) => {
+                    params = params.with_devices(&[i]).map_err(|e| {
+                        Error::Embedding(format!("cannot take the device {asked}: {e}"))
+                    })?;
+                }
+                None if asked == "cpu" => layers = Some(0),
+                None => {
+                    let names: Vec<&str> = all.iter().map(|d| d.name.as_str()).collect();
+                    return Err(Error::Embedding(format!(
+                        "this aildb has no device {asked}; it has {}",
+                        match names.is_empty() {
+                            true => "the processor alone".to_string(),
+                            false => names.join(", "),
+                        }
+                    )));
+                }
+            }
+        }
+        if let Some(layers) = layers {
+            params = params.with_n_gpu_layers(layers);
+        }
+        let model = LlamaModel::load_from_file(backend, path, &params)
+            .map_err(|e| Error::Embedding(format!("cannot load the model {name}: {e}")))?;
+        let threads = match options.threads {
+            0 => std::thread::available_parallelism().map_or(1, |n| n.get()),
+            n => n,
+        };
+        let context = model.n_ctx_train().clamp(1, 8192);
+        Ok(Llama {
+            model,
+            threads: i32::try_from(threads).unwrap_or(i32::MAX),
+            processor: layers == Some(0),
+            context,
+        })
+    }
+}
+
+impl Embedder for Llama {
+    fn dimension(&self) -> usize {
+        usize::try_from(self.model.n_embd_out()).unwrap_or(0)
+    }
+
+    fn embed(&mut self, texts: &[&str], _kind: Kind) -> Result<Vec<Vec<f32>>> {
+        let failed = |what: &str, e: &dyn std::fmt::Display| {
+            Error::Embedding(format!("llama.cpp could not {what}: {e}"))
+        };
+        let vocab = self.model.vocab();
+        let mut tokens = Vec::with_capacity(texts.len());
+        for text in texts {
+            let mut t = vocab.tokenize(text.as_bytes(), true, false);
+            // a text of more tokens than the model takes is embedded by
+            // its start
+            t.truncate(self.context as usize);
+            if t.is_empty() {
+                return Err(Error::Embedding("a text has no token to embed".into()));
+            }
+            tokens.push(t);
+        }
+        // one buffer for the texts of a run of the model, so that each
+        // may be as long as the model takes
+        let params = LlamaContextParams::default()
+            .with_n_ctx(NonZeroU32::new(self.context))
+            .with_n_batch(self.context)
+            .with_n_ubatch(self.context)
+            .with_n_seq_max(TOGETHER as u32)
+            .with_kv_unified(true)
+            .with_n_threads(self.threads)
+            .with_n_threads_batch(self.threads)
+            .with_embeddings(true);
+        // llama.cpp gives a card operations of a model whose layers
+        // are all on the processor, unless it is told not to
+        let params = match self.processor {
+            true => params.with_op_offload(false).with_offload_kqv(false),
+            false => params,
+        };
+        let mut context = self
+            .model
+            .new_context(backend()?, params)
+            .map_err(|e| failed("make a context", &e))?;
+        let mut batch = LlamaBatch::new(self.context as usize, 1);
+        let mut out = Vec::with_capacity(texts.len());
+        let mut first = 0;
+        while first < tokens.len() {
+            // the texts that follow, as many as the model takes in one
+            // run: each is a sequence of its own in it
+            let mut end = first;
+            let mut sum = 0;
+            while end < tokens.len()
+                && end - first < TOGETHER
+                && sum + tokens[end].len() <= self.context as usize
+            {
+                sum += tokens[end].len();
+                end += 1;
+            }
+            batch.clear();
+            for (seq, t) in tokens[first..end].iter().enumerate() {
+                batch
+                    .add_sequence(t, seq as i32, false)
+                    .map_err(|e| failed("take a text", &e))?;
+            }
+            context.clear_kv_cache();
+            context
+                .decode(&mut batch)
+                .map_err(|e| failed("embed a text", &e))?;
+            for seq in 0..end - first {
+                let vector = context.embeddings_seq_ith(seq as i32).map_err(|e| {
+                    failed(
+                        "give an embedding; the model may be none for embeddings",
+                        &e,
+                    )
+                })?;
+                if vector.iter().any(|x| !x.is_finite()) {
+                    return Err(Error::Embedding(
+                        "the model gave an embedding with an element that is not finite".into(),
+                    ));
+                }
+                out.push(vector.to_vec());
+            }
+            first = end;
+        }
+        Ok(out)
+    }
+}

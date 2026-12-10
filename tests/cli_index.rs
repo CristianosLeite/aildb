@@ -1,0 +1,589 @@
+//! `aildb index`: the index of a directory made, refreshed for what
+//! changed, and made again for another configuration. The engine is
+//! the one of the tests, so the file is compiled with the feature
+//! `fake-embedder`.
+#![cfg(feature = "fake-embedder")]
+
+mod common;
+
+use std::path::Path;
+
+use aildb::store::Index;
+use common::{Ran, aildb_env};
+use serde_json::Value as Json;
+
+fn put(dir: &Path, path: &str, bytes: &[u8]) {
+    let at = dir.join(path);
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(at, bytes).unwrap();
+}
+
+/// `aildb index DIR ARGS`, where git finds no work tree above the
+/// directory.
+fn index(dir: &Path, args: &[&str]) -> Ran {
+    let mut all: Vec<&std::ffi::OsStr> = vec!["index".as_ref(), dir.as_os_str()];
+    all.extend(args.iter().map(std::ffi::OsStr::new));
+    aildb_env(
+        &all,
+        &[(
+            "GIT_CEILING_DIRECTORIES",
+            dir.parent().unwrap().to_str().unwrap(),
+        )],
+    )
+}
+
+fn line(r: &Ran) -> Json {
+    assert_eq!(r.err, "");
+    assert_eq!(r.code, Some(0));
+    serde_json::from_str(&r.out).unwrap()
+}
+
+/// The names of the records of the index that were not taken out, in
+/// their order.
+fn names(dir: &Path) -> Vec<String> {
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    index.verify().unwrap();
+    let mut out = Vec::new();
+    for s in index.segments() {
+        let records = index.records(s).unwrap();
+        for i in 0..records.len() {
+            if !s.is_removed(i as u64) {
+                out.push(records.get(i).unwrap().name.to_string());
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// A directory of three files that are text, one that is not and one
+/// that is empty.
+fn directory() -> (tempfile::TempDir, std::path::PathBuf) {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    put(&dir, "a.txt", b"alpha beta\n");
+    put(&dir, "src/b.rs", b"fn main() {}\n\nzebra\n");
+    put(&dir, "docs/c.md", b"# gamma\n");
+    put(&dir, "image.bin", b"\x00\x01\x02");
+    put(&dir, "empty.txt", b"");
+    (top, dir)
+}
+
+#[test]
+fn a_directory_indexed_and_refreshed() {
+    let (_top, dir) = directory();
+    let first = line(&index(&dir, &["-m", "fake:8"]));
+    assert_eq!(first["files"], 5);
+    assert_eq!(first["records"], 3);
+    assert_eq!(first["added"], 5);
+    assert_eq!(first["embedded"], 3);
+    assert_eq!(first["passed_over"], 2);
+    assert_eq!(first["git"], false);
+    assert_eq!(first["rebuilt"], false);
+    assert_eq!(names(&dir), ["a.txt:1-1", "docs/c.md:1-1", "src/b.rs:1-3"]);
+    // the index is one file, and the lock of its writers beside it
+    let mut top: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.starts_with(".aildb"))
+        .collect();
+    top.sort();
+    assert_eq!(top, [".aildb", ".aildb.lock"]);
+
+    // nothing changed: nothing is embedded and no byte is written
+    let before = std::fs::read(dir.join(".aildb")).unwrap();
+    let second = line(&index(&dir, &[]));
+    assert_eq!(second["unchanged"], 5);
+    assert_eq!(second["embedded"], 0);
+    assert_eq!(second["records"], 3);
+    assert_eq!(second["passed_over"], 2);
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), before);
+
+    // one file changed, one new, one gone
+    put(&dir, "a.txt", b"alpha beta\ndelta\n");
+    put(&dir, "new.txt", b"epsilon\n");
+    std::fs::remove_file(dir.join("docs/c.md")).unwrap();
+    let third = line(&index(&dir, &[]));
+    assert_eq!(third["changed"], 1);
+    assert_eq!(third["added"], 1);
+    assert_eq!(third["removed"], 1);
+    assert_eq!(third["unchanged"], 3);
+    assert_eq!(third["embedded"], 2);
+    assert_eq!(third["files"], 5);
+    assert_eq!(third["records"], 3);
+    assert_eq!(names(&dir), ["a.txt:1-2", "new.txt:1-1", "src/b.rs:1-3"]);
+    // the old file is a start of the new one: the run appended
+    let after = std::fs::read(dir.join(".aildb")).unwrap();
+    assert_eq!(&after[..before.len()], &before[..]);
+
+    // a file written again with the bytes it had is not embedded
+    put(&dir, "new.txt", b"epsilon\n");
+    let fourth = line(&index(&dir, &[]));
+    assert_eq!(fourth["embedded"], 0);
+    assert_eq!(fourth["unchanged"], 5);
+}
+
+#[test]
+fn the_fields_and_the_data_of_a_record() {
+    let (_top, dir) = directory();
+    line(&index(&dir, &["-m", "fake:8"]));
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    let s = &index.segments()[0];
+    let records = index.records(s).unwrap();
+    let at = (0..records.len())
+        .find(|i| records.get(*i).unwrap().name == "src/b.rs:1-3")
+        .unwrap();
+    let json = format!("{:?}", records.get(at).unwrap().to_owned().fields);
+    assert_eq!(
+        json,
+        "{\"end\": Integer(3), \"language\": Text(\"rust\"), \"path\": Text(\"src/b.rs\"), \"start\": Integer(1)}"
+    );
+    let data = index.data(s).unwrap().unwrap();
+    assert_eq!(data.get(at).unwrap(), b"fn main() {}\n\nzebra\n");
+    assert_eq!(index.header().dimension, 8);
+}
+
+#[test]
+fn a_compaction_between_two_runs() {
+    let (_top, dir) = directory();
+    line(&index(&dir, &["-m", "fake:8"]));
+    put(&dir, "a.txt", b"other words\n");
+    line(&index(&dir, &[]));
+    let r = common::on("compact", &dir.join(".aildb"));
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    // the manifest holds after it: nothing is embedded again, and a
+    // file that changes still has its old records taken out
+    let same = line(&index(&dir, &[]));
+    assert_eq!(same["embedded"], 0);
+    assert_eq!(same["unchanged"], 5);
+    put(&dir, "src/b.rs", b"fn other() {}\n");
+    let changed = line(&index(&dir, &[]));
+    assert_eq!(changed["changed"], 1);
+    assert_eq!(names(&dir), ["a.txt:1-1", "docs/c.md:1-1", "src/b.rs:1-1"]);
+}
+
+#[test]
+fn another_configuration() {
+    let (_top, dir) = directory();
+    line(&index(&dir, &["-m", "fake:8", "--query-prefix", "q: "]));
+    // what a search or a new segment uses changes without a new index
+    let r = line(&index(&dir, &["--query-prefix", "query: ", "--int8", "on"]));
+    assert_eq!(r["rebuilt"], false);
+    assert_eq!(r["embedded"], 0);
+    // the cut of the files makes it anew, and what was not named stays
+    let r = line(&index(&dir, &["--lines", "1"]));
+    assert_eq!(r["rebuilt"], true);
+    assert_eq!(r["added"], 5);
+    assert_eq!(r["embedded"], 4);
+    assert_eq!(
+        names(&dir),
+        ["a.txt:1-1", "docs/c.md:1-1", "src/b.rs:1-1", "src/b.rs:3-3"]
+    );
+    let index_file = Index::open(&dir.join(".aildb")).unwrap();
+    let config = String::from_utf8(index_file.root().sections["config"].clone()).unwrap();
+    assert!(config.contains("\"query_prefix\":\"query: \""), "{config}");
+    assert!(config.contains("\"int8\":true"), "{config}");
+    assert!(config.contains("\"lines\":1"), "{config}");
+    drop(index_file);
+    // another model, of another dimension
+    let r = line(&index(&dir, &["-m", "fake:4"]));
+    assert_eq!(r["rebuilt"], true);
+    assert_eq!(
+        Index::open(&dir.join(".aildb")).unwrap().header().dimension,
+        4
+    );
+    // the data of the records left out
+    let r = line(&index(&dir, &["--store", "off"]));
+    assert_eq!(r["rebuilt"], true);
+    let index_file = Index::open(&dir.join(".aildb")).unwrap();
+    assert!(
+        index_file
+            .data(&index_file.segments()[0])
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn what_is_refused() {
+    let (_top, dir) = directory();
+    let r = index(&dir, &[]);
+    assert_eq!(r.code, Some(2));
+    assert_eq!(
+        r.err,
+        "aildb: a directory that has no index needs a model: -m FILE\n"
+    );
+    assert!(!dir.join(".aildb").exists());
+    let r = index(&dir.join("a.txt"), &["-m", "fake:8"]);
+    assert_eq!(r.code, Some(2));
+    let r = index(&dir.join("nowhere"), &["-m", "fake:8"]);
+    assert_eq!(r.code, Some(4));
+    let r = index(&dir, &["-m", "fake:8", "--bytes", "10"]);
+    assert_eq!(r.code, Some(2));
+    let r = index(&dir, &["-m", "fake:8", "--store", "yes"]);
+    assert_eq!(r.code, Some(2));
+    // an index that build wrote is none of a directory
+    let records = common::write(
+        dir.parent().unwrap(),
+        "r.jsonl",
+        b"{\"name\":\"a\",\"vector\":[1,0]}\n",
+    );
+    let built = dir.join(".aildb");
+    let r = common::aildb(&[
+        "build".as_ref(),
+        built.as_os_str(),
+        "-r".as_ref(),
+        records.as_os_str(),
+    ]);
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    let before = std::fs::read(&built).unwrap();
+    let r = index(&dir, &["-m", "fake:8"]);
+    assert_eq!(r.code, Some(3));
+    assert!(r.err.contains("is no index of a directory"), "{}", r.err);
+    assert_eq!(std::fs::read(&built).unwrap(), before);
+}
+
+#[test]
+fn an_engine_that_fails_keeps_the_index() {
+    let (_top, dir) = directory();
+    line(&index(&dir, &["-m", "fake:8"]));
+    let before = names(&dir);
+    put(&dir, "bad.txt", b"fail-embedding\n");
+    put(&dir, "good.txt", b"good\n");
+    let r = index(&dir, &[]);
+    assert_eq!(r.code, Some(7));
+    assert_eq!(r.out, "");
+    assert_eq!(r.err, "aildb: the fake engine was asked to fail\n");
+    assert_eq!(names(&dir), before);
+    std::fs::remove_file(dir.join("bad.txt")).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["added"], 1);
+    assert_eq!(r["records"], 4);
+}
+
+/// A file that is there and cannot be read is no file that went away:
+/// the run fails, and the index keeps the records it has of it. Only a
+/// system with the permissions of Unix takes the reading away, and not
+/// from its administrator.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_read_keeps_its_records() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_top, dir) = directory();
+    line(&index(&dir, &["-m", "fake:8"]));
+    let before = names(&dir);
+    let file = dir.join("a.txt");
+    put(
+        &dir,
+        "a.txt",
+        b"written again, and then closed to its reader\n",
+    );
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&file).is_ok() {
+        // the administrator reads it all the same
+        return;
+    }
+    let r = index(&dir, &[]);
+    assert_eq!(r.code, Some(4));
+    assert_eq!(r.out, "");
+    assert!(
+        r.err.starts_with("aildb: cannot read ") && r.err.contains("a.txt"),
+        "{}",
+        r.err
+    );
+    assert_eq!(names(&dir), before);
+    // read again, it is a file that changed
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(
+        (r["changed"].as_u64(), r["removed"].as_u64()),
+        (Some(1), Some(0))
+    );
+    // and one that went away takes its records with it
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(line(&index(&dir, &[]))["removed"], 1);
+}
+
+/// A file below a directory that cannot be entered is no file that
+/// went away either, whether git lists it still, as one it tracks, or
+/// leaves it out, as one it does not, and whether the directory is
+/// closed to a name or only to the list of its names: the run fails,
+/// and the index keeps its records.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_looked_at_keeps_its_records() {
+    use std::os::unix::fs::PermissionsExt;
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("repo");
+    put(&dir, "nested/tracked.txt", b"a line that git tracks\n");
+    put(&dir, "top.txt", b"a line beside it\n");
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+            .args(args)
+            .env("GIT_CEILING_DIRECTORIES", top.path())
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    if !git(&["init", "-q"]) {
+        eprintln!("no git: the test did nothing");
+        return;
+    }
+    assert!(git(&["add", "."]));
+    assert!(git(&["commit", "-q", "-m", "one"]));
+    // one that git does not track, which it leaves out of its list
+    // with a warning once it cannot open the directory
+    put(
+        &dir,
+        "apart/untracked.txt",
+        b"a line that git does not track\n",
+    );
+    assert_eq!(line(&index(&dir, &["-m", "fake:8"]))["git"], true);
+    let before = names(&dir);
+    assert_eq!(before.len(), 3);
+    let nested = dir.join("nested");
+    std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o600)).unwrap();
+    if std::fs::symlink_metadata(nested.join("tracked.txt")).is_ok() {
+        // the administrator enters it all the same
+        return;
+    }
+    let r = index(&dir, &[]);
+    std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(r.code, Some(4));
+    assert_eq!(r.out, "");
+    assert!(
+        r.err.starts_with("aildb: cannot look at ") && r.err.contains("tracked.txt"),
+        "{}",
+        r.err
+    );
+    assert_eq!(names(&dir), before);
+    // closed altogether, and then open to a name and closed to a
+    // list of its names, where the file can still be looked at
+    let apart = dir.join("apart");
+    for mode in [0o000, 0o100] {
+        std::fs::set_permissions(&apart, std::fs::Permissions::from_mode(mode)).unwrap();
+        let r = index(&dir, &[]);
+        // nor does another configuration make the index without it
+        let other = index(&dir, &["-m", "fake:16"]);
+        std::fs::set_permissions(&apart, std::fs::Permissions::from_mode(0o755)).unwrap();
+        for r in [r, other] {
+            assert_eq!(r.code, Some(4), "{mode:o}");
+            assert_eq!(r.out, "");
+            assert!(
+                r.err.starts_with("aildb: ") && r.err.contains("apart"),
+                "{}",
+                r.err
+            );
+        }
+        assert_eq!(names(&dir), before);
+    }
+    // entered again, nothing of it changed
+    let r = line(&index(&dir, &[]));
+    assert_eq!(
+        (r["changed"].as_u64(), r["removed"].as_u64()),
+        (Some(0), Some(0))
+    );
+    // and a file that is no longer there takes its records with it
+    std::fs::remove_file(nested.join("tracked.txt")).unwrap();
+    assert_eq!(line(&index(&dir, &[]))["removed"], 1);
+    // as does one that is there and that git is told to ignore
+    put(&dir, ".gitignore", b"apart/\n");
+    let r = line(&index(&dir, &[]));
+    assert_eq!(
+        (r["added"].as_u64(), r["removed"].as_u64()),
+        (Some(1), Some(1))
+    );
+}
+
+#[test]
+fn a_run_while_another_holds_the_lock() {
+    let (_top, dir) = directory();
+    line(&index(&dir, &["-m", "fake:8"]));
+    let held = aildb::store::writer::lock(&dir.join(".aildb")).unwrap();
+    put(&dir, "more.txt", b"more\n");
+    let r = index(&dir, &[]);
+    assert_eq!(r.code, Some(5));
+    assert_eq!(r.out, "");
+    drop(held);
+    assert_eq!(line(&index(&dir, &[]))["added"], 1);
+}
+
+#[test]
+fn a_segment_that_is_appended_has_the_groups_of_the_index() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    let lines = |from: usize, count: usize| -> String {
+        (from..from + count)
+            .map(|i| format!("word{i} w{}\n", i % 37))
+            .collect()
+    };
+    let groups = || {
+        Index::open(&dir.join(".aildb"))
+            .unwrap()
+            .verify()
+            .unwrap()
+            .groups
+    };
+    // a file of 1100 chunks is a segment of its own, in as many
+    // groups as the square root of its records
+    put(&dir, "one.txt", lines(0, 1100).as_bytes());
+    let r = line(&index(&dir, &["-m", "fake:16", "--lines", "1"]));
+    assert_eq!(r["records"], 1100);
+    let alone = groups();
+    assert!((30..=33).contains(&alone), "{alone} groups");
+    // a second one of as many chunks joins an index of 4400 records:
+    // it has more groups than the first, though no more records
+    put(&dir, "two.txt", lines(1100, 3300).as_bytes());
+    assert_eq!(line(&index(&dir, &[]))["records"], 4400);
+    let two = groups() - alone;
+    put(&dir, "three.txt", lines(4400, 1100).as_bytes());
+    let r = line(&index(&dir, &[]));
+    assert_eq!(
+        (r["records"].as_u64(), r["compacted"].as_bool()),
+        (Some(5500), Some(false))
+    );
+    let three = groups() - alone - two;
+    assert!(three > alone + 20 && three <= 1100 / 16, "{three} groups");
+    assert!(aildb::search::groups::count_within(1100, 5500) == 68);
+}
+
+#[test]
+fn many_chunks_in_groups_and_integers() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    // 1100 chunks of a line each in one file: one segment, in groups
+    let text: String = (0..1100)
+        .map(|i| format!("word{i} w{}\n", i % 37))
+        .collect();
+    put(&dir, "big.txt", text.as_bytes());
+    put(&dir, "small.txt", b"small\n");
+    let r = line(&index(
+        &dir,
+        &["-m", "fake:16", "--lines", "1", "--int8", "on"],
+    ));
+    assert_eq!(r["records"], 1101);
+    let index_file = Index::open(&dir.join(".aildb")).unwrap();
+    let report = index_file.verify().unwrap();
+    assert_eq!(report.segments, 2);
+    assert!(report.groups > 0);
+    assert_eq!(report.integers, 2);
+    drop(index_file);
+    // with groups off the same records are written as they come
+    let r = line(&index(&dir, &["--lines", "2", "--groups", "off"]));
+    assert_eq!(r["rebuilt"], true);
+    assert_eq!(
+        Index::open(&dir.join(".aildb"))
+            .unwrap()
+            .verify()
+            .unwrap()
+            .groups,
+        0
+    );
+}
+
+#[test]
+fn a_pdf_file_is_indexed_by_its_pages() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    let bytes = common::pdf_file(&[
+        &["The zebra has stripes."],
+        &[],
+        &["A hammer drives a nail."],
+    ]);
+    put(&dir, "papers/animals.pdf", &bytes);
+    // a file of that name that is none is taken for what it is
+    put(&dir, "notes.pdf", b"only text\n");
+    put(&dir, "broken.pdf", b"%PDF-1.4\n\x00\x01 nothing");
+    let r = line(&index(&dir, &["-m", "fake:16"]));
+    assert_eq!(r["files"], 3);
+    assert_eq!(r["passed_over"], 1);
+    assert_eq!(
+        names(&dir),
+        [
+            "notes.pdf:1-1",
+            "papers/animals.pdf:1-1",
+            "papers/animals.pdf:3-3"
+        ]
+    );
+    let index_file = Index::open(&dir.join(".aildb")).unwrap();
+    let s = &index_file.segments()[0];
+    let records = index_file.records(s).unwrap();
+    let at = (0..records.len())
+        .find(|i| records.get(*i).unwrap().name == "papers/animals.pdf:3-3")
+        .unwrap();
+    let fields = format!("{:?}", records.get(at).unwrap().to_owned().fields);
+    assert!(fields.contains("\"language\": Text(\"pdf\")"), "{fields}");
+    let data = index_file.data(s).unwrap().unwrap();
+    let text = std::str::from_utf8(data.get(at).unwrap()).unwrap();
+    assert!(text.contains("A hammer drives a nail."), "{text:?}");
+}
+
+#[test]
+fn a_run_that_leaves_many_segments_compacts() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    let text = |n: usize| -> Vec<u8> {
+        (0..70)
+            .flat_map(|i| format!("file {n} line {i} words\n").into_bytes())
+            .collect()
+    };
+    let segments = || Index::open(&dir.join(".aildb")).unwrap().segments().len();
+    put(&dir, "f0.txt", &text(0));
+    let first = line(&index(&dir, &["-m", "fake:8", "--lines", "1"]));
+    assert_eq!(first["compacted"], false);
+    // each run appends a segment, and the sixteenth leaves sixteen
+    for n in 1..16 {
+        put(&dir, &format!("f{n}.txt"), &text(n));
+        assert_eq!(line(&index(&dir, &[]))["compacted"], false, "run {n}");
+    }
+    assert_eq!(segments(), 16);
+    let before = names(&dir);
+    put(&dir, "f16.txt", &text(16));
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["compacted"], true);
+    assert_eq!(r["records"], 17 * 70);
+    assert_eq!(
+        r["bytes"],
+        std::fs::metadata(dir.join(".aildb")).unwrap().len()
+    );
+    let index_now = Index::open(&dir.join(".aildb")).unwrap();
+    let report = index_now.verify().unwrap();
+    // one segment, and in groups, which no segment of 70 records had
+    assert_eq!((report.segments, report.removed), (1, 0));
+    assert!(report.groups > 1);
+    drop(index_now);
+    let after = names(&dir);
+    assert_eq!(after.len(), 17 * 70);
+    assert!(before.iter().all(|n| after.binary_search(n).is_ok()));
+    // the list of the files holds after it
+    let same = line(&index(&dir, &[]));
+    assert_eq!(
+        (&same["embedded"], &same["unchanged"]),
+        (&0.into(), &17.into())
+    );
+    assert_eq!(same["compacted"], false);
+}
+
+#[test]
+fn a_run_that_leaves_more_taken_out_than_kept_compacts() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        put(&dir, name, format!("words of {name}\n").as_bytes());
+    }
+    assert_eq!(line(&index(&dir, &["-m", "fake:8"]))["compacted"], false);
+    // one of three taken out is fewer than are kept
+    std::fs::remove_file(dir.join("a.txt")).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["compacted"], false);
+    let long = r["bytes"].as_u64().unwrap();
+    std::fs::remove_file(dir.join("b.txt")).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["compacted"], true);
+    assert!(r["bytes"].as_u64().unwrap() < long);
+    let report = Index::open(&dir.join(".aildb")).unwrap().verify().unwrap();
+    assert_eq!((report.records, report.removed, report.segments), (1, 0, 1));
+    assert_eq!(names(&dir), ["c.txt:1-1"]);
+}

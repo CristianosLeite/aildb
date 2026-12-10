@@ -1,11 +1,5 @@
-# what the build of the image is not given (Containerfile): what a build
-# and a test leave, the packages that ail fetches, which the build
-# fetches itself, and git's own directory
-.git
+# what a build in a container is not given
+target
 build
-deps
-mcp/build
-mcp/deps
-example/consumer/build
-example/consumer/deps
-.aildb
+.git
+.cargo
