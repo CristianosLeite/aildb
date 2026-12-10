@@ -19,6 +19,10 @@
 #                  docs/evaluation.md, a million word vectors that are
 #                  fetched: it needs curl, unzip and the network the
 #                  first time, and no model file
+# make eval-text MODEL=FILE [PASSAGES=1000000] [FEATURES=cuda]
+#                  the evaluation of a large collection of texts of
+#                  docs/evaluation.md, passages that are fetched and
+#                  that the model embeds: hours on a processor
 # make parts INDEX=FILE
 #                  the bytes of an index by the kind of their part, and
 #                  its data compressed
@@ -45,6 +49,7 @@ QUERIES ?= 200
 MEASURE ?= cosine
 RECALL ?= 0.95
 SEGMENTS ?= 16
+PASSAGES ?= 1000000
 TESTING = --features fake-embedder,failpoints
 
 all:
@@ -70,6 +75,9 @@ eval:
 eval-large:
 	tools/eval-large.sh
 
+eval-text:
+	N=$(PASSAGES) tools/eval-text.sh $(MODEL)
+
 parts:
 	tools/parts.sh $(INDEX)
 
@@ -88,4 +96,4 @@ image:
 image-check:
 	MODEL=$(MODEL) tools/image-check.sh
 
-.PHONY: all test test-model bench eval eval-large parts pdfs dist dist-check image image-check
+.PHONY: all test test-model bench eval eval-large eval-text parts pdfs dist dist-check image image-check

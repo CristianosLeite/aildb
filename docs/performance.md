@@ -742,6 +742,8 @@ records.
 
 ## What is not measured
 
-A collection of real texts of the size of the target
-(`docs/TODO.md`). The memory of a build and the cold searches are
+A collection of real texts of the size of the target is not
+measured by `make bench`; `make eval-text` is of one, a million
+passages that this engine embedded, and
+[evaluation.md](evaluation.md) has its times. The memory of a build and the cold searches are
 asked of Linux and are measured there alone.

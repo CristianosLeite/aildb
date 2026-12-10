@@ -184,6 +184,57 @@ recall 0.95: found 0.9806 of the ten nearest, p50 31.64 ms, p99 97.34 ms, read 0
 recall 0.99: found 0.9965 of the ten nearest, p50 42.63 ms, p99 104.80 ms, read 0.3060 of the records
 ```
 
+## A large collection of texts
+
+`make eval-large` is of vectors that were published. `make eval-text
+MODEL=FILE` (`tools/eval-text.sh`, `examples/eval_text.rs`) is of
+texts that this engine embeds: the passages of MS MARCO, which
+`example/eval-text/collection.pin` names by the address of their
+archive and its SHA-256, 8,841,823 passages of the pages of the web
+with 6,980 queries that people typed and, for each query, the
+passages that were judged to answer it. Their authors give them for
+research that is not commercial; they are fetched and not kept in
+this repository. The first `PASSAGES` of them (1,000,000) are
+embedded, each by its first 1500 bytes, and the queries that one of
+those passages answers. The vectors are built into an index with the
+integers of 8 bits and groups, by `aildb build`, and the example
+searches it for each query, exactly, without the integers and with
+`recall`. For each kind of search it says the times, how many
+queries have an answer among their ten nearest records, and the mean
+of 1/place of the first answer, 0 for a query that has none there;
+and for `recall` the share of the ten nearest of the exact search
+that it found.
+
+The embedding takes hours on a processor. `FEATURES=cuda` builds the
+commands for a graphics card, and `AILDB_DEVICE` names the device;
+`DOCUMENT_PREFIX` and `QUERY_PREFIX` are what the model asks before
+a text. A run that was ended goes on after the last passage whose
+vector it has.
+
+On 2026-12-09 and the day after, at the revision `0f01507` with the
+command of this commit, on the Intel Core i7-12700H with 20 threads
+and 61 GB of memory of [performance.md](performance.md), Linux 7.0,
+with the feature `cuda` and its GeForce RTX 3050 of 4 GB, the GGUF
+of nomic-embed-text v1.5 and the prefixes `search_document: ` and
+`search_query: `. The first 20,544 passages were embedded by a run
+that was ended, and the tests of the repository ran beside the
+embedding for a while, so its seconds are of no idle machine; the
+build and the searches were. It printed:
+
+```
+collection collectionandqueries.tar.gz, sha256 decac356eb8cc5b9cea2e30b8738dc6f367e4147aaefe8fc7526ddda382fd2fc
+model sha256-970aa74c0a90ef7482477cf803618e776e173c007bf957f635f1015bfcfef0e6, sha256 970aa74c0a90ef7482477cf803618e776e173c007bf957f635f1015bfcfef0e6
+aildb 0f015075503f3abc67bbc06297b0c01a139ffee6, 2026-12-10
+1000000 passages and 238 queries of 768 dimensions; 979456 passages embedded in 4474 s
+{"records":1000000,"dimension":768,"measure":"cosine","bytes":3860977352}
+built in 52 s
+records 1000000, dimension 768, segments 1, queries 238, threads 20
+exact: p50 31.27 ms, p99 34.13 ms; an answer among the ten nearest of 165 queries, the mean of 1/place 0.3671
+exact, without the integers: p50 71.94 ms, p99 74.40 ms; an answer among the ten nearest of 165 queries, the mean of 1/place 0.3671
+recall 0.95: found 0.9887 of the ten nearest, p50 2.80 ms, p99 32.30 ms, read 0.1556 of the records; an answer among the ten nearest of 163 queries, the mean of 1/place 0.3659
+recall 0.99: found 0.9983 of the ten nearest, p50 7.45 ms, p99 31.63 ms, read 0.2810 of the records; an answer among the ten nearest of 164 queries, the mean of 1/place 0.3664
+```
+
 ## What it says
 
 - The places are those of a model of general use on chunks of 40
@@ -210,6 +261,16 @@ recall 0.99: found 0.9965 of the ten nearest, p50 42.63 ms, p99 104.80 ms, read 
   300 dimensions and of words, not of 768 and of chunks of text, so
   the latency target of [performance.md](performance.md) is not
   what this run is of.
+- Of a million passages that this engine embedded, at 768
+  dimensions and with queries that people typed, the exact search
+  took 34.13 ms at the 99th percentile, which is within the 50 ms of
+  the latency target of [performance.md](performance.md), and 74.40
+  ms without the integers of 8 bits, which is not. `recall 0.95`
+  found 0.9887 of the ten nearest and read 0.1556 of the records,
+  in 2.80 ms at the median and 32.30 ms at the 99th percentile: the
+  queries that read on take what the exact search takes. Of 238
+  queries 165 have an answer among their ten nearest records, and
+  `recall` lost it for two of them at 0.95 and for one at 0.99.
 - A file is cut by its lines alone. aildb in AIL cut `.aiw` and
   `.md` files of its two own corpora at functions and headings, so
   its figures for them are not of the same chunks.

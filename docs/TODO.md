@@ -39,12 +39,9 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   1,000,000 records of 768 dimensions at the 99th percentile within
   50 ms with 0.95 of the ten best records. The exact search with
   the integers of 8 bits met it on the machine of
-  `docs/performance.md`.
-- [ ] A collection of 1,000,000 chunks of text that this engine
-  embeds, at 768 dimensions and with queries in words: `make
-  eval-large` is of a million word vectors that were published, of
-  300 dimensions. It needs a public corpus and hours of embedding,
-  and is run when a machine is given to it.
+  `docs/performance.md`, and on 2026-12-10 with a million passages
+  of text that the engine embedded, 34.13 ms
+  (`docs/evaluation.md`).
 
 ## 10. Distribution
 

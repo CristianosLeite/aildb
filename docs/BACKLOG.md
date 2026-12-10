@@ -402,6 +402,13 @@ What is done, under the step of `TODO.md` it was an item of.
   the library takes 3.44 ms, and 46.17 ms when the file is read
   from a disk; an exact search of a million records 33.07 ms at the
   99th percentile and one with `recall 0.95` 5.10 ms (2026-12-09).
+- [x] A collection of 1,000,000 chunks of text that this engine
+  embeds, at 768 dimensions and with queries in words: `make
+  eval-text MODEL=FILE` fetches the passages of MS MARCO, embeds
+  the first million and the 238 queries that one of them answers,
+  builds an index and searches it. The exact search took 34.13 ms
+  at the 99th percentile and `recall 0.95` found 0.9887 of the ten
+  nearest (`docs/evaluation.md`, 2026-12-10).
 
 ## 10. Distribution
 
