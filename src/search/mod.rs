@@ -379,7 +379,7 @@ pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)
             .map(|r| {
                 let place = by_share.then(|| {
                     let spread = match measure {
-                        Measure::L2 => groups.spread(r.group, index.vectors(s)),
+                        Measure::L2 => f64::from(groups.spread(r.group)),
                         Measure::Cosine | Measure::Dot => 0.0,
                     };
                     place_of(measure, length, r.mean, groups.radius(r.group), spread)

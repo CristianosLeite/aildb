@@ -161,8 +161,9 @@ again from them and compares.
 
 In a segment with this part the records are in an order in which
 records whose vectors lie near each other are together: the segment is
-cut into groups, each a run of records, and the part has the mean and
-the radius of each. A search uses them to read less of the segment
+cut into groups, each a run of records, and the part has the mean,
+the radius and the spread of each. A search uses them to read less of
+the segment
 ([What a search may leave out](#what-a-search-may-leave-out)).
 
 | Bytes | Value |
@@ -171,7 +172,7 @@ the radius of each. A search uses them to read less of the segment
 | 4 | the number of entries of the table, at most the groups |
 | 8 for each group and 8 more | the first record of each group, and after the last the number of records |
 | 4 for each group | the radius of each group, a binary32 |
-| | zeros to the next multiple of 8 |
+| 4 for each group | the spread of each group, a binary32 |
 | 8 for each entry | the table: a number of probes in 4 bytes and a share, a binary32 |
 | `4 * dimension` for each group | the mean of each group, binary32 |
 
@@ -180,6 +181,15 @@ is a finite number of 0 or more, and no record of the group is farther
 from the mean than it, the distance being the Euclidean one computed
 in binary64 from the stored elements. For the measure `cosine` that is
 the distance of the normalized vectors.
+
+The spread says how far apart the records of a group lie: it is the
+mean of the squares of those distances, over every record of the
+group, a finite number of 0 or more. `check` computes it again from
+the vectors and accepts one that differs from its own by at most a
+thousandth of it. A search by a share with the measure `l2` reads it
+([What a search may leave out](#what-a-search-may-leave-out)); the
+part has had it since 2026-12-09, and a file with groups that was
+written before is not valid.
 
 The table says what `build` measured: with that many probes, the share
 of the ten nearest records of a query that were in the groups a search
@@ -299,9 +309,10 @@ that does not:
    element finite, for the measure `cosine` every vector of the length
    1 within the tolerance, the integers equal to those the vectors
    give, the groups as [Groups](#groups) says with every record within
-   the radius of its group and every mean finite, every key, name, text and real number as
-   [Records](#records) says, and the offsets of the records and of the
-   data.
+   the radius of its group, every mean finite and the spread of each
+   group that of its records, every key, name, text and real number
+   as [Records](#records) says, and the offsets of the records and of
+   the data.
 5. The roots before the one in use have sequences that rise by 1 up
    to it.
 
@@ -419,11 +430,9 @@ twice the product of what the query and the record are away from the
 mean. A group whose records lie far apart has a mean that is nearer
 to a query than its records are. So a record is expected at the
 squared distance of the query and the mean plus the spread of the
-group, which is the mean of the squared distances of the mean and of
-at most 2 of its records, the record `first + j * count / n` for `j`
-from 0 and `n` the lesser of 2 and the `count` of the group; and the
-scale is twice the root of the
-squared distance of the mean times the spread. Each of the `k`
+group, which the groups part says ([Groups](#groups)); and the scale
+is twice the root of the squared distance of the mean times the
+spread. Each of the `k`
 nearest records found so far is nearer than expected by a share of
 the scale of its own group, and `s` is the greatest of those shares,
 at most 1. The groups that were not read, of every segment together,

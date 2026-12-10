@@ -342,6 +342,33 @@ the median and the search with `recall` 0.81 ms to 1.04 ms, so two
 times that differ by less than a quarter are not told apart here
 either.
 
+### The spread of a group as a number of the file
+
+Since 2026-12-09 the groups part says the spread of each group, which
+a search by `recall` with `l2` had computed from 2 records of the
+group at every search ([format.md](format.md#groups)). `make bench
+MEASURE=l2` before and after, both on 2026-12-09 on the machine of
+the first tables, which is no virtual one: the 12th Gen Intel Core
+i7-12700H with 20 threads and 61 GB of memory, Linux 7.0, rustc
+1.99.0. *Before* is the revision `35e79dd`, *after* is that revision
+with the groups part and the search of this commit.
+
+| index | search | | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|
+| int8, groups | exact | before | 4.27 | 5.48 | all | 0.0254 |
+| int8, groups | exact | after | 4.68 | 6.52 | all | 0.0254 |
+| int8, groups | recall 0.95 | before | 1.31 | 2.99 | 0.998 near, 0.895 anywhere | 0.2491 |
+| int8, groups | recall 0.95 | after | 0.98 | 2.50 | 1.000 near, 0.888 anywhere | 0.2557 |
+| int8, groups, 16 segments | exact | before | 4.64 | 5.63 | all | 0.0117 |
+| int8, groups, 16 segments | exact | after | 5.26 | 7.60 | all | 0.0117 |
+| int8, groups, 16 segments | recall 0.95 | before | 4.68 | 7.28 | 1.000 near, 0.909 anywhere | 0.0407 |
+| int8, groups, 16 segments | recall 0.95 | after | 2.34 | 5.70 | 1.000 near, 0.855 anywhere | 0.0534 |
+
+The file is 4 bytes a group longer: 390542128 bytes where it was
+390540928, and 393468312 where it was 393463360 in 16 segments. The
+exact search reads no spread, and its two rows differ by what two
+runs differ.
+
 ## What they say
 
 **The target.** The target that was proposed, and still waits for
@@ -451,6 +478,16 @@ more of what it reads than an exact one. An index of `l2` that is
 searched with `recall` is compacted first, as one of the other
 measures is; a search that must not miss is made without `recall`.
 The measures `cosine` and `dot` find what they found.
+
+**The spread as a number of the file**, where it was computed from 2
+records of each group at every search, takes a third of a
+millisecond off a search by `recall` with `l2` of one segment, 0.98
+ms against 1.31 ms at the median, which finds what it found: 0.888
+of the ten nearest of a query unlike the records against 0.895, and
+every one of a query like them. In 16 segments such a search is now
+faster than the exact one, 2.34 ms against 5.26 ms at the median
+where it took 4.68 ms against 4.64 ms, and finds 0.855 where it
+found 0.909.
 
 **The number of segments** costs an exact search a step from one
 segment to several, 20.58 ms to 44.11 ms at the median for four on

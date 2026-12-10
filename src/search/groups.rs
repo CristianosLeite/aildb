@@ -1,6 +1,6 @@
 //! The groups of a segment: its records put in an order in which those
-//! that lie near each other are together, with the mean and the radius
-//! of each group (`docs/format.md`, "Groups"). A search uses them to
+//! that lie near each other are together, with the mean, the radius
+//! and the spread of each group (`docs/format.md`, "Groups"). A search uses them to
 //! leave out groups that cannot hold a result, or with a number of
 //! probes to score the nearest groups alone.
 
@@ -12,7 +12,7 @@ use rayon::prelude::*;
 use super::score::{dot, squared_distance};
 use crate::error::{Error, Result};
 use crate::format::Measure;
-use crate::format::bytes::{Rd, pad8, put_f32s, put_pad8, put_u32, put_u64, u32_at, u64_at};
+use crate::format::bytes::{Rd, pad8, put_f32s, put_u32, put_u64, u32_at, u64_at};
 use crate::format::rows::Rows;
 use crate::store::scratch::Numbers;
 
@@ -23,9 +23,14 @@ pub const MAX_GROUPS: usize = 65536;
 /// for.
 pub const TABLE_NEAREST: usize = 10;
 
-/// From how many records of a group a search by `recall` with `l2`
-/// says how far apart its records lie.
-pub const SPREAD_OF: u64 = 2;
+/// By what share of itself the spread of a group may differ from the
+/// one `check` computes.
+pub const SPREAD_WITHIN: f64 = 0.001;
+
+/// How many records of a group have their distances summed together
+/// for its spread: the sums of such runs are added in their order, so
+/// that the same input gives the same file on any number of threads.
+const SPREAD_RUN: usize = 4096;
 
 /// The groups part of a segment, read in place.
 pub struct Groups<'a> {
@@ -33,6 +38,7 @@ pub struct Groups<'a> {
     dimension: usize,
     firsts: &'a [u8],
     radii: &'a [u8],
+    spreads: &'a [u8],
     table: &'a [u8],
     means: &'a [u8],
 }
@@ -51,7 +57,7 @@ impl<'a> Groups<'a> {
         }
         let firsts = rd.take((count + 1) * 8)?;
         let radii = rd.take(count * 4)?;
-        rd.pad8()?;
+        let spreads = rd.take(count * 4)?;
         let table = rd.take(entries * 8)?;
         let means = rd.take(count * dimension * 4)?;
         if rd.left() != 0 {
@@ -62,6 +68,7 @@ impl<'a> Groups<'a> {
             dimension,
             firsts,
             radii,
+            spreads,
             table,
             means,
         };
@@ -78,6 +85,12 @@ impl<'a> Groups<'a> {
             if !r.is_finite() || r < 0.0 {
                 return Err(Error::invalid(
                     "a group has a radius that is not a number of 0 or more",
+                ));
+            }
+            let s = groups.spread(i);
+            if !s.is_finite() || s < 0.0 {
+                return Err(Error::invalid(
+                    "a group has a spread that is not a number of 0 or more",
                 ));
             }
         }
@@ -119,28 +132,9 @@ impl<'a> Groups<'a> {
     }
 
     /// How far apart the records of the group `i` lie: the mean of
-    /// the squared distances of the mean and at most `SPREAD_OF` of
-    /// its records, which are taken at even steps from its first.
-    /// `vectors` is the vectors part of the segment. The part does not
-    /// say it, so a search computes it, from records that are the same
-    /// for every query.
-    pub fn spread(&self, i: usize, vectors: &[u8]) -> f64 {
-        let width = self.dimension * 4;
-        let mean: Vec<f32> = crate::format::bytes::f32s(self.mean(i)).collect();
-        let (first, count) = self.range(i);
-        let taken = count.min(SPREAD_OF);
-        let (mut sum, mut seen) = (0.0, 0u64);
-        for k in 0..taken {
-            let at = (first + k * count / taken) as usize * width;
-            if let Some(v) = vectors.get(at..at + width) {
-                sum += f64::from(squared_distance(&mean, v));
-                seen += 1;
-            }
-        }
-        match seen {
-            0 => 0.0,
-            n => sum / n as f64,
-        }
+    /// the squared distances of its records from its mean.
+    pub fn spread(&self, i: usize) -> f32 {
+        f32::from_bits(u32_at(self.spreads, i * 4))
     }
 
     fn entry(&self, i: usize) -> (u32, f32) {
@@ -167,9 +161,9 @@ impl<'a> Groups<'a> {
     }
 
     /// What `check` asks of the part beyond what `open` did: means
-    /// that are finite, and every record within the radius of its
-    /// group, without which a search would leave out a group that
-    /// holds a result.
+    /// that are finite, every record within the radius of its group,
+    /// without which a search would leave out a group that holds a
+    /// result, and the spread that the records have.
     pub fn validate(&self, vectors: &[u8]) -> Result<()> {
         let width = self.dimension * 4;
         let mut mean = vec![0f32; self.dimension];
@@ -188,12 +182,25 @@ impl<'a> Groups<'a> {
             let (first, count) = self.range(g);
             let radius = f64::from(self.radius(g));
             let run = &vectors[first as usize * width..(first + count) as usize * width];
-            for v in run.chunks_exact(width) {
-                if distance(&mean, v) > radius {
-                    return Err(Error::invalid(format!(
-                        "a record of the group {g} is farther from its mean than the radius"
-                    )));
+            let mut sums = Vec::with_capacity(run.len() / width / SPREAD_RUN + 1);
+            for some in run.chunks(SPREAD_RUN * width) {
+                let mut sum = 0.0;
+                for v in some.chunks_exact(width) {
+                    let d = distance(&mean, v);
+                    if d > radius {
+                        return Err(Error::invalid(format!(
+                            "a record of the group {g} is farther from its mean than the radius"
+                        )));
+                    }
+                    sum += d * d;
                 }
+                sums.push(sum);
+            }
+            let spread = sums.iter().sum::<f64>() / count as f64;
+            if (f64::from(self.spread(g)) - spread).abs() > SPREAD_WITHIN * spread {
+                return Err(Error::invalid(format!(
+                    "the spread of the group {g} is not that of its records"
+                )));
             }
         }
         Ok(())
@@ -433,20 +440,33 @@ pub fn arrange(
         order.set(at[g as usize] as usize, i as u32);
         at[g as usize] += 1;
     }
-    // the mean of each group as it came out, and the radius about it
+    // the mean of each group as it came out, the radius about it and
+    // the spread of its records
     let members = (0..n as u32).zip(of.iter());
     let means = means_of(vectors, dimension, members, want, &means);
     let mut radii = Vec::with_capacity(kept.len());
+    let mut spreads = Vec::with_capacity(kept.len());
     let mut kept_means = Vec::with_capacity(kept.len() * dimension);
     for (k, &g) in kept.iter().enumerate() {
         let mean = &means[g * dimension..(g + 1) * dimension];
-        let far = (firsts[k] as usize..firsts[k + 1] as usize)
+        let (first, end) = (firsts[k] as usize, firsts[k + 1] as usize);
+        // the farthest record and the sum of the squares, of each run
+        // of records, the runs in their order
+        let runs: Vec<(f64, f64)> = (0..(end - first).div_ceil(SPREAD_RUN))
             .into_par_iter()
-            .map(|p| distance(mean, row(order.get(p) as usize)))
-            .reduce(|| 0.0, f64::max);
+            .map(|r| {
+                let from = first + r * SPREAD_RUN;
+                (from..end.min(from + SPREAD_RUN)).fold((0.0, 0.0), |(far, sum): (f64, f64), p| {
+                    let d = distance(mean, row(order.get(p) as usize));
+                    (far.max(d), sum + d * d)
+                })
+            })
+            .collect();
+        let far = runs.iter().map(|r| r.0).fold(0.0, f64::max);
         // rounded up, and a little more for the rounding of what a
         // check and a search compute from it
         radii.push(((far * (1.0 + 1e-6)) as f32).next_up());
+        spreads.push((runs.iter().map(|r| r.1).sum::<f64>() / (end - first) as f64) as f32);
         kept_means.extend_from_slice(mean);
     }
     // the place of each group among those that have a record
@@ -470,7 +490,7 @@ pub fn arrange(
         put_u64(&mut part, *f);
     }
     put_f32s(&mut part, &radii);
-    put_pad8(&mut part);
+    put_f32s(&mut part, &spreads);
     for (probes, share) in &table {
         put_u32(&mut part, *probes);
         put_f32s(&mut part, &[*share]);

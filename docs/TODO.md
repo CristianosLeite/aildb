@@ -21,15 +21,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   a segment of few records has fewer groups than its records have
   clusters, and their means say little. Groups made for the index
   and not for each segment, by a run that appends, were not tried.
-- [ ] How far apart the records of a group lie, as a number of the
-  groups part: a search by `recall` with `l2` needs it and computes
-  it from 2 records of each group at every search, which costs a
-  query that is like the records half a millisecond at 100,000
-  records and is not exact. It is a change of the format. With it
-  `--probes` could take the groups in that order too, and the table
-  be measured so. In 16 segments such a search is no faster than
-  the exact one, and slower under WSL 2 (`docs/performance.md`,
-  2026-12-07 and 2026-12-09).
 
 ## 5. Embeddings in the process
 

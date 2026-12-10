@@ -391,7 +391,47 @@ fn a_compaction_makes_the_groups_again() {
 }
 
 #[test]
-fn check_holds_the_groups_to_their_radius() {
+fn the_spread_of_a_group_is_that_of_its_records() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(26);
+    let (text, _) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    for measure in [Measure::L2, Measure::Cosine] {
+        let path = build(dir.path(), "g", &file, measure, &["-g", "7"]);
+        let index = Index::open(&path).unwrap();
+        let s = &index.segments()[0];
+        let groups = index.groups(s).unwrap().unwrap();
+        let floats = |bytes: &[u8]| -> Vec<f64> {
+            let (elements, _) = bytes.as_chunks::<4>();
+            elements
+                .iter()
+                .map(|e| f64::from(f32::from_le_bytes(*e)))
+                .collect()
+        };
+        let vectors = index.vectors(s);
+        for g in 0..groups.len() {
+            let mean = floats(groups.mean(g));
+            let (first, count) = groups.range(g);
+            // the mean of the squared distances, and the greatest
+            let (mut sum, mut far) = (0.0, 0f64);
+            for r in first..first + count {
+                let at = r as usize * DIMENSION * 4;
+                let v = floats(&vectors[at..at + DIMENSION * 4]);
+                let d: f64 = mean.iter().zip(&v).map(|(m, x)| (m - x) * (m - x)).sum();
+                sum += d;
+                far = far.max(d);
+            }
+            let spread = f64::from(groups.spread(g));
+            let want = sum / count as f64;
+            assert!((spread - want).abs() <= 1e-6 * want, "{spread} and {want}");
+            assert!(spread > 0.0 && spread <= far);
+            assert!(far.sqrt() <= f64::from(groups.radius(g)));
+        }
+    }
+}
+
+#[test]
+fn check_holds_the_groups_to_their_radius_and_spread() {
     let dir = tempfile::tempdir().unwrap();
     let mut numbers = Numbers(25);
     let (text, _) = records(&mut numbers);
@@ -413,9 +453,22 @@ fn check_holds_the_groups_to_their_radius() {
         let block = crc(&b[32..32 + 28]);
         b[32 + 28..64].copy_from_slice(&block.to_le_bytes());
     };
-    // the radii follow two counts of 4 bytes and six firsts of 8
+    // the radii follow two counts of 4 bytes and six firsts of 8, and
+    // the spreads the five radii
     let radius = at + 8 + 6 * 8;
-    let cases: [(usize, &[u8], &str); 4] = [
+    let spread = radius + 5 * 4;
+    let twice = 2.0 * f32::from_le_bytes(good[spread..spread + 4].try_into().unwrap());
+    let cases: [(usize, &[u8], &str); 6] = [
+        (
+            spread,
+            &twice.to_le_bytes(),
+            "the spread of the group 0 is not that of its records",
+        ),
+        (
+            spread,
+            &(-1f32).to_le_bytes(),
+            "a group has a spread that is not a number of 0 or more",
+        ),
         (
             radius,
             &0.001f32.to_le_bytes(),

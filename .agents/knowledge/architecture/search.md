@@ -1,6 +1,6 @@
 ---
 title: The search
-last-verified: 2026-12-07
+last-verified: 2026-12-09
 sources: docs/format.md, src/search/, tests/oracle_search.rs, tests/search_int8.rs
 status: current
 ---
@@ -132,8 +132,30 @@ waits for review.
   segments it finds 0.909 and is slower than the exact search under
   WSL 2 and as slow on Windows without it (2026-12-09), since most
   groups are read; and the spread would be exact, and free for
-  a search, as a number of the groups part, which is a change of the
-  format. Waits for review.
+  a search, as a number of the groups part, which it is since
+  2026-12-09 (below). Waits for review.
+- **The spread is a number of the groups part** (2026-12-09), the
+  mean of the squared distances of every record of a group from its
+  mean, which `build` has when it computes the radius. A search
+  reads it where it computed one from 2 records: 0.98 ms against
+  1.31 ms at the median of `make bench MEASURE=l2` on a machine that
+  is no virtual one, and in 16 segments 2.34 ms against 4.68 ms,
+  faster than the exact search there (5.26 ms), for 0.855 of the ten
+  nearest where the spread of 2 records found 0.909
+  (`docs/performance.md`). The format is not fixed before the first
+  release, so the part was changed and the version was not: a file
+  with groups that was written before is refused, and is built
+  again. `check` computes the spread again and accepts a thousandth
+  of difference, since the sum is taken in runs whose order a
+  reader need not know. Rejected after a trial that day: the groups
+  of `--probes` and of the table in the order of the squared
+  distance of the mean plus the spread, with the table measured so.
+  It found 0.861 of the ten nearest where the order of the means
+  finds 0.888, and in 16 segments 0.481 where that finds 0.855, with
+  0.984 of the queries like the records where that finds all: the
+  groups of the table are read whole, and those whose records are
+  expected nearest on the whole are not those that hold the nearest
+  few. So `--probes` and the table stay in the order of the means.
 - **`check` computes every distance to a mean.** A radius that is too
   small makes an exact search wrong without any sum being wrong, so
   it is checked from the vectors.
