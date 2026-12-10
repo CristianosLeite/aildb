@@ -82,7 +82,7 @@ aildb index DIRECTORY [-m MODEL] [--document-prefix TEXT] [--query-prefix TEXT]
 | `--query-prefix TEXT` | what is put before the words of a query |
 | `--lines N`, `--bytes N` | the most lines and the most bytes of a chunk, 1 or more and 64 to 65536 |
 | `--store on\|off` | whether the text of a chunk is kept as the data of its record; `on` in a new index |
-| `--groups on\|off` | whether a segment of 1024 records or more is written in groups ([format.md](format.md)); `on` in a new index |
+| `--groups on\|off` | whether a segment of 1024 records or more is written in groups ([format.md](format.md)), as many as the square root of the records of the index with it, of 16 records a group at the least; `on` in a new index |
 | `--int8 on\|off` | whether the vectors are written as integers of 8 bits too; `off` in a new index |
 | `-t`, `--threads N`, `--gpu-layers N`, `--device NAME` | of the engine, as for `aildb embed`; they are not kept |
 

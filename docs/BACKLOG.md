@@ -151,6 +151,15 @@ What is done, under the step of `TODO.md` it was an item of.
   groups of `--probes` and of the table in that order were tried and
   found less; they stay in the order of the means
   (`docs/format.md`, `docs/performance.md`, 2026-12-09).
+- [x] The groups of an index that is appended to: a segment that is
+  appended has as many groups as the index it joins asks for, the
+  square root of its records with those of the segment, of 16
+  records a group at the least, where it had the square root of its
+  own; and a search ranks the groups of each segment on a thread of
+  its own. A search by `recall` of queries unlike the records finds
+  0.837 of the ten nearest of 100,000 records in 16 segments where
+  it found 0.515 and one segment finds 0.934, and with `l2` 0.925
+  where it found 0.855 (`docs/performance.md`, 2026-12-09).
 - [x] `check` computes every record's distance from the mean of its
   group and refuses a radius that does not hold it, without which a
   search would leave out a group with a result in it (2026-12-06).

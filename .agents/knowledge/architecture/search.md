@@ -156,6 +156,23 @@ waits for review.
   groups of the table are read whole, and those whose records are
   expected nearest on the whole are not those that hold the nearest
   few. So `--probes` and the table stay in the order of the means.
+- **A segment that is appended has the groups of the index**
+  (2026-12-09): `count_within`, the square root of the records of
+  the index with it, groups of 16 records at the least, never fewer
+  than its own square root. A segment of a sixteenth of the records
+  had a quarter of the groups, fewer than its records have clusters,
+  and a search by `recall` of queries unlike the records found 0.515
+  of the ten nearest in 16 segments where one segment finds 0.934;
+  it finds 0.837, with `l2` 0.925 from 0.855 and with `dot` 0.836
+  from 0.694 (`docs/performance.md`). `aildb index` and the bench
+  ask it; `build -g` and a compaction write one segment and are as
+  they were. The groups of the segments are ranked on the threads
+  of rayon, one segment a task, without which the means of 16
+  segments cost an exact search 1.9 ms of 100,000 records. Tried
+  and not taken: 316 groups in every segment, which found 0.933 but
+  is not what an append can know of the records to come; means that
+  the segments share were not tried, since a part has the means of
+  its own records and the format has no place for others.
 - **`check` computes every distance to a mean.** A radius that is too
   small makes an exact search wrong without any sum being wrong, so
   it is checked from the vectors.

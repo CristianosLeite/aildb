@@ -41,7 +41,10 @@ What was chosen for step 6 on 2026-12-06. It waits for review.
   a hash of a model for every search would cost more than the
   search.
 - **Groups for a segment of 1024 records or more**, on in a new
-  index; integers of 8 bits off, since they make the file a quarter
+  index, as many as the index it joins asks for since 2026-12-09
+  ([the search](search.md)). A batch is 1024 chunks, so such a
+  segment is of one file of that many chunks or more, and most
+  segments of a run have no groups and are read whole; integers of 8 bits off, since they make the file a quarter
   longer.
 - **A search by text refreshes the index first**, and searches what
   is published if another run holds the lock; `--stale` skips the

@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use aildb::format::Measure;
-use aildb::search::groups::{arrange, permute, reorder};
+use aildb::search::groups::{arrange, count_within, default_count, permute, reorder};
 use aildb::search::{Counts, Hit, Query, search_counted};
 use aildb::store::{Index, compact};
 use common::{aildb, on, write};
@@ -338,6 +338,21 @@ fn recall_with_l2_where_a_group_is_spread_wide() {
     let (exact, _) = run(&index, &vectors[7], 10, None, None);
     assert_eq!(found, exact);
     assert!(r.passed < COUNT as u64 / 4);
+}
+
+#[test]
+fn the_groups_of_a_segment_that_joins_an_index() {
+    // alone, the square root of its records
+    assert_eq!(count_within(6250, 6250), default_count(6250));
+    assert_eq!(count_within(6250, 0), 79);
+    // in an index, the square root of the records of the index
+    assert_eq!(count_within(6250, 100_000), 316);
+    assert_eq!(count_within(6250, 25_000), 158);
+    // but groups of 16 records at the least
+    assert_eq!(count_within(2048, 1_000_000), 128);
+    // and never fewer than alone
+    assert_eq!(count_within(100, 1_000_000), 10);
+    assert_eq!(count_within(1, 1), 1);
 }
 
 #[test]

@@ -332,6 +332,80 @@ fn first(
     Ok(found)
 }
 
+/// The records of the segment `n` that are to be scored, in units: a
+/// segment without groups is one, and a group is one, with the least
+/// that a record of it can be far.
+fn units_of<'a>(
+    index: &'a Index,
+    (n, s): (usize, &'a Segment),
+    q: &[f32],
+    query: &Query,
+) -> Result<Vec<Unit<'a>>> {
+    let measure = index.header().measure;
+    let approximate = query.probes.is_some() || query.recall.is_some();
+    let by_share = approximate && query.probes.is_none();
+    let length = q
+        .iter()
+        .map(|x| f64::from(*x) * f64::from(*x))
+        .sum::<f64>()
+        .sqrt();
+    let Some(groups) = index.groups(s)? else {
+        return Ok(vec![Unit {
+            n,
+            s,
+            ranges: s.live_ranges(),
+            least: f32::NEG_INFINITY,
+            group: None,
+        }]);
+    };
+    let ranked = groups.ranked(measure, q);
+    let take = match (query.probes, query.recall) {
+        (Some(p), _) => p,
+        (None, Some(r)) => groups.probes_for(r),
+        (None, None) => ranked.len(),
+    };
+    // with `recall`, the groups are taken in the order of where
+    // their records are expected, and a group after those of the
+    // table is read too if `Reach` says so of it, once those of
+    // the table are read
+    let ranked: Vec<(groups::Ranked, Option<(f32, f64)>)> = ranked
+        .into_iter()
+        .map(|r| {
+            let place = by_share.then(|| {
+                let spread = match measure {
+                    Measure::L2 => f64::from(groups.spread(r.group)),
+                    Measure::Cosine | Measure::Dot => 0.0,
+                };
+                place_of(measure, length, r.mean, groups.radius(r.group), spread)
+            });
+            (r, place)
+        })
+        .collect();
+    let all = match query.probes {
+        Some(_) => take,
+        None => ranked.len(),
+    };
+    Ok(ranked
+        .iter()
+        .take(all)
+        .enumerate()
+        .map(|(place, (r, expected))| {
+            let (first, count) = groups.range(r.group);
+            Unit {
+                n,
+                s,
+                ranges: s.live_within(first, count),
+                least: match (approximate, place < take) {
+                    (true, true) => f32::NEG_INFINITY,
+                    (true, false) => expected.map_or(r.mean, |e| e.0),
+                    (false, _) => r.least,
+                },
+                group: *expected,
+            }
+        })
+        .collect())
+}
+
 /// The `limit` nearest records of the index for the query, nearest
 /// first.
 pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
@@ -342,71 +416,7 @@ pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
 pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)> {
     let q = prepare(index, query)?;
     let measure = index.header().measure;
-    // the records that are to be scored, in units: a segment without
-    // groups is one, and a group is one, with the least that a record
-    // of it can be far
-    let approximate = query.probes.is_some() || query.recall.is_some();
-    let by_share = approximate && query.probes.is_none();
-    let length = q
-        .iter()
-        .map(|x| f64::from(*x) * f64::from(*x))
-        .sum::<f64>()
-        .sqrt();
-    let mut units: Vec<Unit> = Vec::new();
-    for (n, s) in index.segments().iter().enumerate() {
-        let Some(groups) = index.groups(s)? else {
-            units.push(Unit {
-                n,
-                s,
-                ranges: s.live_ranges(),
-                least: f32::NEG_INFINITY,
-                group: None,
-            });
-            continue;
-        };
-        let ranked = groups.ranked(measure, &q);
-        let take = match (query.probes, query.recall) {
-            (Some(p), _) => p,
-            (None, Some(r)) => groups.probes_for(r),
-            (None, None) => ranked.len(),
-        };
-        // with `recall`, the groups are taken in the order of where
-        // their records are expected, and a group after those of the
-        // table is read too if `Reach` says so of it, once those of
-        // the table are read
-        let ranked: Vec<(groups::Ranked, Option<(f32, f64)>)> = ranked
-            .into_iter()
-            .map(|r| {
-                let place = by_share.then(|| {
-                    let spread = match measure {
-                        Measure::L2 => f64::from(groups.spread(r.group)),
-                        Measure::Cosine | Measure::Dot => 0.0,
-                    };
-                    place_of(measure, length, r.mean, groups.radius(r.group), spread)
-                });
-                (r, place)
-            })
-            .collect();
-        let all = match query.probes {
-            Some(_) => take,
-            None => ranked.len(),
-        };
-        for (place, (r, expected)) in ranked.iter().take(all).enumerate() {
-            let (first, count) = groups.range(r.group);
-            units.push(Unit {
-                n,
-                s,
-                ranges: s.live_within(first, count),
-                least: match (approximate, place < take) {
-                    (true, true) => f32::NEG_INFINITY,
-                    (true, false) => expected.map_or(r.mean, |e| e.0),
-                    (false, _) => r.least,
-                },
-                group: *expected,
-            });
-        }
-    }
-    units.sort_by(|a, b| a.least.total_cmp(&b.least).then(a.n.cmp(&b.n)));
+    let by_share = query.recall.is_some() && query.probes.is_none();
     let empty = || First {
         exact: TopK::new(query.limit),
         most: TopK::new(query.limit),
@@ -490,6 +500,20 @@ pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)
     // out. Nothing of the result depends on it: a record that is left
     // out is farther than every record of the result.
     let work = || -> Result<(TopK, Counts)> {
+        // the groups of each segment are ranked on a thread of their
+        // own, since an index of many segments has many means; the
+        // units are in the order of the segments, whichever thread
+        // ranked which
+        let mut units: Vec<Unit> = index
+            .segments()
+            .par_iter()
+            .enumerate()
+            .map(|segment| units_of(index, segment, &q, query))
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .flatten()
+            .collect();
+        units.sort_by(|a, b| a.least.total_cmp(&b.least).then(a.n.cmp(&b.n)));
         let mut held = 0u64;
         let split = units
             .iter()

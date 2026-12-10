@@ -7,7 +7,8 @@
 //! filter. For the searches that may miss records the share of the
 //! ten nearest that they found is counted. The same records are then
 //! written as an index of `SEGMENTS` segments (16), each with integers
-//! and groups of its own, and searched; and the eighth of them that a
+//! and groups of its own, as many as a segment that is appended to the
+//! segments before it has, and searched; and the eighth of them that a
 //! filter by the language leaves, as an index of its own.
 //!
 //! A second table is of the executable itself, started for each line:
@@ -30,7 +31,7 @@ use aildb::build::{Input, build};
 use aildb::format::Measure;
 use aildb::format::rows::Rows;
 use aildb::search::filter::Filter;
-use aildb::search::groups::{arrange, default_count};
+use aildb::search::groups::{arrange, count_within};
 use aildb::search::{Query, search_counted};
 use aildb::store::{Index, NewSegment, Writer};
 
@@ -371,7 +372,7 @@ fn main() {
     for k in 0..segments {
         let (first, end) = (k * n / segments, (k + 1) * n / segments);
         let part = Rows::whole(d * 4, &source.vectors(whole)[first * d * 4..end * d * 4]);
-        let arranged = arrange(&part, d, default_count(end - first), measure, None).unwrap();
+        let arranged = arrange(&part, d, count_within(end - first, end), measure, None).unwrap();
         let runs: Vec<&[u8]> = arranged
             .order
             .iter()

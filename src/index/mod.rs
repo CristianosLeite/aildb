@@ -16,7 +16,7 @@ use crate::format::bytes::put_f32s;
 use crate::format::record::{Record, Value, ValueRef};
 use crate::format::rows::Rows;
 use crate::format::{Header, Measure};
-use crate::search::groups::{arrange, default_count, permute, reorder};
+use crate::search::groups::{arrange, count_within, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::{Index, NewSegment, Writer, compact_as};
 use chunk::{Chunk, Limits, MAX_FILE, MAX_PDF};
@@ -514,7 +514,8 @@ pub fn run_with(
                 let arranged = arrange(
                     &Rows::whole(dimension * 4, &bytes),
                     dimension,
-                    default_count(count),
+                    // as many groups as the index it joins asks for
+                    count_within(count, writer.root().live() as usize + count),
                     Measure::Cosine,
                     // a part of a run is few records: their numbers
                     // are in memory

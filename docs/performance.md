@@ -369,6 +369,43 @@ The file is 4 bytes a group longer: 390542128 bytes where it was
 exact search reads no spread, and its two rows differ by what two
 runs differ.
 
+### The groups of a segment that is appended
+
+Since 2026-12-09 a segment that is appended has as many groups as
+the index it joins asks for: the square root of the records of the
+index with it, where it was that of its own records, but groups of
+16 records at the least; and a search ranks the groups of each
+segment on a thread of its own. The rows of 16 segments of `make
+bench` are written so, each segment after those before it, so the
+first has 79 groups and the last 316. `make bench` and `make bench
+MEASURE=l2` before and after, both on 2026-12-09 on the machine of
+the subsection above. *Before* is the revision `9a46fc6`, *after* is
+that revision with the benchmark, the groups and the search of this
+commit.
+
+| measure | search | | build s | bytes | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|---|---|
+| cosine | exact | before | 2.2 | 393523896 | 4.00 | 5.20 | all | 0.0055 |
+| cosine | exact | after | 5.4 | 399582888 | 4.10 | 5.61 | all | 0.0078 |
+| cosine | recall 0.95 | before | 2.2 | 393523896 | 1.44 | 2.87 | 1.000 near, 0.515 anywhere | 0.0614 |
+| cosine | recall 0.95 | after | 5.4 | 399582888 | 0.91 | 2.08 | 1.000 near, 0.837 anywhere | 0.0914 |
+| l2 | exact | before | 2.2 | 393468312 | 4.63 | 6.31 | all | 0.0117 |
+| l2 | exact | after | 5.5 | 399990520 | 4.78 | 6.65 | all | 0.0124 |
+| l2 | recall 0.95 | before | 2.2 | 393468312 | 2.25 | 5.01 | 1.000 near, 0.855 anywhere | 0.0534 |
+| l2 | recall 0.95 | after | 5.5 | 399990520 | 1.86 | 3.59 | 1.000 near, 0.925 anywhere | 0.0979 |
+
+`make bench MEASURE=dot` after: 4.33 ms and 6.78 ms for the exact
+search, and with `recall 0.95` 1.16 ms and 2.46 ms, 0.990 near and
+0.836 anywhere, where the same records and queries had 0.981 and
+0.694 in the tables above.
+
+Every segment with the 316 groups of the whole index, in a run that
+was not kept, found 0.933 of the ten nearest with `cosine`, which is
+what one segment finds, for 3.03 ms at the median of a search with
+`recall` and 5.88 ms of an exact one before the groups were ranked on
+several threads, and a build of 7.5 s; 158 groups each found 0.782
+and 632 found 0.984.
+
 ## What they say
 
 **The target.** The target that was proposed, and still waits for
@@ -435,6 +472,15 @@ measures reaches fewer of the groups that hold a result. For queries
 that are like the records it found 0.996. So `aildb index` compacts
 an index that has more than 16 segments ([index.md](index.md)), and
 an index that is searched with `recall` is better compacted before.
+
+**The groups of a segment that is appended** are since 2026-12-09
+as many as the index it joins asks for, and such an index of 16
+segments gives a search with `recall` 0.837 of the ten nearest of a
+query unlike the records where it gave 0.515, with `l2` 0.925 where
+it gave 0.855, and no later: 0.91 ms against 1.44 ms at the median.
+One segment finds 0.934, so a compaction still gains, and the
+segments cost their build more, 5.4 s against 2.2 s, and the file
+6 MB of means. An exact search costs what it cost.
 
 **The command** adds to a search what a process costs: 49.94 ms at
 the median where the library took 20.90 ms for the same index on the

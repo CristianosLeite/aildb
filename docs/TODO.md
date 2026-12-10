@@ -8,20 +8,6 @@ has no section here. The decisions behind the steps are in
 `.agents/knowledge/architecture/`, and the questions still to be
 decided in `.agents/knowledge/status/open-items.md`.
 
-## 4. The approximate search
-
-- [ ] The groups of an index that is appended to: each segment has
-  its own or none until a run of `index` compacts, which it does
-  after 16 segments. Until then a search by `recall` of queries
-  unlike the records finds less than of one segment. The search
-  reads on over the groups of every segment by one bound since
-  2026-12-06, and found 0.332 against 0.910 of the ten nearest at
-  1,000,000 records, where it had found 0.069 against 0.548
-  (`docs/performance.md`). What is left is of the groups themselves:
-  a segment of few records has fewer groups than its records have
-  clusters, and their means say little. Groups made for the index
-  and not for each segment, by a run that appends, were not tried.
-
 ## 5. Embeddings in the process
 
 - [ ] Metal on a card of Apple that is no virtual one: the feature

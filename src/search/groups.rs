@@ -293,6 +293,20 @@ pub fn default_count(records: usize) -> usize {
     ((records as f64).sqrt().round() as usize).clamp(1, MAX_GROUPS)
 }
 
+/// The number of groups for a segment of `records` records that is
+/// appended to an index which has `index` records with it: as many as
+/// the whole index would have, so that a group of the segment is about
+/// as wide as a group of one segment of them all, but for a group of
+/// 16 records at the least, and never fewer than the segment alone
+/// would have. With its own square root a segment of few records has
+/// fewer groups than its records have clusters, and a search by
+/// `recall` finds less in it (`docs/performance.md`).
+pub fn count_within(records: usize, index: usize) -> usize {
+    default_count(index.max(records))
+        .min(records / 16)
+        .max(default_count(records))
+}
+
 /// Draws that are the same on every run, so that a build gives the
 /// same file for the same input.
 struct Draws(u64);

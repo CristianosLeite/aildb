@@ -275,6 +275,45 @@ fn a_run_while_another_holds_the_lock() {
 }
 
 #[test]
+fn a_segment_that_is_appended_has_the_groups_of_the_index() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    let lines = |from: usize, count: usize| -> String {
+        (from..from + count)
+            .map(|i| format!("word{i} w{}\n", i % 37))
+            .collect()
+    };
+    let groups = || {
+        Index::open(&dir.join(".aildb"))
+            .unwrap()
+            .verify()
+            .unwrap()
+            .groups
+    };
+    // a file of 1100 chunks is a segment of its own, in as many
+    // groups as the square root of its records
+    put(&dir, "one.txt", lines(0, 1100).as_bytes());
+    let r = line(&index(&dir, &["-m", "fake:16", "--lines", "1"]));
+    assert_eq!(r["records"], 1100);
+    let alone = groups();
+    assert!((30..=33).contains(&alone), "{alone} groups");
+    // a second one of as many chunks joins an index of 4400 records:
+    // it has more groups than the first, though no more records
+    put(&dir, "two.txt", lines(1100, 3300).as_bytes());
+    assert_eq!(line(&index(&dir, &[]))["records"], 4400);
+    let two = groups() - alone;
+    put(&dir, "three.txt", lines(4400, 1100).as_bytes());
+    let r = line(&index(&dir, &[]));
+    assert_eq!(
+        (r["records"].as_u64(), r["compacted"].as_bool()),
+        (Some(5500), Some(false))
+    );
+    let three = groups() - alone - two;
+    assert!(three > alone + 20 && three <= 1100 / 16, "{three} groups");
+    assert!(aildb::search::groups::count_within(1100, 5500) == 68);
+}
+
+#[test]
 fn many_chunks_in_groups_and_integers() {
     let top = tempfile::tempdir().unwrap();
     let dir = top.path().join("d");
