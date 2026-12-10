@@ -304,6 +304,63 @@ fn a_file_that_cannot_be_read_keeps_its_records() {
     assert_eq!(line(&index(&dir, &[]))["removed"], 1);
 }
 
+/// A file that git lists below a directory that cannot be entered is
+/// no file that went away either: the listing fails, and the index
+/// keeps its records.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_looked_at_keeps_its_records() {
+    use std::os::unix::fs::PermissionsExt;
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("repo");
+    put(&dir, "nested/tracked.txt", b"a line that git tracks\n");
+    put(&dir, "top.txt", b"a line beside it\n");
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(&dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
+            .args(args)
+            .env("GIT_CEILING_DIRECTORIES", top.path())
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    if !git(&["init", "-q"]) {
+        eprintln!("no git: the test did nothing");
+        return;
+    }
+    assert!(git(&["add", "."]));
+    assert!(git(&["commit", "-q", "-m", "one"]));
+    assert_eq!(line(&index(&dir, &["-m", "fake:8"]))["git"], true);
+    let before = names(&dir);
+    assert_eq!(before.len(), 2);
+    let nested = dir.join("nested");
+    std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o600)).unwrap();
+    if std::fs::symlink_metadata(nested.join("tracked.txt")).is_ok() {
+        // the administrator enters it all the same
+        return;
+    }
+    let r = index(&dir, &[]);
+    std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(r.code, Some(4));
+    assert_eq!(r.out, "");
+    assert!(
+        r.err.starts_with("aildb: cannot look at ") && r.err.contains("tracked.txt"),
+        "{}",
+        r.err
+    );
+    assert_eq!(names(&dir), before);
+    // entered again, nothing of it changed
+    let r = line(&index(&dir, &[]));
+    assert_eq!(
+        (r["changed"].as_u64(), r["removed"].as_u64()),
+        (Some(0), Some(0))
+    );
+    // and a file that is no longer there takes its records with it
+    std::fs::remove_file(nested.join("tracked.txt")).unwrap();
+    assert_eq!(line(&index(&dir, &[]))["removed"], 1);
+}
+
 #[test]
 fn a_run_while_another_holds_the_lock() {
     let (_top, dir) = directory();

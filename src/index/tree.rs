@@ -23,7 +23,8 @@ pub struct Entry {
 
 /// The files of `dir` and how many names were passed over because they
 /// are no file of an index: a link, a name that is not UTF-8, a file
-/// that went away.
+/// that went away. A name that cannot be looked at is none of them:
+/// it is an error of the listing.
 pub struct Listed {
     pub entries: Vec<Entry>,
     pub passed_over: u64,
@@ -56,7 +57,7 @@ pub fn list(dir: &Path) -> Result<Listed> {
         }
         // the file itself and every directory on the way to it: none
         // is a link
-        match plain_file(dir, &path) {
+        match plain_file(dir, &path)? {
             Some((bytes, modified)) => entries.push(Entry {
                 path,
                 bytes,
@@ -75,25 +76,42 @@ pub fn list(dir: &Path) -> Result<Listed> {
 }
 
 /// The length and the time of the file at `path` below `dir`, if it is
-/// a regular file that no link leads to.
-fn plain_file(dir: &Path, path: &str) -> Option<(u64, i128)> {
+/// a regular file that no link leads to; nothing if it is another
+/// thing or is not there. That it cannot be looked at, for the
+/// permissions of a directory on the way or for an error of the disk,
+/// is an error: the file may well be there, and a run that passed it
+/// over would take its records out of the index.
+fn plain_file(dir: &Path, path: &str) -> Result<Option<(u64, i128)>> {
     let mut at = dir.to_path_buf();
     let names: Vec<&str> = path.split('/').collect();
     for (i, name) in names.iter().enumerate() {
         if name.is_empty() || *name == "." || *name == ".." {
-            return None;
+            return Ok(None);
         }
         at.push(name);
-        let meta = std::fs::symlink_metadata(&at).ok()?;
+        let meta = match std::fs::symlink_metadata(&at) {
+            Ok(meta) => meta,
+            Err(e) if gone(&e) => return Ok(None),
+            Err(e) => return Err(Error::io(format!("cannot look at {}", at.display()), e)),
+        };
         let last = i + 1 == names.len();
         if last && meta.is_file() {
-            return Some((meta.len(), modified(&meta)));
+            return Ok(Some((meta.len(), modified(&meta))));
         }
         if last || !meta.is_dir() {
-            return None;
+            return Ok(None);
         }
     }
-    None
+    Ok(None)
+}
+
+/// Whether an error says that a name is not there: it is none, or a
+/// name on the way to it is no directory.
+fn gone(e: &std::io::Error) -> bool {
+    matches!(
+        e.kind(),
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+    )
 }
 
 pub fn modified(meta: &std::fs::Metadata) -> i128 {
@@ -154,9 +172,16 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<Option<String>>) -> Result<()> {
             out.push(None);
             continue;
         };
-        let Ok(kind) = item.file_type() else {
-            out.push(None);
-            continue;
+        let kind = match item.file_type() {
+            Ok(kind) => kind,
+            Err(e) if gone(&e) => {
+                out.push(None);
+                continue;
+            }
+            Err(e) => {
+                let at = item.path();
+                return Err(Error::io(format!("cannot look at {}", at.display()), e));
+            }
         };
         let path = match prefix.is_empty() {
             true => name.clone(),

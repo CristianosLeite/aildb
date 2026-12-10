@@ -165,9 +165,11 @@ written from then on, change no record.
   for an error of the disk, ends the run with status 4 and the name
   of the file: the index keeps the records it has of it, and nothing
   of that run is published. Only a file that is no longer there when
-  it is read is one that went away. A search by text and a call of
-  the MCP server, which refresh the index first, fail the same way
-  until the file is read or is left out.
+  it is read is one that went away. A name that is listed and cannot
+  be looked at, for the permissions of a directory on the way to it,
+  ends the run the same way before anything is read. A search by
+  text and a call of the MCP server, which refresh the index first,
+  fail the same way until the file is read or is left out.
 - If the engine fails, the run ends with status 7. The parts it
   published are of the index, and the next run does what is left.
 - A run that is killed leaves the index as its last publication made
