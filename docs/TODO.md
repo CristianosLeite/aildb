@@ -15,14 +15,13 @@ decided in `.agents/knowledge/status/open-items.md`.
   card took three times what its processor took
   (`docs/embedding.md`).
 - [ ] An image as the data of a record, embedded by a model whose
-  texts and images share one space. It begins with an experiment: if
-  llama.cpp gives no such embedding that can be used, the item stays
-  here with what was found.
-  Found on 2026-12-06, before any experiment: the crate of llama.cpp
-  has the interface for it (`mtmd`, a feature that is not built
-  here), and the development machine has no model file of that kind,
-  so nothing was run. It waits for such a model, a GGUF file and its
-  projector.
+  texts and images share one space. The experiment it began with
+  was made on 2026-12-09: llama.cpp gives such an embedding, by the
+  feature `mtmd` of its crate and a model of two files, and each of
+  four pictures was nearest to the text that says what it shows
+  (`.agents/knowledge/architecture/embedding.md`). What is left is
+  the engine itself: a model that is a GGUF file and its projector,
+  `Embedder` given an image, and `aildb embed` of one.
 
 ## 6. The index of a directory
 

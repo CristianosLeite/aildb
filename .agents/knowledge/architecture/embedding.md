@@ -126,3 +126,27 @@ feature `static-stdcxx` the first is linked in
   of 4 bits a text alone is 0.997 of what it is among others, on the
   processor as on the card, and the test with a model file, which
   asks for 0.9999, fails.
+- **llama.cpp gives the embedding of an image in the space of the
+  texts of a model** (2026-12-09). The experiment that step 5 began
+  with was made on the development machine, with a program that is
+  not kept: the crate `llama-cpp-2` 0.1.161 with its feature `mtmd`,
+  the model Qwen3-VL-Embedding-2B as a GGUF of 4 bits and its
+  projector of 16 bits (the repository
+  `gorse-io/Qwen3-VL-Embedding-2B-GGUF`, Apache-2.0, two files of
+  1.1 GB and 0.8 GB), on the processor. A text and an image are each
+  put into the chat form the model was trained with, after the
+  system line `Represent the user's input.`; the image is a bitmap
+  that `mtmd` cuts into tokens and evaluates into the context, and
+  the vector is that of the last token (the pooling `last`),
+  normalized. Four pictures drawn for it, three shapes of one colour
+  each and a page with the lines of an invoice, were each nearest by
+  the cosine to the text that says what it shows among six texts,
+  far from the next one, and the three shapes nearer to each other
+  than to the page. So the item is no longer whether it can be done.
+  What it asks of the engine, none of it built: a model that is two
+  files, whose identity is both; `Embedder` given the bytes of an
+  image as well as a text; a second library of llama.cpp in the
+  executable (`mtmd`, with its readers of pictures); and a time for
+  an image that is of seconds on a processor, where a text is of
+  milliseconds. A model of that kind is not the model of an index of
+  texts, so an index has one or the other. Waits for review.
