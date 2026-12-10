@@ -34,8 +34,10 @@ With `-d` and without `--stale` each call first refreshes the index
 as `aildb index DIRECTORY` does, with the model that is loaded: a
 file that was written since the call before is found. If another
 process holds the lock the call does not wait, and searches what is
-published. If the index was made anew with another model, that model
-is loaded in the place of the one the server had.
+published. If the index was made anew with another model, the
+refresh embeds with that model and not with the one the server had,
+which it finds under the lock of the index, and that model is then
+loaded in the place of the one the server had.
 
 ## The tool
 
@@ -120,7 +122,8 @@ distribution has to be started first.
 speaks the protocol on its pipes: the handshake and the list of the
 tools, searches with a limit, filters and `recall`, a file written
 between two calls, an append and a compaction by another process and
-an index made anew with another model between two calls, `--stale`,
+an index made anew with another model between two calls, with a
+file that is new at the next one, `--stale`,
 the messages a client gets wrong, the file of an index by a vector
 and by words, and the servers that do not start. By hand on
 2026-12-06 a session with the GGUF of nomic-embed-text answered four

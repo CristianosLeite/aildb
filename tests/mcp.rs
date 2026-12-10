@@ -207,6 +207,14 @@ fn the_index_read_again_after_an_append_and_a_compaction() {
         &["index", dir.to_str().unwrap(), "-m", "fake:32"],
     );
     assert_eq!(r.code, Some(0), "{}", r.err);
+    // with a file that is new, which the refresh of the next call
+    // embeds: by the model of the index, not by the one the server
+    // had loaded
+    put(&dir, "moon.txt", b"crater regolith\n");
+    assert_eq!(
+        s.names(json!({"query": "crater regolith", "limit": 1})),
+        ["moon.txt:1-1"]
+    );
     assert_eq!(
         s.names(json!({"query": "comet nebula", "limit": 1})),
         ["sky.txt:1-1"]

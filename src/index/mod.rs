@@ -238,14 +238,23 @@ pub fn run(dir: &Path, options: &Options, progress: &mut dyn FnMut(Progress)) ->
     run_with(dir, options, None, progress)
 }
 
-/// `run` with an engine that is loaded already, if `given` is one: it
-/// must be the engine of the model the run is to use, which the caller
-/// knows from the configuration of the index. Without it the model is
-/// loaded when there is something to embed.
+/// An engine that is loaded already, and the SHA-256 of its model as
+/// the configuration of an index says it.
+pub struct Loaded<'a> {
+    pub model_sha256: &'a str,
+    pub engine: &'a mut dyn Embedder,
+}
+
+/// `run` with an engine that is loaded already, if `given` is one. It
+/// is used if its model is the one of the run, which is known only
+/// under the lock: another run may have made the index again with
+/// another model since the caller read its configuration. Otherwise,
+/// and without it, the model is loaded when there is something to
+/// embed.
 pub fn run_with(
     dir: &Path,
     options: &Options,
-    given: Option<&mut dyn Embedder>,
+    given: Option<Loaded>,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Summary> {
     let started = now();
@@ -394,8 +403,9 @@ pub fn run_with(
     // new file needs the dimension
     let embeds = todo.iter().any(|t| !t.chunks.is_empty());
     let mut owned: Box<dyn Embedder>;
+    let given = given.filter(|g| g.model_sha256 == config.model_sha256);
     let mut engine: Option<&mut dyn Embedder> = match (given, embeds || held.is_none()) {
-        (Some(e), _) => Some(e),
+        (Some(g), _) => Some(g.engine),
         (None, true) => {
             owned = embed::open(&config.model, &options.engine)?;
             Some(owned.as_mut())
@@ -626,15 +636,20 @@ impl Texts {
         Ok(Texts { config, engine })
     }
 
-    /// The index refreshed with the engine that is loaded, as `run`
-    /// does it. If the index is then of another model, that model is
-    /// loaded in the place of the one that was.
+    /// The index refreshed as `run` does it, with the engine that is
+    /// loaded if the index is still of its model. If the index is of
+    /// another model, the run loads that one, and it is then loaded
+    /// here in the place of the one that was.
     pub fn refresh(&mut self, dir: &Path, engine: &embed::Options) -> Result<Summary> {
         let options = Options {
             engine: engine.clone(),
             ..Default::default()
         };
-        let done = run_with(dir, &options, Some(self.engine.as_mut()), &mut |_| {});
+        let loaded = Loaded {
+            model_sha256: &self.config.model_sha256,
+            engine: self.engine.as_mut(),
+        };
+        let done = run_with(dir, &options, Some(loaded), &mut |_| {});
         self.reload(dir, engine)?;
         done
     }
