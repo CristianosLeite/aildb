@@ -27,9 +27,13 @@
 # make dist-check [MODEL=FILE]
 #                  that archive run in a container without Rust, git
 #                  and network
-# make image        the image localhost/aildb:<version> of Containerfile
-# make image-check [MODEL=FILE]
-#                  containers of that image without a network
+# make image [FEATURES=] [BASE=]
+#                  the image localhost/aildb:<version> of Containerfile;
+#                  for a graphics card, the feature and an image with
+#                  its toolkit
+# make image-check [MODEL=FILE] [GPU=1]
+#                  containers of that image without a network, with
+#                  GPU=1 given the graphics cards of the host
 # make pdfs DIR=DIRECTORY
 #                  what the reader of an index takes of the PDF files
 #                  of a directory, beside pdftotext

@@ -10,8 +10,13 @@
 # library is linked in. The compiler is the GCC 13 that the system
 # has beside its own, since llama.cpp is not built by GCC 8, and Rust
 # is the stable toolchain of rustup.
+#
+# For a graphics card of NVIDIA, BASE names an image of that system
+# with the toolkit of CUDA and FEATURES the feature with it
+# (docs/container.md).
 
-FROM docker.io/library/almalinux:8 AS build
+ARG BASE=docker.io/library/almalinux:8
+FROM $BASE AS build
 RUN dnf install -y gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ \
       gcc-toolset-13-libstdc++-devel cmake make clang-devel \
  && dnf clean all
@@ -21,6 +26,9 @@ WORKDIR /src
 COPY . .
 # which parts the executable has
 ARG FEATURES=llama
+# the compiler of CUDA is told what the others are told by cargo: its
+# objects are linked into an executable that is loaded anywhere
+ENV CUDAFLAGS=-fPIC
 RUN cargo build --release --locked --no-default-features \
       --features "$FEATURES,static-stdcxx" \
  && cp target/release/aildb /aildb

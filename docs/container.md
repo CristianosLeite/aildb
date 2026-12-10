@@ -51,12 +51,53 @@ podman run --rm -i -v ~/projects/mine:/work -v ~/models:/models:ro localhost/ail
 Each start of a container loads the model; a client keeps the one
 container of its session.
 
-## What is not verified
+## A host with SELinux
 
-A host with SELinux, where a mounted directory needs `:z`, and a
-graphics card given to the container, for which the image would have
-to be built with a feature of a card ([embedding.md](embedding.md)):
-no machine with either was at hand.
+Where SELinux is enforced, a container reads and writes only what
+has the label of containers, and a directory of the host has
+another: `aildb` then ends with `Permission denied` for the file it
+is to open. `:z` after what is mounted gives the directory that
+label, for every container:
+
+```
+podman run --rm -v ~/projects/mine:/work:z -v ~/models:/models:ro,z \
+       localhost/aildb index . -m /models/nomic-embed-text.gguf
+```
+
+The label stays on the directory. One that other programs of the
+system read by its label, as the home directory of a user itself, is
+not to be given another: a directory of its own is mounted, or
+`--security-opt label=disable` runs the one container without the
+separation of SELinux and changes no label.
+
+## A graphics card
+
+The image is built for the processor. For a card of NVIDIA it is
+built with the feature `cuda`, in an image that has the toolkit of
+CUDA on the system of the build, which `BASE` names:
+
+```
+make image FEATURES=llama,cuda \
+     BASE=docker.io/nvidia/cuda:13.3.1-devel-rockylinux8 TAG=localhost/aildb-cuda:0.3.0
+```
+
+The executable has the libraries of CUDA in it but for the one of
+the driver ([embedding.md](embedding.md)), so the last stage is the
+same Debian, and the host gives a container its cards and that
+library with the toolkit of NVIDIA for containers: `--gpus all` of
+docker, `--device nvidia.com/gpu=all` of podman.
+
+```
+docker run --rm --gpus all -v ~/projects/mine:/work -v ~/models:/models:ro \
+       localhost/aildb-cuda index . -m /models/nomic-embed-text.gguf
+```
+
+`aildb devices` in such a container lists the card, and
+`make image-check GPU=1` asks for it. Without the cards the
+executable of that image does not start, since the library of the
+driver is not there: it is an image for hosts that have a card, and
+the other one is for the rest. Its executable is 714 MB and the
+image 1.47 GB, where the image for the processor is 258 MB.
 
 ## What was checked
 
@@ -86,3 +127,30 @@ container the number of the user of the host. With
 passed without a model and with the same model file. It passed so
 again the same day with the image whose executable is built on
 AlmaLinux 8 ([install.md](install.md)).
+
+On 2026-12-09, on a host with SELinux that is enforced: Fedora
+CoreOS 45.20261118.3.1 as a virtual machine of QEMU, podman 6.2.0
+that is not run by root, the image built by docker on the
+development machine at the revision `9d693bf` and loaded there from
+a file. A container that was given a directory of the home of the
+user ended with `cannot open records.jsonl: Permission denied` and
+the status 4; with `:z` it built the index, and the files of the
+directory then had the type `container_file_t`; with
+`--security-opt label=disable` and no `:z` it built one in another
+directory, whose files kept the type `user_home_t`.
+`tools/image-check.sh` passed there without a model and with the
+GGUF of nomic-embed-text v1.5, whose directory kept its type.
+
+The same day, on the development machine, which has a GeForce RTX
+3050 of 4 GB with the driver 620.70.10, docker 29.10.1 and the
+toolkit of NVIDIA for containers 1.20.2: `make image` with
+`FEATURES=llama,cuda` and
+`BASE=docker.io/nvidia/cuda:13.3.1-devel-rockylinux8` built the image
+under another name, once the compiler of CUDA was told `-fPIC`
+(`CUDAFLAGS` in `Containerfile`), without which the executable was
+not linked. `make image-check GPU=1` passed without a model and with
+the GGUF of nomic-embed-text v1.5, each container given the card by
+`--gpus all`: `devices` listed `CUDA0`, and the work tree was indexed
+and searched in words with the model on it. A container of that
+image without the card ended with `libcuda.so.1: cannot open shared
+object file`. podman with a card was not run: the machine has none.

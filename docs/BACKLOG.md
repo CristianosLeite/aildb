@@ -444,6 +444,12 @@ What is done, under the step of `TODO.md` it was an item of.
   Rocky Linux 9. The build stage of `Containerfile` is AlmaLinux 8
   since, the executable asks for `GLIBC_2.28`, and `make dist-check`
   passes in each of those (2026-12-07).
+- [x] The image on a host with SELinux, and with a graphics card
+  given to the container: `make image-check` gives what it mounts
+  the label of containers and passed on Fedora CoreOS with podman;
+  `make image FEATURES=llama,cuda BASE=...` builds an image for a
+  card of NVIDIA, and `make image-check GPU=1` passed with docker
+  and a GeForce RTX 3050 (`docs/container.md`, 2026-12-09).
 - [x] An archive for macOS run on another machine than the one that
   built it, and with a model file: the job `elsewhere` of the
   workflow takes each to runners that have no sources, for ARM one

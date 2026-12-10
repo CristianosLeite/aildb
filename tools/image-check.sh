@@ -9,7 +9,13 @@
 # is expected. The git of the image makes a work tree there. With
 # MODEL=FILE, a file of GGUF that is mounted to be read, that work
 # tree is indexed, which leaves out the file that git ignores, and
-# searched in words.
+# searched in words. With GPU=1 the containers are given the graphics
+# cards of the host, by the toolkit of NVIDIA for containers: the
+# image, built for one (docs/container.md), is to list a card, and the
+# model is computed on it. On a host with SELinux what is mounted is
+# given the label that lets a container read and write it (`:z`), and
+# the model file is copied beside the work first, so that no directory
+# of the user is given another label.
 #
 # podman runs the containers or, where there is none, docker;
 # CONTAINER names another command.
@@ -38,9 +44,21 @@ printf 'A hammer drives a nail.\n' > "$work/w/tree/tools.txt"
 printf 'A secret that git ignores.\n' > "$work/w/tree/secret.txt"
 printf 'secret.txt\n' > "$work/w/tree/.gitignore"
 
+# with SELinux a container may read and write only what has its
+# label: `:z` gives it to what is mounted
+label=
+if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
+	label=z
+fi
 models=
 if [ -n "${MODEL-}" ]; then
-	models="-v $(cd "$(dirname "$MODEL")" && pwd):/models:ro"
+	from=$(cd "$(dirname "$MODEL")" && pwd)
+	if [ -n "$label" ]; then
+		mkdir "$work/models"
+		cp "$MODEL" "$work/models/"
+		from=$work/models
+	fi
+	models="-v $from:/models:ro${label:+,$label}"
 	model=/models/$(basename "$MODEL")
 fi
 # the user of the host in a container. podman that is not run by root
@@ -51,14 +69,23 @@ user="--user $(id -u):$(id -g)"
 case $(basename "$container") in
 	podman) [ "$(id -u)" -eq 0 ] || user="--userns=keep-id $user" ;;
 esac
+# the cards of the host, and the model on the first of them: a run
+# fails if the image has none
+gpu=
+if [ -n "${GPU-}" ]; then
+	gpu="--gpus all -e AILDB_DEVICE=gpu"
+	case $(basename "$container") in
+		podman) gpu="--device nvidia.com/gpu=all -e AILDB_DEVICE=gpu" ;;
+	esac
+fi
 # a container of the image: its command is aildb unless ENTRY names
 # another, and its directory is /work or below it
 run() {
 	at=$1
 	shift
 	# shellcheck disable=SC2086
-	"$container" run --rm -i --network none $user \
-		-v "$work/w:/work" $models -w "/work$at" ${ENTRY:+--entrypoint "$ENTRY"} "$tag" "$@"
+	"$container" run --rm -i --network none $user $gpu \
+		-v "$work/w:/work${label:+:$label}" $models -w "/work$at" ${ENTRY:+--entrypoint "$ENTRY"} "$tag" "$@"
 }
 bytes='s/"bytes[a-z_]*":[0-9]*/"bytes":N/g'
 {
@@ -77,6 +104,9 @@ bytes='s/"bytes[a-z_]*":[0-9]*/"bytes":N/g'
 	ENTRY=git run /tree -c user.name=check -c user.email=check@example.invalid commit -q -m files
 	ENTRY=git run /tree ls-files | tr '\n' ' '
 	echo
+	if [ -n "$gpu" ]; then
+		run "" devices | grep -o '"kind":"gpu"' | head -1
+	fi
 	if [ -n "$models" ]; then
 		run /tree index . -m "$model" | grep -o '"records":[0-9]*,\|"git":[a-z]*' | tr -d '\n'
 		echo
@@ -99,6 +129,9 @@ aildb $version
 A local vector database in one file
 .gitignore animals.txt tools.txt 
 EXPECTED
+if [ -n "$gpu" ]; then
+	printf '"kind":"gpu"\n' >> "$work/expected"
+fi
 if [ -n "$models" ]; then
 	printf '"records":3,"git":true\n"name":"animals.txt:1-1"\n' >> "$work/expected"
 fi

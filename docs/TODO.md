@@ -48,7 +48,5 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 
 ## 10. Distribution
 
-- [ ] The image on a host with SELinux, and with a graphics card
-  given to the container: no machine with either was at hand.
 - [ ] The release of 0.3.0: the branch `rust-engine` merged into
   `main`, the tag, and the five archives of the workflow.
