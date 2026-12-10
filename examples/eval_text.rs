@@ -12,7 +12,10 @@
 //! `records.jsonl`, `vectors.f32` and `dimension`, the input of `aildb
 //! build`, and `queries.f32` with `answers.tsv`, a line for each query
 //! with the numbers of its answers. The vectors are added to as they
-//! are computed, and a run that was ended goes on where the file ends.
+//! are computed, and a run that was ended goes on where the file ends,
+//! if `vectors.key` says that they are of this collection, this model
+//! and this prefix of a document: otherwise every passage is embedded
+//! again. Vectors beyond `COUNT` are cut off.
 //! `DOCUMENT_PREFIX` and `QUERY_PREFIX` are put before a text, and
 //! `AILDB_DEVICE` names the device of the model.
 //!
@@ -69,16 +72,36 @@ fn embed(dir: &Path, model: &str, count: usize) -> Result<()> {
     let mut engine = open(model, &options)?;
     let dimension = engine.dimension();
     let width = dimension * 4;
-    // the vectors that an earlier run left, whole ones alone
+    // what the vectors of a run are of: the collection by its length,
+    // the model by the SHA-256 of its file, or by its name if it is no
+    // file, and what is put before a passage and how much of it is taken
+    let collection = std::fs::metadata(dir.join("collection.tsv"))
+        .map_err(read)?
+        .len();
+    let identity =
+        aildb::embed::file_sha256(Path::new(model)).unwrap_or_else(|_| model.to_string());
+    let key = format!(
+        "collection {collection}\nmodel {identity}\ndimension {dimension}\nbytes {BYTES}\nprefix {of_document:?}\n"
+    );
+    let keyed = dir.join("vectors.key");
+    let same = std::fs::read_to_string(&keyed).is_ok_and(|k| k == key);
+    // the vectors that an earlier run of that key left, whole ones
+    // alone and no more than are asked for
     let path = dir.join("vectors.f32");
     let had = std::fs::metadata(&path).map_or(0, |m| m.len());
-    let done = (had / width as u64) as usize;
+    let done = if same {
+        ((had / width as u64) as usize).min(count)
+    } else {
+        0
+    };
     let file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(&path)
         .map_err(failed)?;
     file.set_len((done * width) as u64).map_err(failed)?;
+    // the key is written once no vector of another one is left
+    std::fs::write(&keyed, &key).map_err(failed)?;
     let mut vectors = BufWriter::with_capacity(1 << 20, file);
     let mut bytes = Vec::with_capacity(TEXTS * width);
     let mut embed_all = |texts: &[String], kind: Kind, out: &mut dyn Write| -> Result<()> {
@@ -122,7 +145,7 @@ fn embed(dir: &Path, model: &str, count: usize) -> Result<()> {
         if some.len() == TEXTS {
             embed_all(&some, Kind::Document, &mut vectors)?;
             some.clear();
-            if (i + 1) % (TEXTS * 16) == 0 {
+            if (i + 1 - done) % (TEXTS * 16) == 0 {
                 vectors.flush().map_err(failed)?;
                 let rate = (i + 1 - done) as f64 / started.elapsed().as_secs_f64();
                 eprintln!("{} of {count} passages, {rate:.0} a second", i + 1);
