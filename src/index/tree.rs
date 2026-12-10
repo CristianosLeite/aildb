@@ -105,6 +105,14 @@ fn plain_file(dir: &Path, path: &str) -> Result<Option<(u64, i128)>> {
     Ok(None)
 }
 
+/// Looks at a path that an index has records of and the listing has
+/// not: an error if it cannot be looked at. Git leaves out, with no
+/// more than a warning, the files it does not track below a directory
+/// that it cannot open, and such a file did not go away.
+pub fn left_out(dir: &Path, path: &str) -> Result<()> {
+    plain_file(dir, path).map(|_| ())
+}
+
 /// Whether an error says that a name is not there: it is none, or a
 /// name on the way to it is no directory.
 fn gone(e: &std::io::Error) -> bool {

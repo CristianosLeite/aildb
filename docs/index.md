@@ -167,7 +167,11 @@ written from then on, change no record.
   of that run is published. Only a file that is no longer there when
   it is read is one that went away. A name that is listed and cannot
   be looked at, for the permissions of a directory on the way to it,
-  ends the run the same way before anything is read. A search by
+  ends the run the same way before anything is read, and so does a
+  file that the index has records of and git lists no more because
+  it cannot open its directory: git leaves out the files it does not
+  track there with no more than a warning. A file of such a
+  directory that the index has no record of is not seen. A search by
   text and a call of the MCP server, which refresh the index first,
   fail the same way until the file is read or is left out.
 - If the engine fails, the run ends with status 7. The parts it

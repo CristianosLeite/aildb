@@ -304,8 +304,9 @@ fn a_file_that_cannot_be_read_keeps_its_records() {
     assert_eq!(line(&index(&dir, &[]))["removed"], 1);
 }
 
-/// A file that git lists below a directory that cannot be entered is
-/// no file that went away either: the listing fails, and the index
+/// A file below a directory that cannot be entered is no file that
+/// went away either, whether git lists it still, as one it tracks, or
+/// leaves it out, as one it does not: the run fails, and the index
 /// keeps its records.
 #[cfg(unix)]
 #[test]
@@ -331,9 +332,16 @@ fn a_file_that_cannot_be_looked_at_keeps_its_records() {
     }
     assert!(git(&["add", "."]));
     assert!(git(&["commit", "-q", "-m", "one"]));
+    // one that git does not track, which it leaves out of its list
+    // with a warning once it cannot open the directory
+    put(
+        &dir,
+        "apart/untracked.txt",
+        b"a line that git does not track\n",
+    );
     assert_eq!(line(&index(&dir, &["-m", "fake:8"]))["git"], true);
     let before = names(&dir);
-    assert_eq!(before.len(), 2);
+    assert_eq!(before.len(), 3);
     let nested = dir.join("nested");
     std::fs::set_permissions(&nested, std::fs::Permissions::from_mode(0o600)).unwrap();
     if std::fs::symlink_metadata(nested.join("tracked.txt")).is_ok() {
@@ -349,6 +357,22 @@ fn a_file_that_cannot_be_looked_at_keeps_its_records() {
         "{}",
         r.err
     );
+    assert_eq!(names(&dir), before);
+    let apart = dir.join("apart");
+    std::fs::set_permissions(&apart, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let r = index(&dir, &[]);
+    // nor does another configuration make the index without it
+    let other = index(&dir, &["-m", "fake:16"]);
+    std::fs::set_permissions(&apart, std::fs::Permissions::from_mode(0o755)).unwrap();
+    for r in [r, other] {
+        assert_eq!(r.code, Some(4));
+        assert_eq!(r.out, "");
+        assert!(
+            r.err.starts_with("aildb: cannot look at ") && r.err.contains("untracked.txt"),
+            "{}",
+            r.err
+        );
+    }
     assert_eq!(names(&dir), before);
     // entered again, nothing of it changed
     let r = line(&index(&dir, &[]));

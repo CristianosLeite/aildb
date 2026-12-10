@@ -310,6 +310,15 @@ pub fn run_with(
     let listed = tree::list(dir)?;
     summary.git = listed.git;
     summary.passed_over = listed.passed_over;
+    // a file that the index has and the listing has not went away
+    // only if the place where it was can be looked at, also when the
+    // index is made anew
+    if let Some((_, had)) = &old {
+        let listed: BTreeSet<&str> = listed.entries.iter().map(|e| e.path.as_str()).collect();
+        for path in had.files.keys().filter(|p| !listed.contains(p.as_str())) {
+            tree::left_out(dir, path)?;
+        }
+    }
     let mut todo: Vec<Todo> = Vec::new();
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     let mut touched = false;
