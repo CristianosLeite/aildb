@@ -161,6 +161,13 @@ written from then on, change no record.
   as no other run changed them meanwhile. The compaction that a run
   ends with takes the lock again, and is left out if another run has
   it.
+- A file that is listed and cannot be read, for its permissions or
+  for an error of the disk, ends the run with status 4 and the name
+  of the file: the index keeps the records it has of it, and nothing
+  of that run is published. Only a file that is no longer there when
+  it is read is one that went away. A search by text and a call of
+  the MCP server, which refresh the index first, fail the same way
+  until the file is read or is left out.
 - If the engine fails, the run ends with status 7. The parts it
   published are of the index, and the next run does what is left.
 - A run that is killed leaves the index as its last publication made

@@ -338,11 +338,19 @@ pub fn run_with(
         let is_pdf = chunk::names_pdf(&entry.path);
         let most = if is_pdf { MAX_PDF } else { MAX_FILE };
         if entry.bytes <= most {
-            let Ok(bytes) = std::fs::read(dir.join(&entry.path)) else {
-                // it went away since it was listed
-                seen.remove(entry.path.as_str());
-                summary.passed_over += 1;
-                continue;
+            let file = dir.join(&entry.path);
+            let bytes = match std::fs::read(&file) {
+                Ok(bytes) => bytes,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    // it went away since it was listed
+                    seen.remove(entry.path.as_str());
+                    summary.passed_over += 1;
+                    continue;
+                }
+                // a file that is there and is not read is no file that
+                // went away: the run ends, and the index keeps the
+                // records it has of it
+                Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
             };
             filed.bytes = bytes.len() as u64;
             filed.sha256 = sha256(&bytes);

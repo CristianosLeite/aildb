@@ -261,6 +261,49 @@ fn an_engine_that_fails_keeps_the_index() {
     assert_eq!(r["records"], 4);
 }
 
+/// A file that is there and cannot be read is no file that went away:
+/// the run fails, and the index keeps the records it has of it. Only a
+/// system with the permissions of Unix takes the reading away, and not
+/// from its administrator.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_read_keeps_its_records() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_top, dir) = directory();
+    line(&index(&dir, &["-m", "fake:8"]));
+    let before = names(&dir);
+    let file = dir.join("a.txt");
+    put(
+        &dir,
+        "a.txt",
+        b"written again, and then closed to its reader\n",
+    );
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&file).is_ok() {
+        // the administrator reads it all the same
+        return;
+    }
+    let r = index(&dir, &[]);
+    assert_eq!(r.code, Some(4));
+    assert_eq!(r.out, "");
+    assert!(
+        r.err.starts_with("aildb: cannot read ") && r.err.contains("a.txt"),
+        "{}",
+        r.err
+    );
+    assert_eq!(names(&dir), before);
+    // read again, it is a file that changed
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(
+        (r["changed"].as_u64(), r["removed"].as_u64()),
+        (Some(1), Some(0))
+    );
+    // and one that went away takes its records with it
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(line(&index(&dir, &[]))["removed"], 1);
+}
+
 #[test]
 fn a_run_while_another_holds_the_lock() {
     let (_top, dir) = directory();
