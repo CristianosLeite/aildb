@@ -4,7 +4,8 @@
 # (tools/dist.sh), kept as artifacts of the run. Nothing is published:
 # a release and what is attached to it are made by hand. An archive
 # for Linux is also run in a container without Rust, git and network
-# (make dist-check).
+# (make dist-check), and each archive for macOS on another machine
+# than the one that built it, with a model file that is fetched.
 #
 # It runs too for a pull request that changes what builds an archive,
 # so that the workflow is tried before the tag that needs it, and when
@@ -81,6 +82,57 @@ jobs:
             build/dist/aildb-*.tar.gz
             build/dist/aildb-*.tar.gz.sha256
           if-no-files-found: error
+
+  # An archive for macOS on another machine than the one that built
+  # it: a runner of its own, which has no checkout and builds
+  # nothing, and for ARM one of an older system too. The executable
+  # says what it is, and with a model file that is fetched it indexes
+  # three files and finds one of them by words.
+  elsewhere:
+    needs: dist
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - built: macos-latest
+            os: macos-14
+          - built: macos-latest
+            os: macos-15
+          - built: macos-15-intel
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: aildb-${{ matrix.built }}
+      - run: |
+          sw_vers
+          uname -m
+          shasum -a 256 -c aildb-*.tar.gz.sha256
+          tar -xzf aildb-*.tar.gz
+          aildb=$PWD/$(ls aildb-*/aildb)
+          "$aildb" --version
+          "$aildb" devices
+          # the file of 4 bits, which is the one a person fetches
+          curl -sL --fail --retry 3 -o model.gguf \
+            https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf
+          shasum -a 256 model.gguf
+          mkdir tree
+          printf 'A zebra has stripes.\n' > tree/animals.txt
+          printf 'A hammer drives a nail.\n' > tree/tools.txt
+          printf 'The bank raised its rates.\n' > tree/money.txt
+          # the same on the processor and on the card of the runner,
+          # which is a virtual one
+          for device in cpu gpu; do
+            rm -f tree/.aildb
+            "$aildb" index tree -m "$PWD/model.gguf" --device "$device" \
+              --document-prefix "search_document: " --query-prefix "search_query: " | tee indexed
+            grep -q '"records":3,' indexed
+            "$aildb" check tree/.aildb
+            "$aildb" search tree --device "$device" --text 'an animal with stripes' -k 1 | tee found
+            grep -q '"name":"animals.txt:1-1"' found
+          done
 
   # The feature `metal`, which only a machine of Apple builds: the
   # executable for the card, the devices it lists, and the tests of
