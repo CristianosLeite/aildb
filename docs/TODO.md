@@ -27,8 +27,9 @@ decided in `.agents/knowledge/status/open-items.md`.
   query that is like the records half a millisecond at 100,000
   records and is not exact. It is a change of the format. With it
   `--probes` could take the groups in that order too, and the table
-  be measured so. In 16 segments such a search is slower than the
-  exact one (`docs/performance.md`, 2026-12-07).
+  be measured so. In 16 segments such a search is no faster than
+  the exact one, and slower under WSL 2 (`docs/performance.md`,
+  2026-12-07 and 2026-12-09).
 
 ## 5. Embeddings in the process
 
@@ -76,7 +77,11 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   `docs/performance.md`.
 - [ ] The rows of `make bench` that are of the threads, of the
   command and of the segments, on a machine that is no virtual one:
-  they were run under WSL 2, where every thread is slower than four.
+  they were run under WSL 2, where every thread is slower than four,
+  and on 2026-12-09 on the Windows that has it, where the threads
+  are as expected and which is itself a guest of QEMU
+  (`docs/performance.md`). The memory of a build and the cold
+  searches are measured on Linux alone.
 - [ ] A collection of 1,000,000 chunks of text that this engine
   embeds, at 768 dimensions and with queries in words: `make
   eval-large` is of a million word vectors that were published, of

@@ -160,7 +160,9 @@ whose times are not to be compared with those of the first tables.
 On it a search that is given every thread is slower than one that is
 given four, which the machine of the first tables does not show: its
 16 threads are those of a virtual machine. The times of two rows
-that differ by less than a half are not told apart there.
+that differ by less than a half are not told apart there. The
+subsection after this one has the same runs on that machine without
+WSL 2, where it is not so.
 
 `make bench`, 100,000 records, the measure `cosine`:
 
@@ -252,6 +254,94 @@ segment is that of the run with 64:
 | 64 | 56.3 | 397530616 | 56.66 | 104.24 | 67.67 | 132.73 | 1.000 near, 0.938 anywhere | 11.7 | 5.5 |
 | 256 | 110.8 | 405482080 | 60.78 | 94.27 | 65.58 | 125.54 | 1.000 near, 0.980 anywhere | 10.8 | 5.6 |
 
+### The same rows on Windows, without WSL 2
+
+The system of the subsection above is Linux under WSL 2 on a Windows
+that is itself a virtual machine. The same runs were made on that
+Windows on 2026-12-09 at the revision `2bfdf96`: Windows 11 as a
+guest of QEMU with 16 threads of that processor and 32 GB of memory,
+rustc 1.96.0, nothing else given to the machine. It has no `make`,
+so each run is `cargo bench --bench search --no-default-features`
+with the variables that `make bench` sets; the embedding engine,
+which the benchmark does not call, is left out. The memory of a
+build and the cold searches are asked of Linux and are not measured
+there. It is one virtual machine less and still no machine that is
+none, and its times are to be compared with each other.
+
+`N=100000 D=768 CENTRES=256 QUERIES=200 MEASURE=cosine RECALL=0.95
+SEGMENTS=16`, which are the values of `make bench`:
+
+| index | build s | bytes | check s | search | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|---|---|
+| plain | 6.9 | 312815520 | 1.36 | exact | 9.88 | 12.42 | all | 1.0000 |
+| plain | 6.9 | 312815520 | 1.36 | exact, language=l3 | 3.81 | 5.78 | all | 1.0000 |
+| plain | 6.9 | 312815520 | 1.36 | exact, path^=dir5/ | 3.25 | 5.36 | all | 1.0000 |
+| int8 | 9.5 | 389615552 | 2.67 | exact | 7.08 | 9.93 | all | 0.0047 |
+| int8 | 9.5 | 389615552 | 2.67 | exact, 1 thread | 31.14 | 48.87 | all | 0.0047 |
+| int8 | 9.5 | 389615552 | 2.67 | exact, 2 threads | 17.18 | 25.31 | all | 0.0047 |
+| int8 | 9.5 | 389615552 | 2.67 | exact, 4 threads | 12.20 | 16.93 | all | 0.0047 |
+| int8 | 9.5 | 389615552 | 2.67 | exact, 8 threads | 9.51 | 12.34 | all | 0.0047 |
+| int8, groups | 9.8 | 390463832 | 2.88 | exact | 6.47 | 11.70 | all | 0.0124 |
+| int8, groups | 9.8 | 390463832 | 2.88 | recall 0.95 | 1.04 | 5.31 | 1.000 near, 0.934 anywhere | 0.2820 |
+| int8, groups | 9.8 | 390463832 | 2.88 | exact, language=l3 | 3.44 | 7.52 | all | 0.0223 |
+| int8, groups | 9.8 | 390463832 | 2.88 | exact, path^=dir5/ | 3.06 | 8.13 | all | 0.0295 |
+| int8, groups, 16 segments | 8.2 | 393518904 | 2.74 | exact | 8.81 | 12.11 | all | 0.0055 |
+| int8, groups, 16 segments | 8.2 | 393518904 | 2.74 | recall 0.95 | 4.38 | 8.70 | 1.000 near, 0.515 anywhere | 0.0614 |
+| int8, groups, of language=l3 alone | 1.2 | 49049304 | 0.34 | exact | 1.86 | 3.64 | all | 0.0166 |
+
+| by the command | s | p50 ms | p99 ms |
+|---|---|---|---|
+| build --int8 | 7.6 | | |
+| build --int8 -g | 12.3 | | |
+| search, exact | | 98.07 | 139.68 |
+| compact, 16 segments | 10.0 | | |
+
+`MEASURE=l2` and `MEASURE=dot`, the rows that are of the measure:
+
+| measure | index | search | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|
+| l2 | int8 | exact | 9.42 | 12.20 | all | 0.0082 |
+| l2 | int8 | exact, 4 threads | 15.80 | 21.55 | all | 0.0082 |
+| l2 | int8, groups | exact | 7.84 | 12.95 | all | 0.0254 |
+| l2 | int8, groups | recall 0.95 | 2.91 | 7.66 | 0.998 near, 0.895 anywhere | 0.2491 |
+| l2 | int8, groups, 16 segments | exact | 12.22 | 18.30 | all | 0.0117 |
+| l2 | int8, groups, 16 segments | recall 0.95 | 12.37 | 24.17 | 1.000 near, 0.909 anywhere | 0.0407 |
+| dot | int8 | exact | 7.06 | 10.57 | all | 0.0038 |
+| dot | int8 | exact, 4 threads | 14.25 | 18.67 | all | 0.0038 |
+| dot | int8, groups | exact | 7.12 | 13.83 | all | 0.0100 |
+| dot | int8, groups | recall 0.95 | 1.64 | 5.51 | 1.000 near, 0.938 anywhere | 0.1390 |
+| dot | int8, groups, 16 segments | exact | 9.98 | 17.70 | all | 0.0044 |
+| dot | int8, groups, 16 segments | recall 0.95 | 5.39 | 11.55 | 0.981 near, 0.694 anywhere | 0.0169 |
+
+| measure | by the command | s | p50 ms | p99 ms |
+|---|---|---|---|---|
+| l2 | build --int8 | 7.9 | | |
+| l2 | build --int8 -g | 11.6 | | |
+| l2 | search, exact | | 125.43 | 173.72 |
+| l2 | compact, 16 segments | 10.2 | | |
+| dot | build --int8 | 13.1 | | |
+| dot | build --int8 -g | 14.4 | | |
+| dot | search, exact | | 125.28 | 207.61 |
+| dot | compact, 16 segments | 15.2 | | |
+
+`SEGMENTS=4`, `SEGMENTS=64` and `SEGMENTS=256`, the measure `cosine`,
+with the rows of 16 segments from above; the one segment is that of
+the run with 64:
+
+| segments | build s | bytes | exact p50 ms | exact p99 ms | recall 0.95 p50 ms | p99 ms | found | compact s |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 11.6 | 390463832 | 6.28 | 9.94 | 0.81 | 3.63 | 1.000 near, 0.934 anywhere | |
+| 4 | 8.6 | 391504176 | 6.03 | 10.60 | 2.82 | 6.00 | 1.000 near, 0.725 anywhere | 10.3 |
+| 16 | 8.2 | 393518904 | 8.81 | 12.11 | 4.38 | 8.70 | 1.000 near, 0.515 anywhere | 10.0 |
+| 64 | 10.3 | 397530616 | 12.21 | 16.39 | 8.75 | 13.72 | 1.000 near, 0.938 anywhere | 10.3 |
+| 256 | 11.0 | 405482080 | 16.48 | 25.12 | 12.25 | 16.68 | 1.000 near, 0.980 anywhere | 10.3 |
+
+The rows that the four runs of `cosine` share are not the same in
+each: the exact search of a plain index took 9.38 ms to 11.54 ms at
+the median and the search with `recall` 0.81 ms to 1.04 ms, so two
+times that differ by less than a quarter are not told apart here
+either.
+
 ## What they say
 
 **The target.** The target that was proposed, and still waits for
@@ -323,8 +413,15 @@ an index that is searched with `recall` is better compacted before.
 the median where the library took 20.90 ms for the same index on the
 same system, and 323.81 ms when the pages of the file of 390 MB are
 not in memory, since the integers of every record are read from the
-disk. A program that searches often keeps the index open, as the
-server of MCP does.
+disk. On Windows a process costs more: 98.07 ms at the median where
+the library took 6.47 ms. A program that searches often keeps the
+index open, as the server of MCP does.
+
+**The threads** make an exact search of the integers faster up to
+all sixteen on Windows without WSL 2: 31.14 ms at the median on one,
+17.18 ms on two, 12.20 ms on four, 9.51 ms on eight and 7.08 ms on
+every one. That every thread was slower than four was of WSL 2 on
+that machine and not of the search.
 
 **A build holds nothing of the records**: 2.7 MiB without groups and
 5.5 MiB with them for 100,000 records of 768 dimensions, and a
@@ -345,8 +442,10 @@ apart the records of its group lie, and reads on in steps, it finds
 0.895 of them, for a median of 4.52 ms where it was 0.98 ms and the
 exact search takes 32.52 ms; the queries that are like the records
 lost nothing. In 16 segments it finds 0.909 where it found 0.395,
-but there it is slower than the exact search, 133.71 ms against
-86.61 ms at the median: a segment of few records has groups that
+but there it is no faster than the exact search: 133.71 ms against
+86.61 ms at the median under WSL 2, and on Windows without it 12.37
+ms against 12.22 ms at the median and 24.17 ms against 18.30 ms at
+the 99th percentile. A segment of few records has groups that
 say little, most of them are read, and a search with `recall` scores
 more of what it reads than an exact one. An index of `l2` that is
 searched with `recall` is compacted first, as one of the other
@@ -358,29 +457,37 @@ segment to several, 20.58 ms to 44.11 ms at the median for four on
 that system, and little from there on: 51.55 ms for 16, 56.66 ms for
 64 and 60.78 ms for 256. The machine of the first tables had 35.12
 ms against 33.70 ms for 16 segments of a million records, so the
-step is of that system more than of the segments. A search with
+step is of that system more than of the segments. Windows without
+WSL 2 has no such step: 6.28 ms at the median for one segment and
+6.03 ms for four, then 8.81 ms for 16, 12.21 ms for 64 and 16.48 ms
+for 256, a cost that grows slowly with their number. A search with
 `recall` finds least about 16 segments, 0.515 of the ten nearest of
 a query unlike the records, and more again where the segments are so
 small that they have few groups or none and are read whole, at the
 time of an exact search. A compaction takes what a build with groups
-takes, 12.0 s for 100,000 records whatever the number of segments.
-So nothing here asks for another number than the 16 segments after
-which `aildb index` compacts ([index.md](index.md)): fewer would
-compact more often for no faster exact search, and more would leave
+takes, 12.0 s for 100,000 records whatever the number of segments,
+and 10.0 s to 10.3 s on Windows. So nothing here asks for another
+number than the 16 segments after which `aildb index` compacts
+([index.md](index.md)): fewer would compact more often to make an
+exact search of 100,000 records 3 ms faster, and more would leave
 the search with `recall` where it finds least for longer.
 
-**The records of one language** as an index of their own are not
-searched faster than the whole index with the filter: 35.86 ms
-against 10.25 ms at the median and 62.42 ms against 63.32 ms at the
-99th percentile, which that system does not tell apart. A filter
-reads the field of each record and the integers of those that pass,
-and no vector of the others; to keep the records of a language
-together in a segment would save the reading of the fields alone,
-and is not done.
+**The records of one language** as an index of their own were not
+searched faster than the whole index with the filter under WSL 2:
+35.86 ms against 10.25 ms at the median and 62.42 ms against 63.32
+ms at the 99th percentile, which that system does not tell apart.
+On Windows without it they are, in every one of the six runs: 1.86
+ms against 3.44 ms at the median and 3.64 ms against 7.52 ms at the
+99th percentile in the first. A filter reads the field of each
+record and the integers of those that pass, and no vector of the
+others; to keep the records of a language together in a segment
+would save the reading of the fields, about 2 ms of a search of
+100,000 records there, and is not done. That waits for review with
+these figures.
 
 ## What is not measured
 
 A collection of real texts of the size of the target
-(`docs/TODO.md`); and the rows of the last subsection on a machine
-that is no virtual one, where the times of the threads would say
-more.
+(`docs/TODO.md`); and the rows of the last two subsections on a
+machine that is no virtual one: both systems they were run on are
+guests of another.

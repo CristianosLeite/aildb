@@ -129,8 +129,9 @@ waits for review.
   the steps for `cosine` too, which found less there (0.430 from
   0.515). 4 records for the spread cost a query like the records
   1.7 ms where 2 cost 1.3 ms and none 0.8 ms. What it leaves: in 16
-  segments it finds 0.909 and is slower than the exact search, since
-  most groups are read; and the spread would be exact, and free for
+  segments it finds 0.909 and is slower than the exact search under
+  WSL 2 and as slow on Windows without it (2026-12-09), since most
+  groups are read; and the spread would be exact, and free for
   a search, as a number of the groups part, which is a change of the
   format. Waits for review.
 - **`check` computes every distance to a mean.** A radius that is too

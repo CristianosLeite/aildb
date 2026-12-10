@@ -1,6 +1,6 @@
 ---
 title: Measurements and evaluation
-last-verified: 2026-12-07
+last-verified: 2026-12-09
 sources: benches/search.rs, examples/eval.rs, tools/eval.sh, docs/performance.md, docs/evaluation.md
 status: current
 ---
@@ -29,6 +29,19 @@ What was chosen for step 9 on 2026-12-06. It waits for review.
   tables 4 ms. What was measured there for the segments, the threads
   and the command is in the document with that said, and the rows
   wait for a run on a machine that is none.
+- **The inversion of the threads was of WSL 2, not of every virtual
+  machine** (2026-12-09). The Windows that has that WSL 2 is a guest
+  of QEMU, and on it the same runs took 31 ms on one thread and 7 ms
+  on sixteen, with no step from one segment to four. Its rows are in
+  the document beside the others and correct what was read from
+  them: an index of the records of one language alone is searched in
+  half the time of the filter, which under WSL 2 was not told apart.
+  Run to run the same row differs by up to a quarter there, so it
+  closes no item: a machine that is no guest is still wanted. On
+  Windows the bench is `cargo bench --bench search
+  --no-default-features` with the variables of `make bench`, and
+  has no memory of a build and no cold search, which it asks of
+  Linux.
 - **Half of the queries are near a centre and half anywhere.** The
   first are like the records, and `recall` gives them what it names.
   The second are unlike every record, and show that the share
