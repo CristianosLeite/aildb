@@ -96,7 +96,8 @@ hand. A job of it builds the feature `metal` on a machine of Apple
 and runs the tests of `aildb embed` with it; no archive has that
 feature. Another, `elsewhere`, takes each archive for macOS to a
 runner that did not build it and has no sources, for ARM one of
-macOS 14 and one of macOS 15: there its SHA-256 is compared, the
+macOS 15 too, an older system than the one that built it: there its
+SHA-256 is compared, the
 executable says its version and its devices, and with the GGUF of
 nomic-embed-text v1.5 of 4 bits, which is fetched, it indexes three
 files and finds one of them by words, on the processor and on the

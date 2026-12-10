@@ -85,7 +85,8 @@ jobs:
 
   # An archive for macOS on another machine than the one that built
   # it: a runner of its own, which has no checkout and builds
-  # nothing, and for ARM one of an older system too. The executable
+  # nothing, and for ARM one of macOS 15 too, an older system than
+  # the one of `macos-latest`. The executable
   # says what it is, and with a model file that is fetched it indexes
   # three files and finds one of them by words.
   elsewhere:
@@ -95,9 +96,9 @@ jobs:
       matrix:
         include:
           - built: macos-latest
-            os: macos-14
-          - built: macos-latest
             os: macos-15
+          - built: macos-latest
+            os: macos-latest
           - built: macos-15-intel
             os: macos-15-intel
     runs-on: ${{ matrix.os }}
