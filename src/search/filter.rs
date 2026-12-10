@@ -32,14 +32,18 @@ pub struct Filter {
 
 /// An integer against a real number, with no rounding of either.
 fn compare(i: i64, x: f64) -> Ordering {
+    // 2^63, which is a binary64 and one more than the greatest integer
+    // of 64 bits; the least one is its negative
+    const EDGE: f64 = 9_223_372_036_854_775_808.0;
     let floor = x.floor();
-    if floor < -9.3e18 {
+    if floor < -EDGE {
         return Ordering::Greater;
     }
-    if floor > 9.3e18 {
+    if floor >= EDGE {
         return Ordering::Less;
     }
-    // between those bounds the floor is a whole number that 64 bits hold
+    // between those bounds the floor is a whole number that 64 bits
+    // hold, and the conversion changes it not
     let whole = floor as i64;
     i.cmp(&whole).then(if x > floor {
         Ordering::Less

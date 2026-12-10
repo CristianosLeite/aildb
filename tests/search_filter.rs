@@ -81,6 +81,46 @@ fn comparisons() {
     assert_eq!(pass(&["start>-1e30"]), ["a", "b", "c"]);
 }
 
+/// The names of the records `most` and `least`, whose field `n` is
+/// the greatest and the least integer of 64 bits, that pass.
+fn ends(filter: &str) -> Vec<String> {
+    let records = [
+        Record::new("most").with("n", Value::Integer(i64::MAX)),
+        Record::new("least").with("n", Value::Integer(i64::MIN)),
+    ];
+    let bytes = encode(&records).unwrap();
+    let part = Records::open(&bytes, records.len()).unwrap();
+    let filter = Filter::parse(filter).unwrap();
+    (0..records.len())
+        .map(|i| part.get(i).unwrap())
+        .filter(|r| filter.matches(r))
+        .map(|r| r.name.to_string())
+        .collect()
+}
+
+#[test]
+fn a_number_at_the_ends_of_the_integers() {
+    let none = [] as [&str; 0];
+    // 2^63 is one more than the greatest integer, and is written as a
+    // real number since no integer holds it
+    assert_eq!(ends("n=9223372036854775807"), ["most"]);
+    assert_eq!(ends("n=9223372036854775808"), none);
+    assert_eq!(ends("n<9223372036854775808"), ["most", "least"]);
+    assert_eq!(ends("n>=9223372036854775808"), none);
+    assert_eq!(ends("n<=9223372036854775808"), ["most", "least"]);
+    assert_eq!(ends("n>9.22e18"), ["most"]);
+    assert_eq!(ends("n<9.3e18"), ["most", "least"]);
+    // -2^63 is the least integer, and what is below it is below it
+    assert_eq!(ends("n=-9223372036854775808"), ["least"]);
+    assert_eq!(ends("n=-9223372036854775808.0"), ["least"]);
+    assert_eq!(ends("n>=-9223372036854775808.0"), ["most", "least"]);
+    assert_eq!(ends("n>-9223372036854775808.0"), ["most"]);
+    assert_eq!(ends("n=-9.25e18"), none);
+    assert_eq!(ends("n>-9.25e18"), ["most", "least"]);
+    assert_eq!(ends("n<=-9.25e18"), none);
+    assert_eq!(ends("n<-9.22e18"), ["least"]);
+}
+
 #[test]
 fn every_filter_must_pass() {
     assert_eq!(pass(&["start>=-3", "start<=10"]), ["a", "b"]);

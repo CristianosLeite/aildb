@@ -159,7 +159,10 @@ does not pass.
 A text is never compared as a number and a number has no prefix:
 `start=10` passes an integer 10 and a real number 10.0, and a text
 `10` too, since it is equal as a text. An integer and a real number
-are compared as the numbers they are, with no rounding of the integer.
+are compared as the numbers they are, with no rounding of the integer:
+a number of a filter that no integer of 64 bits holds, as
+`9223372036854775808`, is a real number, greater than every integer
+of a record and equal to none.
 A range is two filters, `-f 'start>=10' -f 'start<=40'`. The key is
 what is before the first `=`, `<`, `>` or `^` of the filter, so a key
 with one of those in it cannot be asked for.
