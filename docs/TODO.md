@@ -52,9 +52,6 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 
 ## 10. Distribution
 
-- [ ] An archive for macOS run on another machine than the one that
-  built it, and with a model file: the workflow has each build and
-  search an index of three records where it was built.
 - [ ] The image on a host with SELinux, and with a graphics card
   given to the container: no machine with either was at hand.
 - [ ] The release of 0.3.0: the branch `rust-engine` merged into

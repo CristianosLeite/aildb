@@ -167,4 +167,25 @@ question of what an interruption leaves. `aildb devices` listed
 `CPU` alone. The vector `aildb embed` gave for one text had the
 cosine 0.9999993 with the one of an executable for Linux with the
 same model file. No archive for macOS was run on another machine
-than the one that built it.
+than the one that built it, until the run below.
+
+On 2026-12-09 the job `elsewhere` of the workflow, in its run
+48447515626 at `b25e726`, took the two archives for macOS, 4093088
+and 4405733 bytes as artifacts, each to runners that had not built
+it:
+
+| archive | built on | run on | system | devices |
+|---|---|---|---|---|
+| `aildb-0.3.0-aarch64-macos.tar.gz` | `macos-latest` | `macos-15` | macOS 15.8.2, `arm64` | `MTL0`, `CPU` |
+| `aildb-0.3.0-aarch64-macos.tar.gz` | `macos-latest` | `macos-latest` | macOS 26.7.2, `arm64` | `MTL0`, `CPU` |
+| `aildb-0.3.0-x86_64-macos.tar.gz` | `macos-15-intel` | `macos-15-intel` | macOS 15.7.9, `x86_64` | `MTL0`, `CPU` |
+
+On each the SHA-256 of the archive was the one beside it, and with
+the GGUF of nomic-embed-text v1.5 of 4 bits (SHA-256 `d4e38889…`),
+fetched there, the executable indexed three files as three records,
+`check` passed, and `search --text` for an animal with stripes gave
+`animals.txt:1-1` first, on the processor and on the card: with the
+scores 0.7828128 and 0.7911688 on both runners of ARM, 0.792845 and
+0.78650033 on the one of x86-64. The card of a runner is a virtual
+one. A runner of macOS 14, which the job first asked for, is not
+given any more, and that run, 48445816038, was ended for it.

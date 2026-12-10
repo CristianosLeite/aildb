@@ -437,6 +437,12 @@ What is done, under the step of `TODO.md` it was an item of.
   Rocky Linux 9. The build stage of `Containerfile` is AlmaLinux 8
   since, the executable asks for `GLIBC_2.28`, and `make dist-check`
   passes in each of those (2026-12-07).
+- [x] An archive for macOS run on another machine than the one that
+  built it, and with a model file: the job `elsewhere` of the
+  workflow takes each to runners that have no sources, for ARM one
+  of macOS 15 and one of macOS 26, where it indexes three files with
+  a model that is fetched and finds one by words, on the processor
+  and on the card (`docs/install.md`, 2026-12-09).
 - [x] The archive for Windows of the workflow run on another machine
   and with a model file: it indexed a directory, searched it in
   words, and its vectors are those of an executable for Linux to a
