@@ -18,6 +18,7 @@ use crate::format::rows::Rows;
 use crate::format::{Header, Measure};
 use crate::search::groups::{arrange, count_within, permute, reorder};
 use crate::search::score::normalize;
+use crate::store::writer::lock;
 use crate::store::{Index, NewSegment, Writer, compact_as};
 use chunk::{Chunk, Limits, MAX_FILE, MAX_PDF};
 use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
@@ -245,6 +246,13 @@ pub struct Loaded<'a> {
     pub engine: &'a mut dyn Embedder,
 }
 
+/// The writer of a run: one that appends to the index, or the lock
+/// alone until the header of a new file is known.
+enum Held {
+    Append(Writer),
+    New(std::fs::File),
+}
+
 /// `run` with an engine that is loaded already, if `given` is one. It
 /// is used if its model is the one of the run, which is known only
 /// under the lock: another run may have made the index again with
@@ -264,9 +272,16 @@ pub fn run_with(
         return Err(Error::Usage(format!("{} is no directory", dir.display())));
     }
     let path = index_path(dir);
-    // the writer holds the lock from here to the end of the run
-    let mut held = match std::fs::symlink_metadata(&path) {
-        Ok(m) if m.is_file() => Some(Writer::append(&path)?),
+    // the lock is taken before the index is read and held to the end
+    // of the run, by the writer that appends or by the one of a new
+    // file: no other run writes between what this one read and what
+    // it publishes
+    let lock = lock(&path)?;
+    let old = match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.is_file() => {
+            let index = Index::open(&path)?;
+            Some(state(&index.root().sections, &path)?)
+        }
         Ok(_) => {
             return Err(Error::invalid(format!(
                 "{} is no regular file",
@@ -275,22 +290,19 @@ pub fn run_with(
         }
         Err(_) => None,
     };
-    let old = match &held {
-        Some(w) => Some(state(&w.root().sections, &path)?),
-        None => None,
-    };
     let config = configure(old.as_ref().map(|(c, _)| c), options)?;
     let mut summary = Summary::default();
-    let mut manifest = match &old {
-        Some((c, m)) if c.same_records(&config) => m.clone(),
+    let (held, mut manifest) = match &old {
+        Some((c, m)) if c.same_records(&config) => {
+            (Held::Append(Writer::append_held(&path, lock)?), m.clone())
+        }
         Some(_) => {
             // another model, prefix or cut: no record of the index is
             // one of this configuration
             summary.rebuilt = true;
-            held = None;
-            Manifest::default()
+            (Held::New(lock), Manifest::default())
         }
-        None => Manifest::default(),
+        None => (Held::New(lock), Manifest::default()),
     };
     let previous_run = manifest.run;
     manifest.run = started;
@@ -385,13 +397,13 @@ pub fn run_with(
         .cloned()
         .collect();
     let places = match held {
-        Some(_) => places(&path, &leaving)?,
-        None => BTreeMap::new(),
+        Held::Append(_) => places(&path, &leaving)?,
+        Held::New(_) => BTreeMap::new(),
     };
 
     let nothing = todo.is_empty() && gone.is_empty() && !touched;
     let same_config = old.as_ref().is_some_and(|(c, _)| *c == config);
-    if let (true, true, Some(w)) = (nothing, same_config, &held) {
+    if let (true, true, Held::Append(w)) = (nothing, same_config, &held) {
         // the index is as the directory is: nothing is written
         summary.files = manifest.files.len() as u64;
         summary.records = w.root().live();
@@ -404,24 +416,25 @@ pub fn run_with(
     let embeds = todo.iter().any(|t| !t.chunks.is_empty());
     let mut owned: Box<dyn Embedder>;
     let given = given.filter(|g| g.model_sha256 == config.model_sha256);
-    let mut engine: Option<&mut dyn Embedder> = match (given, embeds || held.is_none()) {
-        (Some(g), _) => Some(g.engine),
-        (None, true) => {
-            owned = embed::open(&config.model, &options.engine)?;
-            Some(owned.as_mut())
-        }
-        (None, false) => None,
-    };
+    let mut engine: Option<&mut dyn Embedder> =
+        match (given, embeds || matches!(held, Held::New(_))) {
+            (Some(g), _) => Some(g.engine),
+            (None, true) => {
+                owned = embed::open(&config.model, &options.engine)?;
+                Some(owned.as_mut())
+            }
+            (None, false) => None,
+        };
     let mut writer = match held {
-        Some(w) => w,
-        None => {
+        Held::Append(w) => w,
+        Held::New(lock) => {
             let dimension = engine.as_ref().map_or(0, |e| e.dimension());
             let header = Header::new(
                 u32::try_from(dimension).unwrap_or(u32::MAX),
                 Measure::Cosine,
             )
             .map_err(|e| Error::Embedding(format!("the model gives no vector to keep: {e}")))?;
-            Writer::create(&path, header)?
+            Writer::create_held(&path, header, lock)?
         }
     };
     let dimension = writer.header().dimension as usize;

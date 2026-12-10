@@ -1,6 +1,6 @@
 ---
 title: The index of a directory
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs
 status: current
 ---
@@ -63,6 +63,28 @@ What was chosen for step 6 on 2026-12-06. It waits for review.
 `requires` of clap is not applied to an option whose required option
 conflicts with one that is given, so `--stale` without `--text` is
 refused by the command itself.
+
+## The lock of a run (2026-12-10)
+
+- **One lock from before the index is read to the publication.** A
+  run that made the index anew dropped its writer, and the lock with
+  it, listed and read the directory, and took the lock again for the
+  new file: another run could publish between the two and be
+  replaced by an index of the earlier configuration, both ending
+  with status 0. A run now takes the lock itself, reads the state
+  through a reader, and gives the lock to the writer it then needs,
+  one that appends or one of a new file (`Held` in
+  `src/index/mod.rs`). A directory without an index is locked before
+  it is listed too.
+- **A test of it runs alone in its process.** A lock is a file, and
+  a process that was just started has the files of the one that
+  started it until it becomes its program. A run starts git, so in
+  a process of several threads the lock that one thread dropped can
+  be held a moment longer by the git of another, and a second run
+  right after finds it taken. `tests/index_lock.rs` and
+  `tests/index_engine.rs` run their tests one at a time for it. A
+  program that runs two indexes on two threads can meet the same
+  moment, and gets the status of a lock that is held.
 
 ## PDF files (2026-12-06)
 

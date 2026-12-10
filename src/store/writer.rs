@@ -214,7 +214,12 @@ impl Writer {
     /// after its root in use, which a writer that was interrupted left,
     /// is taken away.
     pub fn append(path: &Path) -> Result<Writer> {
-        let lock = lock(path)?;
+        Writer::append_held(path, lock(path)?)
+    }
+
+    /// `append`, for whoever took the lock of `path` already, with
+    /// `lock`, to read the file before it chose to append to it.
+    pub fn append_held(path: &Path, lock: File) -> Result<Writer> {
         let (header, root, end, tail) = {
             let index = Index::open(path)?;
             (

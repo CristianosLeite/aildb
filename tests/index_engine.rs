@@ -27,6 +27,12 @@ impl Embedder for Counted {
     }
 }
 
+/// One test at a time. A run starts git, and a process that was just
+/// started has the files of this one until it becomes git: the lock
+/// that the first run of a test dropped would be held a moment longer
+/// by the git of the other test, and its next run would find it taken.
+static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn directory() -> (tempfile::TempDir, PathBuf) {
     let top = tempfile::tempdir().unwrap();
     let dir = top.path().join("d");
@@ -45,6 +51,7 @@ fn counted(model: &str) -> Counted {
 
 #[test]
 fn an_engine_of_the_model_of_the_index_is_used() {
+    let _alone = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let (_top, dir) = directory();
     let first = Options {
         model: Some("fake:8".into()),
@@ -64,6 +71,7 @@ fn an_engine_of_the_model_of_the_index_is_used() {
 
 #[test]
 fn an_engine_of_another_model_than_the_index_is_not_used() {
+    let _alone = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let (_top, dir) = directory();
     let first = Options {
         model: Some("fake:8".into()),
