@@ -387,6 +387,14 @@ What is done, under the step of `TODO.md` it was an item of.
   thousandth a query, built and searched exactly and with `recall`,
   which found 0.9806 of the ten nearest for 0.95 and 0.9965 for 0.99
   (`docs/evaluation.md`, 2026-12-07).
+- [x] The rows of `make bench` that are of the threads, of the
+  command and of the segments on a machine that is no virtual one,
+  with every other run of `docs/performance.md`: an exact search of
+  the integers of 100,000 records takes 24.90 ms at the median on
+  one thread and 4.27 ms on all twenty, the command 6.55 ms where
+  the library takes 3.44 ms, and 46.17 ms when the file is read
+  from a disk; an exact search of a million records 33.07 ms at the
+  99th percentile and one with `recall 0.95` 5.10 ms (2026-12-09).
 
 ## 10. Distribution
 

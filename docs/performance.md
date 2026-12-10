@@ -406,6 +406,155 @@ what one segment finds, for 3.03 ms at the median of a search with
 several threads, and a build of 7.5 s; 158 groups each found 0.782
 and 632 found 0.984.
 
+### On a machine that is no virtual one
+
+The rows of the last subsections that are of the threads, of the
+command and of the segments were of two systems that are guests of
+another. On 2026-12-09 every run of this page was made again on the
+machine of the first tables, which is none: the 12th Gen Intel Core
+i7-12700H with 20 threads and 61 GB of memory, Linux 7.0, rustc
+1.99.0, at the revision `90797f9`, no other program computing. Its
+index of several segments is written as the subsection above says,
+and its groups part has the spread, so its rows are of the search as
+it is now.
+
+`make bench`, 100,000 records, the measure `cosine`:
+
+| index | build s | bytes | check s | search | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|---|---|
+| plain | 0.4 | 312815520 | 0.08 | exact | 7.76 | 8.41 | all | 1.0000 |
+| plain | 0.4 | 312815520 | 0.08 | exact, language=l3 | 1.94 | 2.42 | all | 1.0000 |
+| plain | 0.4 | 312815520 | 0.08 | exact, path^=dir5/ | 1.32 | 1.55 | all | 1.0000 |
+| int8 | 1.0 | 389615552 | 0.28 | exact | 4.27 | 4.68 | all | 0.0047 |
+| int8 | 1.0 | 389615552 | 0.28 | exact, 1 thread | 24.90 | 35.04 | all | 0.0047 |
+| int8 | 1.0 | 389615552 | 0.28 | exact, 2 threads | 15.80 | 20.21 | all | 0.0047 |
+| int8 | 1.0 | 389615552 | 0.28 | exact, 4 threads | 9.53 | 11.56 | all | 0.0047 |
+| int8 | 1.0 | 389615552 | 0.28 | exact, 8 threads | 5.68 | 7.04 | all | 0.0047 |
+| int8, groups | 3.0 | 390464928 | 0.33 | exact | 3.44 | 4.36 | all | 0.0124 |
+| int8, groups | 3.0 | 390464928 | 0.33 | recall 0.95 | 0.50 | 1.42 | 1.000 near, 0.934 anywhere | 0.2820 |
+| int8, groups | 3.0 | 390464928 | 0.33 | exact, language=l3 | 1.40 | 2.23 | all | 0.0223 |
+| int8, groups | 3.0 | 390464928 | 0.33 | exact, path^=dir5/ | 1.16 | 1.94 | all | 0.0295 |
+| int8, groups, 16 segments | 5.4 | 399582888 | 0.32 | exact | 4.04 | 5.44 | all | 0.0078 |
+| int8, groups, 16 segments | 5.4 | 399582888 | 0.32 | recall 0.95 | 0.92 | 2.06 | 1.000 near, 0.837 anywhere | 0.0914 |
+| int8, groups, of language=l3 alone | 0.3 | 49049752 | 0.04 | exact | 0.55 | 0.78 | all | 0.0166 |
+
+| by the command | s | memory MiB | p50 ms | p99 ms |
+|---|---|---|---|---|
+| build --int8 | 1.0 | 2.7 | | |
+| build --int8 -g | 3.0 | 5.8 | | |
+| search, exact | | | 6.55 | 10.63 |
+| search, exact, cold | | | 8.33 | 8.62 |
+| compact, 16 segments | 3.0 | 5.8 | | |
+
+`make bench N=1000000 D=768 CENTRES=1024`:
+
+| index | build s | bytes | check s | search | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|---|---|
+| plain | 3.9 | 3130153024 | 0.89 | exact | 85.73 | 90.96 | all | 1.0000 |
+| plain | 3.9 | 3130153024 | 0.89 | exact, language=l3 | 17.79 | 19.25 | all | 1.0000 |
+| plain | 3.9 | 3130153024 | 0.89 | exact, path^=dir5/ | 11.17 | 12.38 | all | 1.0000 |
+| int8 | 10.3 | 3898153056 | 2.97 | exact | 31.12 | 33.07 | all | 0.0010 |
+| int8 | 10.3 | 3898153056 | 2.97 | exact, 1 thread | 247.31 | 261.82 | all | 0.0010 |
+| int8 | 10.3 | 3898153056 | 2.97 | exact, 2 threads | 129.58 | 139.13 | all | 0.0010 |
+| int8 | 10.3 | 3898153056 | 2.97 | exact, 4 threads | 72.87 | 86.67 | all | 0.0010 |
+| int8 | 10.3 | 3898153056 | 2.97 | exact, 8 threads | 47.08 | 57.35 | all | 0.0010 |
+| int8, groups | 48.1 | 3900913928 | 3.49 | exact | 30.46 | 34.63 | all | 0.0027 |
+| int8, groups | 48.1 | 3900913928 | 3.49 | recall 0.95 | 1.87 | 5.10 | 1.000 near, 0.910 anywhere | 0.0965 |
+| int8, groups | 48.1 | 3900913928 | 3.49 | exact, language=l3 | 12.80 | 14.87 | all | 0.0049 |
+| int8, groups | 48.1 | 3900913928 | 3.49 | exact, path^=dir5/ | 9.96 | 12.22 | all | 0.0063 |
+| int8, groups, 16 segments | 127.7 | 3930650848 | 3.51 | exact | 33.43 | 37.79 | all | 0.0018 |
+| int8, groups, 16 segments | 127.7 | 3930650848 | 3.51 | recall 0.95 | 3.43 | 7.51 | 1.000 near, 0.698 anywhere | 0.0453 |
+| int8, groups, of language=l3 alone | 4.0 | 488378328 | 0.45 | exact | 4.03 | 5.82 | all | 0.0034 |
+
+| by the command | s | memory MiB | p50 ms | p99 ms |
+|---|---|---|---|---|
+| build --int8 | 10.3 | 2.7 | | |
+| build --int8 -g | 47.6 | 14.7 | | |
+| search, exact | | | 42.65 | 51.30 |
+| search, exact, cold | | | 44.86 | 47.75 |
+| compact, 16 segments | 46.9 | 14.4 | | |
+
+`make bench N=10000 D=768 CENTRES=64`:
+
+| index | build s | bytes | check s | search | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|---|---|
+| plain | 0.0 | 31261776 | 0.01 | exact | 1.28 | 1.53 | all | 1.0000 |
+| plain | 0.0 | 31261776 | 0.01 | exact, language=l3 | 0.40 | 0.57 | all | 1.0000 |
+| plain | 0.0 | 31261776 | 0.01 | exact, path^=dir5/ | 0.30 | 0.42 | all | 1.0000 |
+| int8 | 0.1 | 38941808 | 0.03 | exact | 1.46 | 2.13 | all | 0.0205 |
+| int8 | 0.1 | 38941808 | 0.03 | exact, 1 thread | 3.70 | 4.54 | all | 0.0205 |
+| int8 | 0.1 | 38941808 | 0.03 | exact, 2 threads | 2.64 | 2.90 | all | 0.0205 |
+| int8 | 0.1 | 38941808 | 0.03 | exact, 4 threads | 1.96 | 2.18 | all | 0.0205 |
+| int8 | 0.1 | 38941808 | 0.03 | exact, 8 threads | 1.96 | 2.12 | all | 0.0205 |
+| int8, groups | 0.3 | 39195168 | 0.03 | exact | 0.54 | 0.91 | all | 0.0508 |
+| int8, groups | 0.3 | 39195168 | 0.03 | recall 0.95 | 0.19 | 0.47 | 1.000 near, 0.972 anywhere | 0.3724 |
+| int8, groups | 0.3 | 39195168 | 0.03 | exact, language=l3 | 0.25 | 0.49 | all | 0.0908 |
+| int8, groups | 0.3 | 39195168 | 0.03 | exact, path^=dir5/ | 0.23 | 0.39 | all | 0.1048 |
+| int8, groups, 16 segments | 0.2 | 40796368 | 0.03 | exact | 0.57 | 0.87 | all | 0.0275 |
+| int8, groups, 16 segments | 0.2 | 40796368 | 0.03 | recall 0.95 | 0.28 | 0.57 | 1.000 near, 0.865 anywhere | 0.1133 |
+| int8, groups, of language=l3 alone | 0.0 | 4973240 | 0.00 | exact | 0.15 | 0.21 | all | 0.0764 |
+
+| by the command | s | memory MiB | p50 ms | p99 ms |
+|---|---|---|---|---|
+| build --int8 | 0.1 | 2.8 | | |
+| build --int8 -g | 0.3 | 3.2 | | |
+| search, exact | | | 4.35 | 4.45 |
+| search, exact, cold | | | 4.34 | 4.39 |
+| compact, 16 segments | 0.3 | 3.9 | | |
+
+`make bench MEASURE=l2` and `make bench MEASURE=dot`, the rows that
+are of the measure:
+
+| measure | index | search | p50 ms | p99 ms | found | scored |
+|---|---|---|---|---|---|---|
+| l2 | int8 | exact | 4.98 | 5.99 | all | 0.0082 |
+| l2 | int8 | exact, 4 threads | 11.22 | 13.48 | all | 0.0082 |
+| l2 | int8, groups | exact | 4.26 | 5.73 | all | 0.0254 |
+| l2 | int8, groups | recall 0.95 | 0.92 | 2.68 | 1.000 near, 0.888 anywhere | 0.2557 |
+| l2 | int8, groups, 16 segments | exact | 4.89 | 6.53 | all | 0.0124 |
+| l2 | int8, groups, 16 segments | recall 0.95 | 1.81 | 3.70 | 1.000 near, 0.925 anywhere | 0.0979 |
+| dot | int8 | exact | 4.27 | 4.67 | all | 0.0038 |
+| dot | int8 | exact, 4 threads | 9.84 | 11.34 | all | 0.0038 |
+| dot | int8, groups | exact | 3.39 | 4.60 | all | 0.0100 |
+| dot | int8, groups | recall 0.95 | 0.55 | 1.53 | 1.000 near, 0.938 anywhere | 0.1390 |
+| dot | int8, groups, 16 segments | exact | 4.19 | 6.06 | all | 0.0058 |
+| dot | int8, groups, 16 segments | recall 0.95 | 1.10 | 2.30 | 0.990 near, 0.836 anywhere | 0.0360 |
+
+| measure | by the command | s | memory MiB | p50 ms | p99 ms |
+|---|---|---|---|---|---|
+| l2 | build --int8 | 0.6 | 1.8 |  |  |
+| l2 | build --int8 -g | 2.8 | 5.8 |  |  |
+| l2 | search, exact |  |  | 8.53 | 12.01 |
+| l2 | search, exact, cold |  |  | 9.21 | 10.80 |
+| l2 | compact, 16 segments | 3.0 | 5.7 |  |  |
+| dot | build --int8 | 0.6 | 1.8 |  |  |
+| dot | build --int8 -g | 2.8 | 5.7 |  |  |
+| dot | search, exact |  |  | 7.11 | 10.97 |
+| dot | search, exact, cold |  |  | 7.82 | 8.54 |
+| dot | compact, 16 segments | 3.0 | 5.7 |  |  |
+
+`make bench SEGMENTS=4`, `SEGMENTS=64` and `SEGMENTS=256`, the
+measure `cosine`, with the rows of 16 segments from above; the one
+segment is that of the run with 64:
+
+| segments | build s | bytes | exact p50 ms | exact p99 ms | recall 0.95 p50 ms | p99 ms | found | compact s | memory MiB |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 3.0 | 390464928 | 3.41 | 4.59 | 0.47 | 1.38 | 1.000 near, 0.934 anywhere | | |
+| 4 | 4.4 | 392269384 | 3.20 | 4.88 | 0.54 | 1.36 | 1.000 near, 0.844 anywhere | 3.0 | 5.7 |
+| 16 | 5.4 | 399582888 | 4.04 | 5.44 | 0.92 | 2.06 | 1.000 near, 0.837 anywhere | 3.0 | 5.8 |
+| 64 | 3.1 | 408291560 | 5.75 | 7.43 | 2.97 | 4.64 | 1.000 near, 0.915 anywhere | 3.0 | 5.7 |
+| 256 | 1.7 | 408652320 | 6.12 | 7.58 | 5.35 | 7.12 | 1.000 near, 0.990 anywhere | 3.2 | 5.8 |
+
+The files of those runs were in `/tmp`, which is memory on that
+machine, so `dd` took no page of them out and the rows `cold` above
+are of no disk. `TMPDIR=build/tmp make bench`, with the files on a
+disk of NVMe, the same day:
+
+| by the command | s | memory MiB | p50 ms | p99 ms |
+|---|---|---|---|---|
+| search, exact | | | 6.46 | 8.68 |
+| search, exact, cold | | | 46.17 | 50.20 |
+
 ## What they say
 
 **The target.** The target that was proposed, and still waits for
@@ -423,7 +572,12 @@ records. On this machine:
   0.95, at a 99th percentile twice that of the search before it on
   the system both were measured on, and a third of that of the exact
   search there;
-- the exact search of a plain index does not: 75.54 ms.
+- the exact search of a plain index does not: 75.54 ms;
+- on 2026-12-09, with the search as it is now ("On a machine that is
+  no virtual one"): 33.07 ms for the exact search with the integers,
+  90.96 ms for a plain index, and 5.10 ms for the search with `recall
+  0.95`, which found every one of the ten nearest of a query like
+  the records and 0.910 of one unlike them.
 
 **The integers of 8 bits** more than halve an exact search of a
 million records, for a file a quarter longer, and change nothing of
@@ -480,7 +634,9 @@ query unlike the records where it gave 0.515, with `l2` 0.925 where
 it gave 0.855, and no later: 0.91 ms against 1.44 ms at the median.
 One segment finds 0.934, so a compaction still gains, and the
 segments cost their build more, 5.4 s against 2.2 s, and the file
-6 MB of means. An exact search costs what it cost.
+6 MB of means. An exact search costs what it cost. Of a million
+records 16 segments give 0.698 where they gave 0.332, and one
+segment 0.910; they take 127.7 s to build where they took 25.8 s.
 
 **The command** adds to a search what a process costs: 49.94 ms at
 the median where the library took 20.90 ms for the same index on the
@@ -488,13 +644,21 @@ same system, and 323.81 ms when the pages of the file of 390 MB are
 not in memory, since the integers of every record are read from the
 disk. On Windows a process costs more: 98.07 ms at the median where
 the library took 6.47 ms. A program that searches often keeps the
-index open, as the server of MCP does.
+index open, as the server of MCP does. On the machine that is no
+virtual one a process costs less: 6.55 ms at the median of 100,000
+records where the library took 3.44 ms, and of a million 42.65 ms where
+the library took 30.46 ms. A search of a file whose pages are on a
+disk of NVMe and not in memory took 46.17 ms at the median where the
+warm one took 6.46 ms.
 
 **The threads** make an exact search of the integers faster up to
 all sixteen on Windows without WSL 2: 31.14 ms at the median on one,
 17.18 ms on two, 12.20 ms on four, 9.51 ms on eight and 7.08 ms on
 every one. That every thread was slower than four was of WSL 2 on
-that machine and not of the search.
+that machine and not of the search. On the machine that is no
+virtual one it is 24.90 ms on one thread, 15.80 ms on two, 9.53 ms on four,
+5.68 ms on eight and 4.27 ms on all twenty, and of a million records
+247.31 ms, 129.58 ms, 72.87 ms, 47.08 ms and 31.12 ms.
 
 **A build holds nothing of the records**: 2.7 MiB without groups and
 5.5 MiB with them for 100,000 records of 768 dimensions, and a
@@ -553,7 +717,13 @@ and 10.0 s to 10.3 s on Windows. So nothing here asks for another
 number than the 16 segments after which `aildb index` compacts
 ([index.md](index.md)): fewer would compact more often to make an
 exact search of 100,000 records 3 ms faster, and more would leave
-the search with `recall` where it finds least for longer.
+the search with `recall` where it finds least for longer. The
+machine that is no virtual one says the same of the exact search,
+3.41 ms at the median for one segment, 3.20 ms for four, 4.04 ms for 16,
+5.75 ms for 64 and 6.12 ms for 256, and a compaction takes 3.0 s there.
+With the groups that a segment has since 2026-12-09 a search with
+`recall` finds 0.844 of the ten nearest of a query unlike the records
+in four segments, 0.837 in 16, 0.915 in 64 and 0.990 in 256.
 
 **The records of one language** as an index of their own were not
 searched faster than the whole index with the filter under WSL 2:
@@ -566,11 +736,12 @@ record and the integers of those that pass, and no vector of the
 others; to keep the records of a language together in a segment
 would save the reading of the fields, about 2 ms of a search of
 100,000 records there, and is not done. That waits for review with
-these figures.
+these figures. On the machine that is no virtual one it is 0.55 ms
+against 1.40 ms at the median, and 4.03 ms against 12.80 ms of a million
+records.
 
 ## What is not measured
 
 A collection of real texts of the size of the target
-(`docs/TODO.md`); and the rows of the last two subsections on a
-machine that is no virtual one: both systems they were run on are
-guests of another.
+(`docs/TODO.md`). The memory of a build and the cold searches are
+asked of Linux and are measured there alone.

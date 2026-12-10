@@ -44,13 +44,6 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   50 ms with 0.95 of the ten best records. The exact search with
   the integers of 8 bits met it on the machine of
   `docs/performance.md`.
-- [ ] The rows of `make bench` that are of the threads, of the
-  command and of the segments, on a machine that is no virtual one:
-  they were run under WSL 2, where every thread is slower than four,
-  and on 2026-12-09 on the Windows that has it, where the threads
-  are as expected and which is itself a guest of QEMU
-  (`docs/performance.md`). The memory of a build and the cold
-  searches are measured on Linux alone.
 - [ ] A collection of 1,000,000 chunks of text that this engine
   embeds, at 768 dimensions and with queries in words: `make
   eval-large` is of a million word vectors that were published, of
