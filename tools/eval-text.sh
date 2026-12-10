@@ -18,7 +18,8 @@
 # the model asks. What is fetched and what is embedded are kept, and a
 # run that was ended goes on with the passage after the last whose
 # vector it has, if those vectors are of this collection, model and
-# prefix of a document; otherwise it embeds every passage again.
+# prefix of a document, each file by its SHA-256; otherwise it embeds
+# every passage again.
 #
 # It needs curl, tar, the network the first time, and about 8 GB of
 # the disk for a million passages of 768 dimensions.

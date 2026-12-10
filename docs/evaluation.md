@@ -210,11 +210,11 @@ commands for a graphics card, and `AILDB_DEVICE` names the device;
 `DOCUMENT_PREFIX` and `QUERY_PREFIX` are what the model asks before
 a text. A run that was ended goes on after the last passage whose
 vector it has, if the vectors are of the same collection, model and
-prefix of a document, which a file beside them says
-(`vectors.key`); if they are of another, every passage is embedded
-again, and vectors beyond `PASSAGES` are cut off. The run below was
-made before the vectors had that key, with one model and one prefix
-from its first passage on.
+prefix of a document, which a file beside them says by the SHA-256
+of the two files (`vectors.key`); if they are of another, every
+passage is embedded again, and vectors beyond `PASSAGES` are cut
+off. The run below was made before the vectors had that key, with
+one model and one prefix from its first passage on.
 
 On 2026-12-09 and the day after, at the revision `0f01507` with the
 command of this commit, on the Intel Core i7-12700H with 20 threads

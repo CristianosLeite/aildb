@@ -72,12 +72,11 @@ fn embed(dir: &Path, model: &str, count: usize) -> Result<()> {
     let mut engine = open(model, &options)?;
     let dimension = engine.dimension();
     let width = dimension * 4;
-    // what the vectors of a run are of: the collection by its length,
-    // the model by the SHA-256 of its file, or by its name if it is no
-    // file, and what is put before a passage and how much of it is taken
-    let collection = std::fs::metadata(dir.join("collection.tsv"))
-        .map_err(read)?
-        .len();
+    // what the vectors of a run are of: the collection by the SHA-256
+    // of its file, the model by that of its own, or by its name if it
+    // is no file, and what is put before a passage and how much of it
+    // is taken
+    let collection = aildb::embed::file_sha256(&dir.join("collection.tsv"))?;
     let identity =
         aildb::embed::file_sha256(Path::new(model)).unwrap_or_else(|_| model.to_string());
     let key = format!(
