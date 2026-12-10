@@ -233,6 +233,15 @@ What is done, under the step of `TODO.md` it was an item of.
   with `cuda` or `vulkan`: the executable for CUDA is 729 MB, and
   the one for Vulkan does not start where there is no
   `libvulkan.so.1` (`docs/embedding.md`, 2026-12-07).
+- [x] The work of the processor that is not the model, on a card: a
+  scan of 100,000 vectors of 768 dimensions as a kernel of cubecl on
+  wgpu, in a program that was not kept, took 12.1 ms at the median
+  on the card of the processor and 8.0 ms on the other, after 0.39
+  seconds to give the card the vectors, where `make bench` had 7.75
+  ms on the processor and 4.27 ms with the integers of 8 bits
+  (2026-12-06). It is not taken up, and the means of `build -g`,
+  which were not tried, are not either: that work stays on the
+  processor (2026-12-09).
 
 ## 6. The index of a directory
 

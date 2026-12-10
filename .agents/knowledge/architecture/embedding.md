@@ -1,6 +1,6 @@
 ---
 title: The embedding engine
-last-verified: 2026-12-06
+last-verified: 2026-12-09
 sources: docs/embedding.md, src/embed/, tests/cli_embed.rs
 status: current
 ---
@@ -98,8 +98,20 @@ feature `static-stdcxx` the first is linked in
   scan of the processor, since both read the same memory and the
   card must first be given a copy of the index; so the search stays
   on the processor and the card is for the model alone, by a
-  feature that is off unless it is asked for. `docs/TODO.md` has the
-  figures of that experiment, whose program was not kept.
+  feature that is off unless it is asked for. The figures of that
+  experiment, whose program was not kept: a scan of 100,000 vectors
+  of 768 dimensions took 12.1 ms at the median on the card of the
+  processor and 8.0 ms on the other, after 0.39 seconds to give the
+  card the vectors, where `make bench` had 7.75 ms on the processor
+  and 4.27 ms with the integers of 8 bits.
+- **The means of `build -g` are not computed on a card**
+  (2026-12-09). It was the one thing of that item that was not
+  tried, and it is not taken up: a build is run once for an index
+  and takes 47.5 s for a million records, a search by text and a
+  run of `index` compute no means, and a card would be a second
+  toolkit in the executable, beside the one of the model, for the
+  one command. The work of the processor that is not the model
+  stays on the processor. Waits for review.
 - **No build for a card is the one that is distributed.** The one
   for Vulkan is linked to `libvulkan.so.1` and does not start
   without it, and the one for CUDA is 729 MB. The archives for macOS

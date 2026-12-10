@@ -14,14 +14,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   was built and its test passed on a runner of GitHub, whose virtual
   card took three times what its processor took
   (`docs/embedding.md`).
-- [ ] The work of the processor that is not the model, on a card: a
-  scan of 100,000 vectors of 768 dimensions as a kernel of cubecl on
-  wgpu, in a program that was not kept, took 12.1 ms at the median
-  on the card of the processor and 8.0 ms on the other, after 0.39
-  seconds to give the card the vectors, where `make bench` has 7.75
-  ms on the processor and 4.27 ms with the integers of 8 bits
-  (2026-12-06). Not taken up; the means of `build -g` were not
-  tried.
 - [ ] An image as the data of a record, embedded by a model whose
   texts and images share one space. It begins with an experiment: if
   llama.cpp gives no such embedding that can be used, the item stays
