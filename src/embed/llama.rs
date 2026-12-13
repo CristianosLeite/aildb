@@ -4,7 +4,7 @@
 
 use std::num::NonZeroU32;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use llama_cpp_2::context::params::LlamaContextParams;
 use llama_cpp_2::llama_backend::LlamaBackend;
@@ -15,34 +15,88 @@ use llama_cpp_2::model::params::LlamaModelParams;
 use super::{Embedder, Kind, Options};
 use crate::error::{Error, Result};
 
+/// What llama.cpp logged as errors since the list was last emptied,
+/// a line each, and whether the line that is being written is one of
+/// them: a line comes in pieces, of which those after the first have
+/// no level of their own.
+struct Said {
+    errors: Vec<String>,
+    open: bool,
+}
+
+static SAID: Mutex<Said> = Mutex::new(Said {
+    errors: Vec::new(),
+    open: false,
+});
+
+/// One model is loaded at a time, so that the errors llama.cpp logs
+/// while it loads one are those of that model.
+static LOADING: Mutex<()> = Mutex::new(());
+
+/// The log of llama.cpp and of its tensor library: nothing is
+/// printed, and the lines of an error are kept, since the reason of a
+/// model that does not load is said nowhere else.
+unsafe extern "C" fn record(
+    level: llama_cpp_sys_2::ggml_log_level,
+    text: *const std::os::raw::c_char,
+    _data: *mut std::os::raw::c_void,
+) {
+    if text.is_null() {
+        return;
+    }
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    let said = &mut *said;
+    let more = level == llama_cpp_sys_2::GGML_LOG_LEVEL_CONT && said.open;
+    if level != llama_cpp_sys_2::GGML_LOG_LEVEL_ERROR && !more {
+        said.open = false;
+        return;
+    }
+    // SAFETY: llama.cpp gives a string that ends with a zero and
+    // lives until this function returns
+    let text = unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy();
+    // a line is open until a piece ends it
+    let open = !text.ends_with('\n');
+    if more && let Some(line) = said.errors.last_mut() {
+        line.push_str(&text);
+    } else if said.errors.len() < 16 {
+        // a failure that logs without end keeps its first lines
+        said.errors.push(text.into_owned());
+    } else {
+        return;
+    }
+    said.open = open;
+}
+
+/// The first error llama.cpp logged, which is the cause of those
+/// after it, without the errors that are kept.
+fn first_error() -> Option<String> {
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    said.open = false;
+    let lines = std::mem::take(&mut said.errors);
+    lines
+        .iter()
+        .map(|l| l.trim())
+        .find(|l| !l.is_empty())
+        .map(str::to_string)
+}
+
 /// llama.cpp is started once in a process, and says nothing on the
 /// standard error: what it has to say of a failure comes back as an
 /// error.
 fn backend() -> Result<&'static LlamaBackend> {
     static BACKEND: OnceLock<std::result::Result<LlamaBackend, String>> = OnceLock::new();
-    // the log of llama.cpp and that of its tensor library, which a
-    // build for a graphics card writes to while it starts: both are
-    // turned off before anything is started
-    unsafe extern "C" fn quiet(
-        _level: llama_cpp_sys_2::ggml_log_level,
-        _text: *const std::os::raw::c_char,
-        _data: *mut std::os::raw::c_void,
-    ) {
-    }
     BACKEND
         .get_or_init(|| {
+            // the log of llama.cpp and that of its tensor library,
+            // which a build for a graphics card writes to while it
+            // starts: both are taken before anything is started
             // SAFETY: the two calls keep a pointer to a function that
-            // lives as long as the process and reads nothing
+            // lives as long as the process
             unsafe {
-                llama_cpp_sys_2::llama_log_set(Some(quiet), std::ptr::null_mut());
-                llama_cpp_sys_2::ggml_log_set(Some(quiet), std::ptr::null_mut());
+                llama_cpp_sys_2::llama_log_set(Some(record), std::ptr::null_mut());
+                llama_cpp_sys_2::ggml_log_set(Some(record), std::ptr::null_mut());
             }
-            LlamaBackend::init()
-                .map(|mut b| {
-                    b.void_logs();
-                    b
-                })
-                .map_err(|e| e.to_string())
+            LlamaBackend::init().map_err(|e| e.to_string())
         })
         .as_ref()
         .map_err(|e| Error::Embedding(format!("llama.cpp did not start: {e}")))
@@ -130,8 +184,17 @@ impl Llama {
         if let Some(layers) = layers {
             params = params.with_n_gpu_layers(layers);
         }
-        let model = LlamaModel::load_from_file(backend, path, &params)
-            .map_err(|e| Error::Embedding(format!("cannot load the model {name}: {e}")))?;
+        // llama.cpp says only that it gave no model: why is the first
+        // error it logged while it read the file
+        let loading = LOADING.lock().unwrap_or_else(|e| e.into_inner());
+        first_error();
+        let loaded = LlamaModel::load_from_file(backend, path, &params);
+        let reason = first_error();
+        drop(loading);
+        let model = loaded.map_err(|e| {
+            let reason = reason.unwrap_or_else(|| e.to_string());
+            Error::Embedding(format!("cannot load the model {name}: {reason}"))
+        })?;
         let threads = match options.threads {
             0 => std::thread::available_parallelism().map_or(1, |n| n.get()),
             n => n,

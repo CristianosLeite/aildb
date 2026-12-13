@@ -11,7 +11,10 @@ model file is the user's to get, once.
 A model is a file of GGUF of a model that gives embeddings, such as
 nomic-embed-text. A file that does not start with the four bytes
 `GGUF`, or that llama.cpp cannot load, ends a command with status 7
-and the reason.
+and the reason. For a file that llama.cpp cannot load the reason is
+the first error llama.cpp logged of it: a model that was cut into
+several files and has one of them missing is refused with the name of
+the file that is not there.
 
 The dimension of an index is that of its model. The identity of a
 model is the SHA-256 of its file: two files of the same bytes are one

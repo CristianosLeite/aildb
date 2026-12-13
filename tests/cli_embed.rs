@@ -106,6 +106,13 @@ fn files_that_are_no_model() {
         "{}",
         r.err
     );
+    // the reason is what llama.cpp logged of the file, and not only
+    // that it gave no model
+    assert!(
+        r.err.contains("gguf_init") && !r.err.contains("null result"),
+        "{}",
+        r.err
+    );
     let r = embed(&["x"]);
     assert_eq!(r.code, Some(2));
 }
