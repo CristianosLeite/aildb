@@ -467,3 +467,8 @@ What is done, under the step of `TODO.md` it was an item of.
   and with a model file: it indexed a directory, searched it in
   words, and its vectors are those of an executable for Linux to a
   cosine of 0.9999993 (`docs/install.md`, 2026-12-07).
+- [x] The release of 0.3.0: the branch `rust-engine` merged into
+  `main` by the pull request 54, the tag `v0.3.0` on that merge,
+  `15879f0`, and the five archives that the workflow built for the
+  tag, each with its `.sha256`, in the release of that tag
+  (2026-12-13).
