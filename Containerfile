@@ -1,44 +1,49 @@
-# Containerfile -- an image of aildb (docs/container.md), which podman
-# builds from a clone that has nothing installed but podman:
-#   podman build -t aildb .
-# or make image, which names the version and the commit too.
+# The executable built in a container, and an image of it.
 #
-# The first stage has the command ail of the release of AIL that the
-# line "ail" of Ailfile asks for, its archive checked against its
-# .sha256 as the workflow of the tests does it, and builds the programs
-# of the two packages with it, as tools/dist.sh does. The build fetches
-# the package ail-extensions from the network.
+#   make image   the last stage: aildb with git, for
+#                docs/container.md
+#   make dist    the stage `export`, whose one file is the executable
+#                of the archive for Linux
 #
-# The second stage is what is run: the five programs, which are static,
-# in /usr/local/bin, and git, which aildb asks for the files of a work
-# tree and for its revision (docs/index.md). The configuration of the
-# user, where the allowed commands of a provider are noted
-# (docs/provider.md), is in /config, which is to be a volume that stays
-# from one run to the next.
-FROM docker.io/library/alpine:3 AS build
-RUN apk add --no-cache ca-certificates curl git
-WORKDIR /src
-COPY Ailfile /src/Ailfile
-RUN v=$(sed -n 's/^ail //p' Ailfile) \
-	&& a=ail-$v-x86_64-linux \
-	&& cd /opt \
-	&& curl -fsSLO "https://github.com/CristianosLeite/ail/releases/download/v$v/$a.tar.gz" \
-	&& curl -fsSLO "https://github.com/CristianosLeite/ail/releases/download/v$v/$a.tar.gz.sha256" \
-	&& sha256sum -c "$a.tar.gz.sha256" \
-	&& tar -xzf "$a.tar.gz" \
-	&& ln -s "/opt/$a" /opt/ail
-ENV PATH=/opt/ail/bin:$PATH
-COPY . /src
-RUN ail build \
-	&& (cd mcp && ail build aildb-mcp) \
-	&& mkdir /out \
-	&& cp build/aildb build/aildb-llama build/aildb-ollama build/aildb-llama-server mcp/build/aildb-mcp /out/
+# The first stage is AlmaLinux 8, whose C library is of the version
+# 2.28, so the executable needs no newer one than that; the C++
+# library is linked in. The compiler is the GCC 13 that the system
+# has beside its own, since llama.cpp is not built by GCC 8, and Rust
+# is the stable toolchain of rustup.
+#
+# For a graphics card of NVIDIA, BASE names an image of that system
+# with the toolkit of CUDA and FEATURES the feature with it
+# (docs/container.md).
 
-FROM docker.io/library/alpine:3
-RUN apk add --no-cache git
-COPY --from=build /out/ /usr/local/bin/
-COPY LICENSE NOTICE /usr/share/licenses/aildb/
-ENV XDG_CONFIG_HOME=/config
-VOLUME /config
+ARG BASE=docker.io/library/almalinux:8
+FROM $BASE AS build
+RUN dnf install -y gcc-toolset-13-gcc gcc-toolset-13-gcc-c++ \
+      gcc-toolset-13-libstdc++-devel cmake make clang-devel \
+ && dnf clean all
+ENV PATH=/root/.cargo/bin:/opt/rh/gcc-toolset-13/root/usr/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+WORKDIR /src
+COPY . .
+# which parts the executable has
+ARG FEATURES=llama
+# the compiler of CUDA is told what the others are told by cargo: its
+# objects are linked into an executable that is loaded anywhere
+ENV CUDAFLAGS=-fPIC
+RUN cargo build --release --locked --no-default-features \
+      --features "$FEATURES,static-stdcxx" \
+ && cp target/release/aildb /aildb
+
+FROM scratch AS export
+COPY --from=build /aildb /aildb
+
+FROM docker.io/library/debian:12-slim
+# git lists the files of a work tree that is indexed
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/* \
+ && git config --system --add safe.directory '*'
+COPY --from=build /aildb /usr/local/bin/aildb
+COPY LICENSE NOTICE /usr/share/doc/aildb/
 WORKDIR /work
 ENTRYPOINT ["aildb"]
+CMD ["--help"]

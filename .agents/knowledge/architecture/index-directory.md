@@ -1,0 +1,153 @@
+---
+title: The index of a directory
+last-verified: 2026-12-10
+sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs
+status: current
+---
+
+# The index of a directory
+
+What was chosen for step 6 on 2026-12-06. It waits for review.
+
+- **One file, `.aildb`, and no directory.** The configuration and
+  the manifest are sections of the root, written in the root that
+  gives the index the records they describe: the three cannot
+  disagree, and the file copied elsewhere is the whole index. The
+  lock file beside it is of every index. Rejected: a directory with
+  a configuration file, a manifest and kept vectors, each of which
+  needs its own rules for a run that is killed.
+- **No kept vectors.** A file that did not change keeps its records
+  in the segments that have them; what a cache of vectors would save
+  is the embedding of a chunk that moved from one file to another,
+  which is rare.
+- **The manifest does not say where a record is.** The records of a
+  file are those whose field `path` is its path, found by reading
+  the records of the segments when a file changed or went away. A
+  manifest of offsets would be wrong after `compact` and after a
+  segment is put in groups, which change the order of the records.
+- **A batch of about 1024 chunks is a segment and a publication.**
+  A run that is ended keeps what it published, and the manifest of
+  each root lists the files done so far. The old records of a file
+  leave the index in the root that gives it the new ones.
+- **A file is known by its length, its time and its SHA-256.** One
+  written at or after the start of the run before is read again,
+  since a change can hide within the grain of the clock.
+- **What makes the index anew:** the bytes of the model, the prefix
+  of a document, the limits of a chunk, `--store`. Where the model
+  file is, the prefix of a query, groups and integers are not of the
+  records that exist.
+- **The model by the SHA-256 of its file**, and the hash is not made
+  again while the file has the length and the time the index knows:
+  a hash of a model for every search would cost more than the
+  search.
+- **Groups for a segment of 1024 records or more**, on in a new
+  index, as many as the index it joins asks for since 2026-12-09
+  ([the search](search.md)). A batch is 1024 chunks, so such a
+  segment is of one file of that many chunks or more, and most
+  segments of a run have no groups and are read whole; integers of 8 bits off, since they make the file a quarter
+  longer.
+- **A search by text refreshes the index first**, and searches what
+  is published if another run holds the lock; `--stale` skips the
+  refresh.
+- **The measure is `cosine`**, and the vectors of the engine are
+  normalized by the run.
+- **The data are not compressed** (2026-12-07). They are a tenth of
+  the index of the corpus `ail`, 2.0 of 20.8 million bytes, and
+  compressed whole by `xz -9` they would be 0.45 million: less than
+  a twelfth of the file at the most, and a compression that lets a
+  search read one record saves less. Against it stand a second kind
+  of data part in the format and a search that decompresses what it
+  prints. `make parts` measures it for any index
+  (`docs/index.md`). Waits for review.
+
+`requires` of clap is not applied to an option whose required option
+conflicts with one that is given, so `--stale` without `--text` is
+refused by the command itself.
+
+## The lock of a run (2026-12-10)
+
+- **One lock from before the index is read to the publication.** A
+  run that made the index anew dropped its writer, and the lock with
+  it, listed and read the directory, and took the lock again for the
+  new file: another run could publish between the two and be
+  replaced by an index of the earlier configuration, both ending
+  with status 0. A run now takes the lock itself, reads the state
+  through a reader, and gives the lock to the writer it then needs,
+  one that appends or one of a new file (`Held` in
+  `src/index/mod.rs`). A directory without an index is locked before
+  it is listed too.
+- **A test of it runs alone in its process.** A lock is a file, and
+  a process that was just started has the files of the one that
+  started it until it becomes its program. A run starts git, so in
+  a process of several threads the lock that one thread dropped can
+  be held a moment longer by the git of another, and a second run
+  right after finds it taken. `tests/index_lock.rs` and
+  `tests/index_engine.rs` run their tests one at a time for it. A
+  program that runs two indexes on two threads can meet the same
+  moment, and gets the status of a lock that is held.
+
+## A file that is there and is not listed (2026-12-10)
+
+- **Only a file that is seen to be gone takes its records out.** A
+  run took every path of the index that its listing had not for a
+  file that went away, and a listing fails in parts: a file that
+  cannot be read, a name that cannot be looked at, and, in a work
+  tree of git, a directory that git cannot open, whose files it does
+  not track it leaves out with a warning and status 0. Each is now
+  an error of status 4 before anything is published, also when the
+  index is made anew.
+- **Two checks for the list of git.** The warning `could not open
+  directory`, read with `LC_ALL=C`, ends the listing; and of every
+  path that the index has and the list has not, the file is looked
+  at and each directory on the way to it is listed
+  (`tree::left_out`), which holds if a git says it in other words.
+  The second alone does not see a file that was never in the index.
+  Rejected: to take any line that git writes for an error, since a
+  warning of its configuration would end every run. Waits for
+  review.
+
+## PDF files (2026-12-06)
+
+- **The crate `pdf-extract`**, which gives the text of each page.
+  It ends its thread for some files it cannot read; the call is
+  wrapped (`quietly` in `src/index/chunk.rs`) so that such a file
+  gives no record, and the hook that writes a line for a thread that
+  ended so is taken away for the length of the call, since a command
+  writes one line of an error and no other. It is put back after it;
+  a thread that ended at the same moment elsewhere in the process
+  would say nothing.
+- **A page is a chunk, and its number is both lines of the record**,
+  as in aildb in AIL, so a search filters and prints pages with the
+  fields it has.
+- **A file is a PDF file by its name and its first bytes both**: a
+  text file named `.pdf` is cut as text.
+- **Up to 64 MiB**, since such a file has pictures where another has
+  text; a text file stays at 1 MiB.
+- **The reader stays the crate** (2026-12-09). `make pdfs` gave 546
+  PDF files of the development machine to it and to `pdftotext`
+  (`docs/index.md`). The files that give no chunk though they are
+  read, 57, have no text for the other reader either: they are
+  pictures, and only a reader of the letters of a picture would take
+  them, which is a model and not a reader of PDF. Of the 75 that are
+  not read the other reader takes a text of 17, and all but 2,009
+  characters of it are three files on which the crate panics (an
+  index out of bounds, an `unwrap`). Rejected: `pdftotext` as a
+  second reader, since it is a program to install where the
+  executable is to need none, and a library of C++ under the GPL to
+  link otherwise. Those three faults are to be mended in the crate.
+  Waits for review.
+- **A run compacts by itself** (2026-12-06) when it leaves more than
+  16 segments or more records taken out than kept. The writer is
+  dropped first and the compaction takes the lock again, so another
+  run can come between; it then finds a whole index, and this run
+  leaves the file as it is. The compaction is told whether to make
+  groups, by the configuration and the number of records, since no
+  segment of a small run has any. The two numbers were a guess. On
+  2026-12-07 4, 16, 64 and 256 segments of 100,000 records were
+  measured (`docs/performance.md`): an exact search costs little
+  more from 4 to 256, a search with `recall` finds least about 16,
+  and a compaction costs a build with groups. Nothing asked for
+  another number, so 16 stays. Waits for review.
+- **The records of a language are not kept together**
+  (2026-12-07): an index of one language alone was not searched
+  faster than the whole index with the filter.

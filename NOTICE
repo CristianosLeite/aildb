@@ -4,21 +4,20 @@ Copyright 2026 Cristiano Leite
 aildb is distributed under the Apache License, Version 2.0; the file
 LICENSE is its text.
 
-An executable of aildb, such as build/aildb, is made by the compiler of
-AIL (https://github.com/CristianosLeite/ail) and has in it code of the
-library of AIL (lib/std) and code that the compiler writes. build/aildb
-and aildb-mcp also have code of the package ail-extensions
-(https://github.com/CristianosLeite/ail-extensions) in them: its reader
-of PDF files and its server of the Model Context Protocol. No file of
-AIL or of ail-extensions is in the source repository of aildb, which is
-built by an AIL that is installed or checked out and names the package
-as a dependency. Both are distributed under the MIT License, with the
-copyright line below, and whoever passes on an executable of aildb
-passes on this notice with it:
+An executable of aildb has in it the code of the Rust standard library
+and of the crates that Cargo.lock names, each under its own licence.
+When a crate asks that its notice go with an executable, the notice is
+added to this file in the commit that adds the crate.
+
+An executable built with the feature llama, which is on unless it is
+turned off, has in it llama.cpp (https://github.com/ggml-org/llama.cpp),
+compiled from the sources that the crate llama-cpp-sys-2 carries. It is
+distributed under the MIT License, and whoever passes on such an
+executable passes on this notice with it:
 
 MIT License
 
-Copyright (c) 2026 Cristiano Leite
+Copyright (c) 2023-2026 The ggml authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

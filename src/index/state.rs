@@ -1,0 +1,155 @@
+//! What an indexed directory keeps in the root of its index: the
+//! configuration and the manifest (`docs/index.md`).
+
+use std::collections::BTreeMap;
+
+use serde_json::{Value as Json, json};
+
+use super::chunk::Limits;
+use crate::error::{Error, Result};
+
+pub const CONFIG: &str = "config";
+pub const MANIFEST: &str = "manifest";
+
+/// How the index of a directory is made. Two configurations that
+/// differ in what `identity` has give other vectors or other records,
+/// so an index is made anew for another one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Config {
+    /// The model as the command was given it.
+    pub model: String,
+    /// The SHA-256 of the model file, in hexadecimal.
+    pub model_sha256: String,
+    /// The length and the time of the model file when it was hashed,
+    /// by which a run knows without reading it that it did not change.
+    pub model_bytes: u64,
+    pub model_modified: i128,
+    pub document_prefix: String,
+    pub query_prefix: String,
+    pub limits: Limits,
+    /// Whether the text of a chunk is kept as the data of its record.
+    pub store: bool,
+    /// Whether a segment of enough records is written in groups, and
+    /// whether its vectors are written as integers of 8 bits too.
+    pub groups: bool,
+    pub integers: bool,
+}
+
+impl Config {
+    pub fn encode(&self) -> Vec<u8> {
+        json!({
+            "version": 1,
+            "model": self.model,
+            "model_sha256": self.model_sha256,
+            "model_bytes": self.model_bytes,
+            "model_modified": self.model_modified.to_string(),
+            "document_prefix": self.document_prefix,
+            "query_prefix": self.query_prefix,
+            "lines": self.limits.lines,
+            "bytes": self.limits.bytes,
+            "store": self.store,
+            "groups": self.groups,
+            "int8": self.integers,
+        })
+        .to_string()
+        .into_bytes()
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Config> {
+        let bad = || Error::invalid("the configuration of the index is not one this aildb wrote");
+        let v: Json = serde_json::from_slice(bytes).map_err(|_| bad())?;
+        if v["version"] != json!(1) {
+            return Err(bad());
+        }
+        let text = |key: &str| v[key].as_str().map(str::to_string).ok_or_else(bad);
+        let number = |key: &str| v[key].as_u64().ok_or_else(bad);
+        let flag = |key: &str| v[key].as_bool().ok_or_else(bad);
+        Ok(Config {
+            model: text("model")?,
+            model_sha256: text("model_sha256")?,
+            model_bytes: number("model_bytes")?,
+            model_modified: text("model_modified")?.parse().map_err(|_| bad())?,
+            document_prefix: text("document_prefix")?,
+            query_prefix: text("query_prefix")?,
+            limits: Limits {
+                lines: number("lines")? as usize,
+                bytes: number("bytes")? as usize,
+            },
+            store: flag("store")?,
+            groups: flag("groups")?,
+            integers: flag("int8")?,
+        })
+    }
+
+    /// Whether an index made with `self` can be refreshed for `other`:
+    /// the same model by its bytes, the same prefix of a document, the
+    /// same limits and the same choice of what a record keeps.
+    pub fn same_records(&self, other: &Config) -> bool {
+        self.model_sha256 == other.model_sha256
+            && self.document_prefix == other.document_prefix
+            && self.limits == other.limits
+            && self.store == other.store
+    }
+}
+
+/// A file as the index has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Filed {
+    pub bytes: u64,
+    pub modified: i128,
+    /// The SHA-256 of its bytes, in hexadecimal; empty for a file that
+    /// was passed over without being read, one that is too long.
+    pub sha256: String,
+    /// How many records the index has of it. Its records are those
+    /// whose field `path` is its path: a manifest says nothing of
+    /// where they are, so it holds after a compaction.
+    pub chunks: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Manifest {
+    /// When the run that wrote it began, in nanoseconds since 1970.
+    pub run: i128,
+    pub files: BTreeMap<String, Filed>,
+}
+
+impl Manifest {
+    pub fn encode(&self) -> Vec<u8> {
+        let files: Vec<Json> = self
+            .files
+            .iter()
+            .map(|(path, f)| json!([path, f.bytes, f.modified.to_string(), f.sha256, f.chunks]))
+            .collect();
+        json!({"version": 1, "run": self.run.to_string(), "files": files})
+            .to_string()
+            .into_bytes()
+    }
+
+    pub fn decode(bytes: &[u8]) -> Result<Manifest> {
+        let bad = || Error::invalid("the manifest of the index is not one this aildb wrote");
+        let v: Json = serde_json::from_slice(bytes).map_err(|_| bad())?;
+        if v["version"] != json!(1) {
+            return Err(bad());
+        }
+        let run = v["run"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or_else(bad)?;
+        let mut files = BTreeMap::new();
+        for f in v["files"].as_array().ok_or_else(bad)? {
+            let a = f.as_array().filter(|a| a.len() == 5).ok_or_else(bad)?;
+            let text = |i: usize| a[i].as_str().ok_or_else(bad);
+            let number = |i: usize| a[i].as_u64().ok_or_else(bad);
+            files.insert(
+                text(0)?.to_string(),
+                Filed {
+                    bytes: number(1)?,
+                    modified: text(2)?.parse().map_err(|_| bad())?,
+                    sha256: text(3)?.to_string(),
+                    chunks: number(4)?,
+                },
+            );
+        }
+        Ok(Manifest { run, files })
+    }
+}

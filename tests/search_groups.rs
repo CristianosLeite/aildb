@@ -1,0 +1,544 @@
+//! The groups of a segment: a search without probes prints what a
+//! search of every record prints and reads fewer records, a search
+//! with probes reads the nearest groups alone, and `check` holds a
+//! file to what the bounds need.
+
+mod common;
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use aildb::format::Measure;
+use aildb::search::groups::{arrange, count_within, default_count, permute, reorder};
+use aildb::search::{Counts, Hit, Query, search_counted};
+use aildb::store::{Index, compact};
+use common::{aildb, on, write};
+
+struct Numbers(u64);
+
+impl Numbers {
+    fn next(&mut self) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        self.0 >> 11
+    }
+
+    fn unit(&mut self) -> f32 {
+        (self.next() % 2_000_001) as f32 / 1_000_000.0 - 1.0
+    }
+}
+
+const DIMENSION: usize = 12;
+const COUNT: usize = 6000;
+
+/// Vectors about thirty centres, written as the records of `build`:
+/// the name of each is its number.
+fn records(numbers: &mut Numbers) -> (String, Vec<Vec<f32>>) {
+    let centres: Vec<Vec<f32>> = (0..30)
+        .map(|_| (0..DIMENSION).map(|_| numbers.unit()).collect())
+        .collect();
+    let mut text = String::new();
+    let mut vectors = Vec::new();
+    for i in 0..COUNT {
+        let v: Vec<f32> = centres[i % 30]
+            .iter()
+            .map(|c| c + 0.08 * numbers.unit())
+            .collect();
+        let list: Vec<String> = v.iter().map(|x| x.to_string()).collect();
+        text.push_str(&format!(
+            "{{\"name\":\"{i}\",\"vector\":[{}],\"data\":\"d{i}\"}}\n",
+            list.join(",")
+        ));
+        vectors.push(v);
+    }
+    (text, vectors)
+}
+
+fn build(dir: &Path, name: &str, records: &Path, measure: Measure, more: &[&str]) -> PathBuf {
+    let out = dir.join(name);
+    let mut args = vec![
+        "build".as_ref(),
+        out.as_os_str(),
+        "-r".as_ref(),
+        records.as_os_str(),
+        "-m".as_ref(),
+        measure.name().as_ref(),
+    ];
+    args.extend(more.iter().map(std::ffi::OsStr::new));
+    let r = aildb(&args);
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    out
+}
+
+/// The names and the bits of the scores of a result.
+fn named(index: &Index, hits: &[Hit]) -> Vec<(String, u32)> {
+    hits.iter()
+        .map(|h| {
+            let s = &index.segments()[h.segment];
+            let name = index
+                .records(s)
+                .unwrap()
+                .get(h.record as usize)
+                .unwrap()
+                .name
+                .to_string();
+            (name, h.score.to_bits())
+        })
+        .collect()
+}
+
+fn run(
+    index: &Index,
+    q: &[f32],
+    limit: usize,
+    probes: Option<usize>,
+    recall: Option<f32>,
+) -> (Vec<(String, u32)>, Counts) {
+    let query = Query {
+        vector: q,
+        limit,
+        filters: &[],
+        integers: true,
+        probes,
+        recall,
+        threads: 0,
+    };
+    let (hits, counts) = search_counted(index, &query).unwrap();
+    (named(index, &hits), counts)
+}
+
+#[test]
+fn a_search_without_probes_is_exact_and_reads_less() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(21);
+    let (text, vectors) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    for measure in [Measure::Cosine, Measure::L2, Measure::Dot] {
+        let plain = Index::open(&build(dir.path(), "plain", &file, measure, &[])).unwrap();
+        let path = build(dir.path(), "grouped", &file, measure, &["-g"]);
+        assert_eq!(on("check", &path).code, Some(0));
+        let grouped = Index::open(&path).unwrap();
+        let groups = grouped.groups(&grouped.segments()[0]).unwrap().unwrap();
+        // the square root of 6000 is 77; a group that got no record is
+        // not kept
+        assert!(
+            groups.len() > 20 && groups.len() <= 77,
+            "{} groups",
+            groups.len()
+        );
+        let mut less = 0;
+        for round in 0..12 {
+            // near a record, between records, and far from all of them
+            let q: Vec<f32> = match round % 3 {
+                0 => vectors[round * 97]
+                    .iter()
+                    .map(|x| x + 0.01 * numbers.unit())
+                    .collect(),
+                1 => (0..DIMENSION).map(|_| numbers.unit()).collect(),
+                _ => (0..DIMENSION).map(|_| 5.0 * numbers.unit()).collect(),
+            };
+            for limit in [1, 10, 100] {
+                let (want, all) = run(&plain, &q, limit, None, None);
+                let (found, read) = run(&grouped, &q, limit, None, None);
+                assert_eq!(found, want, "{}, round {round}, {limit}", measure.name());
+                assert_eq!(all.passed, COUNT as u64);
+                assert!(read.passed <= COUNT as u64);
+                if round % 3 == 0 && limit == 10 && read.passed < COUNT as u64 / 4 {
+                    less += 1;
+                }
+            }
+        }
+        // a query at a record leaves most groups out. Not for the
+        // product: there a far, long vector can win, and the bound of
+        // a group seldom leaves one out
+        if measure != Measure::Dot {
+            assert_eq!(less, 4, "{}", measure.name());
+        }
+    }
+}
+
+#[test]
+fn probes_and_the_table() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(22);
+    let (text, vectors) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    for measure in [Measure::Cosine, Measure::L2] {
+        let path = build(dir.path(), "g", &file, measure, &["-g", "40"]);
+        let index = Index::open(&path).unwrap();
+        let groups = index.groups(&index.segments()[0]).unwrap().unwrap();
+        let count = groups.len();
+        let table = groups.table();
+        // the shares rise with the probes, and every group finds all
+        assert_eq!(table.last().unwrap(), &(count as u32, 1.0));
+        assert_eq!(table[0].0, 1);
+        assert!(
+            table
+                .windows(2)
+                .all(|w| w[0].0 < w[1].0 && w[0].1 <= w[1].1),
+            "{table:?}"
+        );
+        assert!(table[0].1 > 0.5, "one probe finds {}", table[0].1);
+        assert_eq!(
+            groups.probes_for(1.0),
+            table.iter().find(|e| e.1 >= 1.0).unwrap().0 as usize
+        );
+        assert_eq!(groups.probes_for(0.01), 1);
+
+        let q: Vec<f32> = vectors[5]
+            .iter()
+            .map(|x| x + 0.01 * numbers.unit())
+            .collect();
+        let (exact, _) = run(&index, &q, 10, None, None);
+        let (one, read) = run(&index, &q, 10, Some(1), None);
+        // one group: its records alone were read, and what was found
+        // of the exact result has the same scores
+        let largest = (0..count).map(|g| groups.range(g).1).max().unwrap();
+        assert!(read.passed <= largest);
+        let exact_set: BTreeSet<_> = exact.iter().cloned().collect();
+        assert!(one.iter().filter(|h| exact_set.contains(*h)).count() >= 5);
+        // every group, or more than there are: the exact result
+        for probes in [count, count + 100] {
+            assert_eq!(run(&index, &q, 10, Some(probes), None).0, exact);
+        }
+        // the share 1 takes the probes of the table for it
+        let (full, read) = run(&index, &q, 10, None, Some(1.0));
+        assert_eq!(full, exact);
+        assert!(read.passed <= COUNT as u64);
+        let (half, fewer) = run(&index, &q, 10, None, Some(0.5));
+        assert!(fewer.passed <= read.passed);
+        assert_eq!(half.len(), 10);
+    }
+}
+
+/// How many of `exact` are in `found`.
+fn among(found: &[(String, u32)], exact: &[(String, u32)]) -> usize {
+    let exact: BTreeSet<_> = exact.iter().collect();
+    found.iter().filter(|h| exact.contains(h)).count()
+}
+
+#[test]
+fn recall_reads_on_where_the_table_is_not_enough() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(24);
+    let (text, vectors) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    for measure in [Measure::Cosine, Measure::L2, Measure::Dot] {
+        let path = build(dir.path(), "g", &file, measure, &["-g", "40"]);
+        let index = Index::open(&path).unwrap();
+        let groups = index.groups(&index.segments()[0]).unwrap().unwrap();
+        let probes = groups.probes_for(0.5);
+        let (mut by_table, mut by_recall, mut read_more) = (0, 0, 0);
+        for round in 0..40 {
+            // a query that is like no record
+            let q: Vec<f32> = (0..DIMENSION).map(|_| numbers.unit()).collect();
+            let (exact, _) = run(&index, &q, 10, None, None);
+            let (table, t) = run(&index, &q, 10, Some(probes), None);
+            let (recall, r) = run(&index, &q, 10, None, Some(0.5));
+            // the groups of the table and then others: no record that
+            // the table gives is lost
+            assert!(r.passed >= t.passed, "{}, {round}", measure.name());
+            assert!(
+                among(&recall, &exact) >= among(&table, &exact),
+                "{}, {round}",
+                measure.name()
+            );
+            by_table += among(&table, &exact);
+            by_recall += among(&recall, &exact);
+            read_more += usize::from(r.passed > t.passed);
+            // and the threads change nothing of it
+            let one = Query {
+                vector: &q,
+                limit: 10,
+                filters: &[],
+                integers: true,
+                probes: None,
+                recall: Some(0.5),
+                threads: 1,
+            };
+            let (hits, counts) = search_counted(&index, &one).unwrap();
+            assert_eq!(named(&index, &hits), recall);
+            assert_eq!(counts.passed, r.passed);
+        }
+        assert!(read_more > 0, "{}", measure.name());
+        assert!(
+            by_recall > by_table,
+            "{}: {by_recall} of 400 by recall, {by_table} by the table",
+            measure.name()
+        );
+        println!(
+            "{}: {by_recall} of 400 by recall, {by_table} by the probes of the table",
+            measure.name()
+        );
+        // a query at a record still leaves most of the index unread
+        if measure != Measure::Dot {
+            let (_, r) = run(&index, &vectors[7], 10, None, Some(0.5));
+            assert!(r.passed < COUNT as u64 / 4, "{}", measure.name());
+        }
+        // a number of probes is that number of groups and no other
+        let (_, one) = run(&index, &vectors[7], 10, Some(1), None);
+        let largest = (0..groups.len()).map(|g| groups.range(g).1).max().unwrap();
+        assert!(one.passed <= largest);
+    }
+}
+
+#[test]
+fn recall_with_l2_where_a_group_is_spread_wide() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(25);
+    // of many dimensions, where a vector is about as far from every
+    // centre, and about fewer centres than the index has groups for:
+    // a group has the records of several, its mean lies between them
+    // and is nearer to a query than any of its records
+    const WIDE: usize = 64;
+    let centres: Vec<Vec<f32>> = (0..40)
+        .map(|_| (0..WIDE).map(|_| numbers.unit()).collect())
+        .collect();
+    let mut text = String::new();
+    let mut vectors = Vec::new();
+    for i in 0..COUNT {
+        let v: Vec<f32> = centres[i % 40]
+            .iter()
+            .map(|c| c + 0.3 * numbers.unit())
+            .collect();
+        let list: Vec<String> = v.iter().map(|x| x.to_string()).collect();
+        text.push_str(&format!(
+            "{{\"name\":\"{i}\",\"vector\":[{}]}}\n",
+            list.join(",")
+        ));
+        vectors.push(v);
+    }
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    let path = build(dir.path(), "g", &file, Measure::L2, &["-g", "25"]);
+    let index = Index::open(&path).unwrap();
+    let groups = index.groups(&index.segments()[0]).unwrap().unwrap();
+    let probes = groups.probes_for(0.9);
+    let (mut by_table, mut by_recall, mut read) = (0, 0, 0);
+    for _ in 0..40 {
+        let q: Vec<f32> = (0..WIDE).map(|_| numbers.unit()).collect();
+        let (exact, _) = run(&index, &q, 10, None, None);
+        let (table, _) = run(&index, &q, 10, Some(probes), None);
+        let (recall, r) = run(&index, &q, 10, None, Some(0.9));
+        by_table += among(&table, &exact);
+        by_recall += among(&recall, &exact);
+        read += r.passed;
+    }
+    println!(
+        "{by_recall} of 400 by recall, {by_table} by the {probes} probes of the table, {read} of {} records read",
+        40 * COUNT
+    );
+    // by the distances of the means alone it found 260 of the 400
+    assert!(by_recall >= 320, "{by_recall} of 400 by recall");
+    assert!(by_recall > by_table);
+    assert!(read < 40 * COUNT as u64 / 2, "{read} records read");
+    // a query at a record still leaves most of the index unread
+    let (found, r) = run(&index, &vectors[7], 10, None, Some(0.9));
+    let (exact, _) = run(&index, &vectors[7], 10, None, None);
+    assert_eq!(found, exact);
+    assert!(r.passed < COUNT as u64 / 4);
+}
+
+#[test]
+fn the_groups_of_a_segment_that_joins_an_index() {
+    // alone, the square root of its records
+    assert_eq!(count_within(6250, 6250), default_count(6250));
+    assert_eq!(count_within(6250, 0), 79);
+    // in an index, the square root of the records of the index
+    assert_eq!(count_within(6250, 100_000), 316);
+    assert_eq!(count_within(6250, 25_000), 158);
+    // but groups of 16 records at the least
+    assert_eq!(count_within(2048, 1_000_000), 128);
+    // and never fewer than alone
+    assert_eq!(count_within(100, 1_000_000), 10);
+    assert_eq!(count_within(1, 1), 1);
+}
+
+#[test]
+fn the_same_input_gives_the_same_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(23);
+    let (text, _) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    let a = build(dir.path(), "a", &file, Measure::L2, &["-g", "--int8"]);
+    let b = build(dir.path(), "b", &file, Measure::L2, &["-g", "--int8"]);
+    assert_eq!(std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+    let r = on("check", &a);
+    assert!(r.out.contains("\"int8\":1,"), "{}", r.out);
+    assert!(!r.out.contains("\"groups\":0,"), "{}", r.out);
+    // each record kept its data through the new order
+    let index = Index::open(&a).unwrap();
+    let s = &index.segments()[0];
+    let (recs, data) = (index.records(s).unwrap(), index.data(s).unwrap().unwrap());
+    let mut seen = BTreeSet::new();
+    for i in 0..COUNT {
+        let name = recs.get(i).unwrap().name;
+        assert_eq!(data.get(i).unwrap(), format!("d{name}").as_bytes());
+        seen.insert(name.to_string());
+    }
+    assert_eq!(seen.len(), COUNT);
+}
+
+#[test]
+fn a_compaction_makes_the_groups_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(24);
+    let (text, vectors) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    let plain = Index::open(&build(dir.path(), "plain", &file, Measure::L2, &[])).unwrap();
+    let path = build(dir.path(), "g", &file, Measure::L2, &["-g", "9"]);
+    assert!(on("check", &path).out.contains("\"groups\":9,"));
+    compact(&path).unwrap();
+    let r = on("check", &path);
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    assert!(
+        !r.out.contains("\"groups\":0,") && !r.out.contains("\"groups\":9,"),
+        "{}",
+        r.out
+    );
+    let index = Index::open(&path).unwrap();
+    let q = &vectors[11];
+    assert_eq!(
+        run(&index, q, 20, None, None).0,
+        run(&plain, q, 20, None, None).0
+    );
+}
+
+#[test]
+fn the_spread_of_a_group_is_that_of_its_records() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(26);
+    let (text, _) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    for measure in [Measure::L2, Measure::Cosine] {
+        let path = build(dir.path(), "g", &file, measure, &["-g", "7"]);
+        let index = Index::open(&path).unwrap();
+        let s = &index.segments()[0];
+        let groups = index.groups(s).unwrap().unwrap();
+        let floats = |bytes: &[u8]| -> Vec<f64> {
+            let (elements, _) = bytes.as_chunks::<4>();
+            elements
+                .iter()
+                .map(|e| f64::from(f32::from_le_bytes(*e)))
+                .collect()
+        };
+        let vectors = index.vectors(s);
+        for g in 0..groups.len() {
+            let mean = floats(groups.mean(g));
+            let (first, count) = groups.range(g);
+            // the mean of the squared distances, and the greatest
+            let (mut sum, mut far) = (0.0, 0f64);
+            for r in first..first + count {
+                let at = r as usize * DIMENSION * 4;
+                let v = floats(&vectors[at..at + DIMENSION * 4]);
+                let d: f64 = mean.iter().zip(&v).map(|(m, x)| (m - x) * (m - x)).sum();
+                sum += d;
+                far = far.max(d);
+            }
+            let spread = f64::from(groups.spread(g));
+            let want = sum / count as f64;
+            assert!((spread - want).abs() <= 1e-6 * want, "{spread} and {want}");
+            assert!(spread > 0.0 && spread <= far);
+            assert!(far.sqrt() <= f64::from(groups.radius(g)));
+        }
+    }
+}
+
+#[test]
+fn check_holds_the_groups_to_their_radius_and_spread() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut numbers = Numbers(25);
+    let (text, _) = records(&mut numbers);
+    let file = write(dir.path(), "r.jsonl", text.as_bytes());
+    let path = build(dir.path(), "g", &file, Measure::L2, &["-g", "5"]);
+    let good = std::fs::read(&path).unwrap();
+    // the body of the segment starts at 64; its head is 16 and 24 for
+    // each of its four parts, the groups the last of them
+    let u64_at =
+        |b: &[u8], at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap()) as usize;
+    let entry = 64 + 16 + 3 * 24;
+    let (at, len) = (64 + u64_at(&good, entry + 8), u64_at(&good, entry + 16));
+    let crc = aildb::format::bytes::crc;
+    let resum = |b: &mut Vec<u8>| {
+        let sum = crc(&b[at..at + len]);
+        b[entry + 4..entry + 8].copy_from_slice(&sum.to_le_bytes());
+        let head = crc(&b[64..64 + 16 + 4 * 24]);
+        b[32 + 24..32 + 28].copy_from_slice(&head.to_le_bytes());
+        let block = crc(&b[32..32 + 28]);
+        b[32 + 28..64].copy_from_slice(&block.to_le_bytes());
+    };
+    // the radii follow two counts of 4 bytes and six firsts of 8, and
+    // the spreads the five radii
+    let radius = at + 8 + 6 * 8;
+    let spread = radius + 5 * 4;
+    let twice = 2.0 * f32::from_le_bytes(good[spread..spread + 4].try_into().unwrap());
+    let cases: [(usize, &[u8], &str); 6] = [
+        (
+            spread,
+            &twice.to_le_bytes(),
+            "the spread of the group 0 is not that of its records",
+        ),
+        (
+            spread,
+            &(-1f32).to_le_bytes(),
+            "a group has a spread that is not a number of 0 or more",
+        ),
+        (
+            radius,
+            &0.001f32.to_le_bytes(),
+            "a record of the group 0 is farther from its mean than the radius",
+        ),
+        (
+            radius,
+            &f32::NAN.to_le_bytes(),
+            "a group has a radius that is not a number of 0 or more",
+        ),
+        (
+            at + 8 + 8,
+            &0u64.to_le_bytes(),
+            "a group of a segment has no record",
+        ),
+        (
+            at,
+            &0u32.to_le_bytes(),
+            "a segment has a number of groups that is not 1 to its records",
+        ),
+    ];
+    for (place, bytes, want) in cases {
+        let mut b = good.clone();
+        b[place..place + bytes.len()].copy_from_slice(bytes);
+        resum(&mut b);
+        let r = on("check", &write(dir.path(), "bad", &b));
+        assert_eq!(r.err, format!("aildb: {want}\n"));
+        assert_eq!(r.code, Some(3));
+    }
+}
+
+#[test]
+fn rows_put_in_another_order() {
+    let mut rows: Vec<u8> = (0..7u8).flat_map(|i| [i, i + 100]).collect();
+    let order = [3u32, 0, 1, 2, 4, 6, 5];
+    permute(&mut rows, 2, &order);
+    let want: Vec<u8> = order
+        .iter()
+        .flat_map(|&i| [i as u8, i as u8 + 100])
+        .collect();
+    assert_eq!(rows, want);
+    assert_eq!(
+        reorder(vec!['a', 'b', 'c', 'd', 'e', 'f', 'g'], &order),
+        ['d', 'a', 'b', 'c', 'e', 'g', 'f']
+    );
+    // one group for everything: the order stays, the table is one probe
+    let mut bytes = Vec::new();
+    aildb::format::bytes::put_f32s(&mut bytes, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    let arranged = arrange(
+        &aildb::format::rows::Rows::whole(8, &bytes),
+        2,
+        1,
+        Measure::L2,
+        None,
+    )
+    .unwrap();
+    assert_eq!(arranged.order.to_vec(), [0, 1, 2]);
+}

@@ -1,0 +1,193 @@
+# The archives of a release, for a tag v<version>: make dist on Linux
+# for both processors, on Windows and on macOS for both processors,
+# each of which builds the archive of its own system and machine
+# (tools/dist.sh), kept as artifacts of the run. Nothing is published:
+# a release and what is attached to it are made by hand. An archive
+# for Linux is also run in a container without Rust, git and network
+# (make dist-check), and each archive for macOS on another machine
+# than the one that built it, with a model file that is fetched.
+#
+# It runs too for a pull request that changes what builds an archive,
+# so that the workflow is tried before the tag that needs it, and when
+# it is started by hand.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - tools/dist.sh
+      - tools/dist-check.sh
+      - Containerfile
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dist:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - windows-latest
+          - macos-latest
+          - macos-15-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal
+      - run: REV="$GITHUB_SHA" make dist
+      # in the oldest system the archive is built for, and in others
+      - if: runner.os == 'Linux'
+        run: |
+          make dist-check
+          for image in debian:11-slim ubuntu:20.04 ubuntu:22.04 rockylinux:9 debian:12-slim fedora:latest; do
+            IMAGE=docker.io/library/$image make dist-check
+          done
+      # the executable of the archive, where it was built: what it
+      # is, and an index built, checked and searched, with the score
+      # that tools/dist-check.sh expects
+      - run: |
+          mkdir -p build/dist/try
+          tar -xzf build/dist/aildb-*.tar.gz -C build/dist/try
+          cd build/dist/try
+          aildb=$(ls aildb-*/aildb*)
+          "$aildb" --version
+          "$aildb" devices
+          printf '%s\n' '{"name":"east","vector":[1,0,0]}' \
+            '{"name":"north","vector":[0,1,0]}' '{"name":"up","vector":[0,0,1]}' > records.jsonl
+          "$aildb" build i.aildb -r records.jsonl --int8
+          "$aildb" check i.aildb
+          "$aildb" search i.aildb -x 0.1,0.9,0.2 -k 2 | tee got
+          grep -q '"score":0.970495,"name":"north"' got
+          "$aildb" compact i.aildb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aildb-${{ matrix.os }}
+          path: |
+            build/dist/aildb-*.tar.gz
+            build/dist/aildb-*.tar.gz.sha256
+          if-no-files-found: error
+
+  # An archive for macOS on another machine than the one that built
+  # it: a runner of its own, which has no checkout and builds
+  # nothing, and for ARM one of macOS 15 too, an older system than
+  # the one of `macos-latest`. The executable
+  # says what it is, and with a model file that is fetched it indexes
+  # three files and finds one of them by words.
+  elsewhere:
+    needs: dist
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - built: macos-latest
+            os: macos-15
+          - built: macos-latest
+            os: macos-latest
+          - built: macos-15-intel
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: aildb-${{ matrix.built }}
+      - run: |
+          sw_vers
+          uname -m
+          shasum -a 256 -c aildb-*.tar.gz.sha256
+          tar -xzf aildb-*.tar.gz
+          aildb=$PWD/$(ls aildb-*/aildb)
+          "$aildb" --version
+          "$aildb" devices
+          # the file of 4 bits, which is the one a person fetches
+          curl -sL --fail --retry 3 -o model.gguf \
+            https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q4_K_M.gguf
+          shasum -a 256 model.gguf
+          mkdir tree
+          printf 'A zebra has stripes.\n' > tree/animals.txt
+          printf 'A hammer drives a nail.\n' > tree/tools.txt
+          printf 'The bank raised its rates.\n' > tree/money.txt
+          # the same on the processor and on the card of the runner,
+          # which is a virtual one
+          for device in cpu gpu; do
+            rm -f tree/.aildb
+            "$aildb" index tree -m "$PWD/model.gguf" --device "$device" \
+              --document-prefix "search_document: " --query-prefix "search_query: " | tee indexed
+            grep -q '"records":3,' indexed
+            "$aildb" check tree/.aildb
+            "$aildb" search tree --device "$device" --text 'an animal with stripes' -k 1 | tee found
+            grep -q '"name":"animals.txt:1-1"' found
+          done
+
+  # The feature `metal`, which only a machine of Apple builds: the
+  # executable for the card, the devices it lists, and the tests of
+  # the engine with it. No archive of a release is built with it.
+  metal:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo build --release --locked --features metal
+      - run: target/release/aildb devices
+      - run: cargo test --release --locked --features metal --test cli_embed
+      # with a model file, which is fetched: the test that needs one,
+      # and the documents indexed on the card and on the processor.
+      # The card of a runner is a virtual one, so what this step
+      # finds is read in its log and does not fail the run
+      - continue-on-error: true
+        shell: bash {0}
+        run: |
+          cd "$RUNNER_TEMP"
+          # the file of 16 bits: with one of 4 bits a text alone is
+          # 0.997 of what it is among others on either device, and
+          # the test asks for 0.9999
+          curl -sL --fail --retry 3 -o model.gguf \
+            https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.f16.gguf
+          shasum -a 256 model.gguf
+          aildb=$GITHUB_WORKSPACE/target/release/aildb
+          # a text among others and alone, on each device, and how
+          # near the two vectors of it are; then one device and the other
+          cat > cosine.py <<'PY'
+          import json, math, sys
+          a, b = ([json.loads(l)["vector"] for l in open(f)] for f in sys.argv[1:3])
+          dot = sum(x * y for x, y in zip(a[0], b[0]))
+          print(sys.argv[1], sys.argv[2], dot / math.sqrt(sum(x * x for x in a[0]) * sum(y * y for y in b[0])))
+          PY
+          cat="search_document: The cat sleeps on the warm windowsill."
+          for device in gpu cpu; do
+            "$aildb" embed -m model.gguf --device $device "$cat" \
+              "search_document: A kitten is napping in the sun by the window." \
+              "search_document: The central bank raised interest rates by half a point." > among-$device
+            "$aildb" embed -m model.gguf --device $device "$cat" > alone-$device
+            python3 cosine.py among-$device alone-$device
+          done
+          python3 cosine.py among-gpu among-cpu
+          python3 cosine.py alone-gpu alone-cpu
+          cd "$GITHUB_WORKSPACE"
+          AILDB_TEST_MODEL="$RUNNER_TEMP/model.gguf" \
+            cargo test --release --locked --features metal --test cli_embed -- --ignored
+          for device in gpu cpu; do
+            cp -R docs "$RUNNER_TEMP/docs-$device"
+            time target/release/aildb index "$RUNNER_TEMP/docs-$device" \
+              -m "$RUNNER_TEMP/model.gguf" --device "$device" \
+              --document-prefix "search_document: " --query-prefix "search_query: "
+            target/release/aildb search "$RUNNER_TEMP/docs-$device" --stale \
+              --text "what an interruption leaves when the power is lost" -k 2
+          done

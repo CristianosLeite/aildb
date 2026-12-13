@@ -1,98 +1,85 @@
 ---
-title: The snapshot format, version 1
-last-verified: 2026-11-22
-sources: [docs/format.md, REQUIREMENTS.md, architecture/requirements-decisions.md, architecture/feasibility.md]
+title: The file format
+last-verified: 2026-12-06
+sources: docs/format.md, src/format/
 status: current
 ---
-# The snapshot format, version 1
 
-**Summary.** `docs/format.md` is the format; this page has the choices behind it. The user
-decided what the file stores, the two CRC-32, the normalization and the tolerances. The
-layout in detail and the limits were chosen by the agent on 2026-11-21 when the page was
-written, before any reader existed, and are the user's to change until a release.
+# The file format
 
-## Decisions (agent, 2026-11-21, not yet reviewed by the user)
-- **A header of 128 bytes with every offset and size written out**, although most can be
-  computed from the count, the dimension and the size of the strings. A reader requires
-  each to have the one value the others allow. Reason: `REQUIREMENTS.md` asks that offsets
-  be documented and that lengths, offsets, counts and arithmetic be validated; a redundant
-  field that must agree finds a damaged number before the checksum is even computed, and a
-  later version can move a part without a new header. Rejected: a header of count,
-  dimension and string size only (nothing to cross-check, the size of the file aside).
-- **One canonical form**: the parts in one order, the vectors at the first multiple of
-  4096 after the strings, zeros between, reserved bytes zero, flags exactly 1. Reason: a
-  reader has no choices to follow, so nothing in a file can steer it. Rejected: free
-  offsets with only bounds checks.
-- **Records of 24 bytes, strings by offset and length of 32 bits** in one section, with
-  sharing allowed. Paths repeat for the chunks of a file, so `build` shares a string with
-  the record before; 32 bits bound the strings at 4 GiB. Rejected: strings inline in
-  records of variable size (no access by ordinal), and NUL-terminated strings (a scan to
-  find a length, and a missing terminator to guard against).
-- **The CRC-32 of the header and metadata covers everything before the vectors, its own
-  field taken as zero**, and the CRC-32 of the vectors lies inside that range, so the two
-  form a chain: the metadata check vouches for the value the vector check is compared
-  with.
-- **Strings are well-formed UTF-8 without control bytes, checked by the reader.** Reason:
-  a path goes into a JSON line, which must be valid for whoever parses it; with the rule
-  in the reader, `build` validating its temporary file is also the check of its input.
-  The cost is a pass over the strings in every `search`, to be measured in acceptance
-  check 4. Rejected: checking only in `build` (a file of another writer could make
-  `search` print invalid JSON), and replacing bad bytes in the output (a path the caller
-  cannot open).
-- **The query stays in binary64 after normalization**; only stored vectors are rounded to
-  binary32. This is the definition of the score in the design review notes of
-  `REQUIREMENTS.md`.
-- **Limits**: dimension 1 to 65536, records up to 2^32-1, a path 1 to 4095 bytes (the
-  limit of a path for the AIL file library), a language up to 255, model identifier 1 to
-  255, source revision up to 255, lines and the result limit 1 to 2^32-1. With them no
-  product or sum of the validation can wrap 64 bits.
-- **An empty language is allowed** (a file whose language the producer does not know); an
-  empty path is not.
+`docs/format.md` is the format; this page has why it is so. All of it
+was chosen on 2026-12-06 and waits for review.
 
-- **A stored element that is not finite makes a snapshot invalid** (review of `76104ec`,
-  2026-11-21). The review showed `search` printing `"score":,` for a vector with an
-  infinity, since the checksum of the vectors is not read by `search` and the decimal
-  formatter writes nothing for such a value; the heap of the best records also assumes
-  scores that compare. `search` now rejects the snapshot before a result is printed when
-  a score is not finite, which costs one test for each scored record and keeps the single
-  scan. A finite query and finite elements cannot give such a score (65536 products of at
-  most 3.4e38 are far below the largest binary64), so the test is exactly "an element of
-  this vector is not finite". `check` looks at every element after the checksum, as step
-  12 of the validation, so that a snapshot `check` accepts is never rejected by `search`:
-  a file someone wrote with right checksums and an infinity would otherwise pass one and
-  fail the other. Not done: a test of the norm, or of zero vectors, which only give
-  scores that mean little.
-
-- **A path is relative and stays below the top of the repository, as text** (review of
-  `76104ec`, 2026-11-21). `build` accepted `/tmp/source.aiw` and `../source.aiw`, and
-  `search` gave them back as locations an agent opens. `textinside` is the one check,
-  used by the metadata parser and by the reader, so a snapshot from elsewhere is held to
-  it too: no leading `/`, and no `..` that goes above the start when the parts are
-  followed from the left. Chosen over refusing every `.`, `..` and empty part, which
-  would also refuse `./a` from a producer that writes it; the cost is that a path has no
-  single form, and `-p` compares bytes. Symbolic links are not looked at: aildb never
-  opens a path.
-
-## Learned
-- **The size of the strings is the one number of the layout that nothing else fixes**
-  (2026-11-21, from the tests of invalid files): a header that says 54 bytes where 53 are
-  named is a valid snapshot, since the byte is a zero that belongs to the strings now and
-  the vectors still start at the same multiple of 4096. The format allows bytes that
-  nothing names, so this is no fault; "one form" holds for the layout, not for the
-  contents of the strings.
-- **A snapshot is opened without blocking** (`O_NONBLOCK`; item 14 of `docs/TODO.md`, a
-  review the user added on 2026-11-22; fixed by the agent the same day): the reader asked
-  for the kind of the file after the open, and the open of a named pipe that has no writer
-  waits, so `check` and `search` hung before the check of a regular file. The flag changes
-  nothing for a regular file, and the mapping does not use it. `mapfile` of `build -v` had
-  the same order and has the same fix. Rejected: `stat` of the path before the open, which
-  asks about a name that may be another file by the time it is opened. Left as it is: `-m`
-  and `-q`, which are read and not mapped and may be a pipe; a pipe that never gets a
-  writer is waited for there, as any reader of one waits (`build` holds its lock then).
-  `tests/cli_fifo.aiw`.
-
-## Unchecked
-- Nothing of the engine writes the format yet. The reader is checked against files that
-  `tests/lib/mk.aiw` writes from the page (`tests/snap_open.aiw`,
-  `tests/cli_check.aiw`, `tests/cli_check_invalid.aiw`); `search` on a damaged file is a
-  test of step 8.
+- **Blocks with a header of their own.** A reader finds the root in
+  use by going from block to block from the start, which reads 32
+  bytes for each. Rejected: a trailer at the end of the file that
+  points to the root, which an append that was cut short destroys, so
+  that a reader would have to search backwards for bytes that look
+  like one.
+- **A head that a search checks and parts that it does not sum.** The
+  CRC-32 of the vectors of 1,000,000 records of 768 dimensions is a
+  read of 3 GB, which an approximate search exists to avoid. So the
+  block header sums the head, the head sums each part, and only
+  `check` and `compact` sum the parts. Everything is read within its
+  bounds, so a damaged part gives a wrong answer or an error, not a
+  read outside the file. aildb in AIL summed the whole file for every
+  search; that is given up.
+- **No fields declared for the whole file.** Each segment has its own
+  keys, and a record names a key by its place among them. A file that
+  is appended to can then take a record with a key no earlier segment
+  had, and no root has to carry a schema.
+- **Three types of a value.** A text, a signed integer of 64 bits and
+  a binary64, which are what a filter compares.
+- **Records in rows.** A filter reads every record it tests. Fields
+  in columns would make a filter of one field read less; that waits
+  for a measurement that asks for it.
+- **Sections.** The identity of the model, the configuration and the
+  manifest of an indexed directory are bytes with a name in the root,
+  so the format does not change when a command keeps one more thing.
+- **Ranges of records taken out.** An indexed file is a run of
+  records, so what a refresh takes out is a few ranges.
+- **Numbers read byte by byte.** `from_le_bytes` on slices, with no
+  cast of the mapping to a slice of numbers: no `unsafe` but the
+  mapping itself, and the same code on a machine of the other byte
+  order.
+- **CRC-32 by the crate `crc32fast`.** The sum zlib computes, so a
+  test can compute it apart.
+- **The data are stored as they are.** Compression of them is an
+  item of step 6, where the text of a chunk is first kept.
+- **A part is made twice, not written over** (2026-12-06). The head of
+  a segment is before its parts and has the length and the CRC-32 of
+  each, so a writer that is given the vectors as runs of bytes, and
+  makes the integers and the data part piece by piece, runs every
+  part once for its sum and once into the file. Rejected: a head
+  written after the parts by going back in the file, which is one
+  pass less and the only place where a written byte would change.
+  The cost is a second read of what a compaction has mapped. With it
+  `compact` holds no vector: `Rows` reads the runs of the old file as
+  one sequence, also for `arrange`, whose order then names rows of
+  the mapping. Waits for review.
+- **A segment as parts that are fed, and nothing of a record held**
+  (2026-12-06). `Writer::add_parts` takes each part as something
+  that gives its bytes piece by piece, as often as it is asked. A
+  compaction feeds the records of the old file from the mapping; a
+  record is the bytes it was, with the number of each key written
+  again (`rekey`) where its segment had other keys than the new one.
+  The two numbers that `arrange` has for each record, its group and
+  its place in the new order, are in files beside the index
+  (`store/scratch.rs`), mapped shared, so they are pages of a file
+  and no memory of the process. `tests/memory.rs` compacts under a
+  limit that is below the vectors, the fields and the data, each.
+  Rejected: an external sort of the records by their group, which
+  nothing needs while a mapping is read in any order. A compaction
+  takes the lock before it reads, where it took it when it wrote: an
+  append between the two was lost. Waits for review.
+- **A build through files beside the index** (2026-12-06). `build`
+  writes what it reads of each record to scratch files and the
+  segment from their mappings, so it holds one line. The keys of a
+  segment are in their order, which is known only at the last
+  record: a record is written with the number its key had when it
+  was first seen, and `rekey` gives it the number of the segment as
+  it is fed to the writer. The cost is the bytes of the index once
+  more on the disk while it is built, and one more pass. Rejected:
+  two passes over the records, which reads the JSON twice and cannot
+  read a pipe; and the keys in the order they are first seen, which
+  is another file for the same input. Waits for review.

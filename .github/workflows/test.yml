@@ -1,15 +1,8 @@
-# Every test of the repository, for a pull request to main: make test
-# with the command ail of the release of AIL that Ailfile asks for. The
-# packages in example/consumer and mcp fetch their dependencies at the
-# revisions of their Ailfile.lock. The example and the evaluation need
-# a running Ollama and are not run here. A second job runs the tests
-# that are for Windows on Windows, with the ail.exe of the same release:
-# every test of tests/ that tests/windows-x86_64.skip does not name.
-# The command reads that list only for a target, and on Windows it
-# builds for Windows without one, so the names are given to it. A third
-# job builds the image of Containerfile and checks it, make image and
-# make image-check with the docker of the machine; the build takes the
-# release of AIL from the network itself.
+# Every test of the repository, for a pull request to main: make test on
+# Linux, on Windows and on macOS, with the stable toolchain. llama.cpp
+# is compiled from its sources by the crate llama-cpp-2, with the
+# CMake, the C++ compiler and the libclang of the machine. No test
+# needs a model file or the network.
 name: test
 
 on:
@@ -25,52 +18,21 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      # the release of AIL that the line "ail" of Ailfile asks for
-      - name: install AIL
-        run: |
-          v=$(sed -n 's/^ail //p' Ailfile)
-          a=ail-$v-x86_64-linux
-          cd "$RUNNER_TEMP"
-          curl -fsSLO "https://github.com/CristianosLeite/ail/releases/download/v$v/$a.tar.gz"
-          curl -fsSLO "https://github.com/CristianosLeite/ail/releases/download/v$v/$a.tar.gz.sha256"
-          sha256sum -c "$a.tar.gz.sha256"
-          tar -xzf "$a.tar.gz"
-          echo "$RUNNER_TEMP/$a/bin" >> "$GITHUB_PATH"
-      - run: make test
-
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      # the expected outputs have a line feed alone at the end of a line
-      - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v5
-      - name: install AIL
-        run: |
-          v=$(sed -n 's/^ail //p' Ailfile)
-          a=ail-$v-x86_64-windows
-          cd "$RUNNER_TEMP"
-          curl -fsSLO "https://github.com/CristianosLeite/ail/releases/download/v$v/$a.tar.gz"
-          curl -fsSLO "https://github.com/CristianosLeite/ail/releases/download/v$v/$a.tar.gz.sha256"
-          sha256sum -c "$a.tar.gz.sha256"
-          tar -xzf "$a.tar.gz"
-          cygpath -w "$RUNNER_TEMP/$a/bin" >> "$GITHUB_PATH"
-      - name: the tests that are for Windows
-        run: |
-          names=$(ls tests/*.aiw | sed 's|^tests/||; s|\.aiw$||' | grep -vxFf tests/windows-x86_64.skip)
-          ail test $names
-
-  image:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-      - run: make image CONTAINER=docker
-      - run: make image-check CONTAINER=docker
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --all-targets --features fake-embedder,failpoints -- -D warnings
+      # the executable as it is distributed
+      - run: cargo test
+      # and with the engine and the stop points of the tests
+      - run: cargo test --features fake-embedder,failpoints
+      # the scores and the bounds as the optimized loops compute them
+      - run: cargo test --release --test oracle_search --test search_threads --test search_int8 --test search_groups
