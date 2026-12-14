@@ -169,11 +169,12 @@ pub struct Parts<'a> {
 /// the end of what it had written.
 #[derive(Clone, Copy, Debug)]
 pub struct Mark {
-    /// The writer it was taken of, and how many publications that
-    /// one had made: it is a place of that writer until its next
-    /// publication, and of no other.
+    /// The writer it was taken of, and its number among the marks of
+    /// that one: it is a place of that writer until its next
+    /// publication and until the writer goes back to before it, and
+    /// of no other.
     writer: u64,
-    published: u64,
+    serial: u64,
     segments: usize,
     end: u64,
 }
@@ -198,10 +199,12 @@ pub struct Writer {
     end: u64,
     /// Whether a segment was written since the last sync.
     unsynced: bool,
-    /// Its number among the writers of the process, and the
-    /// publications it made, which a mark is of.
+    /// Its number among the writers of the process, the marks it
+    /// gave, and those of them that are still places of it, in the
+    /// order they were taken.
     number: u64,
-    published: u64,
+    serials: u64,
+    marks: Vec<u64>,
     _lock: File,
 }
 
@@ -232,7 +235,8 @@ impl Writer {
             end: bytes.len() as u64,
             unsynced: true,
             number: next_writer(),
-            published: 0,
+            serials: 0,
+            marks: Vec::new(),
             _lock: lock,
         })
     }
@@ -282,7 +286,8 @@ impl Writer {
             end,
             unsynced: false,
             number: next_writer(),
-            published: 0,
+            serials: 0,
+            marks: Vec::new(),
             _lock: lock,
         })
     }
@@ -444,10 +449,12 @@ impl Writer {
     }
 
     /// Where the writer is, for `back_to`.
-    pub fn mark(&self) -> Mark {
+    pub fn mark(&mut self) -> Mark {
+        self.serials += 1;
+        self.marks.push(self.serials);
         Mark {
             writer: self.number,
-            published: self.published,
+            serial: self.serials,
             segments: self.root.segments.len(),
             end: self.end,
         }
@@ -455,25 +462,27 @@ impl Writer {
 
     /// The segments that were added since `mark` was taken are no
     /// longer to be of the index, and their bytes are taken away. The
-    /// mark is one of this writer, taken since its last publication:
-    /// any other is refused, and nothing is changed. What a
-    /// publication wrote is of the index and is not taken back, and
-    /// it leaves the segments of which nothing is left out of the
-    /// root, which the mark counts.
+    /// mark is one of this writer, taken since its last publication
+    /// and not after a mark it went back to since: any other is
+    /// refused, and nothing is changed. What a publication wrote is of
+    /// the index and is not taken back, and a mark that was taken of
+    /// what the writer went back over is a place of bytes that are
+    /// others now. The mark itself holds, and those before it.
     pub fn back_to(&mut self, mark: &Mark) -> Result<()> {
         if mark.writer != self.number {
             return Err(Error::invalid("a mark of another writer was given"));
         }
-        if mark.published != self.published {
+        let Some(at) = self.marks.iter().position(|s| *s == mark.serial) else {
             return Err(Error::invalid(
-                "a mark that was taken before a publication was given",
+                "a mark that was taken before a publication, or of what was taken back, was given",
             ));
-        }
-        // a mark of this writer since its last publication is no
-        // further than the writer is
+        };
+        // a mark that is still a place of this writer is no further
+        // than the writer is
         if mark.end > self.end || mark.segments > self.root.segments.len() {
             return Err(Error::invalid("a mark is after where its writer is"));
         }
+        self.marks.truncate(at + 1);
         self.root.segments.truncate(mark.segments);
         let tail = self.end - mark.end;
         if tail > 0 && self.file.set_len(mark.end).is_err() {
@@ -529,7 +538,7 @@ impl Writer {
     /// and that the system did not confirm it is on the disk.
     pub fn publish(&mut self) -> Result<u64> {
         // the marks that were taken are of what is published now
-        self.published += 1;
+        self.marks.clear();
         self.root.segments.retain(|s| s.live() > 0);
         self.root.sequence += 1;
         self.root.validate()?;

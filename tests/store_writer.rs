@@ -398,3 +398,40 @@ fn a_mark_is_of_no_use_after_a_publication() {
     assert_eq!(names(&path), ["a0", "b0", "b1", "c0", "e0"]);
     Index::open(&path).unwrap().verify().unwrap();
 }
+
+#[test]
+fn a_mark_of_what_was_taken_back_is_of_no_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    let mut w = Writer::create(&path, header()).unwrap();
+    let first = w.mark();
+    add(&mut w, "a", 1);
+    let second = w.mark();
+    w.back_to(&first).unwrap();
+    // a segment of more bytes where the small one was: the second
+    // mark is a place within it
+    add(&mut w, "b", 50);
+    assert!(matches!(w.back_to(&second), Err(Error::Invalid(_))));
+    let len = w.publish().unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    assert_eq!(names(&path).len(), 50);
+    Index::open(&path).unwrap().verify().unwrap();
+
+    // the mark that was gone back to holds, and so does one before it
+    let outer = w.mark();
+    add(&mut w, "c", 1);
+    let inner = w.mark();
+    add(&mut w, "d", 1);
+    w.back_to(&inner).unwrap();
+    add(&mut w, "e", 2);
+    w.back_to(&inner).unwrap();
+    add(&mut w, "f", 1);
+    w.back_to(&outer).unwrap();
+    // and what was after the outer one does no more
+    assert!(matches!(w.back_to(&inner), Err(Error::Invalid(_))));
+    add(&mut w, "g", 1);
+    w.publish().unwrap();
+    assert_eq!(names(&path).len(), 51);
+    assert!(names(&path).contains(&"g0".to_string()));
+    Index::open(&path).unwrap().verify().unwrap();
+}
