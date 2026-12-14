@@ -4,6 +4,9 @@
 //! `AILDB_STOP` of its environment names, as a process that was killed
 //! there would: without another byte written and with nothing undone.
 //!
+//! With the feature a test of the library may also say what is done
+//! once at a point (`then`), as another process would do it there.
+//!
 //! `fails` is for what a test cannot have the system refuse: with the
 //! feature it says that the point which `fail` named is to fail, and
 //! without it that none is.
@@ -17,6 +20,32 @@ pub fn stop(point: &str) {
     if std::env::var("AILDB_STOP").is_ok_and(|p| p == point) {
         std::process::abort();
     }
+    // what a test said is to be done here is taken out before it is
+    // called, so that it may come to a point itself
+    let then = {
+        let mut at = THEN.lock().unwrap_or_else(|e| e.into_inner());
+        match at.as_ref() {
+            Some((named, _)) if named == point => at.take(),
+            _ => None,
+        }
+    };
+    if let Some((_, mut then)) = then {
+        then();
+    }
+}
+
+#[cfg(feature = "failpoints")]
+type Then = Box<dyn FnMut() + Send>;
+
+#[cfg(feature = "failpoints")]
+static THEN: std::sync::Mutex<Option<(String, Then)>> = std::sync::Mutex::new(None);
+
+/// What is done the next time this process comes to the point, once:
+/// what another process would do to the file just then. It is of the
+/// whole process: a test that names one is alone in its file.
+#[cfg(feature = "failpoints")]
+pub fn then(point: &str, then: impl FnMut() + Send + 'static) {
+    *THEN.lock().unwrap_or_else(|e| e.into_inner()) = Some((point.to_string(), Box::new(then)));
 }
 
 #[cfg(not(feature = "failpoints"))]

@@ -798,14 +798,17 @@ pub fn run_with(
         });
     }
     if summary.stopped {
-        drop(writer);
-        (summary.files, summary.records) = kept;
+        // the length is read while the run still has the file: after
+        // it, another run may have made the file another
         summary.bytes = length(&path);
+        drop(writer);
+        crate::hook::stop("run-ended");
+        (summary.files, summary.records) = kept;
         return Ok(summary);
     }
     // the length of the file, as a run that writes nothing has it:
     // where the last root ends, but where bytes after it could not be
-    // cut
+    // cut. It is read while the run still has the file
     summary.bytes = length(&path);
     summary.files = manifest.files.len() as u64;
     summary.records = writer.root().live();
@@ -818,8 +821,12 @@ pub fn run_with(
     if segments > SEGMENTS || written - summary.records > summary.records {
         let groups = config.groups && summary.records >= GROUPED as u64;
         match compact_as(&path, Some(groups)) {
-            Ok(_) => {
-                summary.bytes = length(&path);
+            Ok(c) => {
+                // the length of the file that was written here, a new
+                // one that ends with its root, and not of whatever
+                // has its name by now
+                crate::hook::stop("run-compacted");
+                summary.bytes = c.bytes_after;
                 summary.compacted = true;
             }
             // another run has the file now, and the index is whole

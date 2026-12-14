@@ -123,7 +123,7 @@ The command prints one line:
 | `rebuilt` | whether the index was made anew for another configuration |
 | `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
-| `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped |
+| `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped. It is read while the run has the lock, or is what the run wrote when it compacted: the length of the index whose files and records the line counts, also when another run writes the file next |
 
 ## What a run does again
 
@@ -328,7 +328,9 @@ to an index of 65534 and finds the error and no chunk embedded;
 24000`, once named as a text and once as a PDF file;
 `tests/index_uncut.rs` compares `bytes` with the length of a file
 that is not cut, for a run that publishes and for one that writes
-nothing; `tests/index_stop.rs` ends a run within such a file,
+nothing; `tests/index_taken.rs` has another run write the index as
+soon as a run that was ended, or that compacted, lets go of it, and
+finds the `bytes` of the index that the line counts; `tests/index_stop.rs` ends a run within such a file,
 and `tests/index_rewritten.rs` writes a byte that no text has into
 one while its second segment is embedded, and puts a directory in
 the place of one when the file before it is published.
