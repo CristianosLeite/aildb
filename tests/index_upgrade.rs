@@ -11,7 +11,7 @@ mod common;
 use std::path::Path;
 
 use aildb::index::chunk::{Limits, cut};
-use aildb::index::state::{MANIFEST, Manifest};
+use aildb::index::state::{MANIFEST, Manifest, Rules};
 use aildb::index::{Options, run, tree};
 use aildb::store::{Index, Writer};
 use serde_json::{Value as Json, json};
@@ -30,6 +30,16 @@ fn names(dir: &Path) -> Vec<String> {
     }
     out.sort();
     out
+}
+
+/// The manifest of the index of `dir`, and what it says of its rules.
+fn manifest(dir: &Path) -> (Manifest, Rules) {
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    let bytes = &index.root().sections[MANIFEST];
+    (
+        Manifest::decode(bytes).unwrap(),
+        Rules::decode(bytes).unwrap(),
+    )
 }
 
 /// The manifest of the index of `dir` written again as `change` makes
@@ -82,11 +92,8 @@ fn what_another_version_passed_over_or_read_otherwise_is_read_again() {
         // a run that began after the file was written
         v["run"] = json!((modified + 1_000_000_000).to_string());
     });
-    let before = {
-        let index = Index::open(&dir.join(".aildb")).unwrap();
-        Manifest::decode(&index.root().sections[MANIFEST]).unwrap()
-    };
-    assert_eq!((before.rules, before.files.len()), (0, 3));
+    let (before, rules) = manifest(&dir);
+    assert_eq!((rules.number, before.files.len()), (0, 3));
 
     let chunks = cut(&long, Limits::default()).len() as u64;
     let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
@@ -98,11 +105,8 @@ fn what_another_version_passed_over_or_read_otherwise_is_read_again() {
     let got = names(&dir);
     assert_eq!(got.len() as u64, 3 + chunks);
     assert_eq!(got.iter().filter(|n| n.starts_with("doc.pdf")).count(), 2);
-    let after = {
-        let index = Index::open(&dir.join(".aildb")).unwrap();
-        Manifest::decode(&index.root().sections[MANIFEST]).unwrap()
-    };
-    assert_eq!((after.rules, after.stale.len()), (1, 0));
+    let (after, rules) = manifest(&dir);
+    assert_eq!((rules.number, rules.stale.len()), (1, 0));
     assert_eq!(after.files["long.txt"].chunks, chunks);
 
     // and then every file is as the index has it
@@ -159,11 +163,8 @@ fn a_run_that_is_ended_leaves_the_rest_to_be_read_again() {
     .unwrap();
     assert!(done.stopped);
     assert_eq!(done.records, 2);
-    let left = {
-        let index = Index::open(&dir.join(".aildb")).unwrap();
-        Manifest::decode(&index.root().sections[MANIFEST]).unwrap()
-    };
-    assert_eq!(left.rules, 1);
+    let (_, left) = manifest(&dir);
+    assert_eq!(left.number, 1);
     assert_eq!(left.stale.iter().collect::<Vec<_>>(), ["long.txt"]);
 
     let chunks = cut(&long, Limits::default()).len() as u64;

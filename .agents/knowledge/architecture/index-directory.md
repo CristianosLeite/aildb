@@ -210,7 +210,10 @@ refused by the command itself.
   publishes a part, and the rest must still be read at the next.
   Every PDF file of such an index is embedded once more, also where
   its pages give the same text, since the index keeps no text to
-  compare when `--store off`. The keys are added to the object and
+  compare when `--store off`. They are a struct of their own,
+  `Rules`, read of the bytes of the manifest beside it: `Manifest`
+  is public, and a field more would break a program that makes
+  one. The keys are added to the object and
   the entries keep their five values, so 0.3.0 reads the manifest;
   a version that changes what a file gives adds a number and says
   which entries it makes stale. Rejected: a number for every file,

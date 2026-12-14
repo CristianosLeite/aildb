@@ -21,7 +21,7 @@ use crate::search::score::normalize;
 use crate::store::writer::lock;
 use crate::store::{Index, NewSegment, Writer, compact_as};
 use chunk::{Chunk, Limits, MAX_FILE};
-use state::{CONFIG, Config, Filed, MANIFEST, Manifest, RULES};
+use state::{CONFIG, Config, Filed, MANIFEST, Manifest, RULES, Rules};
 
 /// The chunks that are embedded and written before the index is
 /// published again: a run that is ended keeps what it published.
@@ -402,7 +402,13 @@ pub fn run_with(
     let old = match std::fs::symlink_metadata(&path) {
         Ok(m) if m.is_file() => {
             let index = Index::open(&path)?;
-            Some(state(&index.root().sections, &path)?)
+            let sections = &index.root().sections;
+            let (config, manifest) = state(sections, &path)?;
+            // `state` found the manifest
+            let rules = sections
+                .get(MANIFEST)
+                .map_or(Ok(Rules::default()), |m| Rules::decode(m))?;
+            Some((config, manifest, rules))
         }
         Ok(_) => {
             return Err(Error::invalid(format!(
@@ -412,23 +418,25 @@ pub fn run_with(
         }
         Err(_) => None,
     };
-    let config = configure(old.as_ref().map(|(c, _)| c), options)?;
+    let config = configure(old.as_ref().map(|(c, _, _)| c), options)?;
     let mut summary = Summary::default();
-    let (held, mut manifest) = match &old {
-        Some((c, m)) if c.same_records(&config) => {
-            (Held::Append(Writer::append_held(&path, lock)?), m.clone())
-        }
+    let (held, mut manifest, mut rules) = match &old {
+        Some((c, m, r)) if c.same_records(&config) => (
+            Held::Append(Writer::append_held(&path, lock)?),
+            m.clone(),
+            r.clone(),
+        ),
         Some(_) => {
             // another model, prefix or cut: no record of the index is
             // one of this configuration
             summary.rebuilt = true;
-            (Held::New(lock), Manifest::default())
+            (Held::New(lock), Manifest::default(), Rules::default())
         }
-        None => (Held::New(lock), Manifest::default()),
+        None => (Held::New(lock), Manifest::default(), Rules::default()),
     };
     let previous_run = manifest.run;
     manifest.run = started;
-    if manifest.rules < RULES {
+    if rules.number < RULES {
         // written by an aildb that passed over a file for its length,
         // which has no sum there, and that read a PDF file otherwise:
         // what those files give now is not what the manifest says
@@ -438,8 +446,8 @@ pub fn run_with(
             .filter(|(path, f)| f.sha256.is_empty() || chunk::names_pdf(path))
             .map(|(path, _)| path.clone())
             .collect();
-        manifest.stale.extend(stale);
-        manifest.rules = RULES;
+        rules.stale.extend(stale);
+        rules.number = RULES;
     }
 
     let listed = tree::list(dir)?;
@@ -448,7 +456,7 @@ pub fn run_with(
     // a file that the index has and the listing has not went away
     // only if the place where it was can be looked at, also when the
     // index is made anew
-    if let Some((_, had)) = &old {
+    if let Some((_, had, _)) = &old {
         let listed: BTreeSet<&str> = listed.entries.iter().map(|e| e.path.as_str()).collect();
         for path in had.files.keys().filter(|p| !listed.contains(p.as_str())) {
             tree::left_out(dir, path)?;
@@ -463,7 +471,7 @@ pub fn run_with(
         // a file with the length and the time the index has of it is
         // not read, unless it was written as the last run began or
         // after: a change within the grain of the clock would be missed
-        let stale = manifest.stale.contains(&entry.path);
+        let stale = rules.stale.contains(&entry.path);
         if let Some(k) = known
             && !stale
             && k.bytes == entry.bytes
@@ -581,7 +589,7 @@ pub fn run_with(
     };
 
     let nothing = todo.is_empty() && gone.is_empty() && !touched;
-    let same_config = old.as_ref().is_some_and(|(c, _)| *c == config);
+    let same_config = old.as_ref().is_some_and(|(c, _, _)| *c == config);
     if let (true, true, Held::Append(w)) = (nothing, same_config, &held) {
         // the index is as the directory is: nothing is written
         summary.files = manifest.files.len() as u64;
@@ -640,7 +648,7 @@ pub fn run_with(
             take_out(&mut writer, at)?;
         }
         manifest.files.remove(p);
-        manifest.stale.remove(p);
+        rules.stale.remove(p);
     }
     let files = todo.len() as u64;
     let mut files_done = 0;
@@ -763,14 +771,14 @@ pub fn run_with(
             }
             let filed = read_again.take().unwrap_or_else(|| t.filed.clone());
             manifest.files.insert(t.path.clone(), filed);
-            manifest.stale.remove(&t.path);
+            rules.stale.remove(&t.path);
         }
         writer
             .sections()
             .insert(CONFIG.to_string(), config.encode());
         writer
             .sections()
-            .insert(MANIFEST.to_string(), manifest.encode());
+            .insert(MANIFEST.to_string(), manifest.encode_with(&rules));
         summary.bytes = writer.publish()?;
         published = true;
         kept = (manifest.files.len() as u64, writer.root().live());
