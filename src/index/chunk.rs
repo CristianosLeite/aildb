@@ -3,12 +3,10 @@
 
 use std::collections::BTreeSet;
 
-/// A file of more bytes than this is passed over.
+/// A file of more bytes than this is not read into memory: it is
+/// read in parts and cut as they come (`stream`). A PDF file is read
+/// whole whatever its length.
 pub const MAX_FILE: u64 = 1 << 20;
-
-/// A PDF file of more bytes than this is passed over: such a file
-/// has pictures where another has text.
-pub const MAX_PDF: u64 = 64 << 20;
 
 /// The limits of a chunk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,15 +36,110 @@ pub struct Chunk {
 /// but a tab, a line feed, a form feed and a carriage return, and no
 /// 0x7F.
 pub fn text(bytes: &[u8]) -> Option<&str> {
-    let ok = |b: &u8| *b >= 0x20 && *b != 0x7F || matches!(*b, b'\t' | b'\n' | 0x0C | b'\r');
-    match bytes.iter().all(ok) {
+    match bytes.iter().all(|b| allowed(*b)) {
         true => std::str::from_utf8(bytes).ok(),
         false => None,
     }
 }
 
+/// Whether a text may have the byte.
+fn allowed(b: u8) -> bool {
+    b >= 0x20 && b != 0x7F || matches!(b, b'\t' | b'\n' | 0x0C | b'\r')
+}
+
 fn blank(line: &str) -> bool {
     line.trim().is_empty()
+}
+
+/// A text cut line by line: `cut` for one that is given part by
+/// part. A chunk goes to `out` when it is whole.
+pub struct Cutter {
+    limits: Limits,
+    current: String,
+    first: usize,
+    count: usize,
+    /// The lines that ended.
+    number: usize,
+}
+
+impl Cutter {
+    pub fn new(limits: Limits) -> Cutter {
+        Cutter {
+            limits,
+            current: String::new(),
+            first: 0,
+            count: 0,
+            number: 0,
+        }
+    }
+
+    fn push(&mut self, out: &mut Vec<Chunk>) {
+        if self.count > 0 && !blank(&self.current) {
+            out.push(Chunk {
+                start: self.first,
+                end: self.first + self.count - 1,
+                text: std::mem::take(&mut self.current),
+            });
+        }
+        self.current.clear();
+        self.count = 0;
+    }
+
+    /// The next line, with the line feed that ends it if it has one.
+    pub fn line(&mut self, line: &str, out: &mut Vec<Chunk>) {
+        if line.len() > self.limits.bytes {
+            let mut rest = line;
+            while !rest.is_empty() {
+                let mut len = rest.len().min(self.limits.bytes);
+                while !rest.is_char_boundary(len) {
+                    len -= 1;
+                }
+                self.piece(&rest[..len], out);
+                rest = &rest[len..];
+            }
+            self.end_line();
+            return;
+        }
+        let limits = self.limits;
+        if self.count > 0
+            && (self.count == limits.lines || self.current.len() + line.len() > limits.bytes)
+        {
+            self.push(out);
+        }
+        self.number += 1;
+        if self.count == 0 {
+            self.first = self.number;
+        }
+        self.current.push_str(line);
+        self.count += 1;
+        let half = self.count * 2 >= limits.lines || self.current.len() * 2 >= limits.bytes;
+        if half && blank(line) {
+            self.push(out);
+        }
+    }
+
+    /// A piece of the next line, which has more bytes than the limit:
+    /// a chunk of that one line. `end_line` follows the last of them.
+    pub fn piece(&mut self, piece: &str, out: &mut Vec<Chunk>) {
+        self.push(out);
+        if !blank(piece) {
+            out.push(Chunk {
+                start: self.number + 1,
+                end: self.number + 1,
+                text: piece.to_string(),
+            });
+        }
+    }
+
+    /// The line that was given in pieces ended.
+    pub fn end_line(&mut self) {
+        self.number += 1;
+    }
+
+    /// The text ended.
+    pub fn finish(&mut self, out: &mut Vec<Chunk>) {
+        self.push(out);
+    }
 }
 
 /// The chunks of a text. A chunk is whole lines, as many as the limits
@@ -56,57 +149,161 @@ fn blank(line: &str) -> bool {
 /// one line. A chunk of nothing but blank lines is not kept.
 pub fn cut(text: &str, limits: Limits) -> Vec<Chunk> {
     let mut out = Vec::new();
-    let mut current = String::new();
-    let mut first = 0;
-    let mut count = 0;
-    let mut push = |text: &mut String, first: usize, count: usize| {
-        if !blank(text) {
-            out.push(Chunk {
-                start: first,
-                end: first + count - 1,
-                text: std::mem::take(text),
-            });
-        }
-        text.clear();
-    };
-    for (i, line) in text.split_inclusive('\n').enumerate() {
-        let number = i + 1;
-        if line.len() > limits.bytes {
-            if count > 0 {
-                push(&mut current, first, count);
-                count = 0;
-            }
-            let mut rest = line;
-            while !rest.is_empty() {
-                let mut len = rest.len().min(limits.bytes);
-                while !rest.is_char_boundary(len) {
-                    len -= 1;
-                }
-                let mut piece = rest[..len].to_string();
-                push(&mut piece, number, 1);
-                rest = &rest[len..];
-            }
-            continue;
-        }
-        if count > 0 && (count == limits.lines || current.len() + line.len() > limits.bytes) {
-            push(&mut current, first, count);
-            count = 0;
-        }
-        if count == 0 {
-            first = number;
-        }
-        current.push_str(line);
-        count += 1;
-        let half = count * 2 >= limits.lines || current.len() * 2 >= limits.bytes;
-        if half && blank(line) {
-            push(&mut current, first, count);
-            count = 0;
-        }
+    let mut cutter = Cutter::new(limits);
+    for line in text.split_inclusive('\n') {
+        cutter.line(line, &mut out);
     }
-    if count > 0 {
-        push(&mut current, first, count);
-    }
+    cutter.finish(&mut out);
     out
+}
+
+/// What `stream` read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Streamed {
+    /// Whether what was read is a text, as `text` says it. If it is
+    /// not, the reading ended at the part that showed it, and the sum
+    /// is of nothing.
+    pub text: bool,
+    /// Whether the reading went to the end: `each` did not end it.
+    pub whole: bool,
+    pub bytes: u64,
+    /// The SHA-256 of all the bytes, in hexadecimal digits.
+    pub sha256: String,
+    pub chunks: u64,
+}
+
+/// The bytes that are read of a file at a time.
+const PART: usize = 1 << 16;
+
+/// The chunks of a text of any length, which `cut` would give for the
+/// whole of it, given to `each` one by one as `from` is read in parts:
+/// no more of the text is held than a part and a chunk. `each` ends
+/// the reading by returning `false`. `name` is what an error says
+/// could not be read.
+pub fn stream(
+    mut from: impl std::io::Read,
+    name: &std::path::Path,
+    limits: Limits,
+    each: &mut dyn FnMut(Chunk) -> crate::error::Result<bool>,
+) -> crate::error::Result<Streamed> {
+    use sha2::Digest;
+    let mut sum = sha2::Sha256::new();
+    let mut done = Streamed {
+        text: true,
+        whole: true,
+        bytes: 0,
+        sha256: String::new(),
+        chunks: 0,
+    };
+    let mut cutter = Cutter::new(limits);
+    let mut out = Vec::new();
+    // the bytes of the line that has not ended, and whether pieces of
+    // it were cut already
+    let mut pending: Vec<u8> = Vec::new();
+    let mut long = false;
+    let mut part = vec![0; PART];
+    let no_text = |mut done: Streamed| {
+        done.text = false;
+        done.sha256.clear();
+        Ok(done)
+    };
+    loop {
+        let n = match from.read(&mut part) {
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => {
+                return Err(crate::error::Error::io(
+                    format!("cannot read {}", name.display()),
+                    e,
+                ));
+            }
+        };
+        let ended = n == 0;
+        // whether the bytes are UTF-8 is asked of each line and piece,
+        // since a part may end within a character
+        if part[..n].iter().any(|b| !allowed(*b)) {
+            return no_text(done);
+        }
+        sum.update(&part[..n]);
+        done.bytes += n as u64;
+        pending.extend_from_slice(&part[..n]);
+        let mut at = 0;
+        loop {
+            let rest = &pending[at..];
+            let line = match rest.iter().position(|b| *b == b'\n') {
+                Some(i) => Some(i + 1),
+                None if ended && !rest.is_empty() => Some(rest.len()),
+                None => None,
+            };
+            let Some(len) = line else {
+                if rest.len() <= limits.bytes {
+                    if ended && long {
+                        cutter.end_line();
+                    }
+                    break;
+                }
+                // a line of more bytes than the limit, of which a
+                // piece is whole
+                let Some(piece) = first_piece(rest, limits.bytes) else {
+                    return no_text(done);
+                };
+                cutter.piece(piece, &mut out);
+                long = true;
+                at += piece.len();
+                continue;
+            };
+            if long || len > limits.bytes {
+                let mut rest = &rest[..len];
+                while !rest.is_empty() {
+                    let Some(piece) = first_piece(rest, limits.bytes) else {
+                        return no_text(done);
+                    };
+                    cutter.piece(piece, &mut out);
+                    rest = &rest[piece.len()..];
+                }
+                cutter.end_line();
+                long = false;
+            } else {
+                let Ok(line) = std::str::from_utf8(&rest[..len]) else {
+                    return no_text(done);
+                };
+                cutter.line(line, &mut out);
+            }
+            at += len;
+        }
+        pending.drain(..at);
+        if ended {
+            cutter.finish(&mut out);
+        }
+        for chunk in out.drain(..) {
+            done.chunks += 1;
+            if !each(chunk)? {
+                done.whole = false;
+                done.sha256.clear();
+                return Ok(done);
+            }
+        }
+        if ended {
+            break;
+        }
+    }
+    done.sha256 = sum.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    Ok(done)
+}
+
+/// The first piece of a line of more bytes than `most`: as many bytes
+/// as `most` and no part of a character, or nothing if they are no
+/// UTF-8.
+fn first_piece(rest: &[u8], most: usize) -> Option<&str> {
+    let mut len = rest.len().min(most);
+    // a byte that goes on a character is not where a piece ends
+    while len > 0 && len < rest.len() && rest[len] & 0xC0 == 0x80 {
+        len -= 1;
+    }
+    match len {
+        0 => None,
+        _ => std::str::from_utf8(&rest[..len]).ok(),
+    }
 }
 
 /// Whether the path names a PDF file, by its end.

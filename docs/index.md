@@ -32,17 +32,24 @@ A path is kept with `/` between its names, on every system.
 
 Of those files a record is made of each chunk of each file that is
 text: UTF-8, with no byte below 0x20 but a tab, a line feed, a form
-feed and a carriage return, and no 0x7F. A file of more than 1048576
-bytes is not read.
+feed and a carriage return, and no 0x7F. A file is taken whatever its
+length. One of more than 1048576 bytes is not read into memory: it is
+read in parts of 65536 bytes and cut as they come, into the chunks
+the whole of it would give, so a run holds a part and the chunks it
+embeds next, 1024 at most, and no more of the file. Such a file is
+read twice, once for its SHA-256 and the number of its chunks and
+once when they are embedded; one that is no text is read up to the
+part that shows it.
 
 A PDF file, one whose name ends with `.pdf` in either case and whose
-bytes begin with `%PDF-`, is read for the text of its pages, up to
-67108864 bytes. It is read page by page: a page that cannot be read
-gives no record, and the other pages give theirs. So does a page
-whose resources name a form that is drawn within itself, or that is
-its own parent in the tree of the pages, which the reader would not
-come to the end of. One that cannot be read as a PDF file at all
-gives no record, and one of that name that is text is cut as text.
+bytes begin with `%PDF-`, is read for the text of its pages. It is
+read whole into memory, whatever its length, since its reader takes
+it so. It is read page by page: a page that cannot be read gives no
+record, and the other pages give theirs. So does a page whose
+resources name a form that is drawn within itself, or that is its
+own parent in the tree of the pages, which the reader would not come
+to the end of. One that cannot be read as a PDF file at all gives no
+record, and one of that name that is text is cut as text.
 
 ## How a file is cut
 
@@ -107,7 +114,7 @@ The command prints one line:
 | `records` | the records of the index |
 | `added`, `changed`, `removed`, `unchanged` | the files that were new, that had other bytes, that went away, and that were as the index had them |
 | `embedded` | the chunks this run embedded |
-| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text, is too long or is blank |
+| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text or is blank |
 | `rebuilt` | whether the index was made anew for another configuration |
 | `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
@@ -157,6 +164,13 @@ written from then on, change no record.
 
 ## Runs that fail, overlap or are killed
 
+- The records of a file are of the index together. A file that is
+  read in parts is written as a segment for every 1024 of its chunks,
+  and they are published when the last is written: a run that is
+  ended or killed before that leaves none of them, and the next run
+  embeds the file from its start. If the file is written while the
+  run reads it the second time, the index has the records of what
+  was read then, and the next run reads it again, by its time.
 - Only one run writes an index at a time. A second one ends with
   status 5 and has changed nothing. A run takes the lock before it
   reads the index or lists the directory and holds it until it has
@@ -254,7 +268,16 @@ kinds of data part, so the data stay as they are.
 
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
 byte, files of which a page cannot be read, has a form within
-itself or is its own parent, and files that are none. `tests/index_chunk.rs`, `tests/index_tree.rs` and
+itself or is its own parent, and files that are none.
+`tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
+a time and compares the chunks with those of the whole text, lines of
+more bytes than the limit and characters of several bytes among
+them. `tests/cli_index.rs` indexes a text of 3 MiB, which is more
+than two segments of chunks, beside a file of 2 MiB that is no text
+by a byte of its second half, compares the data of every record with
+the chunk it is of, and runs again after the file grew and after it
+went away; `tests/index_stop.rs` ends a run within such a file.
+`tests/index_chunk.rs`, `tests/index_tree.rs` and
 `tests/index_state.rs` are of the cut, of the files that are taken
 (a walk, links, a work tree of git made by the test, names beyond
 ASCII and a path of more than 260 bytes) and of the two sections.

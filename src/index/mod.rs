@@ -20,7 +20,7 @@ use crate::search::groups::{arrange, count_within, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::writer::lock;
 use crate::store::{Index, NewSegment, Writer, compact_as};
-use chunk::{Chunk, Limits, MAX_FILE, MAX_PDF};
+use chunk::{Chunk, Limits, MAX_FILE};
 use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
 
 /// The chunks that are embedded and written before the index is
@@ -66,8 +66,7 @@ pub struct Summary {
     /// The chunks that were embedded.
     pub embedded: u64,
     /// The names that gave no record: a link, a name that is not
-    /// UTF-8, a file that is no text, is too long or has nothing but
-    /// blank lines.
+    /// UTF-8, a file that is no text or has nothing but blank lines.
     pub passed_over: u64,
     /// Whether the index was made anew, for another configuration.
     pub rebuilt: bool,
@@ -191,6 +190,9 @@ struct Todo {
     filed: Filed,
     chunks: Vec<Chunk>,
     new: bool,
+    /// Whether it is read in parts when it is embedded: `chunks` is
+    /// empty then.
+    long: bool,
 }
 
 /// Where the records of each path in `paths` are: the block of their
@@ -231,6 +233,113 @@ fn take_out(writer: &mut Writer, places: &[(u64, u64)]) -> Result<()> {
         writer.remove(segment, record, 1)?;
     }
     Ok(())
+}
+
+/// What embeds the chunks of files and writes them as a segment.
+struct Part<'a, 'e> {
+    engine: Option<&'a mut (dyn Embedder + 'e)>,
+    writer: &'a mut Writer,
+    config: &'a Config,
+    dimension: usize,
+    stop: Option<&'a std::sync::atomic::AtomicBool>,
+    files_done: u64,
+    files: u64,
+}
+
+impl Part<'_, '_> {
+    /// The chunks of `files`, each with its path, embedded and added
+    /// to the writer as one segment, which is of the index at its next
+    /// publication. `false` says that the run was told to end: nothing
+    /// was added then, and the chunks are embedded again by the next
+    /// run.
+    fn add(
+        &mut self,
+        files: &[(&String, &Vec<Chunk>)],
+        summary: &mut Summary,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<bool> {
+        let (config, dimension) = (self.config, self.dimension);
+        let count = files.iter().map(|(_, c)| c.len()).sum();
+        let engine = self
+            .engine
+            .as_deref_mut()
+            .ok_or_else(|| Error::Embedding("the engine was not loaded".into()))?;
+        let mut records = Vec::with_capacity(count);
+        let mut texts: Vec<&str> = Vec::with_capacity(count);
+        for (path, chunks) in files {
+            let language = chunk::language(path);
+            for c in chunks.iter() {
+                records.push(
+                    Record::new(format!("{}:{}-{}", path, c.start, c.end))
+                        .with("path", Value::Text(path.to_string()))
+                        .with("start", Value::Integer(c.start as i64))
+                        .with("end", Value::Integer(c.end as i64))
+                        .with("language", Value::Text(language.to_string())),
+                );
+                texts.push(&c.text);
+            }
+        }
+        let mut vectors: Vec<f32> = Vec::with_capacity(count * dimension);
+        for some in texts.chunks(TEXTS) {
+            let prefixed: Vec<String> = some
+                .iter()
+                .map(|t| format!("{}{t}", config.document_prefix))
+                .collect();
+            let refs: Vec<&str> = prefixed.iter().map(String::as_str).collect();
+            if self
+                .stop
+                .is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed))
+            {
+                return Ok(false);
+            }
+            let got = engine.embed(&refs, Kind::Document)?;
+            if got.len() != refs.len() || got.iter().any(|v| v.len() != dimension) {
+                return Err(Error::Embedding(
+                    "the engine gave other vectors than it was asked for".into(),
+                ));
+            }
+            for mut v in got {
+                normalize(&mut v).map_err(|e| Error::Embedding(e.to_string()))?;
+                vectors.extend_from_slice(&v);
+            }
+            summary.embedded += refs.len() as u64;
+            progress(Progress {
+                files_done: self.files_done,
+                files: self.files,
+                embedded: summary.embedded,
+            });
+        }
+        let mut bytes = Vec::with_capacity(vectors.len() * 4);
+        put_f32s(&mut bytes, &vectors);
+        drop(vectors);
+        let mut data: Vec<&[u8]> = texts.iter().map(|t| t.as_bytes()).collect();
+        let mut groups = None;
+        if config.groups && count >= GROUPED {
+            let arranged = arrange(
+                &Rows::whole(dimension * 4, &bytes),
+                dimension,
+                // as many groups as the index it joins asks for
+                count_within(count, self.writer.root().live() as usize + count),
+                Measure::Cosine,
+                // a part of a run is few records: their numbers
+                // are in memory
+                None,
+            )?;
+            let order = arranged.order.to_vec();
+            permute(&mut bytes, dimension * 4, &order);
+            records = reorder(records, &order);
+            data = reorder(data, &order);
+            groups = Some(arranged.part);
+        }
+        self.writer.add(&NewSegment {
+            vectors: &[&bytes],
+            records: &records,
+            data: config.store.then_some(&data),
+            integers: config.integers,
+            groups: groups.as_deref(),
+        })?;
+        Ok(true)
+    }
 }
 
 /// The index of `dir` made, or refreshed for what changed in the
@@ -345,9 +454,31 @@ pub fn run_with(
         };
         let mut chunks = Vec::new();
         let is_pdf = chunk::names_pdf(&entry.path);
-        let most = if is_pdf { MAX_PDF } else { MAX_FILE };
-        if entry.bytes <= most {
-            let file = dir.join(&entry.path);
+        let file = dir.join(&entry.path);
+        // a text of more bytes than are read at once is read in
+        // parts, here for its sum and the number of its chunks, and
+        // once more when its turn to be embedded comes
+        let long = !is_pdf && entry.bytes > MAX_FILE;
+        let mut counted = 0;
+        if long {
+            let from = match std::fs::File::open(&file) {
+                Ok(from) => from,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    // it went away since it was listed
+                    seen.remove(entry.path.as_str());
+                    summary.passed_over += 1;
+                    continue;
+                }
+                Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
+            };
+            let read = chunk::stream(from, &file, config.limits, &mut |_| Ok(true))?;
+            // what is no text is not read to its end, and has no sum
+            if read.text {
+                filed.bytes = read.bytes;
+                filed.sha256 = read.sha256;
+                counted = read.chunks;
+            }
+        } else {
             let bytes = match std::fs::read(&file) {
                 Ok(bytes) => bytes,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -363,39 +494,39 @@ pub fn run_with(
             };
             filed.bytes = bytes.len() as u64;
             filed.sha256 = sha256(&bytes);
-            if let Some(k) = known
-                && k.sha256 == filed.sha256
-            {
-                // written again with the bytes it had
-                summary.unchanged += 1;
-                summary.passed_over += u64::from(k.chunks == 0);
-                filed.chunks = k.chunks;
-                touched |= *k != filed;
-                manifest.files.insert(entry.path.clone(), filed);
-                continue;
-            }
-            if bytes.len() as u64 > most {
-                // it grew since it was listed
-            } else if let Some(pages) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten()
-            {
-                chunks = pages;
-            } else if bytes.len() as u64 <= MAX_FILE
-                && let Some(text) = chunk::text(&bytes)
-            {
-                chunks = chunk::cut(text, config.limits);
+            if known.is_none_or(|k| k.sha256 != filed.sha256) {
+                if let Some(pages) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten() {
+                    chunks = pages;
+                } else if let Some(text) = chunk::text(&bytes) {
+                    chunks = chunk::cut(text, config.limits);
+                }
+                counted = chunks.len() as u64;
             }
         }
-        filed.chunks = chunks.len() as u64;
+        if let Some(k) = known
+            && !filed.sha256.is_empty()
+            && k.sha256 == filed.sha256
+        {
+            // written again with the bytes it had
+            summary.unchanged += 1;
+            summary.passed_over += u64::from(k.chunks == 0);
+            filed.chunks = k.chunks;
+            touched |= *k != filed;
+            manifest.files.insert(entry.path.clone(), filed);
+            continue;
+        }
+        filed.chunks = counted;
         match known {
             Some(_) => summary.changed += 1,
             None => summary.added += 1,
         }
-        summary.passed_over += u64::from(chunks.is_empty());
+        summary.passed_over += u64::from(counted == 0);
         todo.push(Todo {
             path: entry.path.clone(),
             filed,
             chunks,
             new: known.is_none(),
+            long: long && counted > 0,
         });
     }
     let gone: Vec<String> = manifest
@@ -430,7 +561,7 @@ pub fn run_with(
 
     // the engine is loaded only if something is to be embedded, or a
     // new file needs the dimension
-    let embeds = todo.iter().any(|t| !t.chunks.is_empty());
+    let embeds = todo.iter().any(|t| t.filed.chunks > 0);
     let mut owned: Box<dyn Embedder>;
     let given = given.filter(|g| g.model_sha256 == config.model_sha256);
     let mut engine: Option<&mut dyn Embedder> =
@@ -488,100 +619,89 @@ pub fn run_with(
             summary.stopped = true;
             break;
         }
-        // as many files as come to a batch of chunks
+        // as many files as come to a batch of chunks; a file that is
+        // read in parts is alone
         let mut end = at;
         let mut count = 0;
-        while end < todo.len() && (count == 0 || count + todo[end].chunks.len() <= BATCH) {
+        while end < todo.len()
+            && !todo[end].long
+            && (count == 0 || count + todo[end].chunks.len() <= BATCH)
+        {
             count += todo[end].chunks.len();
             end += 1;
         }
-        let batch = &todo[at..end];
-        if count > 0 {
-            let engine = engine
-                .as_deref_mut()
-                .ok_or_else(|| Error::Embedding("the engine was not loaded".into()))?;
-            let mut records = Vec::with_capacity(count);
-            let mut texts: Vec<&str> = Vec::with_capacity(count);
-            for t in batch {
-                let language = chunk::language(&t.path);
-                for c in &t.chunks {
-                    records.push(
-                        Record::new(format!("{}:{}-{}", t.path, c.start, c.end))
-                            .with("path", Value::Text(t.path.clone()))
-                            .with("start", Value::Integer(c.start as i64))
-                            .with("end", Value::Integer(c.end as i64))
-                            .with("language", Value::Text(language.to_string())),
-                    );
-                    texts.push(&c.text);
+        let mut part = Part {
+            engine: engine.as_deref_mut(),
+            writer: &mut writer,
+            config: &config,
+            dimension,
+            stop: options.stop.as_deref(),
+            files_done,
+            files,
+        };
+        let mut read_again = None;
+        if end == at && at < todo.len() {
+            // the chunks of a long file are embedded and written a
+            // batch at a time, and are of the index together, when its
+            // last one is written
+            end = at + 1;
+            let t = &todo[at];
+            let file = dir.join(&t.path);
+            let from = match std::fs::File::open(&file) {
+                Ok(from) => from,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    // it went away since it was read: the index keeps
+                    // what it has of it, for the next run to take out
+                    files_done += 1;
+                    at = end;
+                    continue;
                 }
-            }
-            let mut vectors: Vec<f32> = Vec::with_capacity(count * dimension);
-            for some in texts.chunks(TEXTS) {
-                let prefixed: Vec<String> = some
-                    .iter()
-                    .map(|t| format!("{}{t}", config.document_prefix))
-                    .collect();
-                let refs: Vec<&str> = prefixed.iter().map(String::as_str).collect();
-                if stopped() {
-                    // the chunks of this part are embedded again by
-                    // the next run
-                    summary.stopped = true;
-                    break 'run;
+                Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
+            };
+            let mut some: Vec<Chunk> = Vec::with_capacity(BATCH);
+            let mut written = 0;
+            let read = chunk::stream(from, &file, config.limits, &mut |c| {
+                some.push(c);
+                if some.len() < BATCH {
+                    return Ok(true);
                 }
-                let got = engine.embed(&refs, Kind::Document)?;
-                if got.len() != refs.len() || got.iter().any(|v| v.len() != dimension) {
-                    return Err(Error::Embedding(
-                        "the engine gave other vectors than it was asked for".into(),
-                    ));
-                }
-                for mut v in got {
-                    normalize(&mut v).map_err(|e| Error::Embedding(e.to_string()))?;
-                    vectors.extend_from_slice(&v);
-                }
-                summary.embedded += refs.len() as u64;
-                progress(Progress {
-                    files_done,
-                    files,
-                    embedded: summary.embedded,
-                });
-            }
-            let mut bytes = Vec::with_capacity(vectors.len() * 4);
-            put_f32s(&mut bytes, &vectors);
-            drop(vectors);
-            let mut data: Vec<&[u8]> = texts.iter().map(|t| t.as_bytes()).collect();
-            let mut groups = None;
-            if config.groups && count >= GROUPED {
-                let arranged = arrange(
-                    &Rows::whole(dimension * 4, &bytes),
-                    dimension,
-                    // as many groups as the index it joins asks for
-                    count_within(count, writer.root().live() as usize + count),
-                    Measure::Cosine,
-                    // a part of a run is few records: their numbers
-                    // are in memory
-                    None,
-                )?;
-                let order = arranged.order.to_vec();
-                permute(&mut bytes, dimension * 4, &order);
-                records = reorder(records, &order);
-                data = reorder(data, &order);
-                groups = Some(arranged.part);
-            }
-            writer.add(&NewSegment {
-                vectors: &[&bytes],
-                records: &records,
-                data: config.store.then_some(&data),
-                integers: config.integers,
-                groups: groups.as_deref(),
+                let went = part.add(&[(&t.path, &some)], &mut summary, progress)?;
+                written += some.len() as u64;
+                some.clear();
+                Ok(went)
             })?;
+            if !read.whole
+                || (!some.is_empty() && !part.add(&[(&t.path, &some)], &mut summary, progress)?)
+            {
+                summary.stopped = true;
+                break 'run;
+            }
+            written += some.len() as u64;
+            // the file as it was read now: if it was written since the
+            // run read it first, the next run reads it again by its
+            // time
+            let mut filed = t.filed.clone();
+            filed.bytes = read.bytes;
+            filed.sha256 = read.sha256;
+            filed.chunks = written;
+            read_again = Some(filed);
+        } else if count > 0 {
+            let files: Vec<(&String, &Vec<Chunk>)> =
+                todo[at..end].iter().map(|t| (&t.path, &t.chunks)).collect();
+            if !part.add(&files, &mut summary, progress)? {
+                summary.stopped = true;
+                break 'run;
+            }
         }
+        let batch = &todo[at..end];
         // the records these files had leave the index in the root that
         // gives it their new ones
         for t in batch {
             if let Some(at) = places.get(&t.path) {
                 take_out(&mut writer, at)?;
             }
-            manifest.files.insert(t.path.clone(), t.filed.clone());
+            let filed = read_again.take().unwrap_or_else(|| t.filed.clone());
+            manifest.files.insert(t.path.clone(), filed);
         }
         writer
             .sections()

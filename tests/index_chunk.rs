@@ -1,6 +1,6 @@
 //! How a file is cut into the chunks of an index.
 
-use aildb::index::chunk::{Chunk, Limits, cut, language, text};
+use aildb::index::chunk::{Chunk, Limits, Streamed, cut, language, stream, text};
 
 fn limits(lines: usize, bytes: usize) -> Limits {
     Limits { lines, bytes }
@@ -104,4 +104,113 @@ fn the_language_of_a_path() {
     assert_eq!(language("notes"), "text");
     assert_eq!(language("a.dir/notes"), "text");
     assert_eq!(language("x.unknown"), "text");
+}
+
+/// A reader that gives at most `most` bytes at a time.
+struct Slow<'a>(&'a [u8], usize);
+
+impl std::io::Read for Slow<'_> {
+    fn read(&mut self, to: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.0.len().min(self.1).min(to.len());
+        to[..n].copy_from_slice(&self.0[..n]);
+        self.0 = &self.0[n..];
+        Ok(n)
+    }
+}
+
+fn streamed(bytes: &[u8], most: usize, limits: Limits) -> (Streamed, Vec<Chunk>) {
+    let mut chunks = Vec::new();
+    let done = stream(
+        Slow(bytes, most),
+        std::path::Path::new("file"),
+        limits,
+        &mut |c| {
+            chunks.push(c);
+            Ok(true)
+        },
+    )
+    .unwrap();
+    (done, chunks)
+}
+
+#[test]
+fn a_text_read_in_parts_is_cut_as_the_whole_of_it() {
+    let long = "é".repeat(700);
+    let texts = [
+        String::new(),
+        "one line and no end".to_string(),
+        "1\n2\n3\n4\n5\n".to_string(),
+        "a\r\n\r\nb\r\n".to_string(),
+        "\n\n\n".to_string(),
+        format!("before\n{long}\nafter\n"),
+        long.clone(),
+        format!("x{long}\n\n{long}"),
+        // a line of the limit to the byte, and one of a byte more
+        format!("{}\n{}\n", "a".repeat(63), "b".repeat(64)),
+        (0..3000)
+            .map(|i| match i % 7 {
+                0 => "\n".to_string(),
+                3 => format!("line {i} {}\n", "ação ".repeat(i % 40)),
+                _ => format!("line {i}\n"),
+            })
+            .collect(),
+    ];
+    for text in &texts {
+        for limits in [limits(40, 1500), limits(3, 64), limits(1, 65)] {
+            let whole = cut(text, limits);
+            for most in [1, 7, 64, 1 << 20] {
+                let (done, chunks) = streamed(text.as_bytes(), most, limits);
+                assert_eq!(chunks, whole, "{most} bytes at a time, {limits:?}");
+                assert!(done.text && done.whole);
+                assert_eq!(done.bytes, text.len() as u64);
+                assert_eq!(done.chunks, whole.len() as u64);
+            }
+        }
+    }
+    // the sum is the SHA-256 of the bytes
+    let (done, _) = streamed(b"abc", 2, limits(40, 1500));
+    assert_eq!(
+        done.sha256,
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+}
+
+#[test]
+fn what_is_no_text_ends_the_reading() {
+    let l = limits(40, 64);
+    // a byte no text has, in a line and in a line of many bytes
+    for bytes in [
+        &b"one\ntwo\x00\nthree\n"[..],
+        &[&[b'a'; 500][..], &b"\x1b"[..], &[b'a'; 500][..]].concat(),
+        // bytes that are no UTF-8
+        b"one\n\xff\n",
+        &[&[b'a'; 500][..], &b"\xff"[..], &[b'a'; 500][..]].concat(),
+        // a character that is cut by the end
+        &"ação".as_bytes()[..2],
+    ] {
+        for most in [1, 64, 1 << 20] {
+            let (done, _) = streamed(bytes, most, l);
+            assert!(!done.text, "{bytes:?}");
+            assert_eq!(done.sha256, "");
+        }
+    }
+}
+
+#[test]
+fn a_reading_that_is_ended() {
+    let text = "a\n\n".repeat(100);
+    let mut seen = 0;
+    let done = stream(
+        text.as_bytes(),
+        std::path::Path::new("file"),
+        limits(1, 64),
+        &mut |_| {
+            seen += 1;
+            Ok(seen < 3)
+        },
+    )
+    .unwrap();
+    assert_eq!(seen, 3);
+    assert!(done.text && !done.whole);
+    assert_eq!(done.sha256, "");
 }

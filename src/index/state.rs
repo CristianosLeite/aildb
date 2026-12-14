@@ -98,7 +98,8 @@ pub struct Filed {
     pub bytes: u64,
     pub modified: i128,
     /// The SHA-256 of its bytes, in hexadecimal; empty for a file that
-    /// was passed over without being read, one that is too long.
+    /// was not read to its end, one that is read in parts and is no
+    /// text.
     pub sha256: String,
     /// How many records the index has of it. Its records are those
     /// whose field `path` is its path: a manifest says nothing of

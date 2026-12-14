@@ -4,8 +4,8 @@
 //!
 //! Every file under `DIRECTORY` whose name ends with `.pdf` is cut as
 //! `aildb index` cuts it and counted by what came of it: chunks, no
-//! chunk though it was read, not read, no PDF file by its first
-//! bytes, or more bytes than a run takes. Each is then given to
+//! chunk though it was read, not read, or no PDF file by its first
+//! bytes. Each is then given to
 //! `pdftotext` of poppler, and the files of which that reader has a
 //! text are counted beside, with the characters that are no white
 //! space which each of the two gave; a file it takes more than 30
@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::{Duration, Instant};
 
-use aildb::index::chunk::{Limits, MAX_PDF, names_pdf, pdf};
+use aildb::index::chunk::{Limits, names_pdf, pdf};
 
 /// The files under `dir` that are named as PDF files; a link is not
 /// followed.
@@ -126,46 +126,33 @@ fn main() -> ExitCode {
     let mut files = Vec::new();
     walk(Path::new(&dir), &mut files);
     files.sort();
-    let names = [
-        "chunks",
-        "read, no chunk",
-        "not read",
-        "no PDF file",
-        "too large",
-    ];
-    let mut classes: [Class; 5] = Default::default();
+    let names = ["chunks", "read, no chunk", "not read", "no PDF file"];
+    let mut classes: [Class; 4] = Default::default();
     let (mut pages, mut chunks) = (0u64, 0u64);
     let mut ends: BTreeMap<String, Class> = BTreeMap::new();
     // a panic of the reader is counted, not printed
     std::panic::set_hook(Box::new(|_| {}));
     for (i, path) in files.iter().enumerate() {
         eprint!("\r{} of {}", i + 1, files.len());
-        let Ok(meta) = std::fs::metadata(path) else {
+        let mut end = None;
+        let Ok(bytes) = std::fs::read(path) else {
             continue;
         };
-        let mut end = None;
-        let (class, mine) = if meta.len() > MAX_PDF {
-            (4, 0)
+        let (class, mine) = if !bytes.starts_with(b"%PDF-") {
+            (3, 0)
         } else {
-            let Ok(bytes) = std::fs::read(path) else {
-                continue;
-            };
-            if !bytes.starts_with(b"%PDF-") {
-                (3, 0)
-            } else {
-                match pdf(&bytes, Limits::default()) {
-                    None => {
-                        end = Some(why(&bytes));
-                        (2, 0)
-                    }
-                    Some(cut) if cut.is_empty() => (1, 0),
-                    Some(cut) => {
-                        chunks += cut.len() as u64;
-                        let mut of: Vec<usize> = cut.iter().map(|c| c.start).collect();
-                        of.dedup();
-                        pages += of.len() as u64;
-                        (0, cut.iter().map(|c| marks(&c.text)).sum())
-                    }
+            match pdf(&bytes, Limits::default()) {
+                None => {
+                    end = Some(why(&bytes));
+                    (2, 0)
+                }
+                Some(cut) if cut.is_empty() => (1, 0),
+                Some(cut) => {
+                    chunks += cut.len() as u64;
+                    let mut of: Vec<usize> = cut.iter().map(|c| c.start).collect();
+                    of.dedup();
+                    pages += of.len() as u64;
+                    (0, cut.iter().map(|c| marks(&c.text)).sum())
                 }
             }
         };
