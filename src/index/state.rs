@@ -1,7 +1,7 @@
 //! What an indexed directory keeps in the root of its index: the
 //! configuration and the manifest (`docs/index.md`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value as Json, json};
 
@@ -107,10 +107,25 @@ pub struct Filed {
     pub chunks: u64,
 }
 
+/// The rules by which a file gives its records, as a manifest names
+/// them: which files are read and how a PDF file is. A manifest of
+/// other rules says nothing of what the files they changed give now.
+/// 0 is aildb 0.3.0, which wrote no number: it passed over a text of
+/// more than 1 MiB and a PDF file of more than 64 MiB, and gave a PDF
+/// file up at the first page it could not read. 1 reads a file of any
+/// length and a PDF file page by page.
+pub const RULES: u64 = 1;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Manifest {
     /// When the run that wrote it began, in nanoseconds since 1970.
     pub run: i128,
+    /// The rules its files were read by, but for those of `stale`.
+    pub rules: u64,
+    /// The files whose entry is of older rules that would give other
+    /// records of them: each is read again whatever its length, its
+    /// time and its sum say, and leaves this set when it is.
+    pub stale: BTreeSet<String>,
     pub files: BTreeMap<String, Filed>,
 }
 
@@ -121,9 +136,18 @@ impl Manifest {
             .iter()
             .map(|(path, f)| json!([path, f.bytes, f.modified.to_string(), f.sha256, f.chunks]))
             .collect();
-        json!({"version": 1, "run": self.run.to_string(), "files": files})
-            .to_string()
-            .into_bytes()
+        // an aildb that knows neither of the two reads the rest, and
+        // writes a manifest without them, which is one of the rules 0
+        let mut v = json!({
+            "version": 1,
+            "run": self.run.to_string(),
+            "rules": self.rules,
+            "files": files,
+        });
+        if !self.stale.is_empty() {
+            v["stale"] = json!(self.stale);
+        }
+        v.to_string().into_bytes()
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Manifest> {
@@ -151,6 +175,24 @@ impl Manifest {
                 },
             );
         }
-        Ok(Manifest { run, files })
+        let rules = match &v["rules"] {
+            Json::Null => 0,
+            n => n.as_u64().ok_or_else(bad)?,
+        };
+        let mut stale = BTreeSet::new();
+        match &v["stale"] {
+            Json::Null => {}
+            paths => {
+                for p in paths.as_array().ok_or_else(bad)? {
+                    stale.insert(p.as_str().ok_or_else(bad)?.to_string());
+                }
+            }
+        }
+        Ok(Manifest {
+            run,
+            rules,
+            stale,
+            files,
+        })
     }
 }

@@ -89,3 +89,29 @@ fn a_manifest_reads_back() {
         3
     );
 }
+
+#[test]
+fn the_rules_of_a_manifest() {
+    // a manifest of aildb 0.3.0 names none, and is of the rules 0
+    let old = br#"{"version":1,"run":"5","files":[["a.pdf",1,"2","",0]]}"#;
+    let m = Manifest::decode(old).unwrap();
+    assert_eq!((m.rules, m.stale.len(), m.files.len()), (0, 0, 1));
+    let mut m = Manifest {
+        run: 5,
+        rules: 1,
+        ..Default::default()
+    };
+    let written = String::from_utf8(m.encode()).unwrap();
+    assert!(written.contains("\"rules\":1") && !written.contains("stale"));
+    assert_eq!(Manifest::decode(written.as_bytes()).unwrap(), m);
+    m.stale.insert("b/ç.pdf".into());
+    m.stale.insert("long.txt".into());
+    assert_eq!(Manifest::decode(&m.encode()).unwrap(), m);
+    for bad in [
+        &br#"{"version":1,"run":"5","rules":"1","files":[]}"#[..],
+        br#"{"version":1,"run":"5","rules":1,"stale":"a","files":[]}"#,
+        br#"{"version":1,"run":"5","rules":1,"stale":[1],"files":[]}"#,
+    ] {
+        assert_eq!(Manifest::decode(bad).unwrap_err().status(), 3);
+    }
+}

@@ -154,6 +154,26 @@ them. The compaction checks the file and writes it whole, as `aildb
 compact` does; if another run has the file by then, it is left as it
 is, which is a whole index too.
 
+## An index of another version
+
+The list of the files names the rules its files were read by, and
+the files that are still to be read by the rules of this version. A
+run that finds a list of older rules reads again every file of
+which they would give other records now, whatever its length, its
+time and its sum say, and embeds what it gives: such a file is
+counted in `changed`. The files are read again once: one leaves the
+list of those to be read when its records are published, so a run
+that is ended leaves the rest for the next.
+
+| Rules | Written by | What is read again when it is found |
+|---|---|---|
+| none named | aildb 0.3.0 | a file that was passed over for its length, which has no sum there, and every file named as a PDF file, since that version gave one up at the first page it could not read |
+| 1 | aildb 0.3.1 | |
+
+aildb 0.3.0 reads an index that this version wrote, and searches it.
+A run of it writes the list without the rules, and the next run of
+this version reads those files again.
+
 ## Another configuration
 
 The vectors and the records of an index are of its model, by the
@@ -291,7 +311,9 @@ them. `tests/cli_index.rs` indexes a text of 3 MiB, which is more
 than two segments of chunks, beside a file of 2 MiB that is no text
 by a byte of its second half, compares the data of every record with
 the chunk it is of, and runs again after the file grew and after it
-went away; `tests/index_parts.rs` gives a file of three segments
+went away; `tests/index_upgrade.rs` gives a run the list of the
+files as aildb 0.3.0 wrote it, with a long text that was passed over
+and a PDF file, and ends a run between the two; `tests/index_parts.rs` gives a file of three segments
 to an index of 65534 and finds the error and no chunk embedded;
 `tests/index_stop.rs` ends a run within such a file,
 and `tests/index_rewritten.rs` writes a byte that no text has into

@@ -21,7 +21,7 @@ use crate::search::score::normalize;
 use crate::store::writer::lock;
 use crate::store::{Index, NewSegment, Writer, compact_as};
 use chunk::{Chunk, Limits, MAX_FILE};
-use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
+use state::{CONFIG, Config, Filed, MANIFEST, Manifest, RULES};
 
 /// The chunks that are embedded and written before the index is
 /// published again: a run that is ended keeps what it published.
@@ -428,6 +428,19 @@ pub fn run_with(
     };
     let previous_run = manifest.run;
     manifest.run = started;
+    if manifest.rules < RULES {
+        // written by an aildb that passed over a file for its length,
+        // which has no sum there, and that read a PDF file otherwise:
+        // what those files give now is not what the manifest says
+        let stale: Vec<String> = manifest
+            .files
+            .iter()
+            .filter(|(path, f)| f.sha256.is_empty() || chunk::names_pdf(path))
+            .map(|(path, _)| path.clone())
+            .collect();
+        manifest.stale.extend(stale);
+        manifest.rules = RULES;
+    }
 
     let listed = tree::list(dir)?;
     summary.git = listed.git;
@@ -450,7 +463,9 @@ pub fn run_with(
         // a file with the length and the time the index has of it is
         // not read, unless it was written as the last run began or
         // after: a change within the grain of the clock would be missed
+        let stale = manifest.stale.contains(&entry.path);
         if let Some(k) = known
+            && !stale
             && k.bytes == entry.bytes
             && k.modified == entry.modified
             && entry.modified < previous_run
@@ -507,7 +522,7 @@ pub fn run_with(
             };
             filed.bytes = bytes.len() as u64;
             filed.sha256 = sha256(&bytes);
-            if known.is_none_or(|k| k.sha256 != filed.sha256) {
+            if stale || known.is_none_or(|k| k.sha256 != filed.sha256) {
                 if let Some(pages) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten() {
                     chunks = pages;
                 } else if let Some(text) = chunk::text(&bytes) {
@@ -517,6 +532,7 @@ pub fn run_with(
             }
         }
         if let Some(k) = known
+            && !stale
             && !filed.sha256.is_empty()
             && k.sha256 == filed.sha256
         {
@@ -622,6 +638,7 @@ pub fn run_with(
             take_out(&mut writer, at)?;
         }
         manifest.files.remove(p);
+        manifest.stale.remove(p);
     }
     let files = todo.len() as u64;
     let mut files_done = 0;
@@ -744,6 +761,7 @@ pub fn run_with(
             }
             let filed = read_again.take().unwrap_or_else(|| t.filed.clone());
             manifest.files.insert(t.path.clone(), filed);
+            manifest.stale.remove(&t.path);
         }
         writer
             .sections()
