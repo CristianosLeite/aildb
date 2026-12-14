@@ -658,6 +658,7 @@ pub fn run_with(
                 }
                 Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
             };
+            let mark = part.writer.mark();
             let mut some: Vec<Chunk> = Vec::with_capacity(BATCH);
             let mut written = 0;
             let read = chunk::stream(from, &file, config.limits, &mut |c| {
@@ -670,6 +671,23 @@ pub fn run_with(
                 some.clear();
                 Ok(went)
             })?;
+            if !read.text {
+                // it was written since the run read it first, and is
+                // no text now: what was added of it is taken back,
+                // and the index keeps what it had of the file, for
+                // the next run to read it again by its time
+                part.writer.back_to(&mark)?;
+                match t.new {
+                    true => {
+                        summary.added -= 1;
+                        summary.passed_over += 1;
+                    }
+                    false => summary.changed -= 1,
+                }
+                files_done += 1;
+                at = end;
+                continue;
+            }
             if !read.whole
                 || (!some.is_empty() && !part.add(&[(&t.path, &some)], &mut summary, progress)?)
             {

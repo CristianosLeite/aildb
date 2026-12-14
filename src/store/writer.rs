@@ -165,6 +165,14 @@ pub struct Parts<'a> {
     pub groups: Option<&'a [u8]>,
 }
 
+/// A place of a writer to go back to: the segments it had added and
+/// the end of what it had written.
+#[derive(Clone, Copy, Debug)]
+pub struct Mark {
+    segments: usize,
+    end: u64,
+}
+
 pub struct Writer {
     path: PathBuf,
     /// Where the bytes go: the file itself, or for a new file the one
@@ -411,6 +419,40 @@ impl Writer {
         });
         self.end += 32 + block.body_len;
         self.unsynced = true;
+        Ok(())
+    }
+
+    /// Where the writer is, for `back_to`.
+    pub fn mark(&self) -> Mark {
+        Mark {
+            segments: self.root.segments.len(),
+            end: self.end,
+        }
+    }
+
+    /// The segments that were added since `mark` was taken are no
+    /// longer to be of the index, and their bytes are taken away. No
+    /// publication was made in between: it leaves the segments of
+    /// which nothing is left out of the root, and the mark counts
+    /// them.
+    pub fn back_to(&mut self, mark: &Mark) -> Result<()> {
+        if mark.end > self.end || mark.segments > self.root.segments.len() {
+            return Err(Error::invalid("a mark of another writer was given"));
+        }
+        self.root.segments.truncate(mark.segments);
+        let tail = self.end - mark.end;
+        if tail > 0 && self.file.set_len(mark.end).is_err() {
+            // as for the tail that an interrupted writer left: zeros
+            // where Windows does not cut a file that is mapped
+            self.file
+                .seek(SeekFrom::Start(mark.end))
+                .and_then(|_| std::io::copy(&mut std::io::repeat(0).take(tail), &mut self.file))
+                .map_err(|e| self.write_error(e))?;
+        }
+        self.file
+            .seek(SeekFrom::Start(mark.end))
+            .map_err(|e| self.write_error(e))?;
+        self.end = mark.end;
         Ok(())
     }
 

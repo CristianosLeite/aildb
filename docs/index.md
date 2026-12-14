@@ -170,7 +170,12 @@ written from then on, change no record.
   ended or killed before that leaves none of them, and the next run
   embeds the file from its start. If the file is written while the
   run reads it the second time, the index has the records of what
-  was read then, and the next run reads it again, by its time.
+  was read then, and the next run reads it again, by its time. If
+  it is then no text any more, the segments that were written of it
+  are taken back and the index keeps what it had of the file, its
+  records if it had any: the run counts it neither as new nor as
+  changed, a file the index had not is counted in `passed_over`, and
+  the next run reads it again.
 - Only one run writes an index at a time. A second one ends with
   status 5 and has changed nothing. A run takes the lock before it
   reads the index or lists the directory and holds it until it has
@@ -276,7 +281,9 @@ them. `tests/cli_index.rs` indexes a text of 3 MiB, which is more
 than two segments of chunks, beside a file of 2 MiB that is no text
 by a byte of its second half, compares the data of every record with
 the chunk it is of, and runs again after the file grew and after it
-went away; `tests/index_stop.rs` ends a run within such a file.
+went away; `tests/index_stop.rs` ends a run within such a file,
+and `tests/index_rewritten.rs` writes a byte that no text has into
+one while its second segment is embedded.
 `tests/index_chunk.rs`, `tests/index_tree.rs` and
 `tests/index_state.rs` are of the cut, of the files that are taken
 (a walk, links, a work tree of git made by the test, names beyond

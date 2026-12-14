@@ -324,3 +324,37 @@ fn a_writer_publishes_more_than_once() {
     // a writer that is dropped after a publication removes nothing
     assert_eq!(names(&path), ["a1", "b0"]);
 }
+
+#[test]
+fn segments_that_are_taken_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    // of a new file, and of one that is appended to
+    let mut w = Writer::create(&path, header()).unwrap();
+    add(&mut w, "a", 2);
+    let mark = w.mark();
+    add(&mut w, "b", 3);
+    add(&mut w, "c", 1);
+    w.back_to(&mark).unwrap();
+    add(&mut w, "d", 1);
+    let first = w.publish().unwrap();
+    assert_eq!(names(&path), ["a0", "a1", "d0"]);
+    let mark = w.mark();
+    add(&mut w, "e", 4);
+    w.back_to(&mark).unwrap();
+    // nothing since the mark: the file is as it was published
+    w.back_to(&mark).unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), first);
+    add(&mut w, "f", 1);
+    let second = w.publish().unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), second);
+    assert_eq!(names(&path), ["a0", "a1", "d0", "f0"]);
+    let index = Index::open(&path).unwrap();
+    index.verify().unwrap();
+    assert_eq!(index.tail(), 0);
+    drop(index);
+    // a mark that is after where the writer is
+    let mark = w.mark();
+    let mut early = Writer::create(&dir.path().join("j.aildb"), header()).unwrap();
+    assert!(matches!(early.back_to(&mark), Err(Error::Invalid(_))));
+}
