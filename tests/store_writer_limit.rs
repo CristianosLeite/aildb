@@ -41,14 +41,25 @@ fn names(path: &Path) -> Vec<String> {
     out
 }
 
-/// No file of the process is written beyond `bytes`, or beyond any
-/// length for `None`. A write that would go further is ended with an
-/// error where it is, and not with the signal that ends the process.
-fn limit(bytes: Option<u64>) {
-    let most = bytes.map_or(libc::RLIM_INFINITY, |b| b as libc::rlim_t);
+/// The limit of the length of a file that the process was started
+/// with, which a write may reach and which is put back.
+fn inherited() -> libc::rlim_t {
+    // the call reads what the system keeps for this process into a
+    // value of the stack
+    unsafe {
+        let mut now = std::mem::zeroed::<libc::rlimit>();
+        assert_eq!(libc::getrlimit(libc::RLIMIT_FSIZE, &mut now), 0);
+        now.rlim_cur
+    }
+}
+
+/// No file of the process is written beyond `most`. A write that
+/// would go further is ended with an error where it is, and not with
+/// the signal that ends the process.
+fn limit(most: libc::rlim_t) {
     // the calls change what the system keeps for this process and
-    // touch no memory of it: the limit that can be raised again is
-    // left as it is
+    // touch no memory of it: the limit that cannot be raised again
+    // is left as it is
     unsafe {
         libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
         let mut now = std::mem::zeroed::<libc::rlimit>();
@@ -58,8 +69,19 @@ fn limit(bytes: Option<u64>) {
     }
 }
 
+/// The bytes that the files of the test have at most.
+const FILES: u64 = 1 << 16;
+
 #[test]
 fn a_write_that_was_not_whole_is_cut_by_the_next() {
+    // the limit the process was started with is put back after each
+    // write that is to fail, and one that is below what the test
+    // writes leaves nothing to show
+    let before = inherited();
+    if before < FILES as libc::rlim_t {
+        eprintln!("the limit of the length of a file is {before} bytes: the test is not run");
+        return;
+    }
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("i.aildb");
     let mut w = Writer::create(&path, Header::new(3, Measure::Dot).unwrap()).unwrap();
@@ -67,18 +89,18 @@ fn a_write_that_was_not_whole_is_cut_by_the_next() {
     let first = w.publish().unwrap();
 
     // a segment of which some bytes are written
-    limit(Some(first + 40));
+    limit((first + 40) as libc::rlim_t);
     let failed = add(&mut w, "b", 200);
-    limit(None);
+    limit(before);
     assert!(matches!(failed, Err(Error::Io(..))), "{failed:?}");
     assert!(std::fs::metadata(&path).unwrap().len() > first);
     // another in its place, and a root of which seven bytes are
     // written
     add(&mut w, "c", 2).unwrap();
     let staged = std::fs::metadata(&path).unwrap().len();
-    limit(Some(staged + 7));
+    limit((staged + 7) as libc::rlim_t);
     let failed = w.publish();
-    limit(None);
+    limit(before);
     assert!(matches!(failed, Err(Error::Io(..))), "{failed:?}");
     assert_eq!(std::fs::metadata(&path).unwrap().len(), staged + 7);
     assert_eq!(names(&path), ["a0"]);
@@ -90,4 +112,5 @@ fn a_write_that_was_not_whole_is_cut_by_the_next() {
     assert_eq!(names(&path), ["a0", "c0", "c1"]);
     let index = Index::open(&path).unwrap();
     assert_eq!((index.root().sequence, index.tail()), (2, 0));
+    assert!(second < FILES);
 }
