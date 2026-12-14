@@ -43,6 +43,7 @@ version = "0.3.1"
 dependencies = [
  "clap",
  "crc32fast",
+ "libc",
  "llama-cpp-2",
  "llama-cpp-sys-2",
  "memmap2",

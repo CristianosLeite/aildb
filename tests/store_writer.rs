@@ -462,3 +462,37 @@ fn a_publication_that_is_refused_keeps_the_marks() {
     // the publication that was refused took no sequence
     assert_eq!(index.root().sequence, 2);
 }
+
+#[test]
+fn a_new_file_that_does_not_get_its_name_is_not_published() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    let mut w = Writer::create(&path, header()).unwrap();
+    let mark = w.mark();
+    add(&mut w, "a", 1);
+    // a directory where the index is to be: the file is written and
+    // cannot take its name
+    std::fs::create_dir(&path).unwrap();
+    assert!(matches!(w.publish(), Err(Error::Io(..))));
+    std::fs::remove_dir(&path).unwrap();
+    assert!(!path.exists());
+    // the mark of before still holds: another segment in the place
+    // of the one that was added
+    w.back_to(&mark).unwrap();
+    add(&mut w, "b", 2);
+    std::fs::create_dir(&path).unwrap();
+    assert!(matches!(w.publish(), Err(Error::Io(..))));
+    std::fs::remove_dir(&path).unwrap();
+    // and the publication that gives the name is the first
+    let len = w.publish().unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    assert_eq!(names(&path), ["b0", "b1"]);
+    let index = Index::open(&path).unwrap();
+    index.verify().unwrap();
+    assert_eq!((index.root().sequence, index.tail()), (1, 0));
+    drop(index);
+    // the writer appends to the file that has its name
+    add(&mut w, "c", 1);
+    w.publish().unwrap();
+    assert_eq!(names(&path), ["b0", "b1", "c0"]);
+}

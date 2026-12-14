@@ -199,6 +199,9 @@ pub struct Writer {
     end: u64,
     /// Whether a segment was written since the last sync.
     unsynced: bool,
+    /// Whether the file may have bytes after `end`, of a write that
+    /// was not whole or of segments that were taken back.
+    torn: bool,
     /// Its number among the writers of the process, the marks it
     /// gave, and those of them that are still places of it, in the
     /// order they were taken.
@@ -235,6 +238,7 @@ impl Writer {
             end: bytes.len() as u64,
             unsynced: true,
             number: next_writer(),
+            torn: false,
             serials: 0,
             marks: Vec::new(),
             _lock: lock,
@@ -286,6 +290,7 @@ impl Writer {
             end,
             unsynced: false,
             number: next_writer(),
+            torn: false,
             serials: 0,
             marks: Vec::new(),
             _lock: lock,
@@ -417,6 +422,10 @@ impl Writer {
             sums.push((*kind, len, crc));
         }
         let (block, head) = SegmentHead::layout(n, &sums);
+        // until the segment is whole, what is written of it is bytes
+        // after the end of what the writer has
+        self.at_end()?;
+        self.torn = true;
         let zeros = [0u8; 8];
         let failed = |e| self.write_error(e);
         let mut out = BufWriter::with_capacity(1 << 20, &self.file);
@@ -438,6 +447,7 @@ impl Writer {
         }
         out.flush().map_err(failed)?;
         drop(out);
+        self.torn = false;
         self.root.segments.push(SegmentRef {
             offset: self.end,
             records: n,
@@ -485,20 +495,34 @@ impl Writer {
         }
         self.marks.truncate(at + 1);
         self.root.segments.truncate(mark.segments);
-        let tail = self.end - mark.end;
-        if tail > 0 && self.file.set_len(mark.end).is_err() {
-            // as for the tail that an interrupted writer left: zeros
-            // where Windows does not cut a file that is mapped
-            self.file
-                .seek(SeekFrom::Start(mark.end))
-                .and_then(|_| std::io::copy(&mut std::io::repeat(0).take(tail), &mut self.file))
-                .map_err(|e| self.write_error(e))?;
+        self.torn |= self.end > mark.end;
+        self.end = mark.end;
+        self.at_end()
+    }
+
+    /// The file is cut where the writer is, if a write that failed or
+    /// segments that were taken back left bytes after it, and the next
+    /// write goes there: a write that fails leaves the file at any
+    /// place within what it was writing.
+    fn at_end(&mut self) -> Result<()> {
+        if self.torn {
+            let len = self.file.metadata().map_err(|e| self.write_error(e))?.len();
+            let tail = len.saturating_sub(self.end);
+            if tail > 0 && self.file.set_len(self.end).is_err() {
+                // as for the tail that an interrupted writer left:
+                // zeros where Windows does not cut a file that is
+                // mapped
+                self.file
+                    .seek(SeekFrom::Start(self.end))
+                    .and_then(|_| std::io::copy(&mut std::io::repeat(0).take(tail), &mut self.file))
+                    .map_err(|e| self.write_error(e))?;
+            }
+            self.torn = false;
         }
         self.file
-            .seek(SeekFrom::Start(mark.end))
-            .map_err(|e| self.write_error(e))?;
-        self.end = mark.end;
-        Ok(())
+            .seek(SeekFrom::Start(self.end))
+            .map(|_| ())
+            .map_err(|e| self.write_error(e))
     }
 
     /// The records `first` to `first + count - 1` of the segment
@@ -539,30 +563,35 @@ impl Writer {
     /// and that the system did not confirm it is on the disk.
     pub fn publish(&mut self) -> Result<u64> {
         // the root that is to be written is made beside the one the
-        // writer has: if it is refused, or is not written, the writer
-        // is as it was, with its marks, and what it added can still
-        // be taken back
+        // writer has: if it is refused, is not written whole, or is
+        // of a new file that does not get its name, the writer is as
+        // it was, with its marks, and what it added can still be
+        // taken back or published again
         let mut root = self.root.clone();
         root.segments.retain(|s| s.live() > 0);
         root.sequence += 1;
         root.validate()?;
         if self.unsynced {
             self.file.sync_data().map_err(|e| self.write_error(e))?;
+            self.unsynced = false;
         }
         crate::hook::stop("segments-synced");
         let block = root.block();
+        // the root is bytes after the end of what the writer has
+        // until it is of the index: if it is not written whole, or
+        // the new file does not get its name, the next write cuts it
+        self.at_end()?;
+        self.torn = true;
         self.file
             .write_all(&block)
             .map_err(|e| self.write_error(e))?;
-        // the marks that were taken are of what is published now
-        self.root = root;
-        self.marks.clear();
-        self.end += block.len() as u64;
-        self.unsynced = false;
-        let len = self.end;
+        let len = self.end + block.len() as u64;
         crate::hook::stop("root-written");
         let synced = self.file.sync_all();
         if !self.new {
+            // a reader finds the root, whatever the system says of
+            // the disk
+            self.published(root, len);
             return synced.map(|()| len).map_err(|e| {
                 Error::Unconfirmed(format!("cannot sync {}", self.path.display()), e)
             });
@@ -583,6 +612,7 @@ impl Writer {
         })?;
         // the file has its name: nothing is to be removed, and what
         // follows is appended to it
+        self.published(root, len);
         self.new = false;
         self.target = self.path.clone();
         crate::hook::stop("renamed");
@@ -592,6 +622,15 @@ impl Writer {
                 e,
             )
         })
+    }
+
+    /// The root that was written is of the index, which is `end`
+    /// bytes: the marks that were taken are of what is published now.
+    fn published(&mut self, root: Root, end: u64) {
+        self.root = root;
+        self.marks.clear();
+        self.end = end;
+        self.torn = false;
     }
 }
 

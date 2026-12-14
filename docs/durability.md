@@ -78,6 +78,21 @@ If the sync of step 2 fails the status is 4 and no root is written. If
 the sync of step 3 fails the root is in the file and the system did
 not confirm that it is on the disk: the status is 6.
 
+A command ends at such a failure. A program that calls the library
+may go on with the same writer, and the writer is then as it was
+before the call that failed: a segment or a root that was not
+written whole, and the root of a new file that did not get its name,
+are bytes after the end of what the writer has, which its next write
+cuts before it writes there. So a publication that is tried again
+writes its root where the index ends, and the length it returns is
+the length of the file. The marks of a writer, by which segments
+that were added are taken back (`Writer::mark`, `back_to`), hold
+until a root is of the index: for a new file, until it has its name.
+`tests/store_writer_limit.rs` ends a segment and a root within their
+bytes by the limit of the length of a file, and
+`tests/store_writer.rs` puts a directory where a new file is to get
+its name.
+
 ## A reader while a file changes
 
 A reader maps the file and uses nothing after the root it took. An

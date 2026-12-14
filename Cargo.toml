@@ -55,3 +55,8 @@ harness = false
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+# the limit of the length of a file, by which a test has a write end
+# before it is whole
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2.191"
