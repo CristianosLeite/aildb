@@ -1,7 +1,7 @@
 ---
 title: The index of a directory
-last-verified: 2026-12-13
-sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs
+last-verified: 2026-12-14
+sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs
 status: current
 ---
 
@@ -142,8 +142,8 @@ refused by the command itself.
   the file: a manual of 409 pages gave nothing. The file is opened
   once (`Document::load_mem`) and each page is asked by itself
   (`output_doc_page`) under `quietly`. Of 511 files none is unread
-  any more, and the other reader has 91,147 characters more, where
-  it had 1,326,789. This takes back most of what the choice of
+  any more, and the other reader has 347 characters more, where it
+  had 1,326,789. This takes back most of what the choice of
   2026-12-09 gave up, with the same crate. Waits for review.
 - **A page whose forms or parents do not end is not read**
   (2026-12-13). To go on after a page that fails reaches pages the
@@ -179,6 +179,43 @@ refused by the command itself.
   embedded, which needs the manifest to say how far a file is. A
   PDF file is read whole into memory, as its reader takes it, with
   no limit. Waits for review.
+- **What was written of a file is taken back if it is no text any
+  more** (2026-12-14). The second reading of a long file may find a
+  part that is no text, if the file was written since the first. The
+  writer goes back to where it was when the file began
+  (`Writer::mark`, `back_to`), and the manifest and the records the
+  index had stay, so that an index never has the first part of a
+  file. Rejected: to publish what was read with no sum, which was
+  the first cut and left an index of half a file; and to take the
+  records the index had out, since the file may be a text again at
+  the next run and what was there answers until then. Waits for
+  review.
+- **At most 16384 segments of a file** (2026-12-14), since the
+  segments of a file are in one root and a root has 65536: a file of
+  more than 16,777,216 chunks has more chunks to a segment
+  (`part_chunks`), and a run holds that many of them. Before a file
+  is embedded its segments are added to those of the root, and a
+  run that has no room says so then. Rejected: to compact in the
+  middle of a file, which would publish a part of it. A run of very
+  many small files can still fill a root before it compacts, as it
+  could before. Waits for review.
+- **The manifest names the rules its files were read by**
+  (2026-12-14): `rules`, 1 for this version and none for 0.3.0, and
+  `stale`, the files still to be read by the rules of this version.
+  The two shortcuts of a run, by the length and the time and by the
+  sum, say that a file gives what it gave, which does not hold when
+  the reader changed: an index of 0.3.0 kept a long text without a
+  record and a PDF file with the records of the other reader. A
+  list of files and not the number alone, since a run that is ended
+  publishes a part, and the rest must still be read at the next.
+  Every PDF file of such an index is embedded once more, also where
+  its pages give the same text, since the index keeps no text to
+  compare when `--store off`. The keys are added to the object and
+  the entries keep their five values, so 0.3.0 reads the manifest;
+  a version that changes what a file gives adds a number and says
+  which entries it makes stale. Rejected: a number for every file,
+  which changes the entry that 0.3.0 reads; another version of the
+  manifest, which 0.3.0 refuses. Waits for review.
 - **A run compacts by itself** (2026-12-06) when it leaves more than
   16 segments or more records taken out than kept. The writer is
   dropped first and the compaction takes the lock again, so another

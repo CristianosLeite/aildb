@@ -388,21 +388,21 @@ one is another program to install or another language to link; those
 three are faults of the crate to be mended in it.
 
 Since 2026-12-13 a file is read page by page, and a page the reader
-ends on loses only itself. The same command, at the revision
-`ba4c8ca` with `pdftotext` 26.01.0, for the same home directory as
-it was that day, with other files than on 2026-12-09:
+ends on loses only itself. The same command on 2026-12-14, at the
+revision `f48a461` with `pdftotext` 26.01.0, for the same home
+directory as it was that day, with other files than on 2026-12-09:
 
 ```
 511 files named as PDF files
 
 | what came of a file | files | pdftotext has a text | characters | of pdftotext |
 |---|---|---|---|---|
-| chunks | 393 | 388 | 9313353 | 9354309 |
-| read, no chunk | 112 | 17 | 0 | 91147 |
+| chunks | 404 | 399 | 9405924 | 9445109 |
+| read, no chunk | 101 | 6 | 0 | 347 |
 | not read | 0 | 0 | 0 | 0 |
 | no PDF file | 6 | 0 | 0 | 0 |
 
-16797 chunks of 5676 pages
+17406 chunks of 6207 pages
 
 | how the reader ended on a file not read | files | pdftotext has a text | of pdftotext |
 |---|---|---|---|
@@ -410,11 +410,14 @@ it was that day, with other files than on 2026-12-09:
 
 No file is one that is not read: a file of which no page can be
 read is now one that is read and gives no chunk. What the other
-reader takes and this one loses is 91,147 characters in 17 files,
-against 1,326,789 in 17 before, and 9,313,353 characters are taken.
+reader takes and this one loses is 347 characters in 6 files,
+against 1,326,789 in 17 before, and 9,405,924 characters are taken.
 One of the files, a fixture of a PDF reader, has a form that is
 drawn within itself: the first run of this count ended there with
-the stack of its thread, which is why such a page is not read.
+the stack of its thread, which is why such a page is not read. At
+the revision `ba4c8ca`, where a page was left out for every form
+its resources name, drawn or not, the same count had 393 files with
+chunks and 91,147 characters that only the other reader took.
 
 By hand on 2026-12-13, at the revision `ba4c8ca` with the executable
 of `cargo build --release`, the GGUF of nomic-embed-text v1.5
@@ -433,3 +436,17 @@ PDF file and lines of the text. With the engine of the tests
 205,826 records in a file of 235,049,792 bytes, in 13 seconds; the
 same run gave the same line under `ulimit -d 100000`, a limit of the
 data of the process that is less than half of the file.
+
+By hand on 2026-12-14, an index that aildb 0.3.0 made, the
+executable of its release with a card, of a directory of a text of
+20 bytes and one of 1,380,007: it printed `"records":1` and
+`"passed_over":1`. The executable of `cargo build --release` at the
+revision `faced72`, with no option, then printed
+
+```
+{"files":2,"records":1537,"added":0,"changed":1,"removed":0,"unchanged":1,"embedded":1536,"passed_over":0,"rebuilt":false,"compacted":false,"git":false,"bytes":6335968}
+```
+
+and a second run of it `"unchanged":2` and `"embedded":0`. A search
+in words by aildb 0.3.0 of the index so written found the short
+text.
