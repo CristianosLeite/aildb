@@ -113,3 +113,57 @@ fn a_file_the_index_has_keeps_its_records() {
     assert_eq!((done.changed, done.records, done.passed_over), (1, 0, 1));
     assert!(names(&dir).is_empty());
 }
+
+#[test]
+fn a_file_that_cannot_be_read_at_its_turn_ends_the_run() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"a zebra has stripes\n").unwrap();
+    let text = long(9000);
+    std::fs::write(dir.join("long.txt"), &text).unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        ..Default::default()
+    };
+    let first = run(&dir, &options, &mut |_| {}).unwrap();
+    let before = names(&dir);
+
+    // both have other bytes; when the short one is published, a
+    // directory is where the long one was
+    std::fs::write(dir.join("a.txt"), b"a hammer drives a nail\n\nand more\n").unwrap();
+    std::fs::write(dir.join("long.txt"), format!("{text}one line more\n")).unwrap();
+    let mut moved = false;
+    let failed = run(&dir, &options, &mut |p| {
+        if p.files_done == 1 && !moved {
+            std::fs::rename(dir.join("long.txt"), top.path().join("away")).unwrap();
+            std::fs::create_dir(dir.join("long.txt")).unwrap();
+            moved = true;
+        }
+    })
+    .unwrap_err();
+    assert!(moved);
+    assert_eq!(failed.status(), 4);
+    assert!(failed.to_string().contains("long.txt"), "{failed}");
+
+    // the index is what the run published: the short file as it is
+    // now, and the long one as the index had it
+    let got = names(&dir);
+    assert_eq!(got.len() as u64, first.records);
+    assert!(got.contains(&"a.txt:1-3".to_string()));
+    let kept: Vec<&String> = got.iter().filter(|n| n.starts_with("long.txt")).collect();
+    let had: Vec<&String> = before
+        .iter()
+        .filter(|n| n.starts_with("long.txt"))
+        .collect();
+    assert_eq!(kept, had);
+
+    // the file where it was again: the next run does what is left
+    std::fs::remove_dir(dir.join("long.txt")).unwrap();
+    std::fs::rename(top.path().join("away"), dir.join("long.txt")).unwrap();
+    let done = run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!((done.changed, done.unchanged), (1, 1));
+    let chunks = cut(&format!("{text}one line more\n"), Limits::default()).len() as u64;
+    assert_eq!(done.records, 1 + chunks);
+    assert_eq!(names(&dir).len() as u64, 1 + chunks);
+}

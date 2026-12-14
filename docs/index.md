@@ -218,7 +218,14 @@ written from then on, change no record.
 - A file that is listed and cannot be read, for its permissions or
   for an error of the disk, ends the run with status 4 and the name
   of the file: the index keeps the records it has of it, and nothing
-  of that run is published. Only a file that is no longer there when
+  of that run is published. That holds for the reading in which a
+  run looks at every file, before it embeds. A file that is read in
+  parts is read once more at its turn, when the run may have
+  published the files before it: one that cannot be read then ends
+  the run with status 4 and its name too, and the index keeps the
+  records it has of that file, but what was published before it
+  stays, as when the engine fails, and the next run does what is
+  left. Only a file that is no longer there when
   it is read is one that went away. A name that is listed and cannot
   be looked at, for the permissions of a directory on the way to it,
   ends the run the same way before anything is read. So does a
@@ -321,7 +328,8 @@ to an index of 65534 and finds the error and no chunk embedded;
 24000`, once named as a text and once as a PDF file;
 `tests/index_stop.rs` ends a run within such a file,
 and `tests/index_rewritten.rs` writes a byte that no text has into
-one while its second segment is embedded.
+one while its second segment is embedded, and puts a directory in
+the place of one when the file before it is published.
 `tests/index_chunk.rs`, `tests/index_tree.rs` and
 `tests/index_state.rs` are of the cut, of the files that are taken
 (a walk, links, a work tree of git made by the test, names beyond
