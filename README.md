@@ -2,7 +2,7 @@
 
 A local, file-based vector database in one executable. It turns data into embeddings, stores them in one portable file and gives the nearest records back for a query. It computes the embeddings itself, from a model file on the disk, with llama.cpp linked into it: no server is run and nothing else is installed.
 
-It is a command line, a server of the Model Context Protocol and a library for a program in Rust, for Linux, Windows and macOS. Its desktop client is a program of its own, [aildb-desktop](https://github.com/CristianosLeite/aildb-desktop).
+It is a command line, a server of the Model Context Protocol and a library for a program in Rust, for Linux, Windows and macOS. Its desktop client is a program of its own, [aildb-desktop](https://github.com/nighttware/aildb-desktop).
 
 Since its version 0.3.0 aildb is written in Rust. The versions before it were written in [AIL](https://github.com/CristianosLeite/ail), and their sources are in the history of this repository, at the tag `v0.2.3`; their files are not read: the file format and the interface were designed again.
 
@@ -19,7 +19,7 @@ The index is one file, `~/src/project/.aildb`, with the model, the prefixes and 
 
 ## Install
 
-Take the archive of a [release](https://github.com/CristianosLeite/aildb/releases) for the system, from the version 0.3.0 on, which has the one executable:
+Take the archive of a [release](https://github.com/nighttware/aildb/releases) for the system, from the version 0.3.0 on, which has the one executable:
 
 ```
 sha256sum -c aildb-0.3.0-x86_64-linux.tar.gz.sha256

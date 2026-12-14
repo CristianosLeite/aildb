@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.90"
 description = "A local, file-based vector database in one executable"
 license = "Apache-2.0"
-repository = "https://github.com/CristianosLeite/aildb"
+repository = "https://github.com/nighttware/aildb"
 default-run = "aildb"
 
 [lib]

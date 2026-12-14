@@ -57,7 +57,7 @@ and `.aildb.lock` are best named in `.gitignore`.
 aildb has no window. The same is done with the mouse in
 `aildb-desktop`, a program of its own that has the engine in it and
 is built and installed apart
-(https://github.com/CristianosLeite/aildb-desktop).
+(https://github.com/nighttware/aildb-desktop).
 
 ## The MCP server
 
