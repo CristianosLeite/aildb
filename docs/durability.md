@@ -84,14 +84,20 @@ before the call that failed: a segment or a root that was not
 written whole, and the root of a new file that did not get its name,
 are bytes after the end of what the writer has, which its next write
 cuts before it writes there. So a publication that is tried again
-writes its root where the index ends, and the length it returns is
-the length of the file. The marks of a writer, by which segments
+writes its root where the index ends. What a publication returns is
+where its root ends, which `check` prints as `bytes`. That is the
+length of the file, with one exception: where the file cannot be
+cut, as on Windows while a reader has it mapped, the bytes after the
+end of the writer are made zeros and stay, the file is longer than
+what was returned, and a reader counts them as its tail, which is no
+fault; the next writer that can cut the file does. The marks of a writer, by which segments
 that were added are taken back (`Writer::mark`, `back_to`), hold
 until a root is of the index: for a new file, until it has its name.
 `tests/store_writer_limit.rs` ends a segment and a root within their
 bytes by the limit of the length of a file, and
 `tests/store_writer.rs` puts a directory where a new file is to get
-its name.
+its name; `tests/store_writer_uncut.rs` has a file that is not cut,
+by a point of the feature `failpoints`.
 
 ## A reader while a file changes
 

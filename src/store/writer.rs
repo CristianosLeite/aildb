@@ -508,7 +508,7 @@ impl Writer {
         if self.torn {
             let len = self.file.metadata().map_err(|e| self.write_error(e))?.len();
             let tail = len.saturating_sub(self.end);
-            if tail > 0 && self.file.set_len(self.end).is_err() {
+            if tail > 0 && (crate::hook::fails("cut") || self.file.set_len(self.end).is_err()) {
                 // as for the tail that an interrupted writer left:
                 // zeros where Windows does not cut a file that is
                 // mapped
@@ -555,8 +555,10 @@ impl Writer {
         Ok(())
     }
 
-    /// What was added and taken out becomes the index, and the length
-    /// of its file is returned. The writer can go on after it, and
+    /// What was added and taken out becomes the index, and where its
+    /// root ends is returned: the length of the file, but where bytes
+    /// after the end of the writer could not be cut and are zeros,
+    /// which a reader counts as the tail of the file. The writer can go on after it, and
     /// what it adds then is of the index at its next publication: the segments are
     /// synced, a root is written and synced, and a new file takes its
     /// name. `Error::Unconfirmed` says that the index is the new one
