@@ -299,6 +299,15 @@ What is done, under the step of `TODO.md` it was an item of.
   and not done: an index of the records of one language alone is not
   searched faster than the whole index with the filter
   (`docs/performance.md`, 2026-12-07).
+- [x] A PDF file read page by page: a page the reader ends on gives
+  no record and the others give theirs, and a page whose forms or
+  parents do not end is not given to the reader. Of 511 files of the
+  development machine none is left unread, and what `pdftotext` has
+  more is 91,147 characters (`docs/index.md`, 2026-12-13).
+- [x] A file of any length: a text of more than 1 MiB is read in
+  parts and cut as they come, its chunks written a segment at a time
+  and published together, and a PDF file has no limit of its length
+  (`docs/index.md`, 2026-12-13).
 
 ## 7. The MCP server
 

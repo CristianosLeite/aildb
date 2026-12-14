@@ -345,3 +345,50 @@ a string it does not expect: 1,324,780 characters, against the
 8,199,165 that were taken. The reader stays the crate, since another
 one is another program to install or another language to link; those
 three are faults of the crate to be mended in it.
+
+Since 2026-12-13 a file is read page by page, and a page the reader
+ends on loses only itself. The same command, at the revision
+`ba4c8ca` with `pdftotext` 26.01.0, for the same home directory as
+it was that day, with other files than on 2026-12-09:
+
+```
+511 files named as PDF files
+
+| what came of a file | files | pdftotext has a text | characters | of pdftotext |
+|---|---|---|---|---|
+| chunks | 393 | 388 | 9313353 | 9354309 |
+| read, no chunk | 112 | 17 | 0 | 91147 |
+| not read | 0 | 0 | 0 | 0 |
+| no PDF file | 6 | 0 | 0 | 0 |
+
+16797 chunks of 5676 pages
+
+| how the reader ended on a file not read | files | pdftotext has a text | of pdftotext |
+|---|---|---|---|
+```
+
+No file is one that is not read: a file of which no page can be
+read is now one that is read and gives no chunk. What the other
+reader takes and this one loses is 91,147 characters in 17 files,
+against 1,326,789 in 17 before, and 9,313,353 characters are taken.
+One of the files, a fixture of a PDF reader, has a form that is
+drawn within itself: the first run of this count ended there with
+the stack of its thread, which is why such a page is not read.
+
+By hand on 2026-12-13, at the revision `ba4c8ca` with the executable
+of `cargo build --release`, the GGUF of nomic-embed-text v1.5
+`Q4_K_M` and the 20 threads of an Intel Core i7-12700H: a directory
+of a manual of 409 pages as a PDF file of 14,372,917 bytes, which
+gave no record before, and of the same manual as a text of 1,147,242
+bytes, which was over the limit there was. The run printed
+
+```
+{"files":2,"records":1962,"added":2,"changed":0,"removed":0,"unchanged":0,"embedded":1962,"passed_over":0,"rebuilt":false,"compacted":false,"git":false,"bytes":8074984}
+```
+
+in 4 minutes 20 seconds, and a search in words found pages of the
+PDF file and lines of the text. With the engine of the tests
+(`--features fake-embedder`, `-m fake:8`) a text of 200 MiB was
+205,826 records in a file of 235,049,792 bytes, in 13 seconds; the
+same run gave the same line under `ulimit -d 100000`, a limit of the
+data of the process that is less than half of the file.

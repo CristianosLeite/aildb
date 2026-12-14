@@ -1,7 +1,7 @@
 ---
 title: The index of a directory
-last-verified: 2026-12-10
-sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs
+last-verified: 2026-12-13
+sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs
 status: current
 ---
 
@@ -122,7 +122,8 @@ refused by the command itself.
 - **A file is a PDF file by its name and its first bytes both**: a
   text file named `.pdf` is cut as text.
 - **Up to 64 MiB**, since such a file has pictures where another has
-  text; a text file stays at 1 MiB.
+  text; a text file stays at 1 MiB. Both limits are gone since
+  2026-12-13, see below.
 - **The reader stays the crate** (2026-12-09). `make pdfs` gave 546
   PDF files of the development machine to it and to `pdftotext`
   (`docs/index.md`). The files that give no chunk though they are
@@ -136,6 +137,45 @@ refused by the command itself.
   executable is to need none, and a library of C++ under the GPL to
   link otherwise. Those three faults are to be mended in the crate.
   Waits for review.
+- **A file is read page by page** (2026-12-13). The crate gives the
+  pages by a loop that a panic at any page ends, so one page lost
+  the file: a manual of 409 pages gave nothing. The file is opened
+  once (`Document::load_mem`) and each page is asked by itself
+  (`output_doc_page`) under `quietly`. Of 511 files none is unread
+  any more, and the other reader has 91,147 characters more, where
+  it had 1,326,789. This takes back most of what the choice of
+  2026-12-09 gave up, with the same crate. Waits for review.
+- **A page whose forms or parents do not end is not read**
+  (2026-12-13). To go on after a page that fails reaches pages the
+  reader was never given, and it calls itself with no end for a
+  form drawn within itself and for a page that is its own parent:
+  the stack ends, which is no panic and ends the process. `ends` in
+  `src/index/chunk.rs` follows the parents and walks the forms that
+  the resources name before the page is read, at most 32 deep.
+  Rejected: to read the content for the forms that are drawn, which
+  would keep a page that names such a form and does not draw it,
+  for a second parse of every page; and a process of its own for
+  the reader, which is another program to start for every file.
+  What is not covered is any other way the crate may have of not
+  ending. Waits for review.
+- **No limit of the length of a file** (2026-12-13). A text of more
+  than 1 MiB is read in parts of 64 KiB and cut as they come
+  (`chunk::stream`, which gives the chunks `cut` gives: one cutter,
+  `Cutter`, is under both). A run reads it twice: once while it
+  lists, for the SHA-256 and the number of chunks, which the count
+  of what changed and the choice to load the model need before
+  anything is embedded, and once at its turn, when 1024 chunks at a
+  time are embedded and added as a segment. They are published
+  together with the entry of the file in the manifest, so that an
+  index never has a part of a file: a run that is ended within it
+  drops what it added. A file that is no text is read to the part
+  that shows it and has no sum, so a large file of another kind
+  costs one part each time its time changes. Rejected: one reading
+  that embeds as it goes, since what was added could not be taken
+  back if a later part was no text; and parts published as they are
+  embedded, which needs the manifest to say how far a file is. A
+  PDF file is read whole into memory, as its reader takes it, with
+  no limit. Waits for review.
 - **A run compacts by itself** (2026-12-06) when it leaves more than
   16 segments or more records taken out than kept. The writer is
   dropped first and the compaction takes the lock again, so another
