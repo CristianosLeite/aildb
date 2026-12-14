@@ -214,3 +214,17 @@ fn a_reading_that_is_ended() {
     assert!(done.text && !done.whole);
     assert_eq!(done.sha256, "");
 }
+
+#[test]
+fn a_long_line_is_looked_through_once() {
+    // 32 MiB with no end of a line, at the least limit of a chunk: a
+    // reading that looked for the end again after every piece would
+    // take minutes here
+    let line = vec![b'a'; 32 << 20];
+    let started = std::time::Instant::now();
+    let (done, chunks) = streamed(&line, 1 << 16, limits(40, 64));
+    assert_eq!(chunks.len(), (32 << 20) / 64);
+    assert!(chunks.iter().all(|c| (c.start, c.end) == (1, 1)));
+    assert!(done.text && done.whole);
+    assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+}

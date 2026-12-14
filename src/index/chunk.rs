@@ -236,21 +236,23 @@ pub fn stream(
                 None => None,
             };
             let Some(len) = line else {
-                if rest.len() <= limits.bytes {
-                    if ended && long {
-                        cutter.end_line();
-                    }
-                    break;
+                // what is left has no end of a line, which is looked
+                // for once: the pieces of a line of more bytes than
+                // the limit that are whole are cut of it
+                let mut rest = rest;
+                while rest.len() > limits.bytes {
+                    let Some(piece) = first_piece(rest, limits.bytes) else {
+                        return no_text(done);
+                    };
+                    cutter.piece(piece, &mut out);
+                    long = true;
+                    at += piece.len();
+                    rest = &rest[piece.len()..];
                 }
-                // a line of more bytes than the limit, of which a
-                // piece is whole
-                let Some(piece) = first_piece(rest, limits.bytes) else {
-                    return no_text(done);
-                };
-                cutter.piece(piece, &mut out);
-                long = true;
-                at += piece.len();
-                continue;
+                if ended && long {
+                    cutter.end_line();
+                }
+                break;
             };
             if long || len > limits.bytes {
                 let mut rest = &rest[..len];
