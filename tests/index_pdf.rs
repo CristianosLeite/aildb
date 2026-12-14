@@ -178,3 +178,64 @@ fn a_page_that_is_its_own_parent_is_not_read() {
     let places: Vec<(usize, usize)> = chunks.iter().map(|c| (c.start, c.end)).collect();
     assert_eq!(places, [(2, 2)]);
 }
+
+#[test]
+fn a_form_that_is_named_within_itself_and_not_drawn_there_is_read() {
+    // the page and its form have the same resources, which name the
+    // form: it draws a rectangle and not itself. The third object of
+    // the resources is a form that would not end, which nothing draws
+    let bytes = assemble(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [4 0 R] /Count 1 >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources 6 0 R /Contents 5 0 R >>"
+            .into(),
+        stream(
+            "",
+            "/Deco Do BT /F1 12 Tf 72 720 Td (The zebra has stripes.) Tj ET",
+        ),
+        "<< /Font << /F1 3 0 R >> /XObject << /Deco 7 0 R /Loop 8 0 R >> >>".into(),
+        stream(
+            "/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources 6 0 R",
+            "0 0 10 10 re f",
+        ),
+        stream(
+            "/Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources 6 0 R",
+            "/Loop Do",
+        ),
+    ]);
+    let chunks = pdf(&bytes, Limits::default()).unwrap();
+    assert_eq!(chunks.len(), 1);
+    assert!(chunks[0].text.contains("The zebra has stripes."));
+}
+
+#[test]
+fn a_form_that_has_the_resources_of_what_draws_it() {
+    // a form without resources of its own draws a name of the page's:
+    // itself, on the first page, and another form on the second
+    let page = |resources: usize, contents: usize| {
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources {resources} 0 R /Contents {contents} 0 R >>"
+        )
+    };
+    let form = "/Type /XObject /Subtype /Form /BBox [0 0 612 792]";
+    let bytes = assemble(&[
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        "<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 >>".into(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        page(6, 8),
+        page(7, 8),
+        "<< /Font << /F1 3 0 R >> /XObject << /A 9 0 R /B 9 0 R >> >>".into(),
+        "<< /Font << /F1 3 0 R >> /XObject << /A 9 0 R /B 10 0 R >> >>".into(),
+        stream("", "/A Do"),
+        stream(form, "/B Do"),
+        stream(
+            form,
+            "BT /F1 12 Tf 72 720 Td (A hammer drives a nail.) Tj ET",
+        ),
+    ]);
+    let chunks = pdf(&bytes, Limits::default()).unwrap();
+    let places: Vec<(usize, usize)> = chunks.iter().map(|c| (c.start, c.end)).collect();
+    assert_eq!(places, [(2, 2)]);
+    assert!(chunks[0].text.contains("hammer"));
+}

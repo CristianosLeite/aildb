@@ -47,9 +47,11 @@ bytes begin with `%PDF-`, is read for the text of its pages. It is
 read whole into memory, whatever its length, since its reader takes
 it so. It is read page by page: a page that cannot be read gives no
 record, and the other pages give theirs. So does a page whose
-resources name a form that is drawn within itself, or that is its
-own parent in the tree of the pages, which the reader would not come
-to the end of. One that cannot be read as a PDF file at all gives no
+content draws a form that is drawn within itself, or more than 32
+forms one within another, or that is its own parent in the tree of
+the pages, which the reader would not come to the end of; a form
+that the resources of a page name and nothing draws is not looked
+at. One that cannot be read as a PDF file at all gives no
 record, and one of that name that is text is cut as text.
 
 ## How a file is cut
@@ -279,8 +281,9 @@ kinds of data part, so the data stay as they are.
 ## What was checked
 
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
-byte, files of which a page cannot be read, has a form within
-itself or is its own parent, and files that are none.
+byte, files of which a page cannot be read, draws a form within
+itself, names one there that it does not draw, or is its own
+parent, and files that are none.
 `tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
 a time and compares the chunks with those of the whole text, lines of
 more bytes than the limit and characters of several bytes among

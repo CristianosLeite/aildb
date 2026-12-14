@@ -393,8 +393,8 @@ fn named<'a>(
 }
 
 /// Whether the reader comes to an end on the page `id`: the nodes
-/// above it are not their own parents, and no form that its resources
-/// name is drawn within itself, or deeper than `DEPTH`.
+/// above it are not their own parents, and no form that its content
+/// draws is drawn within itself, or deeper than `DEPTH`.
 fn ends(doc: &pdf_extract::Document, id: pdf_extract::ObjectId) -> bool {
     let mut node = id;
     let mut resources = None;
@@ -418,22 +418,42 @@ fn ends(doc: &pdf_extract::Document, id: pdf_extract::ObjectId) -> bool {
             return false;
         }
     }
-    match resources {
-        Some(resources) => forms_end(doc, resources, &mut Vec::new(), &mut Default::default()),
-        None => true,
-    }
+    // a page without resources draws no form that the reader finds
+    let (Some(resources), Ok(content)) = (resources, doc.get_page_content(id)) else {
+        return true;
+    };
+    drawn_end(
+        doc,
+        &content,
+        resources,
+        &mut Vec::new(),
+        &mut BTreeSet::new(),
+    )
 }
 
-/// Whether the forms that `resources` name come to an end. `within`
-/// is the forms that are being drawn, and `done` those that were
-/// found to end, each with the resources it was drawn with: a form
-/// that has none of its own has those of what draws it.
-fn forms_end<'a>(
+/// A form as the reader draws it: its object, and the place in the
+/// document of the resources it is drawn with, which are those of
+/// what draws it if it has none of its own.
+type Drawn = (pdf_extract::ObjectId, usize);
+
+/// Whether the reader comes to an end on `content`, which is drawn
+/// with `resources`: it draws what the operator `Do` names, as the
+/// content of a form, and what that draws. `within` is the forms that
+/// are being drawn, and `done` those that were found to end. A name
+/// that the resources have and the content does not draw is not
+/// looked at, as the reader does not look at it.
+fn drawn_end<'a>(
     doc: &'a pdf_extract::Document,
+    content: &[u8],
     resources: &'a pdf_extract::Dictionary,
-    within: &mut Vec<pdf_extract::ObjectId>,
-    done: &mut BTreeSet<(pdf_extract::ObjectId, usize)>,
+    within: &mut Vec<Drawn>,
+    done: &mut BTreeSet<Drawn>,
 ) -> bool {
+    // on a content it cannot take apart, and on a name it does not
+    // find, the reader ends by itself, under the guard of a page
+    let Ok(content) = pdf_extract::content::Content::decode(content) else {
+        return true;
+    };
     let Some(objects) = resources
         .get(b"XObject")
         .ok()
@@ -442,21 +462,20 @@ fn forms_end<'a>(
     else {
         return true;
     };
-    for (_, object) in objects.iter() {
-        let Ok(id) = object.as_reference() else {
-            continue;
-        };
-        let Some(form) = doc.get_object(id).ok().and_then(|o| o.as_stream().ok()) else {
-            continue;
-        };
-        let is_form = form
-            .dict
-            .get(b"Subtype")
-            .and_then(|s| s.as_name())
-            .is_ok_and(|n| n == b"Form");
-        if !is_form {
+    for operation in &content.operations {
+        if operation.operator != "Do" {
             continue;
         }
+        let form = operation
+            .operands
+            .first()
+            .and_then(|o| o.as_name().ok())
+            .and_then(|name| objects.get(name).ok())
+            .and_then(|o| o.as_reference().ok())
+            .and_then(|id| Some((id, doc.get_object(id).ok()?.as_stream().ok()?)));
+        let Some((id, form)) = form else {
+            continue;
+        };
         let its = form
             .dict
             .get(b"Resources")
@@ -464,16 +483,23 @@ fn forms_end<'a>(
             .and_then(|o| named(doc, o))
             .and_then(|o| o.as_dict().ok())
             .unwrap_or(resources);
-        // the place of the dictionary in the document names it
         let key = (id, std::ptr::from_ref(its) as usize);
         if done.contains(&key) {
             continue;
         }
-        if within.contains(&id) || within.len() >= DEPTH {
+        // the same form with the same resources draws the same again
+        if within.contains(&key) || within.len() >= DEPTH {
             return false;
         }
-        within.push(id);
-        let ends = forms_end(doc, its, within, done);
+        // the bytes of the form as the reader takes them
+        let bytes = match form.filters().is_ok() {
+            true => form
+                .decompressed_content()
+                .unwrap_or_else(|_| form.content.clone()),
+            false => form.content.clone(),
+        };
+        within.push(key);
+        let ends = drawn_end(doc, &bytes, its, within, done);
         within.pop();
         if !ends {
             return false;

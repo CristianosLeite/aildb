@@ -150,14 +150,17 @@ refused by the command itself.
   reader was never given, and it calls itself with no end for a
   form drawn within itself and for a page that is its own parent:
   the stack ends, which is no panic and ends the process. `ends` in
-  `src/index/chunk.rs` follows the parents and walks the forms that
-  the resources name before the page is read, at most 32 deep.
-  Rejected: to read the content for the forms that are drawn, which
-  would keep a page that names such a form and does not draw it,
-  for a second parse of every page; and a process of its own for
-  the reader, which is another program to start for every file.
-  What is not covered is any other way the crate may have of not
-  ending. Waits for review.
+  `src/index/chunk.rs` follows the parents, and takes the content of
+  the page apart for the forms that `Do` draws, and the content of
+  those, as the reader does: a form with the resources it is drawn
+  with that is drawn again within itself, or 32 forms one within
+  another, and the page is not read. Rejected: to walk every form
+  that the resources name, drawn or not, which was the first cut
+  and left out a readable page whose form shared the resources that
+  name it; and a process of its own for the reader, which is
+  another program to start for every file. The content of a page is
+  taken apart twice so. What is not covered is any other way the
+  crate may have of not ending. Waits for review.
 - **No limit of the length of a file** (2026-12-13). A text of more
   than 1 MiB is read in parts of 64 KiB and cut as they come
   (`chunk::stream`, which gives the chunks `cut` gives: one cutter,
