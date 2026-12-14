@@ -1,6 +1,7 @@
 //! The line of a run whose index another run writes as soon as the
 //! first has let go of it: `bytes` is of the index the line counts,
-//! and not of the file that has its name by then. The other run is
+//! and not of the file that has its name by then, and the run does
+//! not compact what the other published. The other run is
 //! made at a point of the feature `failpoints`, which is of the whole
 //! process: the file has one test. The engine is the one of the
 //! tests.
@@ -11,6 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use aildb::index::{BATCH, Options, run};
+use aildb::store::Index;
 
 fn options() -> Options {
     Options {
@@ -86,4 +88,26 @@ fn the_bytes_of_a_run_are_of_the_index_it_counts() {
     assert_ne!(seen.load(Ordering::Relaxed), 0);
     assert_ne!(seen.load(Ordering::Relaxed), now);
     assert_eq!(done.bytes, seen.load(Ordering::Relaxed));
+
+    // a run that lets go of the index to have it compacted, and finds
+    // that another run published before the compaction had the lock:
+    // the file is left as that run made it
+    let dir = top.path().join("left");
+    std::fs::create_dir(&dir).unwrap();
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(dir.join(name), format!("{name} has one line\n")).unwrap();
+    }
+    run(&dir, &options(), &mut |_| {}).unwrap();
+    std::fs::remove_file(dir.join("b.txt")).unwrap();
+    std::fs::remove_file(dir.join("c.txt")).unwrap();
+    let seen = another_run_at("compaction-begins", &dir);
+    let done = run(&dir, &options(), &mut |_| {}).unwrap();
+    assert!(!done.compacted);
+    assert_eq!((done.files, done.records), (1, 1));
+    let now = std::fs::metadata(dir.join(".aildb")).unwrap().len();
+    assert_ne!(seen.load(Ordering::Relaxed), 0);
+    assert_ne!(seen.load(Ordering::Relaxed), now);
+    assert_eq!(done.bytes, seen.load(Ordering::Relaxed));
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    assert_eq!(index.verify().unwrap().records, 4);
 }

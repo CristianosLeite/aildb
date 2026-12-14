@@ -19,7 +19,7 @@ use crate::format::{Header, MAX_SEGMENTS, Measure};
 use crate::search::groups::{arrange, count_within, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::writer::lock;
-use crate::store::{Index, NewSegment, Writer, compact_as};
+use crate::store::{Index, NewSegment, Writer, compact_of};
 use chunk::{Chunk, Limits, MAX_FILE};
 use state::{CONFIG, Config, Filed, MANIFEST, Manifest, RULES, Rules};
 
@@ -814,14 +814,19 @@ pub fn run_with(
     summary.records = writer.root().live();
     let segments = writer.root().segments.len();
     let written: u64 = writer.root().segments.iter().map(|s| s.records).sum();
+    let root = writer.root().clone();
     drop(writer);
     // many runs leave many small segments, each with groups of its
     // own or none, and records that were taken out: the file is then
     // written again as one segment
     if segments > SEGMENTS || written - summary.records > summary.records {
         let groups = config.groups && summary.records >= GROUPED as u64;
-        match compact_as(&path, Some(groups)) {
-            Ok(c) => {
+        // the index this run published, by its root: if another run
+        // has published since the writer let go, the file is left to
+        // that run, and the line is of what this one published
+        match compact_of(&path, Some(groups), &root) {
+            Ok(None) => {}
+            Ok(Some(c)) => {
                 // the length of the file that was written here, a new
                 // one that ends with its root, and not of whatever
                 // has its name by now

@@ -7,12 +7,13 @@ use super::reader::Index;
 use super::writer::{Items, Ordered, Part, Parts, Runs, Sink, Writer, beside, lock};
 use crate::error::Result;
 use crate::format::record::{encode_keys, keys_of, rekey};
+use crate::format::root::Root;
 use crate::format::rows::Rows;
 use crate::format::segment::PartKind;
 use crate::search::groups::{arrange, default_count};
 
 /// What a compaction did.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Compacted {
     pub records: u64,
     pub bytes_before: u64,
@@ -36,13 +37,30 @@ pub fn compact(path: &Path) -> Result<Compacted> {
 /// `compact`, with the new segment in groups if `groups` says so, and
 /// as the index was if it says nothing.
 pub fn compact_as(path: &Path, groups: Option<bool>) -> Result<Compacted> {
+    // with no root named, the index is never another
+    written(path, groups, None).map(|c| c.unwrap_or_default())
+}
+
+/// `compact_as` of the index whose root is `root`, and nothing if the
+/// file at `path` has another root by the time the lock is held: a
+/// writer that let go of the index to have it compacted writes again
+/// what it published, and not what another writer published after it.
+pub fn compact_of(path: &Path, groups: Option<bool>, root: &Root) -> Result<Option<Compacted>> {
+    written(path, groups, Some(root))
+}
+
+fn written(path: &Path, groups: Option<bool>, root: Option<&Root>) -> Result<Option<Compacted>> {
     // a file that cannot be opened is said before a lock is made for it
     drop(Index::open(path)?);
+    crate::hook::stop("compaction-begins");
     // the lock before the index is read: what is read is then what is
     // written again, and the files beside the index are this writer's
     // alone
     let held = lock(path)?;
     let index = Index::open(path)?;
+    if root.is_some_and(|r| r != index.root()) {
+        return Ok(None);
+    }
     index.verify()?;
     let bytes_before = index.end() + index.tail();
     let width = index.header().dimension as usize * 4;
@@ -207,9 +225,9 @@ pub fn compact_as(path: &Path, groups: Option<bool>) -> Result<Compacted> {
     }
     let bytes_after = writer.publish()?;
     drop(writer);
-    Ok(Compacted {
+    Ok(Some(Compacted {
         records: n as u64,
         bytes_before,
         bytes_after,
-    })
+    }))
 }

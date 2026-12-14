@@ -153,8 +153,8 @@ the index is to have them and has 1024 records or more, and
 `compacted` is true. So the segments of many small runs, none of
 which is large enough for groups of its own, become one that has
 them. The compaction checks the file and writes it whole, as `aildb
-compact` does; if another run has the file by then, it is left as it
-is, which is a whole index too.
+compact` does; if another run has the file by then, or has published
+since this one did, it is left as it is, which is a whole index too.
 
 ## An index of another version
 
@@ -214,7 +214,8 @@ written from then on, change no record.
   configuration: what it publishes is of the index and the directory
   as no other run changed them meanwhile. The compaction that a run
   ends with takes the lock again, and is left out if another run has
-  it.
+  it, or if the root of the file is no longer the one this run
+  published: a run compacts what it counted, and its line is of that.
 - A file that is listed and cannot be read, for its permissions or
   for an error of the disk, ends the run with status 4 and the name
   of the file: the index keeps the records it has of it, and nothing
@@ -330,7 +331,9 @@ to an index of 65534 and finds the error and no chunk embedded;
 that is not cut, for a run that publishes and for one that writes
 nothing; `tests/index_taken.rs` has another run write the index as
 soon as a run that was ended, or that compacted, lets go of it, and
-finds the `bytes` of the index that the line counts; `tests/index_stop.rs` ends a run within such a file,
+finds the `bytes` of the index that the line counts, and has one
+write it before a compaction holds the lock, which then leaves the
+file as it is; `tests/index_stop.rs` ends a run within such a file,
 and `tests/index_rewritten.rs` writes a byte that no text has into
 one while its second segment is embedded, and puts a directory in
 the place of one when the file before it is published.
