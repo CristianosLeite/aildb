@@ -169,8 +169,21 @@ pub struct Parts<'a> {
 /// the end of what it had written.
 #[derive(Clone, Copy, Debug)]
 pub struct Mark {
+    /// The writer it was taken of, and how many publications that
+    /// one had made: it is a place of that writer until its next
+    /// publication, and of no other.
+    writer: u64,
+    published: u64,
     segments: usize,
     end: u64,
+}
+
+/// The writers of this process, counted: each has a number that no
+/// other has.
+static WRITERS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn next_writer() -> u64 {
+    WRITERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 pub struct Writer {
@@ -185,6 +198,10 @@ pub struct Writer {
     end: u64,
     /// Whether a segment was written since the last sync.
     unsynced: bool,
+    /// Its number among the writers of the process, and the
+    /// publications it made, which a mark is of.
+    number: u64,
+    published: u64,
     _lock: File,
 }
 
@@ -214,6 +231,8 @@ impl Writer {
             root: Root::default(),
             end: bytes.len() as u64,
             unsynced: true,
+            number: next_writer(),
+            published: 0,
             _lock: lock,
         })
     }
@@ -262,6 +281,8 @@ impl Writer {
             root,
             end,
             unsynced: false,
+            number: next_writer(),
+            published: 0,
             _lock: lock,
         })
     }
@@ -425,19 +446,33 @@ impl Writer {
     /// Where the writer is, for `back_to`.
     pub fn mark(&self) -> Mark {
         Mark {
+            writer: self.number,
+            published: self.published,
             segments: self.root.segments.len(),
             end: self.end,
         }
     }
 
     /// The segments that were added since `mark` was taken are no
-    /// longer to be of the index, and their bytes are taken away. No
-    /// publication was made in between: it leaves the segments of
-    /// which nothing is left out of the root, and the mark counts
-    /// them.
+    /// longer to be of the index, and their bytes are taken away. The
+    /// mark is one of this writer, taken since its last publication:
+    /// any other is refused, and nothing is changed. What a
+    /// publication wrote is of the index and is not taken back, and
+    /// it leaves the segments of which nothing is left out of the
+    /// root, which the mark counts.
     pub fn back_to(&mut self, mark: &Mark) -> Result<()> {
-        if mark.end > self.end || mark.segments > self.root.segments.len() {
+        if mark.writer != self.number {
             return Err(Error::invalid("a mark of another writer was given"));
+        }
+        if mark.published != self.published {
+            return Err(Error::invalid(
+                "a mark that was taken before a publication was given",
+            ));
+        }
+        // a mark of this writer since its last publication is no
+        // further than the writer is
+        if mark.end > self.end || mark.segments > self.root.segments.len() {
+            return Err(Error::invalid("a mark is after where its writer is"));
         }
         self.root.segments.truncate(mark.segments);
         let tail = self.end - mark.end;
@@ -493,6 +528,8 @@ impl Writer {
     /// name. `Error::Unconfirmed` says that the index is the new one
     /// and that the system did not confirm it is on the disk.
     pub fn publish(&mut self) -> Result<u64> {
+        // the marks that were taken are of what is published now
+        self.published += 1;
         self.root.segments.retain(|s| s.live() > 0);
         self.root.sequence += 1;
         self.root.validate()?;

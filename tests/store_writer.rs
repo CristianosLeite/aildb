@@ -353,8 +353,48 @@ fn segments_that_are_taken_back() {
     index.verify().unwrap();
     assert_eq!(index.tail(), 0);
     drop(index);
-    // a mark that is after where the writer is
+    // a mark of another writer is refused, and nothing is changed
     let mark = w.mark();
-    let mut early = Writer::create(&dir.path().join("j.aildb"), header()).unwrap();
+    let other = dir.path().join("j.aildb");
+    let mut early = Writer::create(&other, header()).unwrap();
+    add(&mut early, "g", 1);
     assert!(matches!(early.back_to(&mark), Err(Error::Invalid(_))));
+    early.publish().unwrap();
+    assert_eq!(names(&other), ["g0"]);
+}
+
+#[test]
+fn a_mark_is_of_no_use_after_a_publication() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    // a mark of a new writer, which is at the header of the file
+    let mut w = Writer::create(&path, header()).unwrap();
+    let mark = w.mark();
+    add(&mut w, "a", 1);
+    let len = w.publish().unwrap();
+    assert!(matches!(w.back_to(&mark), Err(Error::Invalid(_))));
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    assert_eq!(names(&path), ["a0"]);
+    // and one taken between two publications of a writer that appends
+    add(&mut w, "b", 2);
+    let mark = w.mark();
+    add(&mut w, "c", 1);
+    let len = w.publish().unwrap();
+    assert!(matches!(w.back_to(&mark), Err(Error::Invalid(_))));
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    assert_eq!(names(&path), ["a0", "b0", "b1", "c0"]);
+    // the writer goes on, and a mark of now holds
+    let mark = w.mark();
+    add(&mut w, "d", 1);
+    w.back_to(&mark).unwrap();
+    add(&mut w, "e", 1);
+    w.publish().unwrap();
+    assert_eq!(names(&path), ["a0", "b0", "b1", "c0", "e0"]);
+    drop(w);
+    // a writer that appends to the same file is another writer
+    let mut again = Writer::append(&path).unwrap();
+    assert!(matches!(again.back_to(&mark), Err(Error::Invalid(_))));
+    drop(again);
+    assert_eq!(names(&path), ["a0", "b0", "b1", "c0", "e0"]);
+    Index::open(&path).unwrap().verify().unwrap();
 }
