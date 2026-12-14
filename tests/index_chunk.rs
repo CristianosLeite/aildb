@@ -228,3 +228,10 @@ fn a_long_line_is_looked_through_once() {
     assert!(done.text && done.whole);
     assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
 }
+
+#[test]
+#[allow(deprecated)]
+fn the_limit_of_a_pdf_file_is_still_named() {
+    // a program written for aildb 0.3.0 may name it
+    assert_eq!(aildb::index::chunk::MAX_PDF, 64 << 20);
+}

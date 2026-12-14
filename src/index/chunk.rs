@@ -8,6 +8,12 @@ use std::collections::BTreeSet;
 /// whole whatever its length.
 pub const MAX_FILE: u64 = 1 << 20;
 
+/// What a PDF file was read up to in aildb 0.3.0. No run asks it any
+/// more: a PDF file is read whatever its length. It is kept so that a
+/// program that names it still compiles.
+#[deprecated(note = "a PDF file is read whatever its length")]
+pub const MAX_PDF: u64 = 64 << 20;
+
 /// The limits of a chunk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
