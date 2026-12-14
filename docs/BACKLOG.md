@@ -488,3 +488,8 @@ What is done, under the step of `TODO.md` it was an item of.
   `15879f0`, and the five archives that the workflow built for the
   tag, each with its `.sha256`, in the release of that tag
   (2026-12-13).
+- [x] The release of 0.3.1, which reads a PDF file page by page and
+  takes a file of any length: the pull requests 55 and 56 merged
+  into `main`, the tag `v0.3.1` on the second merge, `38814ca`, and
+  the five archives that the workflow built for the tag, each with
+  its `.sha256`, in the release of that tag (2026-12-14).

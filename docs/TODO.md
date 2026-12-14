@@ -42,9 +42,3 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   `docs/performance.md`, and on 2026-12-10 with a million passages
   of text that the engine embedded, 34.13 ms
   (`docs/evaluation.md`).
-
-## 10. Distribution
-
-- [ ] The release of 0.3.1, which reads a PDF file page by page and
-  takes a file of any length: the tag on the merge into `main` and
-  the five archives of the workflow.
