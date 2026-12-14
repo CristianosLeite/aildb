@@ -104,6 +104,12 @@ pub fn index_path(dir: &Path) -> PathBuf {
     dir.join(tree::INDEX)
 }
 
+/// The length of the file of an index, which the line of a run has
+/// as `bytes`.
+fn length(path: &Path) -> u64 {
+    std::fs::metadata(path).map_or(0, |m| m.len())
+}
+
 fn now() -> i128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -594,7 +600,7 @@ pub fn run_with(
         // the index is as the directory is: nothing is written
         summary.files = manifest.files.len() as u64;
         summary.records = w.root().live();
-        summary.bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+        summary.bytes = length(&path);
         return Ok(summary);
     }
 
@@ -779,7 +785,7 @@ pub fn run_with(
         writer
             .sections()
             .insert(MANIFEST.to_string(), manifest.encode_with(&rules));
-        summary.bytes = writer.publish()?;
+        writer.publish()?;
         published = true;
         kept = (manifest.files.len() as u64, writer.root().live());
         crate::hook::stop("batch-published");
@@ -794,11 +800,13 @@ pub fn run_with(
     if summary.stopped {
         drop(writer);
         (summary.files, summary.records) = kept;
-        if !published {
-            summary.bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
-        }
+        summary.bytes = length(&path);
         return Ok(summary);
     }
+    // the length of the file, as a run that writes nothing has it:
+    // where the last root ends, but where bytes after it could not be
+    // cut
+    summary.bytes = length(&path);
     summary.files = manifest.files.len() as u64;
     summary.records = writer.root().live();
     let segments = writer.root().segments.len();
@@ -810,8 +818,8 @@ pub fn run_with(
     if segments > SEGMENTS || written - summary.records > summary.records {
         let groups = config.groups && summary.records >= GROUPED as u64;
         match compact_as(&path, Some(groups)) {
-            Ok(c) => {
-                summary.bytes = c.bytes_after;
+            Ok(_) => {
+                summary.bytes = length(&path);
                 summary.compacted = true;
             }
             // another run has the file now, and the index is whole

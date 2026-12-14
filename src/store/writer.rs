@@ -269,7 +269,7 @@ impl Writer {
             .write(true)
             .open(path)
             .map_err(|e| Error::io(format!("cannot open {name} to write"), e))?;
-        if tail > 0 && file.set_len(end).is_err() {
+        if tail > 0 && (crate::hook::fails("cut") || file.set_len(end).is_err()) {
             // Windows does not cut a file that a reader has mapped:
             // zeros, which are no block, are written in the place of
             // what is not cut
