@@ -314,6 +314,19 @@ fn first_piece(rest: &[u8], most: usize) -> Option<&str> {
     }
 }
 
+/// The bytes a PDF file begins with.
+const PDF: &[u8] = b"%PDF-";
+
+/// Whether the file begins as a PDF file does. One that cannot be
+/// read does not: whoever reads it next finds why.
+pub fn begins_pdf(file: &std::path::Path) -> bool {
+    use std::io::Read;
+    let mut first = [0; PDF.len()];
+    std::fs::File::open(file)
+        .and_then(|mut f| f.read_exact(&mut first))
+        .is_ok_and(|()| first == PDF)
+}
+
 /// Whether the path names a PDF file, by its end.
 pub fn names_pdf(path: &str) -> bool {
     path.len() >= 4 && path.as_bytes()[path.len() - 4..].eq_ignore_ascii_case(b".pdf")
@@ -327,7 +340,7 @@ pub fn names_pdf(path: &str) -> bool {
 /// is, gives no chunk, and so does a page that the reader cannot
 /// read: the file is read page by page, and the others are kept.
 pub fn pdf(bytes: &[u8], limits: Limits) -> Option<Vec<Chunk>> {
-    if !bytes.starts_with(b"%PDF-") {
+    if !bytes.starts_with(PDF) {
         return None;
     }
     // the reader ends the thread for some files it cannot read: such

@@ -52,7 +52,9 @@ forms one within another, or that is its own parent in the tree of
 the pages, which the reader would not come to the end of; a form
 that the resources of a page name and nothing draws is not looked
 at. One that cannot be read as a PDF file at all gives no
-record, and one of that name that is text is cut as text.
+record, and one of that name that is text is cut as text: a file of
+that name whose bytes do not begin so is a text as any other, read
+in parts if it has more than 1048576 bytes.
 
 ## How a file is cut
 
@@ -315,6 +317,8 @@ went away; `tests/index_upgrade.rs` gives a run the list of the
 files as aildb 0.3.0 wrote it, with a long text that was passed over
 and a PDF file, and ends a run between the two; `tests/index_parts.rs` gives a file of three segments
 to an index of 65534 and finds the error and no chunk embedded;
+`tests/index_memory.rs` indexes a text of 48 MiB under `ulimit -d
+24000`, once named as a text and once as a PDF file;
 `tests/index_stop.rs` ends a run within such a file,
 and `tests/index_rewritten.rs` writes a byte that no text has into
 one while its second segment is embedded.

@@ -486,7 +486,9 @@ pub fn run_with(
         // a text of more bytes than are read at once is read in
         // parts, here for its sum and the number of its chunks, and
         // once more when its turn to be embedded comes
-        let long = !is_pdf && entry.bytes > MAX_FILE;
+        // one that is named as a PDF file and does not begin as one
+        // is a text as any other, and is not read whole for its name
+        let long = entry.bytes > MAX_FILE && !(is_pdf && chunk::begins_pdf(&file));
         let mut counted = 0;
         if long {
             let from = match std::fs::File::open(&file) {
