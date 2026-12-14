@@ -208,7 +208,8 @@ pub struct Writer {
     number: u64,
     serials: u64,
     marks: Vec<u64>,
-    _lock: File,
+    /// The lock, which is there until the writer gives it on.
+    lock: Option<File>,
 }
 
 impl Writer {
@@ -241,7 +242,7 @@ impl Writer {
             torn: false,
             serials: 0,
             marks: Vec::new(),
-            _lock: lock,
+            lock: Some(lock),
         })
     }
 
@@ -293,8 +294,19 @@ impl Writer {
             torn: false,
             serials: 0,
             marks: Vec::new(),
-            _lock: lock,
+            lock: Some(lock),
         })
+    }
+
+    /// The writer ended and its lock given on, for whoever writes
+    /// the file next with no other writer in between, as a compaction
+    /// of what this one published does. What was added and not
+    /// published is left, as when a writer is dropped.
+    pub(super) fn into_lock(mut self) -> (PathBuf, File) {
+        // the lock is there from the making of a writer until this
+        // function, which takes the writer itself
+        let lock = self.lock.take().expect("a writer has its lock");
+        (self.path.clone(), lock)
     }
 
     pub fn header(&self) -> Header {

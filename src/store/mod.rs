@@ -6,7 +6,7 @@ pub mod reader;
 pub mod scratch;
 pub mod writer;
 
-pub use compact::{Compacted, compact, compact_as, compact_of};
+pub use compact::{Compacted, compact, compact_as, compact_held};
 pub use reader::{Index, Report, Segment};
 pub use scratch::{Numbers, Scratch};
 pub use writer::{Items, NewSegment, Ordered, Part, Parts, Runs, Sink, Writer};

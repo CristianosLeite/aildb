@@ -19,7 +19,7 @@ use crate::format::{Header, MAX_SEGMENTS, Measure};
 use crate::search::groups::{arrange, count_within, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::writer::lock;
-use crate::store::{Index, NewSegment, Writer, compact_of};
+use crate::store::{Index, NewSegment, Writer, compact_held};
 use chunk::{Chunk, Limits, MAX_FILE};
 use state::{CONFIG, Config, Filed, MANIFEST, Manifest, RULES, Rules};
 
@@ -814,31 +814,21 @@ pub fn run_with(
     summary.records = writer.root().live();
     let segments = writer.root().segments.len();
     let written: u64 = writer.root().segments.iter().map(|s| s.records).sum();
-    let root = writer.root().clone();
-    drop(writer);
     // many runs leave many small segments, each with groups of its
     // own or none, and records that were taken out: the file is then
     // written again as one segment
     if segments > SEGMENTS || written - summary.records > summary.records {
         let groups = config.groups && summary.records >= GROUPED as u64;
-        // the index this run published, by its root: if another run
-        // has published since the writer let go, the file is left to
-        // that run, and the line is of what this one published
-        match compact_of(&path, Some(groups), &root) {
-            Ok(None) => {}
-            Ok(Some(c)) => {
-                // the length of the file that was written here, a new
-                // one that ends with its root, and not of whatever
-                // has its name by now
-                crate::hook::stop("run-compacted");
-                summary.bytes = c.bytes_after;
-                summary.compacted = true;
-            }
-            // another run has the file now, and the index is whole
-            // as it is
-            Err(Error::Busy(_)) => {}
-            Err(e) => return Err(e),
-        }
+        // under the lock the run has had all along: the index that is
+        // written again is the one this run published, which no other
+        // run has written or put another file in the place of
+        let c = compact_held(writer, Some(groups))?;
+        // the length of the file that was written here, a new one
+        // that ends with its root, and not of whatever has its name
+        // by now
+        crate::hook::stop("run-compacted");
+        summary.bytes = c.bytes_after;
+        summary.compacted = true;
     }
     Ok(summary)
 }
