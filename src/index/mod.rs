@@ -15,7 +15,7 @@ use crate::error::{Error, Result};
 use crate::format::bytes::put_f32s;
 use crate::format::record::{Record, Value, ValueRef};
 use crate::format::rows::Rows;
-use crate::format::{Header, Measure};
+use crate::format::{Header, MAX_SEGMENTS, Measure};
 use crate::search::groups::{arrange, count_within, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::writer::lock;
@@ -26,6 +26,19 @@ use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
 /// The chunks that are embedded and written before the index is
 /// published again: a run that is ended keeps what it published.
 pub const BATCH: usize = 1024;
+/// The most segments that a file read in parts is written as. A root
+/// has at most 65536, and those of a file are of the index together.
+pub const FILE_SEGMENTS: u64 = 16384;
+
+/// How many chunks a segment has of a file read in parts that has
+/// `chunks` of them: `BATCH`, and more for a file that would be more
+/// than `FILE_SEGMENTS` segments so.
+pub fn part_chunks(chunks: u64) -> usize {
+    usize::try_from(chunks.div_ceil(FILE_SEGMENTS))
+        .unwrap_or(usize::MAX)
+        .max(BATCH)
+}
+
 /// The texts the engine is given at a time.
 const TEXTS: usize = 16;
 /// The most segments a run leaves: with more, it compacts the file.
@@ -658,12 +671,23 @@ pub fn run_with(
                 }
                 Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
             };
+            // the segments of the file and those the index has are in
+            // one root: if they are too many it is said before hours
+            // of embedding, and not at the publication
+            let size = part_chunks(t.filed.chunks);
+            let needs = t.filed.chunks.div_ceil(size as u64);
+            if part.writer.root().segments.len() as u64 + needs > u64::from(MAX_SEGMENTS) {
+                return Err(Error::invalid(format!(
+                    "{} would make more than {MAX_SEGMENTS} segments of the index; aildb compact makes those it has one, and the next run goes on",
+                    file.display()
+                )));
+            }
             let mark = part.writer.mark();
-            let mut some: Vec<Chunk> = Vec::with_capacity(BATCH);
+            let mut some: Vec<Chunk> = Vec::with_capacity(size);
             let mut written = 0;
             let read = chunk::stream(from, &file, config.limits, &mut |c| {
                 some.push(c);
-                if some.len() < BATCH {
+                if some.len() < size {
                     return Ok(true);
                 }
                 let went = part.add(&[(&t.path, &some)], &mut summary, progress)?;

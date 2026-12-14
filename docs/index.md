@@ -36,7 +36,8 @@ feed and a carriage return, and no 0x7F. A file is taken whatever its
 length. One of more than 1048576 bytes is not read into memory: it is
 read in parts of 65536 bytes and cut as they come, into the chunks
 the whole of it would give, so a run holds a part and the chunks it
-embeds next, 1024 at most, and no more of the file. Such a file is
+embeds next, 1024 of them but for a file of more than 16,777,216
+chunks, and no more of the file. Such a file is
 read twice, once for its SHA-256 and the number of its chunks and
 once when they are embedded; one that is no text is read up to the
 part that shows it.
@@ -166,9 +167,15 @@ written from then on, change no record.
 
 - The records of a file are of the index together. A file that is
   read in parts is written as a segment for every 1024 of its chunks,
-  and they are published when the last is written: a run that is
-  ended or killed before that leaves none of them, and the next run
-  embeds the file from its start. If the file is written while the
+  and they are published when the last is written. A root has at
+  most 65536 segments, so a file of more than 16,777,216 chunks is
+  written as 16384 segments of more chunks each, and a run then
+  holds that many of its chunks, the chunks of the file divided by
+  16384. If the segments of the file and those the index has are
+  more than a root takes, the run ends with status 3 before the file
+  is embedded and says that `aildb compact` makes room. A run that
+  is ended or killed before the publication leaves none of the
+  records of the file, and the next run embeds it from its start. If the file is written while the
   run reads it the second time, the index has the records of what
   was read then, and the next run reads it again, by its time. If
   it is then no text any more, the segments that were written of it
@@ -281,7 +288,9 @@ them. `tests/cli_index.rs` indexes a text of 3 MiB, which is more
 than two segments of chunks, beside a file of 2 MiB that is no text
 by a byte of its second half, compares the data of every record with
 the chunk it is of, and runs again after the file grew and after it
-went away; `tests/index_stop.rs` ends a run within such a file,
+went away; `tests/index_parts.rs` gives a file of three segments
+to an index of 65534 and finds the error and no chunk embedded;
+`tests/index_stop.rs` ends a run within such a file,
 and `tests/index_rewritten.rs` writes a byte that no text has into
 one while its second segment is embedded.
 `tests/index_chunk.rs`, `tests/index_tree.rs` and
