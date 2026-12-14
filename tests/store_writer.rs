@@ -324,3 +324,175 @@ fn a_writer_publishes_more_than_once() {
     // a writer that is dropped after a publication removes nothing
     assert_eq!(names(&path), ["a1", "b0"]);
 }
+
+#[test]
+fn segments_that_are_taken_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    // of a new file, and of one that is appended to
+    let mut w = Writer::create(&path, header()).unwrap();
+    add(&mut w, "a", 2);
+    let mark = w.mark();
+    add(&mut w, "b", 3);
+    add(&mut w, "c", 1);
+    w.back_to(&mark).unwrap();
+    add(&mut w, "d", 1);
+    let first = w.publish().unwrap();
+    assert_eq!(names(&path), ["a0", "a1", "d0"]);
+    let mark = w.mark();
+    add(&mut w, "e", 4);
+    w.back_to(&mark).unwrap();
+    // nothing since the mark: the file is as it was published
+    w.back_to(&mark).unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), first);
+    add(&mut w, "f", 1);
+    let second = w.publish().unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), second);
+    assert_eq!(names(&path), ["a0", "a1", "d0", "f0"]);
+    let index = Index::open(&path).unwrap();
+    index.verify().unwrap();
+    assert_eq!(index.tail(), 0);
+    drop(index);
+    // a mark of another writer is refused, and nothing is changed
+    let mark = w.mark();
+    let other = dir.path().join("j.aildb");
+    let mut early = Writer::create(&other, header()).unwrap();
+    add(&mut early, "g", 1);
+    assert!(matches!(early.back_to(&mark), Err(Error::Invalid(_))));
+    early.publish().unwrap();
+    assert_eq!(names(&other), ["g0"]);
+}
+
+#[test]
+fn a_mark_is_of_no_use_after_a_publication() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    // a mark of a new writer, which is at the header of the file
+    let mut w = Writer::create(&path, header()).unwrap();
+    let mark = w.mark();
+    add(&mut w, "a", 1);
+    let len = w.publish().unwrap();
+    assert!(matches!(w.back_to(&mark), Err(Error::Invalid(_))));
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    assert_eq!(names(&path), ["a0"]);
+    // and one taken between two publications of a writer that appends
+    add(&mut w, "b", 2);
+    let mark = w.mark();
+    add(&mut w, "c", 1);
+    let len = w.publish().unwrap();
+    assert!(matches!(w.back_to(&mark), Err(Error::Invalid(_))));
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    assert_eq!(names(&path), ["a0", "b0", "b1", "c0"]);
+    // the writer goes on, and a mark of now holds
+    let mark = w.mark();
+    add(&mut w, "d", 1);
+    w.back_to(&mark).unwrap();
+    add(&mut w, "e", 1);
+    w.publish().unwrap();
+    assert_eq!(names(&path), ["a0", "b0", "b1", "c0", "e0"]);
+    drop(w);
+    // a writer that appends to the same file is another writer
+    let mut again = Writer::append(&path).unwrap();
+    assert!(matches!(again.back_to(&mark), Err(Error::Invalid(_))));
+    drop(again);
+    assert_eq!(names(&path), ["a0", "b0", "b1", "c0", "e0"]);
+    Index::open(&path).unwrap().verify().unwrap();
+}
+
+#[test]
+fn a_mark_of_what_was_taken_back_is_of_no_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    let mut w = Writer::create(&path, header()).unwrap();
+    let first = w.mark();
+    add(&mut w, "a", 1);
+    let second = w.mark();
+    w.back_to(&first).unwrap();
+    // a segment of more bytes where the small one was: the second
+    // mark is a place within it
+    add(&mut w, "b", 50);
+    assert!(matches!(w.back_to(&second), Err(Error::Invalid(_))));
+    let len = w.publish().unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    assert_eq!(names(&path).len(), 50);
+    Index::open(&path).unwrap().verify().unwrap();
+
+    // the mark that was gone back to holds, and so does one before it
+    let outer = w.mark();
+    add(&mut w, "c", 1);
+    let inner = w.mark();
+    add(&mut w, "d", 1);
+    w.back_to(&inner).unwrap();
+    add(&mut w, "e", 2);
+    w.back_to(&inner).unwrap();
+    add(&mut w, "f", 1);
+    w.back_to(&outer).unwrap();
+    // and what was after the outer one does no more
+    assert!(matches!(w.back_to(&inner), Err(Error::Invalid(_))));
+    add(&mut w, "g", 1);
+    w.publish().unwrap();
+    assert_eq!(names(&path).len(), 51);
+    assert!(names(&path).contains(&"g0".to_string()));
+    Index::open(&path).unwrap().verify().unwrap();
+}
+
+#[test]
+fn a_publication_that_is_refused_keeps_the_marks() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    let mut w = Writer::create(&path, header()).unwrap();
+    add(&mut w, "a", 1);
+    let len = w.publish().unwrap();
+    let mark = w.mark();
+    add(&mut w, "b", 1);
+    // a section whose name a root does not take
+    w.sections().insert("Not A Name".to_string(), vec![1]);
+    assert!(matches!(w.publish(), Err(Error::Invalid(_))));
+    assert_eq!(names(&path), ["a0"]);
+    assert_eq!(Index::open(&path).unwrap().root().sequence, 1);
+    // without it, what was added is taken back by the mark of before
+    w.sections().remove("Not A Name");
+    w.back_to(&mark).unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    add(&mut w, "c", 1);
+    w.publish().unwrap();
+    assert_eq!(names(&path), ["a0", "c0"]);
+    let index = Index::open(&path).unwrap();
+    index.verify().unwrap();
+    // the publication that was refused took no sequence
+    assert_eq!(index.root().sequence, 2);
+}
+
+#[test]
+fn a_new_file_that_does_not_get_its_name_is_not_published() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    let mut w = Writer::create(&path, header()).unwrap();
+    let mark = w.mark();
+    add(&mut w, "a", 1);
+    // a directory where the index is to be: the file is written and
+    // cannot take its name
+    std::fs::create_dir(&path).unwrap();
+    assert!(matches!(w.publish(), Err(Error::Io(..))));
+    std::fs::remove_dir(&path).unwrap();
+    assert!(!path.exists());
+    // the mark of before still holds: another segment in the place
+    // of the one that was added
+    w.back_to(&mark).unwrap();
+    add(&mut w, "b", 2);
+    std::fs::create_dir(&path).unwrap();
+    assert!(matches!(w.publish(), Err(Error::Io(..))));
+    std::fs::remove_dir(&path).unwrap();
+    // and the publication that gives the name is the first
+    let len = w.publish().unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    assert_eq!(names(&path), ["b0", "b1"]);
+    let index = Index::open(&path).unwrap();
+    index.verify().unwrap();
+    assert_eq!((index.root().sequence, index.tail()), (1, 0));
+    drop(index);
+    // the writer appends to the file that has its name
+    add(&mut w, "c", 1);
+    w.publish().unwrap();
+    assert_eq!(names(&path), ["b0", "b1", "c0"]);
+}

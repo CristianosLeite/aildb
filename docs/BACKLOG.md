@@ -299,6 +299,22 @@ What is done, under the step of `TODO.md` it was an item of.
   and not done: an index of the records of one language alone is not
   searched faster than the whole index with the filter
   (`docs/performance.md`, 2026-12-07).
+- [x] A PDF file read page by page: a page the reader ends on gives
+  no record and the others give theirs, and a page that draws a form
+  within itself, or is its own parent, is not given to the reader.
+  Of 511 files of the development machine none is left unread, and
+  what `pdftotext` has more is 347 characters (`docs/index.md`,
+  2026-12-14).
+- [x] A file of any length: a text of more than 1 MiB is read in
+  parts and cut as they come, its chunks written a segment at a time
+  and published together, at most 16384 segments of a file, and a
+  PDF file has no limit of its length. What was written of a file
+  that is no text any more when it is embedded is taken back
+  (`docs/index.md`, 2026-12-14).
+- [x] An index of aildb 0.3.0 refreshed: the manifest names the
+  rules its files were read by, and the files that version passed
+  over or read otherwise are read again, once (`docs/index.md`,
+  2026-12-14).
 
 ## 7. The MCP server
 

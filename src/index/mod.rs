@@ -15,17 +15,30 @@ use crate::error::{Error, Result};
 use crate::format::bytes::put_f32s;
 use crate::format::record::{Record, Value, ValueRef};
 use crate::format::rows::Rows;
-use crate::format::{Header, Measure};
+use crate::format::{Header, MAX_SEGMENTS, Measure};
 use crate::search::groups::{arrange, count_within, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::writer::lock;
-use crate::store::{Index, NewSegment, Writer, compact_as};
-use chunk::{Chunk, Limits, MAX_FILE, MAX_PDF};
-use state::{CONFIG, Config, Filed, MANIFEST, Manifest};
+use crate::store::{Index, NewSegment, Writer, compact_held};
+use chunk::{Chunk, Limits, MAX_FILE};
+use state::{CONFIG, Config, Filed, MANIFEST, Manifest, RULES, Rules};
 
 /// The chunks that are embedded and written before the index is
 /// published again: a run that is ended keeps what it published.
 pub const BATCH: usize = 1024;
+/// The most segments that a file read in parts is written as. A root
+/// has at most 65536, and those of a file are of the index together.
+pub const FILE_SEGMENTS: u64 = 16384;
+
+/// How many chunks a segment has of a file read in parts that has
+/// `chunks` of them: `BATCH`, and more for a file that would be more
+/// than `FILE_SEGMENTS` segments so.
+pub fn part_chunks(chunks: u64) -> usize {
+    usize::try_from(chunks.div_ceil(FILE_SEGMENTS))
+        .unwrap_or(usize::MAX)
+        .max(BATCH)
+}
+
 /// The texts the engine is given at a time.
 const TEXTS: usize = 16;
 /// The most segments a run leaves: with more, it compacts the file.
@@ -66,8 +79,7 @@ pub struct Summary {
     /// The chunks that were embedded.
     pub embedded: u64,
     /// The names that gave no record: a link, a name that is not
-    /// UTF-8, a file that is no text, is too long or has nothing but
-    /// blank lines.
+    /// UTF-8, a file that is no text or has nothing but blank lines.
     pub passed_over: u64,
     /// Whether the index was made anew, for another configuration.
     pub rebuilt: bool,
@@ -90,6 +102,12 @@ pub struct Progress {
 
 pub fn index_path(dir: &Path) -> PathBuf {
     dir.join(tree::INDEX)
+}
+
+/// The length of the file of an index, which the line of a run has
+/// as `bytes`.
+fn length(path: &Path) -> u64 {
+    std::fs::metadata(path).map_or(0, |m| m.len())
 }
 
 fn now() -> i128 {
@@ -191,6 +209,9 @@ struct Todo {
     filed: Filed,
     chunks: Vec<Chunk>,
     new: bool,
+    /// Whether it is read in parts when it is embedded: `chunks` is
+    /// empty then.
+    long: bool,
 }
 
 /// Where the records of each path in `paths` are: the block of their
@@ -231,6 +252,113 @@ fn take_out(writer: &mut Writer, places: &[(u64, u64)]) -> Result<()> {
         writer.remove(segment, record, 1)?;
     }
     Ok(())
+}
+
+/// What embeds the chunks of files and writes them as a segment.
+struct Part<'a, 'e> {
+    engine: Option<&'a mut (dyn Embedder + 'e)>,
+    writer: &'a mut Writer,
+    config: &'a Config,
+    dimension: usize,
+    stop: Option<&'a std::sync::atomic::AtomicBool>,
+    files_done: u64,
+    files: u64,
+}
+
+impl Part<'_, '_> {
+    /// The chunks of `files`, each with its path, embedded and added
+    /// to the writer as one segment, which is of the index at its next
+    /// publication. `false` says that the run was told to end: nothing
+    /// was added then, and the chunks are embedded again by the next
+    /// run.
+    fn add(
+        &mut self,
+        files: &[(&String, &Vec<Chunk>)],
+        summary: &mut Summary,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<bool> {
+        let (config, dimension) = (self.config, self.dimension);
+        let count = files.iter().map(|(_, c)| c.len()).sum();
+        let engine = self
+            .engine
+            .as_deref_mut()
+            .ok_or_else(|| Error::Embedding("the engine was not loaded".into()))?;
+        let mut records = Vec::with_capacity(count);
+        let mut texts: Vec<&str> = Vec::with_capacity(count);
+        for (path, chunks) in files {
+            let language = chunk::language(path);
+            for c in chunks.iter() {
+                records.push(
+                    Record::new(format!("{}:{}-{}", path, c.start, c.end))
+                        .with("path", Value::Text(path.to_string()))
+                        .with("start", Value::Integer(c.start as i64))
+                        .with("end", Value::Integer(c.end as i64))
+                        .with("language", Value::Text(language.to_string())),
+                );
+                texts.push(&c.text);
+            }
+        }
+        let mut vectors: Vec<f32> = Vec::with_capacity(count * dimension);
+        for some in texts.chunks(TEXTS) {
+            let prefixed: Vec<String> = some
+                .iter()
+                .map(|t| format!("{}{t}", config.document_prefix))
+                .collect();
+            let refs: Vec<&str> = prefixed.iter().map(String::as_str).collect();
+            if self
+                .stop
+                .is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed))
+            {
+                return Ok(false);
+            }
+            let got = engine.embed(&refs, Kind::Document)?;
+            if got.len() != refs.len() || got.iter().any(|v| v.len() != dimension) {
+                return Err(Error::Embedding(
+                    "the engine gave other vectors than it was asked for".into(),
+                ));
+            }
+            for mut v in got {
+                normalize(&mut v).map_err(|e| Error::Embedding(e.to_string()))?;
+                vectors.extend_from_slice(&v);
+            }
+            summary.embedded += refs.len() as u64;
+            progress(Progress {
+                files_done: self.files_done,
+                files: self.files,
+                embedded: summary.embedded,
+            });
+        }
+        let mut bytes = Vec::with_capacity(vectors.len() * 4);
+        put_f32s(&mut bytes, &vectors);
+        drop(vectors);
+        let mut data: Vec<&[u8]> = texts.iter().map(|t| t.as_bytes()).collect();
+        let mut groups = None;
+        if config.groups && count >= GROUPED {
+            let arranged = arrange(
+                &Rows::whole(dimension * 4, &bytes),
+                dimension,
+                // as many groups as the index it joins asks for
+                count_within(count, self.writer.root().live() as usize + count),
+                Measure::Cosine,
+                // a part of a run is few records: their numbers
+                // are in memory
+                None,
+            )?;
+            let order = arranged.order.to_vec();
+            permute(&mut bytes, dimension * 4, &order);
+            records = reorder(records, &order);
+            data = reorder(data, &order);
+            groups = Some(arranged.part);
+        }
+        self.writer.add(&NewSegment {
+            vectors: &[&bytes],
+            records: &records,
+            data: config.store.then_some(&data),
+            integers: config.integers,
+            groups: groups.as_deref(),
+        })?;
+        Ok(true)
+    }
 }
 
 /// The index of `dir` made, or refreshed for what changed in the
@@ -280,7 +408,13 @@ pub fn run_with(
     let old = match std::fs::symlink_metadata(&path) {
         Ok(m) if m.is_file() => {
             let index = Index::open(&path)?;
-            Some(state(&index.root().sections, &path)?)
+            let sections = &index.root().sections;
+            let (config, manifest) = state(sections, &path)?;
+            // `state` found the manifest
+            let rules = sections
+                .get(MANIFEST)
+                .map_or(Ok(Rules::default()), |m| Rules::decode(m))?;
+            Some((config, manifest, rules))
         }
         Ok(_) => {
             return Err(Error::invalid(format!(
@@ -290,22 +424,37 @@ pub fn run_with(
         }
         Err(_) => None,
     };
-    let config = configure(old.as_ref().map(|(c, _)| c), options)?;
+    let config = configure(old.as_ref().map(|(c, _, _)| c), options)?;
     let mut summary = Summary::default();
-    let (held, mut manifest) = match &old {
-        Some((c, m)) if c.same_records(&config) => {
-            (Held::Append(Writer::append_held(&path, lock)?), m.clone())
-        }
+    let (held, mut manifest, mut rules) = match &old {
+        Some((c, m, r)) if c.same_records(&config) => (
+            Held::Append(Writer::append_held(&path, lock)?),
+            m.clone(),
+            r.clone(),
+        ),
         Some(_) => {
             // another model, prefix or cut: no record of the index is
             // one of this configuration
             summary.rebuilt = true;
-            (Held::New(lock), Manifest::default())
+            (Held::New(lock), Manifest::default(), Rules::default())
         }
-        None => (Held::New(lock), Manifest::default()),
+        None => (Held::New(lock), Manifest::default(), Rules::default()),
     };
     let previous_run = manifest.run;
     manifest.run = started;
+    if rules.number < RULES {
+        // written by an aildb that passed over a file for its length,
+        // which has no sum there, and that read a PDF file otherwise:
+        // what those files give now is not what the manifest says
+        let stale: Vec<String> = manifest
+            .files
+            .iter()
+            .filter(|(path, f)| f.sha256.is_empty() || chunk::names_pdf(path))
+            .map(|(path, _)| path.clone())
+            .collect();
+        rules.stale.extend(stale);
+        rules.number = RULES;
+    }
 
     let listed = tree::list(dir)?;
     summary.git = listed.git;
@@ -313,7 +462,7 @@ pub fn run_with(
     // a file that the index has and the listing has not went away
     // only if the place where it was can be looked at, also when the
     // index is made anew
-    if let Some((_, had)) = &old {
+    if let Some((_, had, _)) = &old {
         let listed: BTreeSet<&str> = listed.entries.iter().map(|e| e.path.as_str()).collect();
         for path in had.files.keys().filter(|p| !listed.contains(p.as_str())) {
             tree::left_out(dir, path)?;
@@ -328,7 +477,9 @@ pub fn run_with(
         // a file with the length and the time the index has of it is
         // not read, unless it was written as the last run began or
         // after: a change within the grain of the clock would be missed
+        let stale = rules.stale.contains(&entry.path);
         if let Some(k) = known
+            && !stale
             && k.bytes == entry.bytes
             && k.modified == entry.modified
             && entry.modified < previous_run
@@ -345,9 +496,33 @@ pub fn run_with(
         };
         let mut chunks = Vec::new();
         let is_pdf = chunk::names_pdf(&entry.path);
-        let most = if is_pdf { MAX_PDF } else { MAX_FILE };
-        if entry.bytes <= most {
-            let file = dir.join(&entry.path);
+        let file = dir.join(&entry.path);
+        // a text of more bytes than are read at once is read in
+        // parts, here for its sum and the number of its chunks, and
+        // once more when its turn to be embedded comes
+        // one that is named as a PDF file and does not begin as one
+        // is a text as any other, and is not read whole for its name
+        let long = entry.bytes > MAX_FILE && !(is_pdf && chunk::begins_pdf(&file));
+        let mut counted = 0;
+        if long {
+            let from = match std::fs::File::open(&file) {
+                Ok(from) => from,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    // it went away since it was listed
+                    seen.remove(entry.path.as_str());
+                    summary.passed_over += 1;
+                    continue;
+                }
+                Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
+            };
+            let read = chunk::stream(from, &file, config.limits, &mut |_| Ok(true))?;
+            // what is no text is not read to its end, and has no sum
+            if read.text {
+                filed.bytes = read.bytes;
+                filed.sha256 = read.sha256;
+                counted = read.chunks;
+            }
+        } else {
             let bytes = match std::fs::read(&file) {
                 Ok(bytes) => bytes,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -363,39 +538,40 @@ pub fn run_with(
             };
             filed.bytes = bytes.len() as u64;
             filed.sha256 = sha256(&bytes);
-            if let Some(k) = known
-                && k.sha256 == filed.sha256
-            {
-                // written again with the bytes it had
-                summary.unchanged += 1;
-                summary.passed_over += u64::from(k.chunks == 0);
-                filed.chunks = k.chunks;
-                touched |= *k != filed;
-                manifest.files.insert(entry.path.clone(), filed);
-                continue;
-            }
-            if bytes.len() as u64 > most {
-                // it grew since it was listed
-            } else if let Some(pages) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten()
-            {
-                chunks = pages;
-            } else if bytes.len() as u64 <= MAX_FILE
-                && let Some(text) = chunk::text(&bytes)
-            {
-                chunks = chunk::cut(text, config.limits);
+            if stale || known.is_none_or(|k| k.sha256 != filed.sha256) {
+                if let Some(pages) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten() {
+                    chunks = pages;
+                } else if let Some(text) = chunk::text(&bytes) {
+                    chunks = chunk::cut(text, config.limits);
+                }
+                counted = chunks.len() as u64;
             }
         }
-        filed.chunks = chunks.len() as u64;
+        if let Some(k) = known
+            && !stale
+            && !filed.sha256.is_empty()
+            && k.sha256 == filed.sha256
+        {
+            // written again with the bytes it had
+            summary.unchanged += 1;
+            summary.passed_over += u64::from(k.chunks == 0);
+            filed.chunks = k.chunks;
+            touched |= *k != filed;
+            manifest.files.insert(entry.path.clone(), filed);
+            continue;
+        }
+        filed.chunks = counted;
         match known {
             Some(_) => summary.changed += 1,
             None => summary.added += 1,
         }
-        summary.passed_over += u64::from(chunks.is_empty());
+        summary.passed_over += u64::from(counted == 0);
         todo.push(Todo {
             path: entry.path.clone(),
             filed,
             chunks,
             new: known.is_none(),
+            long: long && counted > 0,
         });
     }
     let gone: Vec<String> = manifest
@@ -419,18 +595,18 @@ pub fn run_with(
     };
 
     let nothing = todo.is_empty() && gone.is_empty() && !touched;
-    let same_config = old.as_ref().is_some_and(|(c, _)| *c == config);
+    let same_config = old.as_ref().is_some_and(|(c, _, _)| *c == config);
     if let (true, true, Held::Append(w)) = (nothing, same_config, &held) {
         // the index is as the directory is: nothing is written
         summary.files = manifest.files.len() as u64;
         summary.records = w.root().live();
-        summary.bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
+        summary.bytes = length(&path);
         return Ok(summary);
     }
 
     // the engine is loaded only if something is to be embedded, or a
     // new file needs the dimension
-    let embeds = todo.iter().any(|t| !t.chunks.is_empty());
+    let embeds = todo.iter().any(|t| t.filed.chunks > 0);
     let mut owned: Box<dyn Embedder>;
     let given = given.filter(|g| g.model_sha256 == config.model_sha256);
     let mut engine: Option<&mut dyn Embedder> =
@@ -478,6 +654,7 @@ pub fn run_with(
             take_out(&mut writer, at)?;
         }
         manifest.files.remove(p);
+        rules.stale.remove(p);
     }
     let files = todo.len() as u64;
     let mut files_done = 0;
@@ -488,108 +665,127 @@ pub fn run_with(
             summary.stopped = true;
             break;
         }
-        // as many files as come to a batch of chunks
+        // as many files as come to a batch of chunks; a file that is
+        // read in parts is alone
         let mut end = at;
         let mut count = 0;
-        while end < todo.len() && (count == 0 || count + todo[end].chunks.len() <= BATCH) {
+        while end < todo.len()
+            && !todo[end].long
+            && (count == 0 || count + todo[end].chunks.len() <= BATCH)
+        {
             count += todo[end].chunks.len();
             end += 1;
         }
-        let batch = &todo[at..end];
-        if count > 0 {
-            let engine = engine
-                .as_deref_mut()
-                .ok_or_else(|| Error::Embedding("the engine was not loaded".into()))?;
-            let mut records = Vec::with_capacity(count);
-            let mut texts: Vec<&str> = Vec::with_capacity(count);
-            for t in batch {
-                let language = chunk::language(&t.path);
-                for c in &t.chunks {
-                    records.push(
-                        Record::new(format!("{}:{}-{}", t.path, c.start, c.end))
-                            .with("path", Value::Text(t.path.clone()))
-                            .with("start", Value::Integer(c.start as i64))
-                            .with("end", Value::Integer(c.end as i64))
-                            .with("language", Value::Text(language.to_string())),
-                    );
-                    texts.push(&c.text);
+        let mut part = Part {
+            engine: engine.as_deref_mut(),
+            writer: &mut writer,
+            config: &config,
+            dimension,
+            stop: options.stop.as_deref(),
+            files_done,
+            files,
+        };
+        let mut read_again = None;
+        if end == at && at < todo.len() {
+            // the chunks of a long file are embedded and written a
+            // batch at a time, and are of the index together, when its
+            // last one is written
+            end = at + 1;
+            let t = &todo[at];
+            let file = dir.join(&t.path);
+            let from = match std::fs::File::open(&file) {
+                Ok(from) => from,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    // it went away since it was read: the index keeps
+                    // what it has of it, for the next run to take out
+                    files_done += 1;
+                    at = end;
+                    continue;
                 }
+                Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
+            };
+            // the segments of the file and those the index has are in
+            // one root: if they are too many it is said before hours
+            // of embedding, and not at the publication
+            let size = part_chunks(t.filed.chunks);
+            let needs = t.filed.chunks.div_ceil(size as u64);
+            if part.writer.root().segments.len() as u64 + needs > u64::from(MAX_SEGMENTS) {
+                return Err(Error::invalid(format!(
+                    "{} would make more than {MAX_SEGMENTS} segments of the index; aildb compact makes those it has one, and the next run goes on",
+                    file.display()
+                )));
             }
-            let mut vectors: Vec<f32> = Vec::with_capacity(count * dimension);
-            for some in texts.chunks(TEXTS) {
-                let prefixed: Vec<String> = some
-                    .iter()
-                    .map(|t| format!("{}{t}", config.document_prefix))
-                    .collect();
-                let refs: Vec<&str> = prefixed.iter().map(String::as_str).collect();
-                if stopped() {
-                    // the chunks of this part are embedded again by
-                    // the next run
-                    summary.stopped = true;
-                    break 'run;
+            let mark = part.writer.mark();
+            let mut some: Vec<Chunk> = Vec::with_capacity(size);
+            let mut written = 0;
+            let read = chunk::stream(from, &file, config.limits, &mut |c| {
+                some.push(c);
+                if some.len() < size {
+                    return Ok(true);
                 }
-                let got = engine.embed(&refs, Kind::Document)?;
-                if got.len() != refs.len() || got.iter().any(|v| v.len() != dimension) {
-                    return Err(Error::Embedding(
-                        "the engine gave other vectors than it was asked for".into(),
-                    ));
-                }
-                for mut v in got {
-                    normalize(&mut v).map_err(|e| Error::Embedding(e.to_string()))?;
-                    vectors.extend_from_slice(&v);
-                }
-                summary.embedded += refs.len() as u64;
-                progress(Progress {
-                    files_done,
-                    files,
-                    embedded: summary.embedded,
-                });
-            }
-            let mut bytes = Vec::with_capacity(vectors.len() * 4);
-            put_f32s(&mut bytes, &vectors);
-            drop(vectors);
-            let mut data: Vec<&[u8]> = texts.iter().map(|t| t.as_bytes()).collect();
-            let mut groups = None;
-            if config.groups && count >= GROUPED {
-                let arranged = arrange(
-                    &Rows::whole(dimension * 4, &bytes),
-                    dimension,
-                    // as many groups as the index it joins asks for
-                    count_within(count, writer.root().live() as usize + count),
-                    Measure::Cosine,
-                    // a part of a run is few records: their numbers
-                    // are in memory
-                    None,
-                )?;
-                let order = arranged.order.to_vec();
-                permute(&mut bytes, dimension * 4, &order);
-                records = reorder(records, &order);
-                data = reorder(data, &order);
-                groups = Some(arranged.part);
-            }
-            writer.add(&NewSegment {
-                vectors: &[&bytes],
-                records: &records,
-                data: config.store.then_some(&data),
-                integers: config.integers,
-                groups: groups.as_deref(),
+                let went = part.add(&[(&t.path, &some)], &mut summary, progress)?;
+                written += some.len() as u64;
+                some.clear();
+                Ok(went)
             })?;
+            if !read.text {
+                // it was written since the run read it first, and is
+                // no text now: what was added of it is taken back,
+                // and the index keeps what it had of the file, for
+                // the next run to read it again by its time
+                part.writer.back_to(&mark)?;
+                match t.new {
+                    true => {
+                        summary.added -= 1;
+                        summary.passed_over += 1;
+                    }
+                    false => summary.changed -= 1,
+                }
+                files_done += 1;
+                at = end;
+                continue;
+            }
+            if !read.whole
+                || (!some.is_empty() && !part.add(&[(&t.path, &some)], &mut summary, progress)?)
+            {
+                summary.stopped = true;
+                break 'run;
+            }
+            written += some.len() as u64;
+            // the file as it was read now: if it was written since the
+            // run read it first, the next run reads it again by its
+            // time
+            let mut filed = t.filed.clone();
+            filed.bytes = read.bytes;
+            filed.sha256 = read.sha256;
+            filed.chunks = written;
+            read_again = Some(filed);
+        } else if count > 0 {
+            let files: Vec<(&String, &Vec<Chunk>)> =
+                todo[at..end].iter().map(|t| (&t.path, &t.chunks)).collect();
+            if !part.add(&files, &mut summary, progress)? {
+                summary.stopped = true;
+                break 'run;
+            }
         }
+        let batch = &todo[at..end];
         // the records these files had leave the index in the root that
         // gives it their new ones
         for t in batch {
             if let Some(at) = places.get(&t.path) {
                 take_out(&mut writer, at)?;
             }
-            manifest.files.insert(t.path.clone(), t.filed.clone());
+            let filed = read_again.take().unwrap_or_else(|| t.filed.clone());
+            manifest.files.insert(t.path.clone(), filed);
+            rules.stale.remove(&t.path);
         }
         writer
             .sections()
             .insert(CONFIG.to_string(), config.encode());
         writer
             .sections()
-            .insert(MANIFEST.to_string(), manifest.encode());
-        summary.bytes = writer.publish()?;
+            .insert(MANIFEST.to_string(), manifest.encode_with(&rules));
+        writer.publish()?;
         published = true;
         kept = (manifest.files.len() as u64, writer.root().live());
         crate::hook::stop("batch-published");
@@ -602,33 +798,37 @@ pub fn run_with(
         });
     }
     if summary.stopped {
+        // the length is read while the run still has the file: after
+        // it, another run may have made the file another
+        summary.bytes = length(&path);
         drop(writer);
+        crate::hook::stop("run-ended");
         (summary.files, summary.records) = kept;
-        if !published {
-            summary.bytes = std::fs::metadata(&path).map_or(0, |m| m.len());
-        }
         return Ok(summary);
     }
+    // the length of the file, as a run that writes nothing has it:
+    // where the last root ends, but where bytes after it could not be
+    // cut. It is read while the run still has the file
+    summary.bytes = length(&path);
     summary.files = manifest.files.len() as u64;
     summary.records = writer.root().live();
     let segments = writer.root().segments.len();
     let written: u64 = writer.root().segments.iter().map(|s| s.records).sum();
-    drop(writer);
     // many runs leave many small segments, each with groups of its
     // own or none, and records that were taken out: the file is then
     // written again as one segment
     if segments > SEGMENTS || written - summary.records > summary.records {
         let groups = config.groups && summary.records >= GROUPED as u64;
-        match compact_as(&path, Some(groups)) {
-            Ok(c) => {
-                summary.bytes = c.bytes_after;
-                summary.compacted = true;
-            }
-            // another run has the file now, and the index is whole
-            // as it is
-            Err(Error::Busy(_)) => {}
-            Err(e) => return Err(e),
-        }
+        // under the lock the run has had all along: the index that is
+        // written again is the one this run published, which no other
+        // run has written or put another file in the place of
+        let c = compact_held(writer, Some(groups))?;
+        // the length of the file that was written here, a new one
+        // that ends with its root, and not of whatever has its name
+        // by now
+        crate::hook::stop("run-compacted");
+        summary.bytes = c.bytes_after;
+        summary.compacted = true;
     }
     Ok(summary)
 }

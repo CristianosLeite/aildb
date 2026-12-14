@@ -587,3 +587,91 @@ fn a_run_that_leaves_more_taken_out_than_kept_compacts() {
     assert_eq!((report.records, report.removed, report.segments), (1, 0, 1));
     assert_eq!(names(&dir), ["c.txt:1-1"]);
 }
+
+#[test]
+fn a_file_of_any_length_is_indexed() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    // more bytes than a run reads at once, and more chunks than it
+    // embeds before it writes a segment
+    let mut long = String::new();
+    let mut n = 0;
+    while long.len() < 3 << 20 {
+        n += 1;
+        long.push_str(&format!("line {n} of a long file {}\n", "word ".repeat(60)));
+    }
+    put(&dir, "long.txt", long.as_bytes());
+    put(&dir, "short.txt", b"alpha\n");
+    // a long file that is no text, by a byte far from its start
+    let mut image = vec![b'a'; 2 << 20];
+    image[(1 << 20) + 5] = 0;
+    put(&dir, "image.bin", &image);
+    let limits = aildb::index::chunk::Limits {
+        lines: 4,
+        bytes: 1500,
+    };
+    let whole = aildb::index::chunk::cut(&long, limits);
+    assert!(whole.len() > 2 * aildb::index::BATCH);
+    let mut expected: Vec<String> = whole
+        .iter()
+        .map(|c| format!("long.txt:{}-{}", c.start, c.end))
+        .collect();
+    expected.push("short.txt:1-1".to_string());
+    expected.sort();
+
+    let r = line(&index(&dir, &["-m", "fake:8", "--lines", "4"]));
+    assert_eq!(r["files"], 3);
+    assert_eq!(r["added"], 3);
+    assert_eq!(r["passed_over"], 1);
+    assert_eq!(r["records"], expected.len());
+    assert_eq!(r["embedded"], expected.len());
+    assert_eq!(names(&dir), expected);
+    // the data of a record are the lines of its chunk
+    let by_name: std::collections::BTreeMap<String, &aildb::index::chunk::Chunk> = whole
+        .iter()
+        .map(|c| (format!("long.txt:{}-{}", c.start, c.end), c))
+        .collect();
+    let index_file = Index::open(&dir.join(".aildb")).unwrap();
+    let mut seen = 0;
+    for s in index_file.segments() {
+        let records = index_file.records(s).unwrap();
+        let data = index_file.data(s).unwrap().unwrap();
+        for i in 0..records.len() {
+            let name = records.get(i).unwrap().name.to_string();
+            if let Some(c) = by_name.get(&name) {
+                assert_eq!(data.get(i).unwrap(), c.text.as_bytes());
+                seen += 1;
+            }
+        }
+    }
+    assert_eq!(seen, whole.len());
+    drop(index_file);
+
+    // nothing changed: nothing is embedded
+    let before = std::fs::read(dir.join(".aildb")).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["unchanged"], 3);
+    assert_eq!(r["embedded"], 0);
+    assert_eq!(r["passed_over"], 1);
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), before);
+
+    // a line more at its end: its records are those of the file as it
+    // is now
+    long.push_str("the last line\n\nzebra\n");
+    put(&dir, "long.txt", long.as_bytes());
+    let whole = aildb::index::chunk::cut(&long, limits);
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["changed"], 1);
+    assert_eq!(r["unchanged"], 2);
+    assert_eq!(r["records"], whole.len() + 1);
+    assert_eq!(r["embedded"], whole.len());
+    let got = names(&dir);
+    assert_eq!(got.len(), whole.len() + 1);
+    assert!(got.contains(&format!("long.txt:{0}-{0}", n + 3)), "{n}");
+
+    // and when it goes away, so do they
+    std::fs::remove_file(dir.join("long.txt")).unwrap();
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["removed"], 1);
+    assert_eq!(names(&dir), ["short.txt:1-1"]);
+}

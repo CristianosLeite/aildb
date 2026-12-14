@@ -2,7 +2,7 @@
 //! keeps in its root.
 
 use aildb::index::chunk::Limits;
-use aildb::index::state::{Config, Filed, Manifest};
+use aildb::index::state::{Config, Filed, Manifest, Rules};
 
 fn config() -> Config {
     Config {
@@ -88,4 +88,39 @@ fn a_manifest_reads_back() {
             .status(),
         3
     );
+}
+
+#[test]
+fn the_rules_of_a_manifest() {
+    // a manifest of aildb 0.3.0 names none, and is of the rules 0
+    let old = br#"{"version":1,"run":"5","files":[["a.pdf",1,"2","",0]]}"#;
+    assert_eq!(Rules::decode(old).unwrap(), Rules::default());
+    assert_eq!(Manifest::decode(old).unwrap().files.len(), 1);
+    // a manifest is made as a program written for that version makes
+    // one, and written alone it is as that version wrote it
+    let m = Manifest {
+        run: 5,
+        files: Default::default(),
+    };
+    assert_eq!(m.encode(), br#"{"version":1,"run":"5","files":[]}"#);
+    let mut rules = Rules {
+        number: 1,
+        ..Default::default()
+    };
+    let written = String::from_utf8(m.encode_with(&rules)).unwrap();
+    assert!(written.contains("\"rules\":1") && !written.contains("stale"));
+    assert_eq!(Rules::decode(written.as_bytes()).unwrap(), rules);
+    assert_eq!(Manifest::decode(written.as_bytes()).unwrap(), m);
+    rules.stale.insert("b/ç.pdf".into());
+    rules.stale.insert("long.txt".into());
+    let written = m.encode_with(&rules);
+    assert_eq!(Rules::decode(&written).unwrap(), rules);
+    assert_eq!(Manifest::decode(&written).unwrap(), m);
+    for bad in [
+        &br#"{"version":1,"run":"5","rules":"1","files":[]}"#[..],
+        br#"{"version":1,"run":"5","rules":1,"stale":"a","files":[]}"#,
+        br#"{"version":1,"run":"5","rules":1,"stale":[1],"files":[]}"#,
+    ] {
+        assert_eq!(Rules::decode(bad).unwrap_err().status(), 3);
+    }
 }

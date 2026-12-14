@@ -32,13 +32,29 @@ A path is kept with `/` between its names, on every system.
 
 Of those files a record is made of each chunk of each file that is
 text: UTF-8, with no byte below 0x20 but a tab, a line feed, a form
-feed and a carriage return, and no 0x7F. A file of more than 1048576
-bytes is not read.
+feed and a carriage return, and no 0x7F. A file is taken whatever its
+length. One of more than 1048576 bytes is not read into memory: it is
+read in parts of 65536 bytes and cut as they come, into the chunks
+the whole of it would give, so a run holds a part and the chunks it
+embeds next, 1024 of them but for a file of more than 16,777,216
+chunks, and no more of the file. Such a file is
+read twice, once for its SHA-256 and the number of its chunks and
+once when they are embedded; one that is no text is read up to the
+part that shows it.
 
 A PDF file, one whose name ends with `.pdf` in either case and whose
-bytes begin with `%PDF-`, is read for the text of its pages, up to
-67108864 bytes. One that cannot be read as a PDF file gives no
-record, and one of that name that is text is cut as text.
+bytes begin with `%PDF-`, is read for the text of its pages. It is
+read whole into memory, whatever its length, since its reader takes
+it so. It is read page by page: a page that cannot be read gives no
+record, and the other pages give theirs. So does a page whose
+content draws a form that is drawn within itself, or more than 32
+forms one within another, or that is its own parent in the tree of
+the pages, which the reader would not come to the end of; a form
+that the resources of a page name and nothing draws is not looked
+at. One that cannot be read as a PDF file at all gives no
+record, and one of that name that is text is cut as text: a file of
+that name whose bytes do not begin so is a text as any other, read
+in parts if it has more than 1048576 bytes.
 
 ## How a file is cut
 
@@ -103,11 +119,11 @@ The command prints one line:
 | `records` | the records of the index |
 | `added`, `changed`, `removed`, `unchanged` | the files that were new, that had other bytes, that went away, and that were as the index had them |
 | `embedded` | the chunks this run embedded |
-| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text, is too long or is blank |
+| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text or is blank |
 | `rebuilt` | whether the index was made anew for another configuration |
 | `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
-| `bytes` | the length of the file |
+| `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped. It is read while the run has the lock, or is what the run wrote when it compacted: the length of the index whose files and records the line counts, also when another run writes the file next |
 
 ## What a run does again
 
@@ -137,8 +153,29 @@ the index is to have them and has 1024 records or more, and
 `compacted` is true. So the segments of many small runs, none of
 which is large enough for groups of its own, become one that has
 them. The compaction checks the file and writes it whole, as `aildb
-compact` does; if another run has the file by then, it is left as it
-is, which is a whole index too.
+compact` does, under the lock the run has had since it began: no
+other run writes the file, or puts another in its place, between
+what the run published and the file that is written again.
+
+## An index of another version
+
+The list of the files names the rules its files were read by, and
+the files that are still to be read by the rules of this version. A
+run that finds a list of older rules reads again every file of
+which they would give other records now, whatever its length, its
+time and its sum say, and embeds what it gives: such a file is
+counted in `changed`. The files are read again once: one leaves the
+list of those to be read when its records are published, so a run
+that is ended leaves the rest for the next.
+
+| Rules | Written by | What is read again when it is found |
+|---|---|---|
+| none named | aildb 0.3.0 | a file that was passed over for its length, which has no sum there, and every file named as a PDF file, since that version gave one up at the first page it could not read |
+| 1 | aildb 0.3.1 | |
+
+aildb 0.3.0 reads an index that this version wrote, and searches it.
+A run of it writes the list without the rules, and the next run of
+this version reads those files again.
 
 ## Another configuration
 
@@ -153,18 +190,43 @@ written from then on, change no record.
 
 ## Runs that fail, overlap or are killed
 
+- The records of a file are of the index together. A file that is
+  read in parts is written as a segment for every 1024 of its chunks,
+  and they are published when the last is written. A root has at
+  most 65536 segments, so a file of more than 16,777,216 chunks is
+  written as 16384 segments of more chunks each, and a run then
+  holds that many of its chunks, the chunks of the file divided by
+  16384. If the segments of the file and those the index has are
+  more than a root takes, the run ends with status 3 before the file
+  is embedded and says that `aildb compact` makes room. A run that
+  is ended or killed before the publication leaves none of the
+  records of the file, and the next run embeds it from its start. If the file is written while the
+  run reads it the second time, the index has the records of what
+  was read then, and the next run reads it again, by its time. If
+  it is then no text any more, the segments that were written of it
+  are taken back and the index keeps what it had of the file, its
+  records if it had any: the run counts it neither as new nor as
+  changed, a file the index had not is counted in `passed_over`, and
+  the next run reads it again.
 - Only one run writes an index at a time. A second one ends with
   status 5 and has changed nothing. A run takes the lock before it
   reads the index or lists the directory and holds it until it has
   published, also when it makes the index anew for another
   configuration: what it publishes is of the index and the directory
   as no other run changed them meanwhile. The compaction that a run
-  ends with takes the lock again, and is left out if another run has
-  it.
+  ends with is under the same lock, which the run does not let go of
+  before it: a run compacts what it counted, and its line is of that.
 - A file that is listed and cannot be read, for its permissions or
   for an error of the disk, ends the run with status 4 and the name
   of the file: the index keeps the records it has of it, and nothing
-  of that run is published. Only a file that is no longer there when
+  of that run is published. That holds for the reading in which a
+  run looks at every file, before it embeds. A file that is read in
+  parts is read once more at its turn, when the run may have
+  published the files before it: one that cannot be read then ends
+  the run with status 4 and its name too, and the index keeps the
+  records it has of that file, but what was published before it
+  stays, as when the engine fails, and the next run does what is
+  left. Only a file that is no longer there when
   it is read is one that went away. A name that is listed and cannot
   be looked at, for the permissions of a directory on the way to it,
   ends the run the same way before anything is read. So does a
@@ -249,7 +311,33 @@ kinds of data part, so the data stay as they are.
 ## What was checked
 
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
-byte, and files that are none. `tests/index_chunk.rs`, `tests/index_tree.rs` and
+byte, files of which a page cannot be read, draws a form within
+itself, names one there that it does not draw, or is its own
+parent, and files that are none.
+`tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
+a time and compares the chunks with those of the whole text, lines of
+more bytes than the limit and characters of several bytes among
+them. `tests/cli_index.rs` indexes a text of 3 MiB, which is more
+than two segments of chunks, beside a file of 2 MiB that is no text
+by a byte of its second half, compares the data of every record with
+the chunk it is of, and runs again after the file grew and after it
+went away; `tests/index_upgrade.rs` gives a run the list of the
+files as aildb 0.3.0 wrote it, with a long text that was passed over
+and a PDF file, and ends a run between the two; `tests/index_parts.rs` gives a file of three segments
+to an index of 65534 and finds the error and no chunk embedded;
+`tests/index_memory.rs` indexes a text of 48 MiB under `ulimit -d
+24000`, once named as a text and once as a PDF file;
+`tests/index_uncut.rs` compares `bytes` with the length of a file
+that is not cut, for a run that publishes and for one that writes
+nothing; `tests/index_taken.rs` has another run write the index as
+soon as a run that was ended, or that compacted, lets go of it, and
+finds the `bytes` of the index that the line counts, and has a run
+and a writer of a new file ask for the index as the compaction
+begins, which are both refused; `tests/index_stop.rs` ends a run within such a file,
+and `tests/index_rewritten.rs` writes a byte that no text has into
+one while its second segment is embedded, and puts a directory in
+the place of one when the file before it is published.
+`tests/index_chunk.rs`, `tests/index_tree.rs` and
 `tests/index_state.rs` are of the cut, of the files that are taken
 (a walk, links, a work tree of git made by the test, names beyond
 ASCII and a path of more than 260 bytes) and of the two sections.
@@ -317,3 +405,67 @@ a string it does not expect: 1,324,780 characters, against the
 8,199,165 that were taken. The reader stays the crate, since another
 one is another program to install or another language to link; those
 three are faults of the crate to be mended in it.
+
+Since 2026-12-13 a file is read page by page, and a page the reader
+ends on loses only itself. The same command on 2026-12-14, at the
+revision `f48a461` with `pdftotext` 26.01.0, for the same home
+directory as it was that day, with other files than on 2026-12-09:
+
+```
+511 files named as PDF files
+
+| what came of a file | files | pdftotext has a text | characters | of pdftotext |
+|---|---|---|---|---|
+| chunks | 404 | 399 | 9405924 | 9445109 |
+| read, no chunk | 101 | 6 | 0 | 347 |
+| not read | 0 | 0 | 0 | 0 |
+| no PDF file | 6 | 0 | 0 | 0 |
+
+17406 chunks of 6207 pages
+
+| how the reader ended on a file not read | files | pdftotext has a text | of pdftotext |
+|---|---|---|---|
+```
+
+No file is one that is not read: a file of which no page can be
+read is now one that is read and gives no chunk. What the other
+reader takes and this one loses is 347 characters in 6 files,
+against 1,326,789 in 17 before, and 9,405,924 characters are taken.
+One of the files, a fixture of a PDF reader, has a form that is
+drawn within itself: the first run of this count ended there with
+the stack of its thread, which is why such a page is not read. At
+the revision `ba4c8ca`, where a page was left out for every form
+its resources name, drawn or not, the same count had 393 files with
+chunks and 91,147 characters that only the other reader took.
+
+By hand on 2026-12-13, at the revision `ba4c8ca` with the executable
+of `cargo build --release`, the GGUF of nomic-embed-text v1.5
+`Q4_K_M` and the 20 threads of an Intel Core i7-12700H: a directory
+of a manual of 409 pages as a PDF file of 14,372,917 bytes, which
+gave no record before, and of the same manual as a text of 1,147,242
+bytes, which was over the limit there was. The run printed
+
+```
+{"files":2,"records":1962,"added":2,"changed":0,"removed":0,"unchanged":0,"embedded":1962,"passed_over":0,"rebuilt":false,"compacted":false,"git":false,"bytes":8074984}
+```
+
+in 4 minutes 20 seconds, and a search in words found pages of the
+PDF file and lines of the text. With the engine of the tests
+(`--features fake-embedder`, `-m fake:8`) a text of 200 MiB was
+205,826 records in a file of 235,049,792 bytes, in 13 seconds; the
+same run gave the same line under `ulimit -d 100000`, a limit of the
+data of the process that is less than half of the file.
+
+By hand on 2026-12-14, an index that aildb 0.3.0 made, the
+executable of its release with a card, of a directory of a text of
+20 bytes and one of 1,380,007: it printed `"records":1` and
+`"passed_over":1`. The executable of `cargo build --release` at the
+revision `faced72`, with no option, then printed
+
+```
+{"files":2,"records":1537,"added":0,"changed":1,"removed":0,"unchanged":1,"embedded":1536,"passed_over":0,"rebuilt":false,"compacted":false,"git":false,"bytes":6335968}
+```
+
+and a second run of it `"unchanged":2` and `"embedded":0`. A search
+in words by aildb 0.3.0 of the index so written found the short
+text.

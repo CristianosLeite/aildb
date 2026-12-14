@@ -41,7 +41,21 @@ pub fn compact_as(path: &Path, groups: Option<bool>) -> Result<Compacted> {
     // the lock before the index is read: what is read is then what is
     // written again, and the files beside the index are this writer's
     // alone
-    let held = lock(path)?;
+    written(path, groups, lock(path)?)
+}
+
+/// `compact_as` of the index that `writer` wrote, under the lock the
+/// writer has: no other writer has the file between what this one
+/// published and the compaction, which so writes again the index
+/// that the writer left and no other. What the writer added and did
+/// not publish is no part of it.
+pub fn compact_held(writer: Writer, groups: Option<bool>) -> Result<Compacted> {
+    let (path, held) = writer.into_lock();
+    crate::hook::stop("compaction-begins");
+    written(&path, groups, held)
+}
+
+fn written(path: &Path, groups: Option<bool>, held: std::fs::File) -> Result<Compacted> {
     let index = Index::open(path)?;
     index.verify()?;
     let bytes_before = index.end() + index.tail();

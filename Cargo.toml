@@ -1,6 +1,6 @@
 [package]
 name = "aildb"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 rust-version = "1.90"
 description = "A local, file-based vector database in one executable"
@@ -55,3 +55,8 @@ harness = false
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+# the limit of the length of a file, by which a test has a write end
+# before it is whole
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2.191"
