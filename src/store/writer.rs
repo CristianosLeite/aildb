@@ -462,7 +462,8 @@ impl Writer {
 
     /// The segments that were added since `mark` was taken are no
     /// longer to be of the index, and their bytes are taken away. The
-    /// mark is one of this writer, taken since its last publication
+    /// mark is one of this writer, taken since its last publication,
+    /// which a publication that was refused is not,
     /// and not after a mark it went back to since: any other is
     /// refused, and nothing is changed. What a publication wrote is of
     /// the index and is not taken back, and a mark that was taken of
@@ -537,19 +538,25 @@ impl Writer {
     /// name. `Error::Unconfirmed` says that the index is the new one
     /// and that the system did not confirm it is on the disk.
     pub fn publish(&mut self) -> Result<u64> {
-        // the marks that were taken are of what is published now
-        self.marks.clear();
-        self.root.segments.retain(|s| s.live() > 0);
-        self.root.sequence += 1;
-        self.root.validate()?;
+        // the root that is to be written is made beside the one the
+        // writer has: if it is refused, or is not written, the writer
+        // is as it was, with its marks, and what it added can still
+        // be taken back
+        let mut root = self.root.clone();
+        root.segments.retain(|s| s.live() > 0);
+        root.sequence += 1;
+        root.validate()?;
         if self.unsynced {
             self.file.sync_data().map_err(|e| self.write_error(e))?;
         }
         crate::hook::stop("segments-synced");
-        let block = self.root.block();
+        let block = root.block();
         self.file
             .write_all(&block)
             .map_err(|e| self.write_error(e))?;
+        // the marks that were taken are of what is published now
+        self.root = root;
+        self.marks.clear();
         self.end += block.len() as u64;
         self.unsynced = false;
         let len = self.end;

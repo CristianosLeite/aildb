@@ -435,3 +435,30 @@ fn a_mark_of_what_was_taken_back_is_of_no_use() {
     assert!(names(&path).contains(&"g0".to_string()));
     Index::open(&path).unwrap().verify().unwrap();
 }
+
+#[test]
+fn a_publication_that_is_refused_keeps_the_marks() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("i.aildb");
+    let mut w = Writer::create(&path, header()).unwrap();
+    add(&mut w, "a", 1);
+    let len = w.publish().unwrap();
+    let mark = w.mark();
+    add(&mut w, "b", 1);
+    // a section whose name a root does not take
+    w.sections().insert("Not A Name".to_string(), vec![1]);
+    assert!(matches!(w.publish(), Err(Error::Invalid(_))));
+    assert_eq!(names(&path), ["a0"]);
+    assert_eq!(Index::open(&path).unwrap().root().sequence, 1);
+    // without it, what was added is taken back by the mark of before
+    w.sections().remove("Not A Name");
+    w.back_to(&mark).unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), len);
+    add(&mut w, "c", 1);
+    w.publish().unwrap();
+    assert_eq!(names(&path), ["a0", "c0"]);
+    let index = Index::open(&path).unwrap();
+    index.verify().unwrap();
+    // the publication that was refused took no sequence
+    assert_eq!(index.root().sequence, 2);
+}
