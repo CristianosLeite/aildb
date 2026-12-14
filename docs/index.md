@@ -37,8 +37,12 @@ bytes is not read.
 
 A PDF file, one whose name ends with `.pdf` in either case and whose
 bytes begin with `%PDF-`, is read for the text of its pages, up to
-67108864 bytes. One that cannot be read as a PDF file gives no
-record, and one of that name that is text is cut as text.
+67108864 bytes. It is read page by page: a page that cannot be read
+gives no record, and the other pages give theirs. So does a page
+whose resources name a form that is drawn within itself, or that is
+its own parent in the tree of the pages, which the reader would not
+come to the end of. One that cannot be read as a PDF file at all
+gives no record, and one of that name that is text is cut as text.
 
 ## How a file is cut
 
@@ -249,7 +253,8 @@ kinds of data part, so the data stay as they are.
 ## What was checked
 
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
-byte, and files that are none. `tests/index_chunk.rs`, `tests/index_tree.rs` and
+byte, files of which a page cannot be read, has a form within
+itself or is its own parent, and files that are none. `tests/index_chunk.rs`, `tests/index_tree.rs` and
 `tests/index_state.rs` are of the cut, of the files that are taken
 (a walk, links, a work tree of git made by the test, names beyond
 ASCII and a path of more than 260 bytes) and of the two sections.
