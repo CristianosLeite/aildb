@@ -8,8 +8,11 @@
 mod common;
 
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
-use aildb::index::{Options, Partial, partial, run};
+use aildb::index::state::{MANIFEST, Manifest};
+use aildb::index::{BATCH, Options, Partial, Summary, partial, run};
 use aildb::store::Index;
 
 fn said(dir: &Path) -> Vec<Partial> {
@@ -115,4 +118,76 @@ fn an_index_made_anew_says_them_again() {
 #[test]
 fn an_index_of_no_directory_names_none() {
     assert!(partial(&Default::default()).unwrap().is_empty());
+}
+
+/// What a run that was ended says of the index is what the index that
+/// is published has: its files, its records and its pages that were
+/// not read.
+fn is_what_is_published(dir: &Path, done: &Summary) {
+    assert!(done.stopped);
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    let manifest = Manifest::decode(&index.root().sections[MANIFEST]).unwrap();
+    assert_eq!(done.files, manifest.files.len() as u64);
+    assert_eq!(done.records, index.root().live());
+    assert_eq!(done.records, index.verify().unwrap().records);
+    assert_eq!(done.partial, partial(&index.root().sections).unwrap());
+}
+
+#[test]
+fn a_run_ended_while_it_makes_the_index_anew_says_the_one_that_is_published() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"a zebra has stripes\n").unwrap();
+    let holed = common::pdf_without_page(common::pdf_file(&[&["first"], &["second"]]), 2);
+    std::fs::write(dir.join("holed.pdf"), &holed).unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        ..Default::default()
+    };
+    let first = run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!((first.files, first.records), (2, 2));
+    assert_eq!(first.partial, [of("holed.pdf", &[2])]);
+
+    // another model, and told to end before anything is published:
+    // the index is still the one of the first run, all of it
+    let stop = Arc::new(AtomicBool::new(true));
+    let other = Options {
+        model: Some("fake:16".into()),
+        stop: Some(stop.clone()),
+        ..Default::default()
+    };
+    let done = run(&dir, &other, &mut |_| {}).unwrap();
+    assert!(done.rebuilt);
+    assert_eq!((done.files, done.records), (2, 2));
+    assert_eq!(done.partial, first.partial);
+    is_what_is_published(&dir, &done);
+    assert_eq!(
+        Index::open(&dir.join(".aildb")).unwrap().header().dimension,
+        8
+    );
+
+    // told to end after the first batch is published, within a file
+    // that is read in parts: the index is the new one, with the files
+    // of that batch and without the one that was being read
+    let mut long = String::new();
+    while long.len() < 2 << 20 {
+        long.push_str(&format!("{}\n\n", "word ".repeat(100)));
+    }
+    std::fs::write(dir.join("long.txt"), &long).unwrap();
+    stop.store(false, Ordering::Relaxed);
+    let done = run(&dir, &other, &mut |p| {
+        if p.embedded > BATCH as u64 + 2 {
+            stop.store(true, Ordering::Relaxed);
+        }
+    })
+    .unwrap();
+    assert!(done.rebuilt);
+    assert_eq!((done.files, done.records), (2, 2));
+    assert_eq!(done.partial, [of("holed.pdf", &[2])]);
+    is_what_is_published(&dir, &done);
+    assert_eq!(
+        Index::open(&dir.join(".aildb")).unwrap().header().dimension,
+        16
+    );
 }

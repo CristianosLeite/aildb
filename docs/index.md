@@ -120,7 +120,7 @@ command is started in.
 
 | Member | Is |
 |---|---|
-| `files` | the files the index knows, with those that gave no record |
+| `files` | the files the index knows, with those that gave no record. In the line of a run that was ended, those of the index that is published, as `records` and `partial` are: the index of before, whole, if the run was to make it anew and published nothing |
 | `records` | the records of the index |
 | `added`, `changed`, `removed`, `unchanged` | the files that were new, that had other bytes, that went away, and that were as the index had them |
 | `embedded` | the chunks this run embedded |
