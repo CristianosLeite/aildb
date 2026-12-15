@@ -1,0 +1,300 @@
+//! A document of Word read for its headings, its paragraphs and its
+//! tables, and cut into chunks. The file of the tests is written part
+//! by part by `common::docx_file`.
+
+mod common;
+
+use aildb::index::chunk::Limits;
+use aildb::index::docx::{self, Block};
+use aildb::index::extract::{self, Place};
+use common::{docx_file, docx_h as h, docx_p as p, docx_table as table};
+
+fn heading(text: &str) -> Block {
+    Block::Heading(text.to_string())
+}
+
+fn paragraph(text: &str) -> Block {
+    Block::Paragraph(text.to_string())
+}
+
+fn rows(rows: &[&[&str]]) -> Block {
+    Block::Table(
+        rows.iter()
+            .map(|r| r.iter().map(|c| c.to_string()).collect())
+            .collect(),
+    )
+}
+
+/// A letter with two sections, the second with a table.
+fn letter() -> String {
+    [
+        p("Before any heading."),
+        h("The zebra"),
+        p("It has stripes."),
+        p("It lives in Africa & eats grass."),
+        h("The tools"),
+        p("A list of them:"),
+        table(&[
+            &["Tool", "Use"],
+            &["Hammer", "Drives a nail"],
+            &["Saw", "Cuts wood"],
+        ]),
+        p("After the table."),
+    ]
+    .concat()
+}
+
+#[test]
+fn the_blocks_of_a_document_in_their_order() {
+    let read = docx::blocks(&docx_file(&letter())).unwrap();
+    assert_eq!(
+        read,
+        [
+            paragraph("Before any heading."),
+            heading("The zebra"),
+            paragraph("It has stripes."),
+            paragraph("It lives in Africa & eats grass."),
+            heading("The tools"),
+            paragraph("A list of them:"),
+            rows(&[
+                &["Tool", "Use"],
+                &["Hammer", "Drives a nail"],
+                &["Saw", "Cuts wood"]
+            ]),
+            paragraph("After the table."),
+        ]
+    );
+}
+
+#[test]
+fn what_a_paragraph_and_a_cell_are_made_of() {
+    let body = [
+        // runs, a tab, a line break, a reference by its number, a
+        // text that was deleted and the code of a field
+        r#"<w:p><w:r><w:t xml:space="preserve">one </w:t></w:r><w:r><w:t>two</w:t><w:tab/><w:t>three</w:t><w:br/><w:t>four &#233;&#x41;&lt;</w:t></w:r><w:del><w:r><w:delText>gone</w:delText></w:r></w:del><w:r><w:instrText>PAGE</w:instrText></w:r></w:p>"#.to_string(),
+        // a paragraph without text is no block
+        "<w:p/>".to_string(),
+        "<w:p><w:pPr><w:pStyle w:val=\"Normal\"/></w:pPr></w:p>".to_string(),
+        // a heading by a level of the outline, and the level of the
+        // text of the body, which is none
+        r#"<w:p><w:pPr><w:outlineLvl w:val="1"/></w:pPr><w:r><w:t>By its level</w:t></w:r></w:p>"#.to_string(),
+        r#"<w:p><w:pPr><w:outlineLvl w:val="9"/></w:pPr><w:r><w:t>Of the body</w:t></w:r></w:p>"#.to_string(),
+        // a text box: its paragraphs are of the paragraph they are
+        // in, once, and not what is kept for an older program
+        r#"<w:p><w:r><w:t>outside</w:t></w:r><w:r><mc:AlternateContent><mc:Choice><w:txbxContent><w:p><w:r><w:t>in the box</w:t></w:r></w:p></w:txbxContent></mc:Choice><mc:Fallback><w:txbxContent><w:p><w:r><w:t>in the box</w:t></w:r></w:p></w:txbxContent></mc:Fallback></mc:AlternateContent></w:r></w:p>"#.to_string(),
+        // a cell of two paragraphs, one of nothing, a table within a
+        // cell, and a row of nothing
+        format!(
+            "<w:tbl><w:tr><w:tc>{}{}</w:tc><w:tc/><w:tc>{}</w:tc></w:tr><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>",
+            p("first"),
+            p("second"),
+            table(&[&["inner", "table"]])
+        ),
+        // a table without text is no block
+        "<w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>".to_string(),
+    ]
+    .concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(
+        read,
+        [
+            paragraph("one two three four éA<"),
+            heading("By its level"),
+            paragraph("Of the body"),
+            paragraph("outside in the box"),
+            rows(&[&["first second", "", "inner table"], &[""]]),
+        ]
+    );
+}
+
+#[test]
+fn what_is_no_document() {
+    assert_eq!(docx::blocks(b""), None);
+    assert_eq!(docx::blocks(b"PK\x03\x04 nothing"), None);
+    let other = common::zip_file(&[("a.txt", b"a text")]);
+    assert_eq!(docx::blocks(&other), None);
+    // one whose XML does not end, within a paragraph and after one
+    let cut = common::zip_file(&[("word/document.xml", b"<w:document><w:body><w:p><w:r><w:t>a")]);
+    assert_eq!(docx::blocks(&cut), None);
+    let bad = common::zip_file(&[("word/document.xml", b"<w:document><w:body></w:p>")]);
+    assert_eq!(docx::blocks(&bad), None);
+    // one without styles: a heading is one by the name of its style
+    let plain = common::zip_file(&[(
+        "word/document.xml",
+        br#"<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>A</w:t></w:r></w:p><w:p><w:r><w:t>b</w:t></w:r></w:p></w:body></w:document>"#,
+    )]);
+    assert_eq!(
+        docx::blocks(&plain).unwrap(),
+        [heading("A"), paragraph("b")]
+    );
+    // and an empty document has no block
+    assert_eq!(docx::blocks(&docx_file("")).unwrap(), []);
+}
+
+/// The table of a chunk that is rows of one: its number, and the
+/// first and the last row.
+type Rows = Option<(u64, u32, u32)>;
+
+/// What a chunk is: its text, its first and last block, the heading
+/// it is under and the rows of its table.
+type Said<'a> = (&'a str, usize, usize, &'a str, Rows);
+
+fn said<'a>(chunks: &'a [aildb::index::chunk::Chunk], places: &'a [Place]) -> Vec<Said<'a>> {
+    assert_eq!(chunks.len(), places.len());
+    chunks
+        .iter()
+        .zip(places)
+        .map(|(c, p)| match p {
+            Place::Blocks { heading, table } => {
+                (c.text.as_str(), c.start, c.end, heading.as_str(), *table)
+            }
+            other => panic!("{other:?} is no place of a document"),
+        })
+        .collect()
+}
+
+#[test]
+fn a_chunk_is_the_paragraphs_under_a_heading_or_the_rows_of_a_table() {
+    let read = docx::blocks(&docx_file(&letter())).unwrap();
+    let (chunks, places) = docx::cut(&read, Limits::default());
+    assert_eq!(
+        said(&chunks, &places),
+        [
+            ("Before any heading.\n", 1, 1, "", None),
+            (
+                "The zebra\nIt has stripes.\nIt lives in Africa & eats grass.\n",
+                2,
+                4,
+                "The zebra",
+                None
+            ),
+            ("The tools\nA list of them:\n", 5, 6, "The tools", None),
+            (
+                "The tools\nTool | Use\nHammer | Drives a nail\nSaw | Cuts wood\n",
+                7,
+                7,
+                "The tools",
+                Some((1, 1, 3))
+            ),
+            ("The tools\nAfter the table.\n", 8, 8, "The tools", None),
+        ]
+    );
+}
+
+#[test]
+fn headings_with_nothing_under_them_and_a_table_under_one() {
+    let body = [
+        h("Alone"),
+        h("Above a table"),
+        table(&[&["a", "b"], &["", ""], &["c", ""]]),
+        table(&[&["x"]]),
+        h("The last"),
+    ]
+    .concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let (chunks, places) = docx::cut(&read, Limits::default());
+    assert_eq!(
+        said(&chunks, &places),
+        [
+            ("Alone\n", 1, 1, "Alone", None),
+            // the heading is of the range of the table under it; a
+            // row of nothing is no line and the rows keep their
+            // numbers; a cell of nothing at the end is not written
+            (
+                "Above a table\na | b\nc\n",
+                2,
+                3,
+                "Above a table",
+                Some((1, 1, 3))
+            ),
+            ("Above a table\nx\n", 4, 4, "Above a table", Some((2, 1, 1))),
+            ("The last\n", 5, 5, "The last", None),
+        ]
+    );
+}
+
+#[test]
+fn many_paragraphs_and_many_rows_are_several_chunks() {
+    let mut body = h("Notes");
+    for n in 1..=9 {
+        body.push_str(&p(&format!("paragraph number {n}")));
+    }
+    let many: Vec<[String; 2]> = (1..=9)
+        .map(|n| [format!("row {n}"), n.to_string()])
+        .collect();
+    let mut all: Vec<Vec<&str>> = vec![vec!["Name", "Count"]];
+    all.extend(many.iter().map(|r| vec![r[0].as_str(), r[1].as_str()]));
+    let refs: Vec<&[&str]> = all.iter().map(Vec::as_slice).collect();
+    body.push_str(&table(&refs));
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let limits = Limits {
+        lines: 4,
+        bytes: 1500,
+    };
+    let (chunks, places) = docx::cut(&read, limits);
+    let all = said(&chunks, &places);
+    let ranges: Vec<(usize, usize, Rows)> = all.iter().map(|s| (s.1, s.2, s.4)).collect();
+    assert_eq!(
+        ranges,
+        [
+            // the heading is the block 1, and of the first chunk
+            (1, 5, None),
+            (6, 9, None),
+            (10, 10, None),
+            // the table is the block 11; its first row is in every
+            // chunk and in the range of the first
+            (11, 11, Some((1, 1, 5))),
+            (11, 11, Some((1, 6, 9))),
+            (11, 11, Some((1, 10, 10))),
+        ]
+    );
+    assert!(
+        all.iter()
+            .all(|s| s.0.starts_with("Notes\n") && s.3 == "Notes")
+    );
+    assert_eq!(
+        all[1].0,
+        "Notes\nparagraph number 5\nparagraph number 6\nparagraph number 7\nparagraph number 8\n"
+    );
+    assert_eq!(all[5].0, "Notes\nName | Count\nrow 9 | 9\n");
+
+    // by the bytes: no chunk is longer, and a paragraph of more than
+    // a chunk is cut
+    let long = "word ".repeat(60);
+    let body = [h("Notes"), p(&long), p("the end")].concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let limits = Limits {
+        lines: 40,
+        bytes: 100,
+    };
+    let (chunks, places) = docx::cut(&read, limits);
+    assert!(chunks.len() > 3);
+    assert!(chunks.iter().all(|c| c.text.len() <= 100), "{chunks:?}");
+    let all = said(&chunks, &places);
+    assert_eq!((all[0].1, all[0].2), (1, 2));
+    assert!(all[1..all.len() - 1].iter().all(|s| (s.1, s.2) == (2, 2)));
+    assert_eq!(
+        *all.last().unwrap(),
+        ("Notes\nthe end\n", 3, 3, "Notes", None)
+    );
+    let again: String = all[..all.len() - 1]
+        .iter()
+        .map(|s| s.0.strip_prefix("Notes\n").unwrap().trim_end_matches('\n'))
+        .collect();
+    assert_eq!(again, long.trim_end());
+}
+
+#[test]
+fn the_reader_of_a_document() {
+    let bytes = docx_file(&letter());
+    let read = extract::extract("a/letter.docx", &bytes, Limits::default()).unwrap();
+    assert_eq!(read.format, "docx");
+    assert_eq!((read.chunks.len(), read.places.len()), (5, 5));
+    // under the name of a workbook it is a document still
+    let read = extract::extract("a/letter.xlsx", &bytes, Limits::default()).unwrap();
+    assert_eq!(read.format, "docx");
+    // a package that has the part of a document and cannot be read
+    // as one gives nothing
+    let none = common::zip_file(&[("word/document.xml", b"<w:document><w:body><w:p>")]);
+    assert_eq!(extract::extract("a.docx", &none, Limits::default()), None);
+}

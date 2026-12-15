@@ -358,6 +358,14 @@ What is done, under the step of `TODO.md` it was an item of.
   the sheet repeats; its record says the sheet and the range of its
   cells (`sheet`, `cells`, as `Prices` and `A2:F40`) and its first
   and last row (`docs/index.md`, 2026-12-15).
+- [x] A document of Word (`.docx`) indexed by its headings, its
+  paragraphs and its tables in their order, read from the part
+  `word/document.xml` with the crates `zip` and `quick-xml`: a
+  chunk is the paragraphs under a heading, or rows of a table under
+  its first row, and begins with the heading; its record says the
+  heading (`heading`), the first and the last block it is of, and
+  for a table its number and its rows (`table`, `first_row`,
+  `last_row`) (`docs/index.md`, 2026-12-15).
 
 ## 7. The MCP server
 

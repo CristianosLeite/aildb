@@ -2,6 +2,7 @@
 //! refreshed from the files of the directory (`docs/index.md`).
 
 pub mod chunk;
+pub mod docx;
 pub mod extract;
 pub mod state;
 pub mod tree;
@@ -366,6 +367,13 @@ impl Part<'_, '_> {
                 let name = match place {
                     None => format!("{}:{}-{}", path, c.start, c.end),
                     Some(Place::Cells { sheet, cells }) => format!("{path}:{sheet}!{cells}"),
+                    Some(Place::Blocks { table: None, .. }) => {
+                        format!("{}:{}-{}", path, c.start, c.end)
+                    }
+                    Some(Place::Blocks {
+                        table: Some((_, first, last)),
+                        ..
+                    }) => format!("{}:{}-{}:{first}-{last}", path, c.start, c.end),
                 };
                 let mut record = Record::new(name)
                     .with("path", Value::Text(path.to_string()))
@@ -378,6 +386,17 @@ impl Part<'_, '_> {
                         record = record
                             .with("sheet", Value::Text(sheet.clone()))
                             .with("cells", Value::Text(cells.clone()));
+                    }
+                    Some(Place::Blocks { heading, table }) => {
+                        if !heading.is_empty() {
+                            record = record.with("heading", Value::Text(heading.clone()));
+                        }
+                        if let Some((number, first, last)) = table {
+                            record = record
+                                .with("table", Value::Integer(*number as i64))
+                                .with("first_row", Value::Integer(i64::from(*first)))
+                                .with("last_row", Value::Integer(i64::from(*last)));
+                        }
                     }
                 }
                 records.push(record);

@@ -59,9 +59,6 @@ open for review.
 - [ ] **v0.4.0** Make one record per PNG or JPEG image with the
   embedder of step 5. With a text-only model, report skipped images
   and continue indexing text.
-- [ ] **v0.4.0** Try `zip` and `quick-xml` for Word documents (`.docx`).
-  Read headings, paragraphs and tables in document order. Keep the
-  section heading and paragraph or table position with each chunk.
 - [ ] **v0.4.0** Extend the manifest rules to revisit previously
   skipped formats and files whose reader changed. Test that a second
   run skips unchanged files and that editing or deleting a file

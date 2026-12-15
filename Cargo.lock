@@ -49,6 +49,7 @@ dependencies = [
  "llama-cpp-sys-2",
  "memmap2",
  "pdf-extract",
+ "quick-xml",
  "rayon",
  "serde_json",
  "sha2 0.11.3",

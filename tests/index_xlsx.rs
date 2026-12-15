@@ -18,6 +18,7 @@ fn row(number: u32, cells: &[(u32, &str)]) -> Row {
 fn cells(place: &Place) -> (&str, &str) {
     match place {
         Place::Cells { sheet, cells } => (sheet, cells),
+        other => panic!("{other:?} is no place of a workbook"),
     }
 }
 

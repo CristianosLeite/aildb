@@ -188,6 +188,28 @@ refused by the command itself.
   the workbook names, which few workbooks have. The date of a cell
   is written without the crate `chrono`, from the numbers that
   `calamine` gives. Waits for review.
+- **A document of Word is blocks under their heading**
+  (2026-12-15). `word/document.xml` is read with `quick-xml` 0.42
+  as events, with no model of the document: a paragraph is the text
+  of its `w:t`, a heading is a paragraph whose style
+  `word/styles.xml` names `heading N` or `Title` (the name of a
+  style is in English in the file whatever the language of Word,
+  where its identifier is `Ttulo1` in Portuguese) or that has a
+  level of the outline, and a table is rows of cells. A chunk
+  begins with the nearest heading, as a chunk of a sheet begins
+  with its headings, since a paragraph of a section says little of
+  what it is about by itself; a table is cut apart from the
+  paragraphs, so that its record says its number and its rows and
+  a window can draw them. `chunk::under` cuts both, and the rows of
+  a sheet. In that version of the crate a name and the value of an
+  attribute are texts and a reference as `&amp;` is an event of
+  its own (`GeneralRef`), which the reader resolves for the five of
+  XML and for a character by its number. Rejected: a crate that
+  reads documents of Word into a model, which is more code than
+  the three elements that are asked of it; the path of the headings
+  above a block, which is long for what a chunk begins with. The
+  headers, the footers and the notes are other parts and are not
+  read. Waits for review.
 - **A file is read page by page** (2026-12-13). The crate gives the
   pages by a loop that a panic at any page ends, so one page lost
   the file: a manual of 409 pages gave nothing. The file is opened

@@ -606,6 +606,69 @@ fn a_workbook_is_indexed_by_the_rows_of_its_sheets() {
 }
 
 #[test]
+fn a_document_is_indexed_by_its_headings_and_its_tables() {
+    use common::{docx_h, docx_p, docx_table};
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    let body = [
+        docx_h("The tools"),
+        docx_p("A list of them:"),
+        docx_table(&[&["Tool", "Use"], &["Hammer", "Drives a nail"]]),
+    ]
+    .concat();
+    put(&dir, "letters/tools.docx", &common::docx_file(&body));
+    // a file of that name that is a text is taken for what it is
+    put(&dir, "notes.docx", b"only text\n");
+    let r = line(&index(&dir, &["-m", "fake:16"]));
+    assert_eq!(r["files"], 2);
+    assert_eq!(r["records"], 3);
+    assert_eq!(r["passed_over"], 0);
+    assert_eq!(
+        names(&dir),
+        [
+            "letters/tools.docx:1-2",
+            "letters/tools.docx:3-3:1-2",
+            "notes.docx:1-1"
+        ]
+    );
+    let index_file = Index::open(&dir.join(".aildb")).unwrap();
+    let s = &index_file.segments()[0];
+    let records = index_file.records(s).unwrap();
+    let at = |name: &str| {
+        (0..records.len())
+            .find(|i| records.get(*i).unwrap().name == name)
+            .unwrap()
+    };
+    let table = at("letters/tools.docx:3-3:1-2");
+    let fields = format!("{:?}", records.get(table).unwrap().to_owned().fields);
+    for field in [
+        "\"path\": Text(\"letters/tools.docx\")",
+        "\"start\": Integer(3)",
+        "\"end\": Integer(3)",
+        "\"language\": Text(\"docx\")",
+        "\"heading\": Text(\"The tools\")",
+        "\"table\": Integer(1)",
+        "\"first_row\": Integer(1)",
+        "\"last_row\": Integer(2)",
+    ] {
+        assert!(fields.contains(field), "{field} in {fields}");
+    }
+    let text = at("letters/tools.docx:1-2");
+    let fields = format!("{:?}", records.get(text).unwrap().to_owned().fields);
+    assert!(
+        fields.contains("\"heading\": Text(\"The tools\")"),
+        "{fields}"
+    );
+    assert!(!fields.contains("table"), "{fields}");
+    let data = index_file.data(s).unwrap().unwrap();
+    assert_eq!(data.get(text).unwrap(), b"The tools\nA list of them:\n");
+    assert_eq!(
+        data.get(table).unwrap(),
+        b"The tools\nTool | Use\nHammer | Drives a nail\n"
+    );
+}
+
+#[test]
 fn a_run_that_leaves_many_segments_compacts() {
     let top = tempfile::tempdir().unwrap();
     let dir = top.path().join("d");

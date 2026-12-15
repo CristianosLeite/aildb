@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use super::chunk::{self, Chunk, Limits};
+use super::docx;
 use super::xlsx;
 
 /// Where a chunk is in its file, for a format whose chunks are not
@@ -16,6 +17,17 @@ pub enum Place {
     /// range of the cells as Excel writes it, `A2:F40`. `start` and
     /// `end` of the chunk are its first and its last row.
     Cells { sheet: String, cells: String },
+    /// Blocks of a document of Word, which are numbered from 1 in
+    /// their order, a heading, a paragraph and a table each one:
+    /// `start` and `end` of the chunk are its first and its last
+    /// block. `heading` is the heading the blocks are under, empty
+    /// where they are under none, and `table` says of a chunk that
+    /// is rows of a table the number of the table among those of
+    /// the document, from 1, and its first and its last row, from 1.
+    Blocks {
+        heading: String,
+        table: Option<(u64, u32, u32)>,
+    },
 }
 
 /// What a reader gives of a file.
@@ -268,7 +280,8 @@ impl FileExtractor for Xlsx {
     }
 }
 
-/// A document of Word, as a workbook of Excel is.
+/// A document of Word, read for its headings, its paragraphs and its
+/// tables (`docx::blocks`, `docx::cut`).
 pub struct Docx;
 
 impl FileExtractor for Docx {
@@ -292,9 +305,12 @@ impl FileExtractor for Docx {
         true
     }
 
-    fn extract(&self, _: &[u8], _: Limits) -> Option<Extracted> {
+    fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted> {
+        let (chunks, places) = docx::cut(&docx::blocks(bytes)?, limits);
         Some(Extracted {
             format: self.format(),
+            chunks,
+            places,
             ..Extracted::default()
         })
     }

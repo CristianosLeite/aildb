@@ -5,7 +5,7 @@ use std::io::Cursor;
 
 use calamine::{DataRef, Reader, SheetType, Xlsx};
 
-use super::chunk::{Chunk, Limits};
+use super::chunk::{Chunk, Limits, under};
 use super::extract::Place;
 
 /// A row of a sheet that has a cell with something in it.
@@ -115,7 +115,7 @@ const BETWEEN: &str = " | ";
 /// A row as a line of text: its cells from the column `first` of the
 /// sheet to the last it has, with nothing for one that is empty, so
 /// that a cell is under the heading of its column.
-fn line(row: &Row, first: u32) -> String {
+pub fn line(row: &Row, first: u32) -> String {
     let mut out = String::new();
     let mut next = first;
     for (column, text) in &row.cells {
@@ -166,19 +166,6 @@ pub fn range(columns: (u32, u32), rows: (u32, u32)) -> String {
     )
 }
 
-/// The longest beginning of `text` of at most `bytes` bytes that ends
-/// at a character, and of one character at least.
-fn piece(text: &str, bytes: usize) -> &str {
-    let mut end = bytes.min(text.len());
-    while end > 0 && !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    if end == 0 {
-        end = text.chars().next().map_or(0, char::len_utf8);
-    }
-    &text[..end]
-}
-
 /// The chunks of the sheets of a workbook, each with its place. A
 /// chunk is rows of one sheet that follow one another, at most
 /// `limits.lines` of them and `limits.bytes` bytes with what it
@@ -197,24 +184,12 @@ pub fn cut(sheets: &[Sheet], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
         let Some(columns) = sheet.columns() else {
             continue;
         };
-        let name = line(
-            &Row {
-                number: 0,
-                cells: vec![(0, sheet.name.clone())],
-            },
-            0,
-        );
-        let headings = line(&sheet.rows[0], columns.0);
-        let half = limits.bytes / 2;
-        let (begins, headed) = if name.len() + 1 + headings.len() < half {
-            (format!("{name}\n{headings}\n"), true)
-        } else if name.len() < half {
-            (format!("{name}\n"), false)
-        } else {
-            (String::new(), false)
-        };
-        let room = limits.bytes - begins.len();
-        let mut push = |text: String, rows: (u32, u32)| {
+        let lines: Vec<(u32, String)> = sheet
+            .rows
+            .iter()
+            .map(|row| (row.number, line(row, columns.0)))
+            .collect();
+        for (text, rows) in under(&sheet.name, &lines, true, limits) {
             chunks.push(Chunk {
                 start: rows.0 as usize,
                 end: rows.1 as usize,
@@ -224,50 +199,6 @@ pub fn cut(sheets: &[Sheet], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
                 sheet: sheet.name.clone(),
                 cells: range(columns, rows),
             });
-        };
-        // the rows of the chunk that is being made, and its text
-        // after what it begins with
-        let mut rows: Option<(u32, u32)> = None;
-        let mut text = String::new();
-        let mut count = 0;
-        // the first row is in what the first chunk begins with, where
-        // the headings are repeated
-        let first = sheet.rows[0].number;
-        if headed {
-            rows = Some((first, first));
-        }
-        for row in &sheet.rows[usize::from(headed)..] {
-            let said = line(row, columns.0);
-            if count == limits.lines || text.len() + said.len() + 1 > room {
-                if let Some(of) = rows.take() {
-                    push(format!("{begins}{text}"), of);
-                }
-                text.clear();
-                count = 0;
-            }
-            if said.len() + 1 > room {
-                // the row alone is more than a chunk: what was begun
-                // with the headings alone is of the first row
-                if let Some(of) = rows.take() {
-                    push(format!("{begins}{text}"), of);
-                    text.clear();
-                    count = 0;
-                }
-                let mut rest = said.as_str();
-                while !rest.is_empty() {
-                    let part = piece(rest, room.saturating_sub(1).max(1));
-                    push(format!("{begins}{part}\n"), (row.number, row.number));
-                    rest = &rest[part.len()..];
-                }
-                continue;
-            }
-            text.push_str(&said);
-            text.push('\n');
-            count += 1;
-            rows = Some((rows.map_or(row.number, |r| r.0), row.number));
-        }
-        if let Some(of) = rows {
-            push(format!("{begins}{text}"), of);
         }
     }
     (chunks, places)

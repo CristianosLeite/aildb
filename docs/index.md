@@ -68,8 +68,8 @@ the parts of the package is read for it (the crate `zip`). A package
 that has neither part, bytes that begin as a package and are none,
 and a file that has the name of a format and not its bytes are read
 as a text is, and give nothing if they are none. A file of one of
-the five formats is read whole into memory. The readers of `png`,
-`jpeg` and `docx` give no record yet
+the five formats is read whole into memory. The readers of `png`
+and `jpeg` give no record yet
 ([what is not done yet](#what-is-not-done-yet)).
 
 A workbook of Excel is read for the cells of its sheets (the crate
@@ -82,6 +82,24 @@ formula. The cells are read one by one as they come in the file,
 and a sheet is its rows that have a cell with something in it: no
 sheet is held as a rectangle of its cells. A workbook of which a
 sheet cannot be read gives no record.
+
+A document of Word is read for the blocks of its body, the part
+`word/document.xml` of its package (the crates `zip` and
+`quick-xml`), in their order: a heading, a paragraph and a table
+are each one, numbered from 1. A paragraph is the text of its runs
+as one line, with a blank for a tab and for a line break, and one
+without text is no block. It is a heading if its style is one that
+`word/styles.xml` names `heading 1` to `heading 9` or `Title`,
+whatever the style is called in the language of the program that
+wrote the file, or if it has a level of the outline; in a package
+without that part, if the name of its style begins with `Heading`
+or is `Title`. A table is its rows of cells: the paragraphs of a
+cell are one text, and so is a table within a cell. The paragraphs
+of a text box are of the paragraph that has the box, once. A text
+that was deleted while the changes are kept, the code of a field,
+the headers, the footers, the notes and the comments are not read.
+A document whose XML does not end, or of which a part has more than
+268435456 bytes, gives no record.
 
 A PDF file, one whose name ends with `.pdf` in either case and whose
 bytes begin with `%PDF-`, is read for the text of its pages. It is
@@ -151,6 +169,34 @@ chunk:
 | `sheet` | the name of the sheet, a text |
 | `cells` | the range of the cells as Excel writes it, a text: from the first column of the sheet and the first row of the chunk to the last column of the sheet and the last row of the chunk. The first chunk of a sheet has the row of the headings in its range, and the others have not |
 | data | the text of the chunk, unless `--store off` |
+
+A chunk of a document is the paragraphs that follow one another
+under a heading, a line each, at most `--lines` of them and
+`--bytes` bytes with the line every such chunk begins with, the
+heading. A heading ends the chunk before it; one with nothing under
+it before the next is a chunk alone, and the paragraphs before the
+first heading begin with none. A table is cut by itself, as the
+rows of a sheet are: a row is a line with ` | ` between its cells,
+without the cells that are empty at its end, and every chunk of the
+table begins with the heading it is under and with its first row,
+the headings of its columns. A row without a text is no line, and
+the rows keep their numbers. A heading of half the bytes of a chunk
+or more is left out of what the chunks begin with, and a paragraph
+or a row of more bytes than a chunk has left is cut at characters.
+The record of such a chunk:
+
+| | Is |
+|---|---|
+| name | `PATH:START-END`, and for rows of a table `PATH:START-END:FIRST-LAST`, as `letters/tools.docx:7-7:1-3` |
+| `path` | the path, a text |
+| `start`, `end` | the first and the last block of the chunk, from 1, integers. The heading is in the range of the first chunk under it, and a table is one block |
+| `language` | `docx` |
+| `heading` | the heading the blocks are under, a text; no field where they are under none |
+| `table` | for rows of a table, the number of the table among those of the document, from 1, an integer |
+| `first_row`, `last_row` | for rows of a table, the first and the last row of the chunk, from 1, integers. The first chunk of a table has the row of the headings in its range, and the others have not |
+| data | the text of the chunk, unless `--store off` |
+
+Only the nearest heading is kept, and not those above it.
 
 The first row is taken for the headings whatever it is: a sheet
 that begins with a title, or whose table begins further down, has
@@ -355,7 +401,7 @@ a vector.
 
 ## What is not done yet
 
-A file of PNG, of JPEG or of Word (`.docx`) is
+A file of PNG or of JPEG is
 known for what it is and gives no record yet, and a PDF file gives
 none for a page that is a picture of text.
 
@@ -415,6 +461,24 @@ engine of the tests of two workbooks that another program wrote,
 with texts that the cells share, dates and formulas, gave 20
 records and printed their rows with `search --data`; no figure of
 it is kept.
+`tests/index_docx.rs` reads documents that the test writes part by
+part: headings in a style that is called `Ttulo1` and named
+`heading 1`, by a level of the outline and, without the part of the
+styles, by the name of a style; runs with a tab, a line break and
+references; a text that was deleted, the code of a field, a text
+box with what is kept for an older program, a cell of two
+paragraphs, a table within a cell, a row and a table of nothing; a
+package that is no document and XML that does not end. It cuts them
+under their headings, a heading with nothing under it, a table
+under one and two tables that follow one another among them, by
+the lines and by the bytes of a chunk, and a paragraph of more than
+a chunk, whose pieces give it back. `tests/cli_index.rs` indexes a
+document beside a text of its name and compares the names, the
+fields and the data of its records. On 2026-12-15, on the
+development machine, a run with the engine of the tests of two
+documents that another program wrote gave 45 records, with the
+headings of their sections and the rows of their tables in what
+`search --data` printed; no figure of it is kept.
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
 byte, files of which a page cannot be read, draws a form within
 itself, names one there that it does not draw, or is its own

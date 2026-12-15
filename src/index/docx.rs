@@ -1,0 +1,397 @@
+//! A document of Word read for its headings, its paragraphs and its
+//! tables, in their order, and cut into chunks (`docs/index.md`, "A
+//! document of Word").
+
+use std::collections::BTreeSet;
+use std::io::{Cursor, Read};
+
+use quick_xml::Reader;
+use quick_xml::escape::resolve_predefined_entity;
+use quick_xml::events::{BytesStart, Event};
+
+use super::chunk::{Chunk, Limits, under};
+use super::extract::Place;
+
+/// A part of the body of a document, as it comes in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Block {
+    /// A paragraph in the style of a heading, or with a level of the
+    /// outline: its text.
+    Heading(String),
+    /// Any other paragraph that has text.
+    Paragraph(String),
+    /// A table: its rows, each the texts of its cells. The paragraphs
+    /// of a cell are one text with a blank between two, and so is a
+    /// table within a cell.
+    Table(Vec<Vec<String>>),
+}
+
+/// The bytes of a part of a package that are read: one of more is a
+/// document that cannot be read.
+pub const MAX_PART: u64 = 256 << 20;
+
+/// The text of a part of the package, or nothing where the package
+/// has no such part, or one that is not UTF-8 or too long.
+fn part(archive: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<String> {
+    let file = archive.by_name(name).ok()?;
+    let mut text = String::new();
+    file.take(MAX_PART + 1).read_to_string(&mut text).ok()?;
+    (text.len() as u64 <= MAX_PART).then_some(text)
+}
+
+/// The value of the attribute of an element whose name ends with
+/// `name` after its prefix, as `w:val`.
+fn attribute(element: &BytesStart, name: &str) -> Option<String> {
+    element
+        .attributes()
+        .flatten()
+        .find(|a| a.key.local_name().as_ref() == name)
+        .map(|a| a.value.into_owned())
+}
+
+/// What a reference of XML stands for: one of the five that XML
+/// names, or a character by its number.
+fn referred(name: &str) -> Option<String> {
+    if let Some(number) = name.strip_prefix('#') {
+        let code = match number.strip_prefix(['x', 'X']) {
+            Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+            None => number.parse().ok()?,
+        };
+        return char::from_u32(code).map(String::from);
+    }
+    resolve_predefined_entity(name).map(str::to_string)
+}
+
+/// The names of the styles of a document that are headings: those
+/// that `word/styles.xml` names `heading 1` to `heading 9` or
+/// `Title`, whatever they are called in the language of the program
+/// that wrote the document.
+fn headings(styles: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut reader = Reader::from_str(styles);
+    let mut style = None;
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) if e.local_name().as_ref() == "style" => {
+                style = attribute(&e, "styleId");
+            }
+            Ok(Event::End(e)) if e.local_name().as_ref() == "style" => style = None,
+            Ok(Event::Start(e) | Event::Empty(e)) if e.local_name().as_ref() == "name" => {
+                let named = attribute(&e, "val").unwrap_or_default().to_lowercase();
+                if (named.starts_with("heading ") || named == "title")
+                    && let Some(id) = &style
+                {
+                    out.insert(id.clone());
+                }
+            }
+            Ok(Event::Eof) | Err(_) => return out,
+            Ok(_) => {}
+        }
+    }
+}
+
+/// A table that is being read.
+#[derive(Default)]
+struct Table {
+    rows: Vec<Vec<String>>,
+    row: Vec<String>,
+    cell: String,
+}
+
+/// A text added to another with a blank between the two.
+fn join(to: &mut String, text: &str) {
+    let text = text.trim();
+    if text.is_empty() {
+        return;
+    }
+    if !to.is_empty() {
+        to.push(' ');
+    }
+    to.push_str(text);
+}
+
+/// The blocks of the body of a document, in their order, or nothing
+/// for bytes that cannot be read as a document: no package, one
+/// without `word/document.xml`, or one whose XML does not end. A
+/// paragraph without text is no block. What a paragraph has within
+/// it, as the paragraphs of a text box, is of its text, and what the
+/// document keeps for a program that cannot draw something
+/// (`Fallback`) and what was deleted are not read. The headers, the
+/// footers and the notes are other parts of the package, and are not
+/// read.
+pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
+    let body = part(&mut archive, "word/document.xml")?;
+    let styled = part(&mut archive, "word/styles.xml")
+        .map(|s| headings(&s))
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    let mut reader = Reader::from_str(&body);
+    // the tables that are open, the innermost last
+    let mut tables: Vec<Table> = Vec::new();
+    // the paragraphs that are open, and the text and the kind of the
+    // outermost
+    let mut paragraphs = 0usize;
+    let mut text = String::new();
+    let mut heading = false;
+    // whether the text of a run is being read, and how deep in what
+    // is not read
+    let mut run = false;
+    let mut skipped = 0usize;
+    loop {
+        let event = reader.read_event().ok()?;
+        if skipped > 0 {
+            match event {
+                Event::Start(_) => skipped += 1,
+                Event::End(_) => skipped -= 1,
+                Event::Eof => return None,
+                _ => {}
+            }
+            continue;
+        }
+        // an element that has nothing within it, as `<w:tab/>`
+        let empty = matches!(event, Event::Empty(_));
+        match event {
+            Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
+                "Fallback" if !empty => skipped = 1,
+                "tbl" if !empty => tables.push(Table::default()),
+                "tr" if !empty => {
+                    if let Some(t) = tables.last_mut() {
+                        t.row = Vec::new();
+                    }
+                }
+                "tc" => {
+                    if let Some(t) = tables.last_mut() {
+                        t.cell = String::new();
+                        if empty {
+                            // a cell of nothing is a cell of its row
+                            t.row.push(String::new());
+                        }
+                    }
+                }
+                "p" if !empty => {
+                    paragraphs += 1;
+                    if paragraphs == 1 {
+                        text.clear();
+                        heading = false;
+                    } else if !text.is_empty() && !text.ends_with(' ') {
+                        text.push(' ');
+                    }
+                }
+                "t" if !empty => run = paragraphs > 0,
+                "pStyle" if paragraphs == 1 => {
+                    let id = attribute(&e, "val").unwrap_or_default();
+                    let lower = id.to_lowercase();
+                    heading |= styled.contains(&id)
+                        || (styled.is_empty()
+                            && (lower.starts_with("heading") || lower == "title"));
+                }
+                // a level of the outline below the ninth is that of
+                // the text of the body
+                "outlineLvl" if paragraphs == 1 => {
+                    heading |= attribute(&e, "val")
+                        .and_then(|v| v.parse::<u8>().ok())
+                        .is_some_and(|level| level < 9);
+                }
+                "tab" | "br" | "cr"
+                    if paragraphs > 0 && !text.is_empty() && !text.ends_with(' ') =>
+                {
+                    text.push(' ');
+                }
+                _ => {}
+            },
+            Event::Text(t) if run => text.push_str(&t),
+            Event::CData(t) if run => text.push_str(&t),
+            Event::GeneralRef(r) if run => {
+                // a reference that names nothing known is left out
+                if let Some(said) = referred(&r) {
+                    text.push_str(&said);
+                }
+            }
+            Event::End(e) => match e.local_name().as_ref() {
+                "t" => run = false,
+                "p" if paragraphs > 0 => {
+                    paragraphs -= 1;
+                    if paragraphs > 0 {
+                        continue;
+                    }
+                    // a text of several lines is one line of a chunk
+                    let said = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                    text.clear();
+                    if said.is_empty() {
+                        continue;
+                    }
+                    match (tables.last_mut(), heading) {
+                        (Some(t), _) => join(&mut t.cell, &said),
+                        (None, true) => out.push(Block::Heading(said)),
+                        (None, false) => out.push(Block::Paragraph(said)),
+                    }
+                }
+                "tc" => {
+                    if let Some(t) = tables.last_mut() {
+                        let cell = std::mem::take(&mut t.cell);
+                        t.row.push(cell);
+                    }
+                }
+                "tr" => {
+                    if let Some(t) = tables.last_mut() {
+                        let row = std::mem::take(&mut t.row);
+                        t.rows.push(row);
+                    }
+                }
+                "tbl" => {
+                    let Some(done) = tables.pop() else {
+                        continue;
+                    };
+                    match tables.last_mut() {
+                        // a table within a cell is of the text of
+                        // that cell
+                        Some(outer) => {
+                            for cell in done.rows.iter().flatten() {
+                                join(&mut outer.cell, cell);
+                            }
+                        }
+                        // a table without a text in a cell is no
+                        // block
+                        None if done.rows.iter().flatten().any(|c| !c.is_empty()) => {
+                            out.push(Block::Table(done.rows));
+                        }
+                        None => {}
+                    }
+                }
+                _ => {}
+            },
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    // a document whose XML ended within a paragraph or a table was
+    // not read to its end
+    (paragraphs == 0 && tables.is_empty()).then_some(out)
+}
+
+/// What is between two cells of a row in the text of a chunk, as in
+/// that of a workbook.
+const BETWEEN: &str = " | ";
+
+/// The chunks of the blocks of a document, each with its place. The
+/// blocks are numbered from 1 in their order, a heading, a paragraph
+/// and a table each one, and `start` and `end` of a chunk are the
+/// numbers of its first and its last block.
+///
+/// The paragraphs that follow one another under a heading are cut as
+/// lines are (`chunk::under`): a line each, and every chunk begins
+/// with the heading on a line of its own. The heading is in the
+/// range of the first chunk under it, and is a chunk alone where
+/// nothing is under it. A table is cut by itself: a row is a line
+/// with ` | ` between its cells, and every chunk of the table begins
+/// with the heading it is under and with its first row, the headings
+/// of its columns.
+pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
+    let mut chunks = Vec::new();
+    let mut places = Vec::new();
+    // the heading that the blocks are under, and its number while
+    // nothing under it was cut
+    let mut heading = String::new();
+    let mut pending: Option<u32> = None;
+    // the paragraphs that follow one another, each with its number
+    let mut lines: Vec<(u32, String)> = Vec::new();
+    let mut tables = 0u64;
+    // the paragraphs that are waiting, cut under their heading
+    let flush = |lines: &mut Vec<(u32, String)>,
+                 heading: &str,
+                 pending: &mut Option<u32>,
+                 chunks: &mut Vec<Chunk>,
+                 places: &mut Vec<Place>| {
+        for (text, of) in under(heading, lines, false, limits) {
+            // the heading is in the range of the first chunk under it
+            let first = pending.take().unwrap_or(of.0);
+            chunks.push(Chunk {
+                start: first as usize,
+                end: of.1 as usize,
+                text,
+            });
+            places.push(Place::Blocks {
+                heading: heading.to_string(),
+                table: None,
+            });
+        }
+        lines.clear();
+    };
+    for (i, block) in blocks.iter().enumerate() {
+        let number = u32::try_from(i + 1).unwrap_or(u32::MAX);
+        match block {
+            Block::Heading(text) => {
+                flush(&mut lines, &heading, &mut pending, &mut chunks, &mut places);
+                if let Some(alone) = pending.take() {
+                    // nothing was under the heading before this one
+                    for (text, _) in under("", &[(alone, heading.clone())], false, limits) {
+                        chunks.push(Chunk {
+                            start: alone as usize,
+                            end: alone as usize,
+                            text,
+                        });
+                        places.push(Place::Blocks {
+                            heading: heading.clone(),
+                            table: None,
+                        });
+                    }
+                }
+                heading = text.clone();
+                pending = Some(number);
+            }
+            Block::Paragraph(text) => lines.push((number, text.clone())),
+            Block::Table(rows) => {
+                flush(&mut lines, &heading, &mut pending, &mut chunks, &mut places);
+                tables += 1;
+                let rows: Vec<(u32, String)> = rows
+                    .iter()
+                    .enumerate()
+                    // a row of nothing is no line, and the rows keep
+                    // their numbers
+                    .filter(|(_, cells)| cells.iter().any(|c| !c.is_empty()))
+                    .map(|(r, cells)| {
+                        // the cells that are empty at the end of a
+                        // row are not written
+                        let last = cells
+                            .iter()
+                            .rposition(|c| !c.is_empty())
+                            .map_or(0, |l| l + 1);
+                        (
+                            u32::try_from(r + 1).unwrap_or(u32::MAX),
+                            cells[..last].join(BETWEEN),
+                        )
+                    })
+                    .collect();
+                let first = pending.take().unwrap_or(number);
+                for (n, (text, of)) in under(&heading, &rows, true, limits).into_iter().enumerate()
+                {
+                    chunks.push(Chunk {
+                        start: if n == 0 { first } else { number } as usize,
+                        end: number as usize,
+                        text,
+                    });
+                    places.push(Place::Blocks {
+                        heading: heading.clone(),
+                        table: Some((tables, of.0, of.1)),
+                    });
+                }
+            }
+        }
+    }
+    flush(&mut lines, &heading, &mut pending, &mut chunks, &mut places);
+    if let Some(alone) = pending.take() {
+        for (text, _) in under("", &[(alone, heading.clone())], false, limits) {
+            chunks.push(Chunk {
+                start: alone as usize,
+                end: alone as usize,
+                text,
+            });
+            places.push(Place::Blocks {
+                heading: heading.clone(),
+                table: None,
+            });
+        }
+    }
+    (chunks, places)
+}
