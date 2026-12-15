@@ -42,6 +42,11 @@ open for review.
   was built and its test passed on a runner of GitHub, whose virtual
   card took three times what its processor took
   (`docs/embedding.md`).
+- [ ] The variant of Vulkan on a card of less than 4 GiB, as the
+  GeForce MX110 on which a person reported on 2026-12-15 that no
+  model ran: `aildb devices` and the run of each model there, with
+  what they print kept, and whether the error names the memory
+  (`docs/embedding.md`).
 - [ ] **v0.4.0** Let `Embedder` and `aildb embed` take an image.
   Use one model for both text and images in a mixed index. Include
   the GGUF file and its projector in the model identity. Start with
