@@ -191,6 +191,37 @@ fn a_run_says_what_it_could_not_read_and_goes_on() {
 }
 
 #[test]
+fn a_document_that_ends_before_its_body_does_gives_no_record() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    // the package is whole, and the XML of the document ends where a
+    // paragraph and a table end
+    let paragraph = format!("<w:document><w:body>{}", docx_p("a whole paragraph"));
+    let table = format!(
+        "<w:document><w:body>{}",
+        common::docx_table(&[&["a", "b"], &["c", "d"]])
+    );
+    for (name, xml) in [("paragraph.docx", &paragraph), ("table.docx", &table)] {
+        let bytes = zip_file(&[("word/document.xml", xml.as_bytes())]);
+        std::fs::write(dir.join(name), bytes).unwrap();
+    }
+    std::fs::write(dir.join("good.docx"), docx_file(&docx_p("a paragraph"))).unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        ..Default::default()
+    };
+    let done = run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!((done.files, done.records, done.passed_over), (3, 1, 2));
+    let why = "it cannot be read as a document of Word";
+    assert_eq!(
+        reasons(&done.skipped),
+        [("paragraph.docx", why), ("table.docx", why)]
+    );
+    assert_eq!(said(&dir), done.skipped);
+}
+
+#[test]
 fn the_parts_of_a_package_are_expanded_within_a_limit() {
     // a part of a million bytes that are few in the package
     let zeros = vec![0u8; 1_000_000];

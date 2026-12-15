@@ -180,6 +180,40 @@ fn what_is_no_document() {
     assert_eq!(docx::blocks(&cut), None);
     let bad = common::zip_file(&[("word/document.xml", b"<w:document><w:body></w:p>")]);
     assert_eq!(docx::blocks(&bad), None);
+    // one that ends where an element ends, with the body and the
+    // document still open: after a paragraph, after a table, and
+    // after the body
+    for ended in [
+        format!("<w:document><w:body>{}", p("a whole paragraph")),
+        format!(
+            "<w:document><w:body>{}{}",
+            p("above"),
+            table(&[&["a", "b"]])
+        ),
+        format!("<w:document><w:body>{}</w:body>", p("a whole paragraph")),
+    ] {
+        let cut = common::zip_file(&[("word/document.xml", ended.as_bytes())]);
+        assert_eq!(docx::blocks(&cut), None, "{ended}");
+        assert_eq!(
+            extract::extract("a.docx", &cut, Limits::default()),
+            Err("it cannot be read as a document of Word".to_string()),
+            "{ended}"
+        );
+    }
+    // XML that ends and is no document: another root, and no body
+    for other in [
+        format!("<w:other><w:body>{}</w:body></w:other>", p("a")),
+        format!("<w:document>{}</w:document>", p("a")),
+        format!(
+            "<w:document><w:x><w:body>{}</w:body></w:x></w:document>",
+            p("a")
+        ),
+    ] {
+        let none = common::zip_file(&[("word/document.xml", other.as_bytes())]);
+        assert_eq!(docx::blocks(&none), None, "{other}");
+    }
+    let empty = common::zip_file(&[("word/document.xml", b"<w:document><w:body/></w:document>")]);
+    assert_eq!(docx::blocks(&empty).unwrap(), []);
     // one without styles: a heading is one by the name of its style
     let plain = common::zip_file(&[(
         "word/document.xml",

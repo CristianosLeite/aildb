@@ -115,7 +115,10 @@ fn join(to: &mut String, text: &str) {
 
 /// The blocks of the body of a document, in their order, or nothing
 /// for bytes that cannot be read as a document: no package, one
-/// without `word/document.xml`, or one whose XML does not end. A
+/// without `word/document.xml`, or one whose XML does not end: an
+/// element is still open where it ends, also the document or its
+/// body after a paragraph that is whole, or it has no body in a
+/// document. A
 /// paragraph without text is no block. What a paragraph has within
 /// it, as the paragraphs of a text box, is of its text, and what the
 /// document keeps for a program that cannot draw something
@@ -145,8 +148,18 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
     let mut skipped = 0usize;
     // whether the properties of a row are being read
     let mut of_row = false;
+    // the elements that are open, whether the outermost is a
+    // document, and whether it has a body
+    let mut open = 0usize;
+    let mut rooted = false;
+    let mut bodied = false;
     loop {
         let event = reader.read_event().ok()?;
+        match &event {
+            Event::Start(_) => open += 1,
+            Event::End(_) => open = open.checked_sub(1)?,
+            _ => {}
+        }
         if skipped > 0 {
             match event {
                 Event::Start(_) => skipped += 1,
@@ -160,6 +173,10 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
         let empty = matches!(event, Event::Empty(_));
         match event {
             Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
+                "document" if !empty && open == 1 => rooted = true,
+                // a body is within the document and nothing else,
+                // and one of nothing is a body
+                "body" if rooted && open == 1 + usize::from(!empty) => bodied = true,
                 "Fallback" if !empty => skipped = 1,
                 // the properties a row had before a change that is
                 // kept: what they say of the row is so no more
@@ -288,9 +305,10 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
             _ => {}
         }
     }
-    // a document whose XML ended within a paragraph or a table was
-    // not read to its end
-    (paragraphs == 0 && tables.is_empty()).then_some(out)
+    // a document whose XML ended with an element open, a paragraph,
+    // a table, the body or the document itself, was not read to its
+    // end: what it gave is a part of what the file had
+    (open == 0 && bodied).then_some(out)
 }
 
 /// What is between two cells of a row in the text of a chunk, as in

@@ -69,7 +69,7 @@ fn a_package_is_a_workbook_or_a_document_by_its_parts() {
     ]);
     let document = zip_file(&[
         ("[Content_Types].xml", b"<Types/>"),
-        ("word/document.xml", b"<document/>"),
+        ("word/document.xml", b"<document><body/></document>"),
     ]);
     let other = zip_file(&[("a.txt", b"a text")]);
     assert_eq!(extract::package(&workbook), Some(Package::Workbook));

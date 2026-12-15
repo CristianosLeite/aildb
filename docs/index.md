@@ -103,8 +103,14 @@ A row of a table that was deleted so, which its properties say
 any other, is no row of its table: the rows that are left are
 numbered without it, and the first of them is the headings of the
 columns.
-A document whose XML does not end, or of which a part has more than
-268435456 bytes, gives no record.
+A document whose XML does not end gives no record, and is said
+with the files that are not read: one in which an element is still
+open where the XML ends, also the document or its body after a
+paragraph or a table that is whole, and one that has no body in a
+document. What such a file has up to there is a part of what it
+had, and is not indexed in the place of the whole. Neither does a
+document of which a part has more than
+268435456 bytes.
 
 A PDF file, one whose name ends with `.pdf` in either case and whose
 bytes begin with `%PDF-`, is read for the text of its pages. It is
@@ -529,7 +535,10 @@ the three, says each of the eleven with its reason, says them again
 when it reads no file, says no more those that were mended or went
 away, and says them again when the index is made anew. It expands
 a package of a million bytes at the limit of that many and one
-fewer, and one of which a byte of a part was changed.
+fewer, and one of which a byte of a part was changed. It indexes
+two documents whose package is whole and whose XML ends after a
+paragraph and after a table, beside one that is whole: the two
+give no record and are said.
 `tests/index_picture.rs` reads the size of the head of a PNG and of
 a JPEG file, cut at every byte of it, of the kinds that are not
 read, and at the limit of the points.
@@ -552,7 +561,9 @@ paragraphs, a table within a cell, a row and a table of nothing; a
 row of the data and a first row that were deleted while the changes
 are kept, a table of which every row was, and a row whose former
 properties alone say so; a
-package that is no document and XML that does not end. It cuts them
+package that is no document, XML that does not end, within a
+paragraph, after one, after a table and after the body, and XML
+that ends and has another root or no body. It cuts them
 under their headings, a heading with nothing under it, a table
 under one and two tables that follow one another among them, by
 the lines and by the bytes of a chunk, and a paragraph of more than
