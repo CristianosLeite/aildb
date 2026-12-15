@@ -3,8 +3,9 @@
 # docs/evaluation.md: make eval-pt MODEL=FILE.
 #
 # The texts of example/eval-pt/texts, technical notes in Portuguese
-# that were written for it, are copied into build/eval-pt/<model>,
-# indexed there with the model file MODEL, and searched for the
+# that were written for it, are copied into a directory that is made
+# for the run in build/eval-pt and taken away at its end, indexed
+# there with the model file MODEL, and searched for the
 # queries of example/eval-pt/queries.tsv: a query in the words of its
 # text, one in other words, one that is a code of the text, and
 # queries that no text answers. examples/eval.rs prints the place and
@@ -25,7 +26,9 @@
 # script gives both. It needs no network.
 #
 # The report is written only by a run of which every step was done:
-# the index, the evaluation and each search.
+# the index, the evaluation and each search. Nothing that was there
+# is taken away or written over but the report of a run before: the
+# model may be in OUT, and so may a directory by its name.
 set -eu
 
 [ $# -eq 1 ] || { echo "usage: tools/eval-pt.sh MODEL" >&2; exit 2; }
@@ -47,21 +50,31 @@ bin=$BIN
 mkdir -p "$OUT"
 out=$(cd "$OUT" && pwd)
 name=$(basename "$model")
-dir=$out/$name
 report=$out/$name.txt
+for path in "$report" "$report.part"; do
+	if [ -e "$path" ] && { [ ! -f "$path" ] || [ -L "$path" ]; }; then
+		echo "tools/eval-pt.sh: $path is no file of a report: it was left as it is" >&2
+		exit 2
+	fi
+done
+# what the run writes beside its report: a directory of its own, with
+# a name that nothing has, which is all that is taken away
+work=
 # A step that fails ends the run with its status, and the report of a
 # run before it is left as it is: the lines of this one are shown and
 # taken away.
 ended() {
 	status=$?
+	[ -n "$work" ] && rm -rf "$work"
 	[ "$status" -eq 0 ] && return
 	[ -f "$report.part" ] && cat "$report.part" >&2
 	rm -f "$report.part"
 	exit "$status"
 }
 trap ended EXIT
-rm -rf "$dir"
-mkdir -p "$dir"
+work=$(mktemp -d "$out/run.XXXXXX")
+dir=$work/texts
+mkdir "$dir"
 cp example/eval-pt/texts/* "$dir/"
 # git is not asked which files are of the directory: it may be in a
 # work tree that ignores it, as build/ is in that of this repository
@@ -78,7 +91,7 @@ export GIT_CEILING_DIRECTORIES="$out"
 	echo
 	"$bin/examples/eval" "$dir" example/eval-pt/queries.tsv
 	# each query once more, by a process that loads the model for it
-	times=$dir/.times
+	times=$work/times
 	: > "$times"
 	while IFS="$(printf '\t')" read -r _ words _ _; do
 		began=$(date +%s%N)
@@ -87,7 +100,6 @@ export GIT_CEILING_DIRECTORIES="$out"
 	done < example/eval-pt/queries.tsv
 	count=$(wc -l < "$times")
 	echo "aildb search --text, a process for each of $count queries: $(sort -n "$times" | sed -n "$(( (count + 1) / 2 ))p") ms at the median"
-	rm -f "$times"
 } > "$report.part"
 mv "$report.part" "$report"
 cat "$report"

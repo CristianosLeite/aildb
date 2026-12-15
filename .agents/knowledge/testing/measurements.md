@@ -98,3 +98,11 @@ What was chosen for step 9 on 2026-12-06. It waits for review.
   not as expected: the figures of `docs/evaluation.md` say how
   often. `tests/example_eval.rs` and `tests/example_answer.rs` run
   the examples that `cargo test` builds.
+- **A run of an evaluation takes away only what it made**
+  (2026-12-15). `tools/eval-pt.sh` copied its texts into a directory
+  by the name of the model in the directory of the reports, which it
+  took away first: with `OUT` the directory of the model itself,
+  that name was the model, and the file was gone before it was read.
+  The texts are in a directory that `mktemp` makes for the run, and
+  that alone is taken away; a path of the report that is no file
+  ends the run before anything is written.

@@ -265,8 +265,9 @@ changed for the place they get.
 make eval-pt MODEL=/path/to/model.gguf [FEATURES=cuda]
 ```
 
-`tools/eval-pt.sh` copies the texts into `build/eval-pt/<model>`,
-indexes them with chunks of 12 lines, so that a text is three or four
+`tools/eval-pt.sh` copies the texts into a directory that it makes
+for the run in `build/eval-pt` and takes away at its end, indexes
+them with chunks of 12 lines, so that a text is three or four
 records and the line of a query tells them apart, and runs
 `examples/eval.rs`, which prints for a query with a kind its place,
 the score of its first record and the kind, and then:
@@ -293,7 +294,10 @@ times. The prefixes are given as for `make eval`. It needs a model
 file and no network, and its report is `build/eval-pt/<model>.txt`.
 A run of which a step fails, the index, the evaluation or a search,
 ends with the status of that step and writes no report: the one of a
-run before it is left as it is (`tests/tools_eval_pt.rs`).
+run before it is left as it is (`tests/tools_eval_pt.rs`). Beside
+its report a run writes only in that directory of its own: a model
+file that is in the directory of the reports, and a directory there
+by its name, are as they were after it.
 
 ## The models compared
 
