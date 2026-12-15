@@ -279,7 +279,11 @@ the score of its first record and the kind, and then:
   one, how many of them are not above the highest first score of a
   query without an answer, and the least score that tells the two
   best apart, the share kept of the ones and the share left out of
-  the others weighing the same ([usage.md](usage.md#a-least-score));
+  the others weighing the same ([usage.md](usage.md#a-least-score)).
+  That score is printed as `search` prints one, with every digit
+  that tells it from the next, so that `--min-score` given those
+  digits keeps the records the line counts: `tests/example_eval.rs`
+  gives them back to a search;
 - the time of a query with the model loaded, its embedding and its
   search, at the median.
 

@@ -254,8 +254,11 @@ fn by_kind(kinds: &[(String, bool, Option<usize>, f32)]) {
             best = (both, least, kept, left);
         }
     }
+    // the score as `search` prints one, with every digit that tells
+    // it from the next: a score that is rounded up would leave out the
+    // record it was taken from
     println!(
-        "a least score of {:.3} keeps {} of those {} and leaves out {} of the {} without an answer",
+        "a least score of {} keeps {} of those {} and leaves out {} of the {} without an answer",
         best.1,
         best.2,
         right.len(),
