@@ -11,10 +11,15 @@
 # make bench [N=100000] [D=768] [CENTRES=256] [QUERIES=200] [MEASURE=cosine] [RECALL=0.95] [SEGMENTS=16]
 #                  the measurements of docs/performance.md, on
 #                  vectors that are generated
-# make eval MODEL=FILE [CORPORA="ail aildb hiredis"]
+# make eval MODEL=FILE [CORPORA="ail aildb hiredis"] [FEATURES=cuda]
 #                  the retrieval evaluation of docs/evaluation.md; it
 #                  needs git, the network the first time, and a
 #                  model file
+# make eval-pt MODEL=FILE [FEATURES=cuda]
+#                  the evaluation in Portuguese of docs/evaluation.md:
+#                  texts of example/eval-pt and queries in their words,
+#                  in other words, by a code and without an answer; it
+#                  needs a model file and no network
 # make eval-large   the evaluation of a large collection of
 #                  docs/evaluation.md, a million word vectors that are
 #                  fetched: it needs curl, unzip and the network the
@@ -72,6 +77,9 @@ bench:
 eval:
 	tools/eval.sh $(MODEL) $(CORPORA)
 
+eval-pt:
+	tools/eval-pt.sh $(MODEL)
+
 eval-large:
 	tools/eval-large.sh
 
@@ -96,4 +104,4 @@ image:
 image-check:
 	MODEL=$(MODEL) tools/image-check.sh
 
-.PHONY: all test test-model bench eval eval-large eval-text parts pdfs dist dist-check image image-check
+.PHONY: all test test-model bench eval eval-pt eval-large eval-text parts pdfs dist dist-check image image-check

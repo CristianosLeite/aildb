@@ -240,6 +240,54 @@ recall 0.95: found 0.9887 of the ten nearest, p50 2.80 ms, p99 32.30 ms, read 0.
 recall 0.99: found 0.9983 of the ten nearest, p50 7.45 ms, p99 31.63 ms, read 0.2810 of the records; an answer among the ten nearest of 164 queries, the mean of 1/place 0.3664
 ```
 
+## Queries in Portuguese
+
+`example/eval-pt/` is a collection for what the repositories do not
+ask: texts in another language than English, questions in other
+words than their text, and questions that nothing answers.
+
+`texts/` has 24 technical notes in Portuguese, written for it on
+2026-12-14: what went wrong with a machine or a service of a factory
+and what was done, each of 20 to 27 lines. `queries.tsv` has 68
+queries, each with its kind before the words:
+
+| Kind | Queries | Is |
+|---|---|---|
+| `direct` | 24 | one for each text, in words of the text |
+| `paraphrase` | 24 | one for each text, in other words than the text has: a person who does not know how it was written |
+| `identifier` | 8 | a code, a tag or an address of a text and little else: `F0021`, `AP-07`, `10.20.4.90` |
+| `none` | 12 | what no text answers, of which seven are about a thing a text is about, as the flow of the compressor, and five about nothing of the texts; the path is `-` |
+
+The queries were written before any text was embedded and are not
+changed for the place they get.
+
+```
+make eval-pt MODEL=/path/to/model.gguf [FEATURES=cuda]
+```
+
+`tools/eval-pt.sh` copies the texts into `build/eval-pt/<model>`,
+indexes them with chunks of 12 lines, so that a text is three or four
+records and the line of a query tells them apart, and runs
+`examples/eval.rs`, which prints for a query with a kind its place,
+the score of its first record and the kind, and then:
+
+- for each kind that has answers, how many queries have a place
+  within 1, 3, 5 and 10, and the mean of 1/place;
+- for the queries without an answer, the lowest, the highest and
+  the median of their first scores;
+- the first scores of the queries whose first record is the right
+  one, how many of them are not above the highest first score of a
+  query without an answer, and the least score that tells the two
+  best apart, the share kept of the ones and the share left out of
+  the others weighing the same ([usage.md](usage.md#a-least-score));
+- the time of a query with the model loaded, its embedding and its
+  search, at the median.
+
+The script then asks every query of `aildb search --text`, a process
+for each, which loads the model, and prints the median of their
+times. The prefixes are given as for `make eval`. It needs a model
+file and no network, and its report is `build/eval-pt/<model>.txt`.
+
 ## What it says
 
 - The places are those of a model of general use on chunks of 40

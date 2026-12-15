@@ -1,0 +1,23 @@
+Inventário do almoxarifado
+
+O almoxarifado faz inventário rotativo: toda semana uma rua de
+prateleiras é contada, de modo que o estoque inteiro seja conferido a
+cada dois meses.
+
+Como contar
+
+A contagem é feita por duas pessoas. A primeira conta e anota a
+quantidade no coletor, sem ver o saldo do sistema. A segunda repete a
+contagem das posições em que houve diferença.
+
+Diferenças
+
+Uma diferença acima de 2% da quantidade ou de R$ 500,00 em valor é
+investigada antes do ajuste: verificam-se as últimas requisições, as
+devoluções pendentes e as posições vizinhas. O ajuste de saldo só é
+lançado com a aprovação do supervisor do almoxarifado.
+
+Itens sem movimento
+
+Um item sem saída há mais de dezoito meses entra na lista de
+obsoletos, que é revista pela engenharia a cada semestre.

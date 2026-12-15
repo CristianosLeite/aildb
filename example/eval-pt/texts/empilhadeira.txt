@@ -1,0 +1,26 @@
+Empilhadeiras elétricas - carga das baterias
+
+As três empilhadeiras elétricas do armazém usam baterias tracionárias
+de 48 V.
+
+Quando carregar
+
+A bateria vai para a carga quando o indicador chega a 20%. Não se
+deve fazer carga parcial no intervalo do almoço: cargas curtas
+reduzem a vida da bateria.
+
+Como carregar
+
+A carga completa leva oito horas e é seguida de quatro horas de
+descanso antes do uso. A troca da bateria é feita com a talha da sala
+de carga, com a empilhadeira freada e desligada.
+
+Água
+
+O nível de água das células é conferido toda sexta-feira, depois da
+carga, e completado com água destilada.
+
+Segurança
+
+Na sala de carga é proibido fumar e usar chama, e o exaustor fica
+ligado durante a carga.

@@ -9,6 +9,16 @@
 //! many have a place within 1, 5 and 10, the mean of 1/place, and the
 //! share of the ten nearest records that a search with `recall 0.95`
 //! and one without the integers of 8 bits found.
+//!
+//! A line may have a fourth part before the others, the kind of its
+//! query, as those of `example/eval-pt` have; the path `-` is of a
+//! query that nothing answers. The score of the first record of each
+//! query is then printed too, the figures are given for each kind,
+//! and the first scores of the queries without an answer are set
+//! beside those of the queries whose first record is the right one:
+//! what a least score would keep of the ones and leave out of the
+//! others. The time of a query is that of its embedding and that of
+//! its search, with the model loaded.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -52,18 +62,31 @@ fn run(dir: &Path, queries: &Path) -> Result<()> {
     let records = index.root().live();
     let mut places: Vec<Option<usize>> = Vec::new();
     let (mut ten, mut approximate, mut plain) = (0, 0, 0);
+    // for queries that have a kind: the kind, whether something
+    // answers it, its place and the score of its first record
+    let mut kinds: Vec<(String, bool, Option<usize>, f32)> = Vec::new();
+    let (mut embedding, mut searching) = (Vec::new(), Vec::new());
     for (n, line) in text.lines().enumerate() {
         let parts: Vec<&str> = line.split('\t').collect();
-        let [words, path, at] = parts[..] else {
-            return Err(Error::invalid(format!(
-                "line {} of the queries is not words, a path and a line",
-                n + 1
-            )));
+        let (kind, words, path, at) = match parts[..] {
+            [words, path, at] => (None, words, path, at),
+            [kind, words, path, at] => (Some(kind), words, path, at),
+            _ => {
+                return Err(Error::invalid(format!(
+                    "line {} of the queries is not words, a path and a line",
+                    n + 1
+                )));
+            }
         };
         let at: i64 = at
             .parse()
             .map_err(|_| Error::invalid(format!("line {} of the queries has no line", n + 1)))?;
+        let began = std::time::Instant::now();
         let vector = texts.query(words)?;
+        embedding.push(began.elapsed().as_secs_f64() * 1000.0);
+        let began = std::time::Instant::now();
+        search(&index, &query(&vector, 10, true, None))?;
+        searching.push(began.elapsed().as_secs_f64() * 1000.0);
         let hits = search(&index, &query(&vector, MAX_LIMIT, true, None))?;
         let mut place = None;
         for (rank, hit) in hits.iter().enumerate() {
@@ -81,9 +104,19 @@ fn run(dir: &Path, queries: &Path) -> Result<()> {
                 break;
             }
         }
-        match place {
-            Some(p) => println!("{p:>6}  {words}"),
-            None => println!("  none  {words}"),
+        let first = hits.first().map_or(f32::NAN, |h| h.score);
+        match (kind, place) {
+            (None, Some(p)) => println!("{p:>6}  {words}"),
+            (None, None) => println!("  none  {words}"),
+            (Some(k), Some(p)) => println!("{p:>6}  {first:.3}  {k}  {words}"),
+            (Some(k), None) => println!("  none  {first:.3}  {k}  {words}"),
+        }
+        if let Some(k) = kind {
+            kinds.push((k.to_string(), path != "-", place, first));
+            if path == "-" {
+                // it has no place to be counted among those that have
+                continue;
+            }
         }
         places.push(place);
         let exact = &hits[..hits.len().min(10)];
@@ -117,7 +150,118 @@ fn run(dir: &Path, queries: &Path) -> Result<()> {
         share(approximate),
         share(plain)
     );
+    if !kinds.is_empty() {
+        by_kind(&kinds);
+        println!(
+            "a query embedded in {:.1} ms and searched in {:.3} ms, at the median with the model loaded",
+            median(&mut embedding),
+            median(&mut searching)
+        );
+    }
     Ok(())
+}
+
+fn median(of: &mut [f64]) -> f64 {
+    of.sort_by(f64::total_cmp);
+    match of.len() {
+        0 => f64::NAN,
+        n => of[n / 2],
+    }
+}
+
+/// The figures of each kind of query, and what the first scores say
+/// of the queries that nothing answers.
+fn by_kind(kinds: &[(String, bool, Option<usize>, f32)]) {
+    let mut names: Vec<&str> = Vec::new();
+    for (k, ..) in kinds {
+        if !names.contains(&k.as_str()) {
+            names.push(k);
+        }
+    }
+    println!();
+    for name in names {
+        let of: Vec<_> = kinds.iter().filter(|(k, ..)| k == name).collect();
+        if of.iter().any(|(_, answered, ..)| !answered) {
+            let mut scores: Vec<f64> = of.iter().map(|(.., s)| f64::from(*s)).collect();
+            let m = median(&mut scores);
+            println!(
+                "{name}: queries {}, no answer; first scores from {:.3} to {:.3}, median {m:.3}",
+                of.len(),
+                scores[0],
+                scores[scores.len() - 1]
+            );
+            continue;
+        }
+        let within = |k: usize| {
+            of.iter()
+                .filter(|(_, _, p, _)| p.is_some_and(|p| p <= k))
+                .count()
+        };
+        let mrr: f64 = of
+            .iter()
+            .filter_map(|(_, _, p, _)| *p)
+            .map(|p| 1.0 / p as f64)
+            .sum::<f64>()
+            / of.len() as f64;
+        println!(
+            "{name}: queries {}, in the first 1: {}, 3: {}, 5: {}, 10: {}, mean reciprocal rank {mrr:.4}",
+            of.len(),
+            within(1),
+            within(3),
+            within(5),
+            within(10)
+        );
+    }
+    // a least score is of use if it tells the first record of a query
+    // that is right from the first record of a query without an answer
+    let mut right: Vec<f32> = kinds
+        .iter()
+        .filter(|(_, answered, p, _)| *answered && *p == Some(1))
+        .map(|(.., s)| *s)
+        .collect();
+    let mut none: Vec<f32> = kinds
+        .iter()
+        .filter(|(_, answered, ..)| !answered)
+        .map(|(.., s)| *s)
+        .collect();
+    if right.is_empty() || none.is_empty() {
+        return;
+    }
+    right.sort_by(f32::total_cmp);
+    none.sort_by(f32::total_cmp);
+    let highest = none[none.len() - 1];
+    println!(
+        "right at the first place: {}, first scores from {:.3} to {:.3}",
+        right.len(),
+        right[0],
+        right[right.len() - 1]
+    );
+    println!(
+        "below the highest first score without an answer, {highest:.3}: {} of them",
+        right.iter().filter(|s| **s <= highest).count()
+    );
+    // the least score that keeps the largest share of the ones and
+    // leaves out the largest share of the others, the two shares
+    // weighing the same
+    let mut best = (f64::MIN, 0.0f32, 0, 0);
+    let mut marks: Vec<f32> = right.iter().chain(&none).copied().collect();
+    marks.sort_by(f32::total_cmp);
+    for least in marks {
+        let kept = right.iter().filter(|s| **s >= least).count();
+        let left = none.iter().filter(|s| **s < least).count();
+        let both = kept as f64 / right.len() as f64 + left as f64 / none.len() as f64;
+        if both > best.0 {
+            best = (both, least, kept, left);
+        }
+    }
+    println!(
+        "a least score of {:.3} keeps {} of those {} and leaves out {} of the {} without an answer",
+        best.1,
+        best.2,
+        right.len(),
+        best.3,
+        none.len()
+    );
 }
 
 fn main() -> ExitCode {

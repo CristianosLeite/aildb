@@ -1,0 +1,23 @@
+Leitor de código de barras do recebimento
+
+Problema
+
+Ao ler a etiqueta de uma nota fiscal, o leitor preenchia o campo do
+sistema mas não avançava para o campo seguinte, e o conferente tinha
+de apertar a tecla Enter a cada leitura.
+
+Causa
+
+O leitor novo veio de fábrica sem sufixo: enviava só os caracteres
+do código, sem o retorno de carro no fim.
+
+Solução
+
+O leitor foi configurado pelo manual, lendo o código de configuração
+que acrescenta o sufixo Enter a cada leitura. Os outros três leitores
+do recebimento foram conferidos e já estavam com o sufixo.
+
+Leituras erradas
+
+Etiquetas amassadas ou com a impressão falhada devem ser reimpressas.
+Não se deve digitar o código à mão.

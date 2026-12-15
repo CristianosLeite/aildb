@@ -1,0 +1,27 @@
+Paletizadora do fim da linha 1
+
+Problema
+
+A garra de ventosas deixava cair caixas no meio do movimento,
+principalmente as da camada de cima do palete.
+
+Investigação
+
+O vacuômetro da garra marcava -0,35 bar, quando o normal é -0,70 bar.
+As ventosas estavam em bom estado e não havia mangueira furada.
+
+Causa
+
+O filtro da linha de vácuo estava saturado de pó de papelão, o que
+reduzia a vazão do gerador de vácuo.
+
+Solução
+
+O elemento do filtro foi trocado, e o vácuo voltou a -0,72 bar. A
+troca do filtro entrou no plano de manutenção preventiva, a cada
+três meses.
+
+Observação
+
+Caixas com a tampa mal colada também se soltam da ventosa: conferir
+a coladora quando o problema aparecer com o vácuo normal.

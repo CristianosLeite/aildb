@@ -1,0 +1,25 @@
+Resfriador de água do processo (chiller)
+
+O chiller fornece água gelada a 7 °C para os moldes da injetora.
+
+Alarme de alta temperatura
+
+A água de saída chegou a 13 °C e o equipamento registrou o alarme de
+alta pressão de condensação nos dias mais quentes.
+
+Causa
+
+O condensador, que troca calor com o ar externo, estava coberto de
+poeira e de fiapos. Sem troca de calor, a pressão subia e o
+compressor do chiller desarmava por proteção.
+
+Solução
+
+O condensador foi lavado com água em baixa pressão, de dentro para
+fora, e as aletas amassadas foram endireitadas com o pente próprio.
+A água voltou a sair a 7 °C.
+
+Rotina
+
+A limpeza do condensador passou a ser mensal no verão e trimestral
+no resto do ano.

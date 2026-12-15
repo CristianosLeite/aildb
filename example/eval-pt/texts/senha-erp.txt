@@ -1,0 +1,24 @@
+Redefinição de senha do ERP
+
+Quem pode pedir
+
+O próprio usuário, pelo ramal do suporte ou pelo portal de chamados.
+Um pedido feito por outra pessoa só é aceito se vier do gestor da
+área, por escrito.
+
+Como é feita
+
+O suporte confirma a identidade do usuário com o número de matrícula
+e a data de admissão. Em seguida gera uma senha provisória, válida
+por 24 horas, que o sistema obriga a trocar no primeiro acesso.
+
+Regras da senha
+
+A senha tem no mínimo doze caracteres, com letras e números, e não
+pode repetir nenhuma das cinco últimas. Depois de cinco tentativas
+erradas a conta é bloqueada por 30 minutos.
+
+Contas de serviço
+
+As senhas das contas usadas por integrações não são redefinidas pelo
+suporte: o pedido vai para a equipe de sistemas.
