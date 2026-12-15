@@ -98,6 +98,11 @@ cell are one text, and so is a table within a cell. The paragraphs
 of a text box are of the paragraph that has the box, once. A text
 that was deleted while the changes are kept, the code of a field,
 the headers, the footers, the notes and the comments are not read.
+A row of a table that was deleted so, which its properties say
+(`<w:trPr><w:del/></w:trPr>`) while its cells keep their text as
+any other, is no row of its table: the rows that are left are
+numbered without it, and the first of them is the headings of the
+columns.
 A document whose XML does not end, or of which a part has more than
 268435456 bytes, gives no record.
 
@@ -544,6 +549,9 @@ styles, by the name of a style; runs with a tab, a line break and
 references; a text that was deleted, the code of a field, a text
 box with what is kept for an older program, a cell of two
 paragraphs, a table within a cell, a row and a table of nothing; a
+row of the data and a first row that were deleted while the changes
+are kept, a table of which every row was, and a row whose former
+properties alone say so; a
 package that is no document and XML that does not end. It cuts them
 under their headings, a heading with nothing under it, a table
 under one and two tables that follow one another among them, by

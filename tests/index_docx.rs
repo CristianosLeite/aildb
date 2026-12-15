@@ -107,6 +107,68 @@ fn what_a_paragraph_and_a_cell_are_made_of() {
     );
 }
 
+/// A row of a table that has these cells, and that was deleted while
+/// the changes are kept if `deleted` says so.
+fn table_row(cells: &[&str], deleted: bool) -> String {
+    let mark = match deleted {
+        true => r#"<w:trPr><w:del w:id="1" w:author="a" w:date="2026-12-15T08:00:00Z"/></w:trPr>"#,
+        false => "",
+    };
+    let cells: String = cells
+        .iter()
+        .map(|c| format!("<w:tc>{}</w:tc>", p(c)))
+        .collect();
+    format!("<w:tr>{mark}{cells}</w:tr>")
+}
+
+#[test]
+fn a_row_that_was_deleted_is_no_row_of_its_table() {
+    // a row of the data
+    let body = format!(
+        "<w:tbl>{}{}{}</w:tbl>",
+        table_row(&["Status"], false),
+        table_row(&["Withdrawn"], true),
+        table_row(&["Approved"], false)
+    );
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(read, [rows(&[&["Status"], &["Approved"]])]);
+    let (chunks, places) = docx::cut(&read, Limits::default());
+    assert_eq!(
+        said(&chunks, &places),
+        [("Status\nApproved\n", 1, 1, "", Some((1, 1, 2)))]
+    );
+
+    // the first row: the headings of the columns are the first row
+    // that the table still has
+    let many: Vec<String> = (1..=9).map(|n| format!("row {n}")).collect();
+    let mut body = String::from("<w:tbl>");
+    body.push_str(&table_row(&["Former name", "Former count"], true));
+    body.push_str(&table_row(&["Name", "Count"], false));
+    for (n, name) in many.iter().enumerate() {
+        body.push_str(&table_row(&[name, &n.to_string()], false));
+    }
+    body.push_str("</w:tbl>");
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let limits = Limits {
+        lines: 4,
+        bytes: 1500,
+    };
+    let (chunks, _) = docx::cut(&read, limits);
+    assert_eq!(chunks.len(), 3);
+    assert!(chunks.iter().all(|c| c.text.starts_with("Name | Count\n")));
+    assert!(chunks.iter().all(|c| !c.text.contains("Former")));
+
+    // a table of which every row was deleted is no block, and a row
+    // whose former properties alone say so is one still
+    let body = format!(
+        "<w:tbl>{}</w:tbl><w:tbl><w:tr><w:trPr><w:trPrChange><w:trPr><w:del/></w:trPr></w:trPrChange></w:trPr><w:tc>{}</w:tc></w:tr></w:tbl>",
+        table_row(&["gone"], true),
+        p("kept")
+    );
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(read, [rows(&[&["kept"]])]);
+}
+
 #[test]
 fn what_is_no_document() {
     assert_eq!(docx::blocks(b""), None);
