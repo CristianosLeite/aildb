@@ -51,24 +51,25 @@ mkdir -p "$OUT"
 out=$(cd "$OUT" && pwd)
 name=$(basename "$model")
 report=$out/$name.txt
-for path in "$report" "$report.part"; do
-	if [ -e "$path" ] && { [ ! -f "$path" ] || [ -L "$path" ]; }; then
-		echo "tools/eval-pt.sh: $path is no file of a report: it was left as it is" >&2
-		exit 2
-	fi
-done
+if [ -e "$report" ] && { [ ! -f "$report" ] || [ -L "$report" ]; }; then
+	echo "tools/eval-pt.sh: $report is no file of a report: it was left as it is" >&2
+	exit 2
+fi
 # what the run writes beside its report: a directory of its own, with
-# a name that nothing has, which is all that is taken away
+# a name that nothing has, which is all that is taken away. The lines
+# of the report are written there too, and only the whole report
+# takes the name that two runs of one model share: a run that goes
+# on while another ends writes into no report but its own
 work=
 # A step that fails ends the run with its status, and the report of a
 # run before it is left as it is: the lines of this one are shown and
 # taken away.
 ended() {
 	status=$?
+	if [ "$status" -ne 0 ] && [ -n "$work" ] && [ -f "$work/report.part" ]; then
+		cat "$work/report.part" >&2
+	fi
 	[ -n "$work" ] && rm -rf "$work"
-	[ "$status" -eq 0 ] && return
-	[ -f "$report.part" ] && cat "$report.part" >&2
-	rm -f "$report.part"
 	exit "$status"
 }
 trap ended EXIT
@@ -100,6 +101,8 @@ export GIT_CEILING_DIRECTORIES="$out"
 	done < example/eval-pt/queries.tsv
 	count=$(wc -l < "$times")
 	echo "aildb search --text, a process for each of $count queries: $(sort -n "$times" | sed -n "$(( (count + 1) / 2 ))p") ms at the median"
-} > "$report.part"
-mv "$report.part" "$report"
-cat "$report"
+} > "$work/report.part"
+# shown as this run wrote it: by the name it then takes, it may be
+# the report of a run that ended after this one
+cat "$work/report.part"
+mv "$work/report.part" "$report"

@@ -297,7 +297,11 @@ ends with the status of that step and writes no report: the one of a
 run before it is left as it is (`tests/tools_eval_pt.rs`). Beside
 its report a run writes only in that directory of its own: a model
 file that is in the directory of the reports, and a directory there
-by its name, are as they were after it.
+by its name, are as they were after it. The lines of a report are
+written in that directory too and take the name of the report when
+they are whole, so two runs of one model at a time, as one on the
+processor and one on a card, each write a report of their own, and
+the one that ends last is the report.
 
 ## The models compared
 
@@ -429,7 +433,9 @@ A thought that the model writes before its answer, between `<think>`
 and `</think>`, is no part of the answer. The status is 1 if a
 question was not as expected, and the report is
 `build/answer/report.txt`; a run whose index fails, or that could
-not ask a question, writes none. It needs the two model files and a
+not ask a question, writes none. Its texts, their index and the
+lines of its report are in a directory of the run, as those of
+`make eval-pt` are. It needs the two model files and a
 llama.cpp that is built, and no network.
 
 Three runs of 2026-12-15 (UTC), at the revision `a3c76ea`, on the

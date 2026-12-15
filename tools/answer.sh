@@ -5,7 +5,8 @@
 #
 # aildb finds passages; a model that generates text writes the answer,
 # and is no part of aildb. The texts of example/eval-pt/texts are
-# copied into build/answer/texts and indexed there with the embedding
+# copied into a directory made for the run in build/answer and
+# taken away at its end, and indexed there with the embedding
 # model MODEL. examples/answer.rs then searches them for each question
 # of example/answer/questions.tsv and gives the passages it found,
 # each under its name, which is its file and its lines, to LLAMA, the
@@ -43,22 +44,33 @@ cd "$top"
 # shellcheck disable=SC2086
 cargo build --release ${FEATURES:+--features "$FEATURES"} --example answer --bin aildb
 bin=${CARGO_TARGET_DIR:-target}/release
-dir=build/answer/texts
-rm -rf "$dir"
-mkdir -p "$dir"
-cp example/eval-pt/texts/* "$dir/"
 report=build/answer/report.txt
-# the report of a run before this one is left as it is unless this one
-# has every step done but the last, whose status says that an answer
-# was not as expected and whose lines are the report all the same
+if [ -e "$report" ] && { [ ! -f "$report" ] || [ -L "$report" ]; }; then
+	echo "tools/answer.sh: $report is no file of a report: it was left as it is" >&2
+	exit 2
+fi
+# what the run writes beside its report is in a directory of its own,
+# which is all that is taken away: the texts, their index and the
+# lines of the report, which take the name of the report only when
+# they are whole. The report of a run before this one is left as it is
+# unless this one has every step done but the last, whose status 1
+# says that an answer was not as expected and whose lines are the
+# report all the same; two runs at a time write a report each
+work=
 ended() {
 	status=$?
-	[ "$status" -eq 0 ] && return
-	[ -f "$report.part" ] && cat "$report.part" >&2
-	rm -f "$report.part"
+	if [ "$status" -gt 1 ] && [ -n "$work" ] && [ -f "$work/report.part" ]; then
+		cat "$work/report.part" >&2
+	fi
+	[ -n "$work" ] && rm -rf "$work"
 	exit "$status"
 }
 trap ended EXIT
+mkdir -p build/answer
+work=$(mktemp -d "$top/build/answer/run.XXXXXX")
+dir=$work/texts
+mkdir "$dir"
+cp example/eval-pt/texts/* "$dir/"
 # git is not asked which files are of the directory: it is in the
 # work tree of this repository, which ignores it
 export GIT_CEILING_DIRECTORIES="$top/build/answer"
@@ -78,8 +90,7 @@ status=0
 	# 1 is an answer that was not as expected; another status is a
 	# question that was not asked to the end
 	[ "$status" -le 1 ] || exit "$status"
-} > "$report.part"
-mv "$report.part" "$report"
-cat "$report"
-trap - EXIT
+} > "$work/report.part"
+cat "$work/report.part"
+mv "$work/report.part" "$report"
 exit "$status"

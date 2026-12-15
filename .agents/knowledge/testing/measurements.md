@@ -106,3 +106,13 @@ What was chosen for step 9 on 2026-12-06. It waits for review.
   The texts are in a directory that `mktemp` makes for the run, and
   that alone is taken away; a path of the report that is no file
   ends the run before anything is written.
+- **Two runs at a time share only the name of the report**
+  (2026-12-15). The lines of a report were written to
+  `<report>.part`, which two runs of one model shared: a run that
+  was still indexing wrote on into the file that another had
+  already renamed to the report, and a run that failed took the
+  file of another away. They are written in the directory of the
+  run and renamed when they are whole, in `tools/eval-pt.sh` and in
+  `tools/answer.sh`, which has such a directory since. The test
+  holds one run within its index by commands of its own in `BIN`
+  while another ends or fails.
