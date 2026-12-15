@@ -7,6 +7,7 @@ mod compact;
 mod embed;
 mod index;
 mod mcp;
+mod original;
 mod search;
 
 use std::io::Write;
@@ -214,6 +215,17 @@ enum Command {
         /// The file of the index
         file: PathBuf,
     },
+    /// Write the bytes that an index keeps of a file to a file
+    Original {
+        /// The file of the index, or a directory that was indexed
+        file: PathBuf,
+        /// The path of the file as its records have it, from the
+        /// directory that was indexed
+        path: String,
+        /// The file that is written
+        #[arg(short, long, value_name = "FILE")]
+        output: PathBuf,
+    },
 }
 
 fn on_off(word: &str) -> std::result::Result<bool, String> {
@@ -400,6 +412,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             target.and_then(|t| mcp::run(t, engine, out))
         }
         Command::Compact { file } => compact::run(&file, out),
+        Command::Original { file, path, output } => original::run(&file, &path, &output, out),
     };
     match done.and_then(|()| flush(out)) {
         Ok(()) => status::OK,

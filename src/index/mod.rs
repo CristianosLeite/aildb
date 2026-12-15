@@ -176,6 +176,87 @@ pub struct Progress {
     pub embedded: u64,
 }
 
+/// Why an index has not the bytes of a path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotKept {
+    /// The index has no file of that path.
+    NoFile,
+    /// The file gave no record, and only a file that has one has its
+    /// bytes kept.
+    NoRecord,
+    /// The index keeps neither the data of its records nor the bytes
+    /// of its files (`--store off`).
+    StoreOff,
+    /// The index has the records of the file and not its bytes: an
+    /// aildb before 0.4.0 wrote them, or the file was written while
+    /// a run read it. The next run keeps them.
+    NotYet,
+}
+
+impl std::fmt::Display for NotKept {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(match self {
+            NotKept::NoFile => "the index has no file of that path",
+            NotKept::NoRecord => "the file gave no record, and the bytes of such a file are not kept",
+            NotKept::StoreOff => "the index was made with --store off",
+            NotKept::NotYet => {
+                "the index has its records and not its bytes, which the next run of aildb index keeps"
+            }
+        })
+    }
+}
+
+/// The bytes of a file as an index keeps them, or why it has them
+/// not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Original<'a> {
+    Kept(&'a [u8]),
+    NotKept(NotKept),
+}
+
+/// The bytes of the file `path` of the index of a directory, as they
+/// were when its records were made: `path` is as the records have
+/// it, from the directory and with `/` between its names. They are
+/// where the index is mapped and none is copied, and they are summed
+/// before they are given: an index that has other bytes than its
+/// root and its list say is an error. The directory is not read, and
+/// need not be there.
+pub fn original<'a>(index: &'a Index, path: &str) -> Result<Original<'a>> {
+    let sections = &index.root().sections;
+    let (Some(config), Some(manifest)) = (sections.get(CONFIG), sections.get(MANIFEST)) else {
+        return Err(Error::invalid(
+            "the file is no index of a directory, and keeps the bytes of no file",
+        ));
+    };
+    let config = Config::decode(config)?;
+    let manifest = Manifest::decode(manifest)?;
+    let Some(filed) = manifest.files.get(path) else {
+        return Ok(Original::NotKept(NotKept::NoFile));
+    };
+    let absent = match (config.store, filed.chunks) {
+        (false, _) => NotKept::StoreOff,
+        (true, 0) => NotKept::NoRecord,
+        (true, _) => NotKept::NotYet,
+    };
+    // an attachment that the root names where the file has none is
+    // what a compaction by an aildb before 0.4.0 leaves
+    let (Some(named), Ok(Some(bytes))) = (index.attachments().get(path), index.attachment(path))
+    else {
+        return Ok(Original::NotKept(absent));
+    };
+    if crate::format::bytes::crc(bytes) != named.crc {
+        return Err(Error::invalid(format!(
+            "the bytes that the index keeps of {path} have another CRC-32 than its root says"
+        )));
+    }
+    // bytes of the file as it was before its records were made
+    // again, which a run of an aildb before 0.4.0 leaves
+    if bytes.len() as u64 != filed.bytes || sha256(bytes) != filed.sha256 {
+        return Ok(Original::NotKept(NotKept::NotYet));
+    }
+    Ok(Original::Kept(bytes))
+}
+
 pub fn index_path(dir: &Path) -> PathBuf {
     dir.join(tree::INDEX)
 }
@@ -743,12 +824,17 @@ pub fn run_with(
     // written while a run read it. Each is read, and its bytes are
     // kept if they are those the index has the sum of. After a run
     // of such an aildb every file is one of them
-    let originals: BTreeSet<String> = match &held {
-        Held::Append(w) => w.attachments().keys().cloned().collect(),
-        Held::New(_) => BTreeSet::new(),
+    let originals: BTreeMap<String, u64> = match &held {
+        Held::Append(w) => w
+            .attachments()
+            .iter()
+            .map(|(path, a)| (path.clone(), a.len))
+            .collect(),
+        Held::New(_) => BTreeMap::new(),
     };
     let lacks = |path: &str, known: &Filed| {
-        config.store && known.chunks > 0 && (older || !originals.contains(path))
+        // bytes of another length are not those of its records
+        config.store && known.chunks > 0 && (older || originals.get(path) != Some(&known.bytes))
     };
     let mut missing: Vec<(String, Filed)> = Vec::new();
     let mut todo: Vec<Todo> = Vec::new();

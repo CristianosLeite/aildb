@@ -13,6 +13,7 @@ aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [--device NAM
 aildb devices
 aildb check FILE
 aildb compact FILE
+aildb original FILE PATH -o OUTPUT
 aildb --version
 aildb --help
 ```
@@ -286,3 +287,38 @@ with groups it holds the means, and keeps two numbers for each
 record in the files `FILE.tmp.of` and `FILE.tmp.order`, which it
 removes; the disk has room for the new file beside the old one, and
 for those.
+
+## original
+
+`aildb original FILE PATH -o OUTPUT` writes to the file `OUTPUT` the
+bytes that the index of a directory keeps of the file `PATH`
+([index.md](index.md#the-original-of-a-file)). `FILE` is the file of
+the index, or the directory that was indexed, and `PATH` is the path
+as the records have it in their field `path`: from that directory,
+with `/` between its names. The directory is not read and need not
+be there: the bytes are those of the index, as the file was when its
+records were made. It prints:
+
+```
+{"path":"books/2026.xlsx","bytes":48213,"sha256":"5f2c..."}
+```
+
+with the number of the bytes it wrote and their SHA-256, the whole
+64 digits. `OUTPUT` is made, or written over if it is there; it is
+not written when the command fails.
+
+The bytes are summed before they are written: bytes that have
+another CRC-32 than the root of the index says end the command with
+3. So does a file of which the index keeps no bytes, with a line
+that says which of four it is:
+
+| The line ends with | When |
+|---|---|
+| `the index has no file of that path` | no file of the index has the path |
+| `the file gave no record, and the bytes of such a file are not kept` | the file is one of the index and has no record: one that is no text, a blank one, one that its reader could not read |
+| `the index was made with --store off` | the index keeps no data and no original |
+| `the index has its records and not its bytes, which the next run of aildb index keeps` | an aildb before 0.4.0 wrote its records, or the file was written while a run read it |
+
+A file that is no index of a directory ends it with 3 too, `OUTPUT`
+that is the index itself with 2, and one that cannot be written
+with 4.

@@ -326,6 +326,17 @@ The bytes that the index keeps no longer stay in the file until it
 is compacted, as the records that were taken out do
 ([what a run does again](#what-a-run-does-again)).
 
+`aildb original FILE PATH -o OUTPUT` writes them to a file
+([usage.md](usage.md#original)), and a program that calls the
+library asks `index::original` for them, with an index that is open
+and the path: it gives the bytes where the file of the index is
+mapped, copies none, and has summed them, by the CRC-32 of the root
+and by the SHA-256 and the length that the list of the files has.
+Of a path whose bytes the index has not it says why
+(`index::NotKept`): no such file, a file without a record, an index
+made with `--store off`, or records that an aildb before 0.4.0
+wrote and whose bytes the next run keeps.
+
 ## The command
 
 ```
@@ -653,6 +664,13 @@ that is installed on the development machine checked and searched
 an index of two files with originals that this version had made,
 with status 0, and compacted a copy of it, which `check` of this
 version then refused and the next run of `index` mended.
+`tests/cli_original.rs` indexes a workbook, a document and a text,
+writes each with `aildb original`, moves the file of the index
+elsewhere alone, removes the directory, and writes each again: the
+bytes and their SHA-256 are those of the files as they were. It has
+the line of each of the four cases of a file without bytes, of bytes
+that were changed in the file of the index, and of a file that is
+no index of a directory.
 `tests/index_skipped.rs` indexes a directory with a workbook, a
 document and a picture that are read beside eleven files that are
 not: a workbook and a document whose XML is cut, a package that is

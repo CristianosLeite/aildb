@@ -96,6 +96,13 @@ What is done, under the step of `TODO.md` it was an item of.
   at the next run with nothing embedded, as does one that 0.3
   compacted or wrote since. `tests/kill_index.rs` ends a run at an
   original that is written and not published (2026-12-15).
+- [x] The original of a file read by its path: `index::original`
+  gives the bytes where the index is mapped, summed by the CRC-32
+  of the root and the SHA-256 of the list, or why the index has
+  them not (`NotKept`), and `aildb original FILE PATH -o OUTPUT`
+  writes them to a file. `tests/cli_original.rs` compares the bytes
+  and their SHA-256 before and after the index is moved and the
+  directory removed (`docs/usage.md`, 2026-12-15).
 
 ## 3. The exact search
 

@@ -22,13 +22,6 @@ kinds of content, including video. The items marked **v0.4.0** below
 are the work for this release. The implementation suggestions are
 open for review.
 
-## 2. The file and its store
-
-- [ ] **v0.4.0** Read an original by its indexed path through the
-  library and a CLI command that writes to a chosen file. Compare
-  SHA-256 sums before and after moving the index and removing the
-  source directory. Report when the original was not stored.
-
 ## 5. Embeddings in the process
 
 - [ ] Metal on a card of Apple that is no virtual one: the feature
