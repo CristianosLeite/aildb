@@ -7,6 +7,7 @@ use std::path::Path;
 
 use super::chunk::{self, Chunk, Limits};
 use super::docx;
+use super::picture;
 use super::xlsx;
 
 /// Where a chunk is in its file, for a format whose chunks are not
@@ -82,9 +83,17 @@ pub trait FileExtractor: Sync {
     /// is long (`chunk::stream`).
     fn whole(&self) -> bool;
 
-    /// What the bytes of a file give, or nothing for bytes that
-    /// cannot be read as the format at all.
-    fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted>;
+    /// The most bytes of a file of the format that are read, where it
+    /// is read whole and has a limit: a file of more gives no record,
+    /// and is said (`Skipped`).
+    fn most(&self) -> Option<u64> {
+        None
+    }
+
+    /// What the bytes of a file give, or why they cannot be read as
+    /// the format: a line for a person, which follows the path of the
+    /// file.
+    fn extract(&self, bytes: &[u8], limits: Limits) -> Result<Extracted, String>;
 }
 
 /// The bytes of the beginning of a file that a reader is chosen by.
@@ -111,12 +120,14 @@ impl FileExtractor for Text {
         false
     }
 
-    fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted> {
-        chunk::text(bytes).map(|text| Extracted {
-            format: self.format(),
-            chunks: chunk::cut(text, limits),
-            ..Extracted::default()
-        })
+    fn extract(&self, bytes: &[u8], limits: Limits) -> Result<Extracted, String> {
+        chunk::text(bytes)
+            .map(|text| Extracted {
+                format: self.format(),
+                chunks: chunk::cut(text, limits),
+                ..Extracted::default()
+            })
+            .ok_or_else(|| "it is no text".to_string())
     }
 }
 
@@ -140,13 +151,15 @@ impl FileExtractor for Pdf {
         true
     }
 
-    fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted> {
-        chunk::pdf(bytes, limits).map(|read| Extracted {
-            format: self.format(),
-            chunks: read.chunks,
-            unread: read.unread,
-            ..Extracted::default()
-        })
+    fn extract(&self, bytes: &[u8], limits: Limits) -> Result<Extracted, String> {
+        chunk::pdf(bytes, limits)
+            .map(|read| Extracted {
+                format: self.format(),
+                chunks: read.chunks,
+                unread: read.unread,
+                ..Extracted::default()
+            })
+            .ok_or_else(|| "it cannot be read as a PDF file".to_string())
     }
 }
 
@@ -166,8 +179,64 @@ pub const JPEG: &[u8] = b"\xff\xd8\xff";
 /// The bytes a ZIP package begins with, as those of Word and Excel.
 pub const ZIP: &[u8] = b"PK\x03\x04";
 
-/// A picture of PNG. Its reader gives nothing yet: the picture is to
-/// be given to a model that embeds one (`docs/TODO.md`, step 6).
+/// The most bytes of a picture that are read: 64 MiB.
+pub const MAX_PICTURE: u64 = 64 << 20;
+/// The most points of a picture, its width by its height, that are
+/// read: one of more would be gigabytes when it is drawn.
+pub const MAX_POINTS: u64 = 1 << 28;
+/// The most bytes of a package of Word or of Excel that are read:
+/// 256 MiB.
+pub const MAX_PACKAGE: u64 = 256 << 20;
+/// The most bytes that the parts of such a package may be when they
+/// are expanded, all together: 1 GiB.
+pub const MAX_EXPANDED: u64 = 1 << 30;
+
+/// The bytes a file of Office begins with that is no ZIP package:
+/// one of the format before 2007, and one that is encrypted with a
+/// password, which is kept in such a file.
+pub const COMPOUND: &[u8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1";
+
+/// Whether the parts of a ZIP package can be expanded and are no more
+/// than `MAX_EXPANDED` bytes together, or why not. Every part is
+/// expanded for it, and its bytes are counted and not kept: what a
+/// package says of the length of a part is not believed. A part that
+/// is encrypted, and one whose sum is not that of its bytes, is why
+/// not.
+pub fn expanded(bytes: &[u8]) -> Result<(), String> {
+    expanded_within(bytes, MAX_EXPANDED)
+}
+
+/// `expanded` for another limit than `MAX_EXPANDED`, which a test
+/// gives a package of few bytes.
+pub fn expanded_within(bytes: &[u8], most: u64) -> Result<(), String> {
+    use std::io::Read;
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+        .map_err(|e| format!("it cannot be opened as a ZIP package: {e}"))?;
+    let mut left = most;
+    for i in 0..archive.len() {
+        let part = archive
+            .by_index(i)
+            .map_err(|e| format!("a part of its package cannot be read: {e}"))?;
+        if part.encrypted() {
+            return Err("a part of its package is encrypted".to_string());
+        }
+        let name = part.name().map(|n| n.into_owned()).unwrap_or_default();
+        // one byte more than is left says that there are too many
+        let read = std::io::copy(&mut part.take(left + 1), &mut std::io::sink())
+            .map_err(|e| format!("the part {name} of its package cannot be expanded: {e}"))?;
+        if read > left {
+            return Err(format!(
+                "the parts of its package are more than {most} bytes when they are expanded"
+            ));
+        }
+        left -= read;
+    }
+    Ok(())
+}
+
+/// A picture of PNG. Its reader says whether the picture can be read
+/// and gives nothing yet: the picture is to be given to a model that
+/// embeds one (`docs/TODO.md`, step 6).
 pub struct Png;
 
 impl FileExtractor for Png {
@@ -187,8 +256,14 @@ impl FileExtractor for Png {
         true
     }
 
-    fn extract(&self, _: &[u8], _: Limits) -> Option<Extracted> {
-        Some(Extracted {
+    fn most(&self) -> Option<u64> {
+        Some(MAX_PICTURE)
+    }
+
+    fn extract(&self, bytes: &[u8], _: Limits) -> Result<Extracted, String> {
+        let size = picture::size(bytes)?;
+        picture::within(size)?;
+        Ok(Extracted {
             format: self.format(),
             ..Extracted::default()
         })
@@ -215,8 +290,14 @@ impl FileExtractor for Jpeg {
         true
     }
 
-    fn extract(&self, _: &[u8], _: Limits) -> Option<Extracted> {
-        Some(Extracted {
+    fn most(&self) -> Option<u64> {
+        Some(MAX_PICTURE)
+    }
+
+    fn extract(&self, bytes: &[u8], _: Limits) -> Result<Extracted, String> {
+        let size = picture::size(bytes)?;
+        picture::within(size)?;
+        Ok(Extracted {
             format: self.format(),
             ..Extracted::default()
         })
@@ -278,9 +359,15 @@ impl FileExtractor for Xlsx {
         true
     }
 
-    fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted> {
-        let (chunks, places) = xlsx::cut(&xlsx::sheets(bytes)?, limits);
-        Some(Extracted {
+    fn most(&self) -> Option<u64> {
+        Some(MAX_PACKAGE)
+    }
+
+    fn extract(&self, bytes: &[u8], limits: Limits) -> Result<Extracted, String> {
+        expanded(bytes)?;
+        let sheets = xlsx::sheets(bytes).ok_or("it cannot be read as a workbook of Excel")?;
+        let (chunks, places) = xlsx::cut(&sheets, limits);
+        Ok(Extracted {
             format: self.format(),
             chunks,
             places,
@@ -314,9 +401,15 @@ impl FileExtractor for Docx {
         true
     }
 
-    fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted> {
-        let (chunks, places) = docx::cut(&docx::blocks(bytes)?, limits);
-        Some(Extracted {
+    fn most(&self) -> Option<u64> {
+        Some(MAX_PACKAGE)
+    }
+
+    fn extract(&self, bytes: &[u8], limits: Limits) -> Result<Extracted, String> {
+        expanded(bytes)?;
+        let blocks = docx::blocks(bytes).ok_or("it cannot be read as a document of Word")?;
+        let (chunks, places) = docx::cut(&blocks, limits);
+        Ok(Extracted {
             format: self.format(),
             chunks,
             places,
@@ -385,15 +478,50 @@ pub fn first(file: &Path) -> Vec<u8> {
     }
 }
 
+/// Why a file that has the name of a format and neither its bytes nor
+/// those of a text gives nothing.
+fn unlike(path: &str, bytes: &[u8]) -> String {
+    let Some(named) = READERS.iter().find(|r| r.names(path)) else {
+        return "it is no text".to_string();
+    };
+    let package = ends(path, PACKAGES);
+    if package && bytes.starts_with(COMPOUND) {
+        return "it is encrypted with a password, or of the format of Office before 2007"
+            .to_string();
+    }
+    if package && bytes.starts_with(ZIP) {
+        return match self::package(bytes) {
+            None => "it begins as a ZIP package and cannot be opened as one".to_string(),
+            Some(_) => "it is a ZIP package that is neither a workbook nor a document".to_string(),
+        };
+    }
+    format!(
+        "it has the name of a file of {} and does not begin as one",
+        named.format()
+    )
+}
+
 /// What a file gives: what the reader that is chosen for it gives,
 /// and what the reader of a text gives of a file that the chosen one
-/// cannot read as its format at all.
-pub fn extract(path: &str, bytes: &[u8], limits: Limits) -> Option<Extracted> {
+/// cannot read as its format. Nothing for a file that is no text and
+/// has the name of no format, which is passed over; and why, for a
+/// file of a format that cannot be read, or with the name of one and
+/// the bytes of nothing that is read.
+pub fn extract(path: &str, bytes: &[u8], limits: Limits) -> Result<Option<Extracted>, String> {
     let chosen = of(path, bytes);
-    chosen
-        .extract(bytes, limits)
-        .or_else(|| match chosen.format() == Text.format() {
-            true => None,
-            false => Text.extract(bytes, limits),
-        })
+    if chosen.format() == Text.format() {
+        return match Text.extract(bytes, limits) {
+            Ok(read) => Ok(Some(read)),
+            Err(_) if named(path) => Err(unlike(path, bytes)),
+            Err(_) => Ok(None),
+        };
+    }
+    match chosen.extract(bytes, limits) {
+        Ok(read) => Ok(Some(read)),
+        // one that is a text all the same is read as one
+        Err(why) => match Text.extract(bytes, limits) {
+            Ok(read) => Ok(Some(read)),
+            Err(_) => Err(why),
+        },
+    }
 }

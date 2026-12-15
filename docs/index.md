@@ -120,6 +120,35 @@ record, and one of that name that is text is cut as text: a file of
 that name whose bytes do not begin so is a text as any other, read
 in parts if it has more than 1048576 bytes.
 
+A file of a format that has a reader and that the reader cannot
+read stops no run: it gives no record, the run goes on with the
+other files, and the file is said with why
+([the line](#the-line-of-a-run)) for as long as the index has it
+so. The index keeps the path and the reason beside the list of its
+files (`"skipped"`). What is said:
+
+| The file | Is said to |
+|---|---|
+| has the name of a format, and neither its bytes nor those of a text | have the name of a file of that format and not begin as one |
+| is named `.xlsx` or `.docx` and begins with `D0 CF 11 E0 A1 B1 1A E1` | be encrypted with a password, or of the format of Office before 2007: both are kept in such a file, which is no ZIP package |
+| is named so and begins as a ZIP package that cannot be opened, or that has neither part | begin as a ZIP package and not open as one; be a ZIP package that is neither a workbook nor a document |
+| is a workbook, a document or a PDF file that its reader cannot read | not be read as one |
+| is a package with a part that is encrypted, or whose bytes are not those its sum is of | have a part that is encrypted, or that cannot be expanded |
+| is a package whose parts are more than 1073741824 bytes together when they are expanded | have parts of more than that |
+| is a picture that ends before its head does, has no point, or more than 268435456 points, its width by its height | end before its head, or be a picture of that width by that height |
+| is a PNG file whose colours and bits are none that PNG has together, or a JPEG file whose frame is not the usual or the progressive one coded by Huffman, or has other samples than 8 bits | be of a kind that is not read |
+| is a workbook or a document of more than 268435456 bytes, or a picture of more than 67108864 | have that many bytes, where at most so many are read |
+
+A file of the last row is not read at all: its length says it. The
+parts of a package are each expanded before the package is given to
+its reader, and their bytes counted and not kept, so that what the
+package says of their length is not believed; a package that holds
+far more than its length is given up at the limit and never held.
+The size of a picture is read from the head of its file, the first
+chunk of a PNG file and the frame of a JPEG file, and no point of
+the picture is made for it. A file that is no text and has the name
+of no format is passed over as before, and not said.
+
 ## How a file is cut
 
 A chunk is whole lines of a file: at most 40 lines and at most 1500
@@ -233,7 +262,7 @@ command is started in.
 <a id="the-line-of-a-run"></a>The command prints one line:
 
 ```
-{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}]}
+{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}],"skipped":[{"path":"books/2019.xlsx","reason":"it is encrypted with a password, or of the format of Office before 2007"}]}
 ```
 
 | Member | Is |
@@ -242,11 +271,12 @@ command is started in.
 | `records` | the records of the index |
 | `added`, `changed`, `removed`, `unchanged` | the files that were new, that had other bytes, that went away, and that were as the index had them |
 | `embedded` | the chunks this run embedded |
-| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text or is blank |
+| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text or is blank, and a file of `skipped` in the run that reads it |
 | `rebuilt` | whether the index was made anew for another configuration |
 | `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
 | `partial` | the PDF files of the index of which pages could not be read, each with its `path` and the numbers of those `pages`, from 1 and in their order; an empty list for an index that has every page. It is of the index and not of the run: a file is in it for as long as the index has it so, also in the line of a run that read no file. The index has the records of the other pages, and a search finds them |
+| `skipped` | the files of a format that has a reader of which the reader could read nothing, each with its `path` and the `reason`, a line for a person: an empty list for an index that has none. As `partial` it is of the index and not of the run. The index has no record of such a file, and the run went on with the others |
 | `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped. It is read while the run has the lock, or is what the run wrote when it compacted: the length of the index whose files and records the line counts, also when another run writes the file next |
 
 ## What a run does again
@@ -482,6 +512,22 @@ engine of the tests of two workbooks that another program wrote,
 with texts that the cells share, dates and formulas, gave 20
 records and printed their rows with `search --data`; no figure of
 it is kept.
+`tests/index_skipped.rs` indexes a directory with a workbook, a
+document and a picture that are read beside eleven files that are
+not: a workbook and a document whose XML is cut, a package that is
+cut, one of another kind, a file that begins as an encrypted one
+does, a picture that ends, one of 70000 by 70000 points, one coded
+without loss, one that has the name alone, and a workbook and a
+picture of one byte more than is read, which are files of that
+length with nothing written in them. The run gives the records of
+the three, says each of the eleven with its reason, says them again
+when it reads no file, says no more those that were mended or went
+away, and says them again when the index is made anew. It expands
+a package of a million bytes at the limit of that many and one
+fewer, and one of which a byte of a part was changed.
+`tests/index_picture.rs` reads the size of the head of a PNG and of
+a JPEG file, cut at every byte of it, of the kinds that are not
+read, and at the limit of the points.
 `tests/index_readers.rs` indexes a directory with a file of each
 format: a second run reads none and writes nothing, a workbook and a
 document that are written again leave no record of what they were,

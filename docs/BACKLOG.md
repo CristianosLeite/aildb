@@ -373,6 +373,15 @@ What is done, under the step of `TODO.md` it was an item of.
   format does, once. A run of a directory as it was reads no file,
   and a file that is written again or goes away leaves no record of
   what it was (`docs/index.md`, 2026-12-15).
+- [x] What a reader cannot read is bounded and said: a file of a
+  format that is corrupt, encrypted, of a kind that is not read or
+  too large gives no record, the run goes on with the other files,
+  and the line of `aildb index` and the summary of a run say it by
+  its path with the reason (`skipped`), for as long as the index
+  has it so. A workbook or a document is read up to 256 MiB and its
+  parts are expanded, and counted, up to 1 GiB; a picture is read
+  up to 64 MiB and 2^28 points, which its head says before any
+  point is made (`docs/index.md`, 2026-12-15).
 
 ## 7. The MCP server
 

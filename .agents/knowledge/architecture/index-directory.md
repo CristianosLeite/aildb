@@ -226,6 +226,30 @@ refused by the command itself.
   binary file of a repository at each such change; and the number
   of a reader kept with each file, which a manifest of 0.3.0 has no
   place for. Waits for review.
+- **What a reader cannot read is said, and a run goes on**
+  (2026-12-15). A reader gives its chunks or a line that says why
+  not, and the run keeps the path and the line beside the manifest
+  (`"skipped"`), as it keeps the pages of a PDF file that were not
+  read: a person sees which files of a directory are not in its
+  index, also after a run that read none. Only a file that has the
+  name of a format is said; one that is no text and no format is
+  passed over as it was, since a repository has many. The limits:
+  256 MiB for a workbook or a document and 64 MiB for a picture,
+  by the length of the file and before it is read; 1 GiB for the
+  parts of a package when they are expanded; 2^28 points for a
+  picture. The parts are expanded once more than the reader needs,
+  into nothing, and counted: the crate `zip` reads what a part
+  holds and not what the package says its length is, and the
+  workbook reader keeps the texts of a workbook in memory, so the
+  sum is known before it is given a package. The size of a picture
+  is read from its head by code of this package, 150 lines, and not
+  by a crate that draws pictures: nothing in the engine draws one
+  yet, and the library that will (`mtmd`) is given only what passed
+  here. A frame of JPEG that is not baseline or progressive, and
+  samples of other than 8 bits, are refused because that library
+  does not read them. Rejected: a limit that an option sets, which
+  is one more thing to keep with an index, until someone has a file
+  the limits refuse. Waits for review.
 - **A file is read page by page** (2026-12-13). The crate gives the
   pages by a loop that a panic at any page ends, so one page lost
   the file: a manual of 409 pages gave nothing. The file is opened

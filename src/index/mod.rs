@@ -4,6 +4,7 @@
 pub mod chunk;
 pub mod docx;
 pub mod extract;
+pub mod picture;
 pub mod state;
 pub mod tree;
 pub mod xlsx;
@@ -97,6 +98,41 @@ pub struct Summary {
     /// The PDF files of the index of which pages were not read, by
     /// their path, whichever run read them.
     pub partial: Vec<Partial>,
+    /// The files of the index of a format that has a reader of which
+    /// the reader could read nothing, by their path, whichever run
+    /// read them: the index has no record of them, and they are
+    /// counted in `passed_over` by the run that reads them.
+    pub skipped: Vec<Skipped>,
+}
+
+/// A file of which a reader could read nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Skipped {
+    pub path: String,
+    /// Why, as a line for a person that follows the path: the file
+    /// is corrupt, encrypted, of a kind that is not read or too
+    /// large.
+    pub reason: String,
+}
+
+/// The files of which a reader could read nothing, as the sections of
+/// the root of an index say them: none for an index that names none.
+pub fn skipped(sections: &BTreeMap<String, Vec<u8>>) -> Result<Vec<Skipped>> {
+    match sections.get(MANIFEST) {
+        Some(m) => Ok(skipped_of(&Rules::decode(m)?)),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn skipped_of(rules: &Rules) -> Vec<Skipped> {
+    rules
+        .skipped
+        .iter()
+        .map(|(path, reason)| Skipped {
+            path: path.clone(),
+            reason: reason.clone(),
+        })
+        .collect()
 }
 
 /// A PDF file of which the index has not every page.
@@ -253,6 +289,8 @@ struct Todo {
     places: Vec<Place>,
     /// The pages of a PDF file that were not read.
     unread: Vec<u64>,
+    /// Why a reader could read nothing of it.
+    skipped: Option<String>,
     new: bool,
     /// Whether it is read in parts when it is embedded: `chunks` is
     /// empty then.
@@ -651,11 +689,27 @@ pub fn run_with(
         // one that is named as a file of another format and does not
         // begin as one is a text as any other, and is not read whole
         // for its name
-        let long = entry.bytes > MAX_FILE
-            && !(extract::named(&entry.path)
-                && extract::reader(&entry.path, &extract::first(&file)).whole());
+        let chosen = (entry.bytes > MAX_FILE && extract::named(&entry.path))
+            .then(|| extract::reader(&entry.path, &extract::first(&file)))
+            .filter(|reader| reader.whole());
+        let long = entry.bytes > MAX_FILE && chosen.is_none();
+        // a file of a format that is read whole, and of more bytes
+        // than are read of one, is not read at all
+        let mut skipped = chosen
+            .and_then(|reader| Some((reader, reader.most()?)))
+            .filter(|(_, most)| entry.bytes > *most)
+            .map(|(reader, most)| {
+                format!(
+                    "it has {} bytes, and a file of {} of at most {most} is read",
+                    entry.bytes,
+                    reader.format()
+                )
+            });
         let mut counted = 0;
-        if long {
+        if skipped.is_some() {
+            // it has no sum, so the next run that finds it with
+            // another length or time reads its first bytes again
+        } else if long {
             let from = match std::fs::File::open(&file) {
                 Ok(from) => from,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -690,11 +744,15 @@ pub fn run_with(
             filed.bytes = bytes.len() as u64;
             filed.sha256 = sha256(&bytes);
             if stale || known.is_none_or(|k| k.sha256 != filed.sha256) {
-                if let Some(read) = extract::extract(&entry.path, &bytes, config.limits) {
-                    format = read.format;
-                    chunks = read.chunks;
-                    places = read.places;
-                    unread = read.unread;
+                match extract::extract(&entry.path, &bytes, config.limits) {
+                    Ok(Some(read)) => {
+                        format = read.format;
+                        chunks = read.chunks;
+                        places = read.places;
+                        unread = read.unread;
+                    }
+                    Ok(None) => {}
+                    Err(why) => skipped = Some(why),
                 }
                 counted = chunks.len() as u64;
             } else if look {
@@ -736,6 +794,7 @@ pub fn run_with(
             chunks,
             places,
             unread,
+            skipped,
             new: known.is_none(),
             long: long && counted > 0,
         });
@@ -768,6 +827,7 @@ pub fn run_with(
         summary.records = w.root().live();
         summary.bytes = length(&path);
         summary.partial = partial_of(&rules);
+        summary.skipped = skipped_of(&rules);
         return Ok(summary);
     }
 
@@ -816,6 +876,7 @@ pub fn run_with(
         _ => (manifest.files.len() as u64, writer.root().live()),
     };
     let mut kept_partial = old.as_ref().map_or(Vec::new(), |(_, _, r)| partial_of(r));
+    let mut kept_skipped = old.as_ref().map_or(Vec::new(), |(_, _, r)| skipped_of(r));
     let stopped = || {
         options
             .stop
@@ -829,6 +890,7 @@ pub fn run_with(
         manifest.files.remove(p);
         rules.stale.remove(p);
         rules.partial.remove(p);
+        rules.skipped.remove(p);
     }
     let files = todo.len() as u64;
     let mut files_done = 0;
@@ -955,6 +1017,10 @@ pub fn run_with(
                 true => rules.partial.remove(&t.path),
                 false => rules.partial.insert(t.path.clone(), t.unread.clone()),
             };
+            match &t.skipped {
+                None => rules.skipped.remove(&t.path),
+                Some(why) => rules.skipped.insert(t.path.clone(), why.clone()),
+            };
         }
         writer
             .sections()
@@ -966,6 +1032,7 @@ pub fn run_with(
         published = true;
         kept = (manifest.files.len() as u64, writer.root().live());
         kept_partial = partial_of(&rules);
+        kept_skipped = skipped_of(&rules);
         crate::hook::stop("batch-published");
         files_done += batch.len() as u64;
         at = end;
@@ -983,6 +1050,7 @@ pub fn run_with(
         crate::hook::stop("run-ended");
         (summary.files, summary.records) = kept;
         summary.partial = kept_partial;
+        summary.skipped = kept_skipped;
         return Ok(summary);
     }
     // the length of the file, as a run that writes nothing has it:
@@ -992,6 +1060,7 @@ pub fn run_with(
     summary.files = manifest.files.len() as u64;
     summary.records = writer.root().live();
     summary.partial = kept_partial;
+    summary.skipped = kept_skipped;
     let segments = writer.root().segments.len();
     let written: u64 = writer.root().segments.iter().map(|s| s.records).sum();
     // many runs leave many small segments, each with groups of its

@@ -287,14 +287,21 @@ fn many_paragraphs_and_many_rows_are_several_chunks() {
 #[test]
 fn the_reader_of_a_document() {
     let bytes = docx_file(&letter());
-    let read = extract::extract("a/letter.docx", &bytes, Limits::default()).unwrap();
+    let read = extract::extract("a/letter.docx", &bytes, Limits::default())
+        .unwrap()
+        .unwrap();
     assert_eq!(read.format, "docx");
     assert_eq!((read.chunks.len(), read.places.len()), (5, 5));
     // under the name of a workbook it is a document still
-    let read = extract::extract("a/letter.xlsx", &bytes, Limits::default()).unwrap();
+    let read = extract::extract("a/letter.xlsx", &bytes, Limits::default())
+        .unwrap()
+        .unwrap();
     assert_eq!(read.format, "docx");
     // a package that has the part of a document and cannot be read
     // as one gives nothing
     let none = common::zip_file(&[("word/document.xml", b"<w:document><w:body><w:p>")]);
-    assert_eq!(extract::extract("a.docx", &none, Limits::default()), None);
+    assert_eq!(
+        extract::extract("a.docx", &none, Limits::default()),
+        Err("it cannot be read as a document of Word".to_string())
+    );
 }

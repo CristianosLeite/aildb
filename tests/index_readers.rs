@@ -69,8 +69,8 @@ fn directory(dir: &Path) {
     std::fs::write(dir.join("c.xlsx"), workbook(3)).unwrap();
     std::fs::write(dir.join("d.docx"), document()).unwrap();
     // pictures, of which no record is made yet
-    std::fs::write(dir.join("e.png"), b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR").unwrap();
-    std::fs::write(dir.join("f.jpg"), b"\xff\xd8\xff\xe0\0\x10JFIF\0").unwrap();
+    std::fs::write(dir.join("e.png"), common::png_head(640, 480)).unwrap();
+    std::fs::write(dir.join("f.jpg"), common::jpeg_head(640, 480, 0xC0, 8)).unwrap();
 }
 
 const ALL: [&str; 5] = [

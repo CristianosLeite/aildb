@@ -139,6 +139,10 @@ pub struct Rules {
     /// the name of each format with the number of its reader. A
     /// format that is not named had no reader.
     pub readers: BTreeMap<String, u64>,
+    /// The files of a format that has a reader of which the reader
+    /// could read nothing, each with why: the index has no record of
+    /// them.
+    pub skipped: BTreeMap<String, String>,
 }
 
 impl Rules {
@@ -188,11 +192,25 @@ impl Rules {
                 }
             }
         }
+        let mut skipped = BTreeMap::new();
+        match &v["skipped"] {
+            Json::Null => {}
+            files => {
+                for f in files.as_array().ok_or_else(bad)? {
+                    let a = f.as_array().filter(|a| a.len() == 2).ok_or_else(bad)?;
+                    skipped.insert(
+                        a[0].as_str().ok_or_else(bad)?.to_string(),
+                        a[1].as_str().ok_or_else(bad)?.to_string(),
+                    );
+                }
+            }
+        }
         Ok(Rules {
             number,
             stale,
             partial,
             readers,
+            skipped,
         })
     }
 }
@@ -232,6 +250,14 @@ impl Manifest {
         if rules.number >= 3 {
             // also when it names none, as the pages above
             v["readers"] = json!(rules.readers);
+            if !rules.skipped.is_empty() {
+                let skipped: Vec<Json> = rules
+                    .skipped
+                    .iter()
+                    .map(|(path, why)| json!([path, why]))
+                    .collect();
+                v["skipped"] = json!(skipped);
+            }
         }
         v.to_string().into_bytes()
     }

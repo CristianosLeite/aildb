@@ -99,18 +99,13 @@ fn a_package_is_a_workbook_or_a_document_by_its_parts() {
     assert!(extract::reader("a.xlsx", &workbook[..FIRST]).whole());
     assert!(!extract::reader("a.xlsx", b"a text").whole());
 
-    // a document and a picture give no chunk yet, and are not read
-    // as a text
-    let limits = Limits::default();
-    for (path, bytes, format) in [
-        ("a.docx", &document[..], "docx"),
-        ("a.png", PNG, "png"),
-        ("a.jpg", JPEG, "jpeg"),
-    ] {
-        let read = extract::extract(path, bytes, limits).unwrap();
-        assert_eq!(read.format, format);
-        assert!(read.chunks.is_empty() && read.places.is_empty());
-    }
+    // a document without a block gives no chunk, and is not read as
+    // a text
+    let read = extract::extract("a.docx", &document, Limits::default())
+        .unwrap()
+        .unwrap();
+    assert_eq!(read.format, "docx");
+    assert!(read.chunks.is_empty() && read.places.is_empty());
 }
 
 #[test]
@@ -131,35 +126,42 @@ fn a_text_and_a_pdf_file_give_what_they_gave() {
         bytes: 200,
     };
     let text = "one\ntwo\n\nthree\nfour\nfive\nsix\n";
-    let read = extract::extract("a.txt", text.as_bytes(), limits).unwrap();
+    let read = extract::extract("a.txt", text.as_bytes(), limits)
+        .unwrap()
+        .unwrap();
     assert_eq!(read.chunks, chunk::cut(text, limits));
     assert_eq!(read.format, "text");
     assert!(read.chunks.len() > 1 && read.unread.is_empty());
     // what is no text gives nothing
-    assert_eq!(extract::extract("a.txt", b"a\0b", limits), None);
+    assert_eq!(extract::extract("a.txt", b"a\0b", limits), Ok(None));
 
     let bytes = pdf_file(&[&["The zebra has stripes."], &["A hammer drives a nail."]]);
-    let read = extract::extract("a.pdf", &bytes, limits).unwrap();
+    let read = extract::extract("a.pdf", &bytes, limits).unwrap().unwrap();
     let pdf = chunk::pdf(&bytes, limits).unwrap();
     assert_eq!(read.format, "pdf");
     assert!(read.places.is_empty());
     assert_eq!((read.chunks, read.unread), (pdf.chunks, pdf.unread));
     // one page of it cannot be read: its number is kept
     let bytes = common::pdf_without_page(bytes, 2);
-    let read = extract::extract("a.pdf", &bytes, limits).unwrap();
+    let read = extract::extract("a.pdf", &bytes, limits).unwrap().unwrap();
     assert_eq!(read.unread, [2]);
     assert_eq!(read.chunks.len(), 1);
 
     // a file of that name that is a text is cut as one, and one that
     // begins as a PDF file and is none gives what a text of its bytes
     // gives
-    let read = extract::extract("a.pdf", text.as_bytes(), limits).unwrap();
+    let read = extract::extract("a.pdf", text.as_bytes(), limits)
+        .unwrap()
+        .unwrap();
     assert_eq!(read.chunks, chunk::cut(text, limits));
     let none = b"%PDF-1.4\nnothing of a PDF file\n";
-    let read = extract::extract("a.pdf", none, limits).unwrap();
+    let read = extract::extract("a.pdf", none, limits).unwrap().unwrap();
     assert_eq!(
         read.chunks,
         chunk::cut(std::str::from_utf8(none).unwrap(), limits)
     );
-    assert_eq!(extract::extract("a.pdf", b"%PDF-1.4\n\0\0", limits), None);
+    assert_eq!(
+        extract::extract("a.pdf", b"%PDF-1.4\n\0\0", limits),
+        Err("it cannot be read as a PDF file".to_string())
+    );
 }

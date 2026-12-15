@@ -59,9 +59,6 @@ open for review.
 - [ ] **v0.4.0** Make one record per PNG or JPEG image with the
   embedder of step 5. With a text-only model, report skipped images
   and continue indexing text.
-- [ ] **v0.4.0** Bound image decoding and archive expansion. Report
-  the path and reason for a corrupt, encrypted, unsupported or
-  oversized input and continue with the other files.
 
 ### After v0.4.0
 

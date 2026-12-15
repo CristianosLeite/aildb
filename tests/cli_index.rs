@@ -669,6 +669,30 @@ fn a_document_is_indexed_by_its_headings_and_its_tables() {
 }
 
 #[test]
+fn the_line_says_the_files_that_a_reader_could_not_read() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    put(&dir, "a.txt", b"a zebra has stripes\n");
+    let r = line(&index(&dir, &["-m", "fake:16"]));
+    assert_eq!(r["skipped"], serde_json::json!([]));
+    // a file of Word that is encrypted, or of the older format
+    put(&dir, "old.docx", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\0\0");
+    put(&dir, "huge.png", &common::png_head(70000, 70000));
+    let said = serde_json::json!([
+        {"path": "huge.png", "reason": "it is a picture of 70000 by 70000 points, and one of at most 268435456 is read"},
+        {"path": "old.docx", "reason": "it is encrypted with a password, or of the format of Office before 2007"},
+    ]);
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["skipped"], said);
+    assert_eq!(r["passed_over"], 2);
+    assert_eq!(r["records"], 1);
+    // a run that reads no file says them still
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["unchanged"], 3);
+    assert_eq!(r["skipped"], said);
+}
+
+#[test]
 fn a_run_that_leaves_many_segments_compacts() {
     let top = tempfile::tempdir().unwrap();
     let dir = top.path().join("d");

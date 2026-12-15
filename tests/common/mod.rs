@@ -365,3 +365,38 @@ pub fn docx_file(body: &str) -> Vec<u8> {
         ("word/document.xml", document.as_bytes()),
     ])
 }
+
+/// The beginning of a picture of PNG of this width and height: what
+/// a PNG file begins with and its first chunk, `IHDR`, for colours
+/// of three samples of 8 bits. The sum of the chunk is not computed
+/// and no point follows: it is what is read for the size of a
+/// picture.
+#[allow(dead_code)]
+pub fn png_head(width: u32, height: u32) -> Vec<u8> {
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    out.extend_from_slice(&13u32.to_be_bytes());
+    out.extend_from_slice(b"IHDR");
+    out.extend_from_slice(&width.to_be_bytes());
+    out.extend_from_slice(&height.to_be_bytes());
+    // 8 bits, colours of three samples, and the three bytes after
+    out.extend_from_slice(&[8, 2, 0, 0, 0]);
+    out.extend_from_slice(&[0; 4]);
+    out
+}
+
+/// The beginning of a picture of JPEG of this width and height: a
+/// segment of the application, one of a comment, and a frame of the
+/// kind `frame` (0xC0 is the usual one) with samples of `bits` bits.
+#[allow(dead_code)]
+pub fn jpeg_head(width: u16, height: u16, frame: u8, bits: u8) -> Vec<u8> {
+    let mut out = vec![0xFF, 0xD8];
+    out.extend_from_slice(&[0xFF, 0xE0, 0, 16]);
+    out.extend_from_slice(b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0");
+    out.extend_from_slice(&[0xFF, 0xFE, 0, 6]);
+    out.extend_from_slice(b"note");
+    out.extend_from_slice(&[0xFF, frame, 0, 17, bits]);
+    out.extend_from_slice(&height.to_be_bytes());
+    out.extend_from_slice(&width.to_be_bytes());
+    out.extend_from_slice(&[3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+    out
+}

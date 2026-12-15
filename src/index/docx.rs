@@ -26,9 +26,9 @@ pub enum Block {
     Table(Vec<Vec<String>>),
 }
 
-/// The bytes of a part of a package that are read: one of more is a
-/// document that cannot be read.
-pub const MAX_PART: u64 = 256 << 20;
+/// The bytes of a part of a package that are read: no more than the
+/// parts of a package may be together.
+pub const MAX_PART: u64 = super::extract::MAX_EXPANDED;
 
 /// The text of a part of the package, or nothing where the package
 /// has no such part, or one that is not UTF-8 or too long.

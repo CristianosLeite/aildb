@@ -252,15 +252,22 @@ fn the_name_of_a_column_and_of_a_range() {
 #[test]
 fn the_reader_of_a_workbook() {
     let bytes = workbook();
-    let read = extract::extract("a/prices.xlsx", &bytes, Limits::default()).unwrap();
+    let read = extract::extract("a/prices.xlsx", &bytes, Limits::default())
+        .unwrap()
+        .unwrap();
     assert_eq!(read.format, "xlsx");
     assert_eq!((read.chunks.len(), read.places.len()), (2, 2));
     assert!(read.unread.is_empty());
     // under the name of a document it is a workbook still
-    let read = extract::extract("a/prices.docx", &bytes, Limits::default()).unwrap();
+    let read = extract::extract("a/prices.docx", &bytes, Limits::default())
+        .unwrap()
+        .unwrap();
     assert_eq!(read.format, "xlsx");
     // a package that has the part of a workbook and cannot be read
     // as one gives nothing
     let none = common::zip_file(&[("xl/workbook.xml", b"<workbook><sheets><sheet")]);
-    assert_eq!(extract::extract("a.xlsx", &none, Limits::default()), None);
+    assert_eq!(
+        extract::extract("a.xlsx", &none, Limits::default()),
+        Err("it cannot be read as a workbook of Excel".to_string())
+    );
 }
