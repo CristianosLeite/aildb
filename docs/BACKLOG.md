@@ -554,3 +554,10 @@ What is done, under the step of `TODO.md` it was an item of.
   into `main`, the tag `v0.3.1` on the second merge, `38814ca`, and
   the five archives that the workflow built for the tag, each with
   its `.sha256`, in the release of that tag (2026-12-14).
+- [x] The release of 0.3.2, which makes a context for the texts of
+  a call, says the pages of a PDF file that were not read and takes
+  a least score for a search: the pull request 59 merged into
+  `main`, the tag `v0.3.2` on that merge, `c4056b3`, and the five
+  archives that the workflow built for the tag, each with its
+  `.sha256`, in the release of that tag (2026-12-15).
+  aildb-desktop 0.1.2 names the engine by that tag.
