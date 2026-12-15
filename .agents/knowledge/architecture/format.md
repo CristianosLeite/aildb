@@ -1,6 +1,6 @@
 ---
 title: The file format
-last-verified: 2026-12-06
+last-verified: 2026-12-15
 sources: docs/format.md, src/format/
 status: current
 ---
@@ -72,6 +72,18 @@ was chosen on 2026-12-06 and waits for review.
   nothing needs while a mapping is read in any order. A compaction
   takes the lock before it reads, where it took it when it wrote: an
   append between the two was lost. Waits for review.
+- **A lock that is dropped is given back, not only closed**
+  (2026-12-15). The lock of a writer is a type of its own,
+  `store::writer::Lock`, whose end unlocks the file before it closes
+  it. A process that another thread starts has every open file of
+  this one between its fork and its exec, and the system holds a lock
+  for as long as any process has the file open: a writer that
+  followed another in the same process was told `Busy` for that
+  instant, which a test of the three in `tests/index_upgrade.rs` met
+  once in sixty runs, and the tests of aildb-desktop on macOS once.
+  `tests/store_writer_children.rs` fails without the unlocking.
+  Rejected: tests that run one at a time, which leaves the window
+  and any program of several threads with the same fault.
 - **A build through files beside the index** (2026-12-06). `build`
   writes what it reads of each record to scratch files and the
   segment from their mappings, so it holds one line. The keys of a

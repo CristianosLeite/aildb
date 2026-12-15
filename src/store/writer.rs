@@ -25,10 +25,23 @@ pub fn beside(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// The lock of the writers of an index, held until it is dropped.
+pub struct Lock(File);
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        // given back, and not only left to the closing of the file: a
+        // process that this one starts on another thread has the file
+        // too between its fork and its exec, and the system keeps the
+        // lock of a file for as long as any process has it open
+        let _ = self.0.unlock();
+    }
+}
+
 /// The lock of the writers of `path`: the file `<path>.lock`, which is
 /// made if it is not there and is left where it is. It is held until it
 /// is dropped.
-pub fn lock(path: &Path) -> Result<File> {
+pub fn lock(path: &Path) -> Result<Lock> {
     let name = beside(path, ".lock");
     let file = OpenOptions::new()
         .create(true)
@@ -37,7 +50,7 @@ pub fn lock(path: &Path) -> Result<File> {
         .open(&name)
         .map_err(|e| Error::io(format!("cannot open {}", name.display()), e))?;
     match file.try_lock() {
-        Ok(()) => Ok(file),
+        Ok(()) => Ok(Lock(file)),
         Err(TryLockError::WouldBlock) => Err(Error::Busy(format!(
             "another process is writing {}",
             path.display()
@@ -209,7 +222,7 @@ pub struct Writer {
     serials: u64,
     marks: Vec<u64>,
     /// The lock, which is there until the writer gives it on.
-    lock: Option<File>,
+    lock: Option<Lock>,
 }
 
 impl Writer {
@@ -222,7 +235,7 @@ impl Writer {
     /// `create`, for whoever took the lock of `path` already, with
     /// `lock`, to write files of its own beside the index before the
     /// header was known.
-    pub fn create_held(path: &Path, header: Header, lock: File) -> Result<Writer> {
+    pub fn create_held(path: &Path, header: Header, lock: Lock) -> Result<Writer> {
         let target = beside(path, ".tmp");
         let mut file = File::create(&target)
             .map_err(|e| Error::io(format!("cannot create {}", target.display()), e))?;
@@ -255,7 +268,7 @@ impl Writer {
 
     /// `append`, for whoever took the lock of `path` already, with
     /// `lock`, to read the file before it chose to append to it.
-    pub fn append_held(path: &Path, lock: File) -> Result<Writer> {
+    pub fn append_held(path: &Path, lock: Lock) -> Result<Writer> {
         let (header, root, end, tail) = {
             let index = Index::open(path)?;
             (
@@ -302,7 +315,7 @@ impl Writer {
     /// the file next with no other writer in between, as a compaction
     /// of what this one published does. What was added and not
     /// published is left, as when a writer is dropped.
-    pub(super) fn into_lock(mut self) -> (PathBuf, File) {
+    pub(super) fn into_lock(mut self) -> (PathBuf, Lock) {
         // the lock is there from the making of a writer until this
         // function, which takes the writer itself
         let lock = self.lock.take().expect("a writer has its lock");

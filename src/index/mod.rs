@@ -413,7 +413,7 @@ pub struct Loaded<'a> {
 /// alone until the header of a new file is known.
 enum Held {
     Append(Writer),
-    New(std::fs::File),
+    New(crate::store::writer::Lock),
 }
 
 /// `run` with an engine that is loaded already, if `given` is one. It
