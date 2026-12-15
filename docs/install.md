@@ -103,6 +103,31 @@ nomic-embed-text v1.5 of 4 bits, which is fetched, it indexes three
 files and finds one of them by words, on the processor and on the
 card of the runner.
 
+## A program that calls the library
+
+A program names aildb as a dependency by the address of this
+repository and a tag, and calls `src/lib.rs`. What is public there
+can be another from one version to the next, and a program that was
+written for 0.3.1 is changed in three places for 0.3.2:
+
+| A program for 0.3.1 | For 0.3.2 |
+|---|---|
+| takes what `index::chunk::pdf` returns for the chunks of a PDF file, as with `.len()` | it is a `Pdf`: the chunks are its member `chunks`, and `unread` has the numbers of the pages that were not read |
+| has `store::writer::lock` return a `std::fs::File`, or gives one to `Writer::create_held` or `Writer::append_held` | the lock is a `store::writer::Lock`, which gives the lock back when it is dropped; those two take it |
+| makes an `index::state::Rules` from `number` and `stale` | it has the member `partial` too, the pages that were not read of each PDF file: `partial: Default::default()` for none |
+
+`index::Summary` has the member `partial` too: a program that reads
+a summary need not name it, and one that makes a summary does.
+`aildb::VERSION`, `index::partial` and `search::at_least` are new;
+the last gives back those of the records a search found that have
+at least a score.
+
+A program that takes the chunks and the pages of `chunk::pdf`, has
+`writer::lock` return a `Lock` and gives it to `Writer::append_held`,
+and makes a `Rules` with its three members was compiled against
+this version on 2026-12-15 (`cargo check`, without the default
+features).
+
 ## What was checked
 
 On 2026-12-06, on Linux with docker: `make dist` built the archive
