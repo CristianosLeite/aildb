@@ -113,8 +113,9 @@ pub struct Filed {
 /// changed give now. 0 is aildb 0.3.0, which wrote no number: it
 /// passed over a text of more than 1 MiB and a PDF file of more than
 /// 64 MiB, and gave a PDF file up at the first page it could not
-/// read. 1 reads a file of any length and a PDF file page by page.
-pub const RULES: u64 = 1;
+/// read. 1 reads a file of any length and a PDF file page by page. 2
+/// says which pages of a PDF file were not read.
+pub const RULES: u64 = 2;
 
 /// What a manifest says of the rules its files were read by. It is
 /// beside the manifest and not in it: `Manifest` is as a program that
@@ -127,15 +128,22 @@ pub struct Rules {
     /// records of them: each is read again whatever its length, its
     /// time and its sum say, and leaves this set when it is.
     pub stale: BTreeSet<String>,
+    /// The PDF files of which pages were not read, each with the
+    /// numbers of those pages, from 1 and in their order: the index
+    /// has the records of its other pages.
+    pub partial: BTreeMap<String, Vec<u64>>,
 }
 
 impl Rules {
     /// What the bytes of a manifest say of its rules: nothing, for one
-    /// that aildb 0.3.0 wrote, which is the rules 0.
+    /// that aildb 0.3.0 wrote, which is the rules 0. A manifest of the
+    /// rules 2 that does not name the files of which pages were not
+    /// read was written last by aildb 0.3.1, which keeps the number
+    /// it found and knows nothing of them: it is of the rules 1.
     pub fn decode(bytes: &[u8]) -> Result<Rules> {
         let bad = || Error::invalid("the manifest of the index is not one this aildb wrote");
         let v: Json = serde_json::from_slice(bytes).map_err(|_| bad())?;
-        let number = match &v["rules"] {
+        let mut number = match &v["rules"] {
             Json::Null => 0,
             n => n.as_u64().ok_or_else(bad)?,
         };
@@ -148,7 +156,25 @@ impl Rules {
                 }
             }
         }
-        Ok(Rules { number, stale })
+        let mut partial = BTreeMap::new();
+        match &v["partial"] {
+            Json::Null => number = number.min(1),
+            files => {
+                for f in files.as_array().ok_or_else(bad)? {
+                    let a = f.as_array().filter(|a| a.len() == 2).ok_or_else(bad)?;
+                    let mut pages = Vec::new();
+                    for n in a[1].as_array().ok_or_else(bad)? {
+                        pages.push(n.as_u64().ok_or_else(bad)?);
+                    }
+                    partial.insert(a[0].as_str().ok_or_else(bad)?.to_string(), pages);
+                }
+            }
+        }
+        Ok(Rules {
+            number,
+            stale,
+            partial,
+        })
     }
 }
 
@@ -173,6 +199,16 @@ impl Manifest {
         v["rules"] = json!(rules.number);
         if !rules.stale.is_empty() {
             v["stale"] = json!(rules.stale);
+        }
+        if rules.number >= 2 {
+            // also when it names no file: a manifest without it was
+            // written by an aildb that knows nothing of these pages
+            let partial: Vec<Json> = rules
+                .partial
+                .iter()
+                .map(|(path, pages)| json!([path, pages]))
+                .collect();
+            v["partial"] = json!(partial);
         }
         v.to_string().into_bytes()
     }

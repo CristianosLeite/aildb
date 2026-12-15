@@ -13,9 +13,12 @@ fn a_chunk_for_each_page_that_has_text() {
         &[],
         &["A hammer drives a nail."],
     ]);
-    let chunks = pdf(&bytes, Limits::default()).unwrap();
+    let read = pdf(&bytes, Limits::default()).unwrap();
+    let chunks = &read.chunks;
     let places: Vec<(usize, usize)> = chunks.iter().map(|c| (c.start, c.end)).collect();
     assert_eq!(places, [(1, 1), (3, 3)]);
+    // the second page has no text, which is no page that was not read
+    assert!(read.unread.is_empty());
     assert!(
         chunks[0].text.contains("The zebra has stripes."),
         "{:?}",
@@ -45,7 +48,7 @@ fn a_page_of_much_text_is_several_chunks_of_that_page() {
         lines: 40,
         bytes: 300,
     };
-    let chunks = pdf(&bytes, limits).unwrap();
+    let chunks = pdf(&bytes, limits).unwrap().chunks;
     assert!(chunks.len() > 3);
     assert!(chunks.iter().all(|c| (c.start, c.end) == (1, 1)));
     assert!(chunks.iter().all(|c| c.text.len() <= 300));
@@ -68,23 +71,17 @@ fn what_is_no_pdf_file() {
 
 #[test]
 fn a_page_that_cannot_be_read_loses_only_itself() {
-    let mut bytes = file(&[
+    let bytes = file(&[
         &["The zebra has stripes."],
         &["The giraffe is tall."],
         &["A hammer drives a nail."],
     ]);
-    // the second page has no MediaBox, at which the reader ends its
-    // thread; the bytes are as many, so that every object is where
-    // the table says
-    let mark: &[u8] = b"/MediaBox [0 0 612 792]";
-    let at: Vec<usize> = (0..bytes.len() - mark.len())
-        .filter(|i| bytes[*i..].starts_with(mark))
-        .collect();
-    assert_eq!(at.len(), 3);
-    bytes[at[1]..at[1] + mark.len()].fill(b' ');
-    let chunks = pdf(&bytes, Limits::default()).unwrap();
+    let bytes = common::pdf_without_page(bytes, 2);
+    let read = pdf(&bytes, Limits::default()).unwrap();
+    let chunks = &read.chunks;
     let places: Vec<(usize, usize)> = chunks.iter().map(|c| (c.start, c.end)).collect();
     assert_eq!(places, [(1, 1), (3, 3)]);
+    assert_eq!(read.unread, [2]);
     assert!(chunks[0].text.contains("zebra") && chunks[1].text.contains("hammer"));
 }
 
@@ -153,9 +150,11 @@ fn a_page_of_a_form_drawn_within_itself_is_not_read() {
             "BT /F1 12 Tf 72 720 Td (The giraffe is tall.) Tj ET",
         ),
     ]);
-    let chunks = pdf(&bytes, Limits::default()).unwrap();
+    let read = pdf(&bytes, Limits::default()).unwrap();
+    let chunks = &read.chunks;
     let places: Vec<(usize, usize)> = chunks.iter().map(|c| (c.start, c.end)).collect();
     assert_eq!(places, [(2, 2), (3, 3)]);
+    assert_eq!(read.unread, [1]);
     assert!(chunks[0].text.contains("hammer") && chunks[1].text.contains("giraffe"));
 }
 
@@ -174,9 +173,11 @@ fn a_page_that_is_its_own_parent_is_not_read() {
             .into(),
         stream("", "BT /F1 12 Tf 72 720 Td (A hammer drives a nail.) Tj ET"),
     ]);
-    let chunks = pdf(&bytes, Limits::default()).unwrap();
+    let read = pdf(&bytes, Limits::default()).unwrap();
+    let chunks = &read.chunks;
     let places: Vec<(usize, usize)> = chunks.iter().map(|c| (c.start, c.end)).collect();
     assert_eq!(places, [(2, 2)]);
+    assert_eq!(read.unread, [1]);
 }
 
 #[test]
@@ -204,8 +205,10 @@ fn a_form_that_is_named_within_itself_and_not_drawn_there_is_read() {
             "/Loop Do",
         ),
     ]);
-    let chunks = pdf(&bytes, Limits::default()).unwrap();
+    let read = pdf(&bytes, Limits::default()).unwrap();
+    let chunks = &read.chunks;
     assert_eq!(chunks.len(), 1);
+    assert!(read.unread.is_empty());
     assert!(chunks[0].text.contains("The zebra has stripes."));
 }
 
@@ -234,8 +237,10 @@ fn a_form_that_has_the_resources_of_what_draws_it() {
             "BT /F1 12 Tf 72 720 Td (A hammer drives a nail.) Tj ET",
         ),
     ]);
-    let chunks = pdf(&bytes, Limits::default()).unwrap();
+    let read = pdf(&bytes, Limits::default()).unwrap();
+    let chunks = &read.chunks;
     let places: Vec<(usize, usize)> = chunks.iter().map(|c| (c.start, c.end)).collect();
     assert_eq!(places, [(2, 2)]);
     assert!(chunks[0].text.contains("hammer"));
+    assert_eq!(read.unread, [1]);
 }

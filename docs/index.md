@@ -51,7 +51,12 @@ content draws a form that is drawn within itself, or more than 32
 forms one within another, or that is its own parent in the tree of
 the pages, which the reader would not come to the end of; a form
 that the resources of a page name and nothing draws is not looked
-at. One that cannot be read as a PDF file at all gives no
+at. A file of which the reader could not read every page is none
+that is passed over: the index has the records of its other pages,
+and keeps the numbers of the pages that were not read, which every
+run says ([the line](#the-line-of-a-run)). A page without text, as a
+page that is a picture is, is none of them: it was read, and has
+nothing to give. One that cannot be read as a PDF file at all gives no
 record, and one of that name that is text is cut as text: a file of
 that name whose bytes do not begin so is a text as any other, read
 in parts if it has more than 1048576 bytes.
@@ -107,10 +112,10 @@ option does as the run before it. The model is kept as it was named:
 a path that is not from the root is found from the directory a later
 command is started in.
 
-The command prints one line:
+<a id="the-line-of-a-run"></a>The command prints one line:
 
 ```
-{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448}
+{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}]}
 ```
 
 | Member | Is |
@@ -123,6 +128,7 @@ The command prints one line:
 | `rebuilt` | whether the index was made anew for another configuration |
 | `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
+| `partial` | the PDF files of the index of which pages could not be read, each with its `path` and the numbers of those `pages`, from 1 and in their order; an empty list for an index that has every page. It is of the index and not of the run: a file is in it for as long as the index has it so, also in the line of a run that read no file. The index has the records of the other pages, and a search finds them |
 | `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped. It is read while the run has the lock, or is what the run wrote when it compacted: the length of the index whose files and records the line counts, also when another run writes the file next |
 
 ## What a run does again
@@ -171,11 +177,15 @@ that is ended leaves the rest for the next.
 | Rules | Written by | What is read again when it is found |
 |---|---|---|
 | none named | aildb 0.3.0 | a file that was passed over for its length, which has no sum there, and every file named as a PDF file, since that version gave one up at the first page it could not read |
-| 1 | aildb 0.3.1 | |
+| 1 | aildb 0.3.1 | every file named as a PDF file, for the pages of it that were not read, which that version did not keep. A file whose bytes are those the index has keeps its records and is not embedded again: it is counted in `unchanged` |
+| 2 | aildb 0.3.2 | |
 
 aildb 0.3.0 reads an index that this version wrote, and searches it.
 A run of it writes the list without the rules, and the next run of
-this version reads those files again.
+this version reads those files again. aildb 0.3.1 does the same, and
+a run of it writes the list with the number it found and without the
+pages that were not read: a list of the rules 2 that names no such
+pages, not even that there are none, is taken for one of the rules 1.
 
 ## Another configuration
 
@@ -313,7 +323,15 @@ kinds of data part, so the data stay as they are.
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
 byte, files of which a page cannot be read, draws a form within
 itself, names one there that it does not draw, or is its own
-parent, and files that are none.
+parent, and files that are none, and has the numbers of the pages
+that were not read beside the chunks. `tests/index_partial.rs` runs
+the index of a directory with such files: a run says the pages, a
+run that reads no file says them still, a file written with those
+pages read is said no more, nor is one that went away, and an index
+made anew for another model says them again; a page without text is
+none of them. `tests/cli_index.rs` has them in the line of the
+command, and `tests/index_upgrade.rs` an index as aildb 0.3.1 wrote
+it, whose PDF files are read for them and not embedded.
 `tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
 a time and compares the chunks with those of the whole text, lines of
 more bytes than the limit and characters of several bytes among

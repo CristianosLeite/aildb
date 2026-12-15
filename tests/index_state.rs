@@ -120,7 +120,47 @@ fn the_rules_of_a_manifest() {
         &br#"{"version":1,"run":"5","rules":"1","files":[]}"#[..],
         br#"{"version":1,"run":"5","rules":1,"stale":"a","files":[]}"#,
         br#"{"version":1,"run":"5","rules":1,"stale":[1],"files":[]}"#,
+        br#"{"version":1,"run":"5","rules":2,"partial":"a","files":[]}"#,
+        br#"{"version":1,"run":"5","rules":2,"partial":[["a.pdf"]],"files":[]}"#,
+        br#"{"version":1,"run":"5","rules":2,"partial":[[1,[2]]],"files":[]}"#,
+        br#"{"version":1,"run":"5","rules":2,"partial":[["a.pdf",["2"]]],"files":[]}"#,
     ] {
         assert_eq!(Rules::decode(bad).unwrap_err().status(), 3);
     }
+}
+
+#[test]
+fn the_pages_of_a_pdf_file_that_were_not_read() {
+    let m = Manifest {
+        run: 5,
+        files: Default::default(),
+    };
+    // the rules 2 say them, also when there are none
+    let mut rules = Rules {
+        number: 2,
+        ..Default::default()
+    };
+    let written = String::from_utf8(m.encode_with(&rules)).unwrap();
+    assert!(written.contains("\"partial\":[]"), "{written}");
+    assert_eq!(Rules::decode(written.as_bytes()).unwrap(), rules);
+    rules.partial.insert("b/ç.pdf".into(), vec![2, 7, 19]);
+    rules.partial.insert("a.pdf".into(), vec![1]);
+    let written = m.encode_with(&rules);
+    assert_eq!(Rules::decode(&written).unwrap(), rules);
+    assert_eq!(Manifest::decode(&written).unwrap(), m);
+    // the rules before did not, and a manifest of them names none
+    let before = Rules {
+        number: 1,
+        ..Default::default()
+    };
+    assert!(
+        !String::from_utf8(m.encode_with(&before))
+            .unwrap()
+            .contains("partial")
+    );
+    // aildb 0.3.1 writes the number it found and nothing of the
+    // pages: such a manifest is of the rules 1, whose PDF files are
+    // read for them
+    let kept = br#"{"version":1,"run":"5","rules":2,"files":[]}"#;
+    assert_eq!(Rules::decode(kept).unwrap(), before);
 }

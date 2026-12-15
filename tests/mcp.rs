@@ -172,6 +172,53 @@ fn a_session_of_a_directory() {
 }
 
 #[test]
+fn a_result_of_a_pdf_file_of_which_pages_were_not_read() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    put(&dir, "animals.txt", b"zebra giraffe elephant\n");
+    let pages: &[&[&str]] = &[&["hammer wrench"], &["pliers"], &["saw drill"]];
+    let holed = common::pdf_without_page(common::pdf_file(pages), 2);
+    put(&dir, "tools.pdf", &holed);
+    let r = aildb(
+        top.path(),
+        &["index", dir.to_str().unwrap(), "-m", "fake:64"],
+    );
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    let mut s = Session::start(top.path(), &["-d", dir.to_str().unwrap()]);
+    // a search that finds a record of the file says which pages the
+    // index has not, beside the results and in the text
+    let r = s.search(json!({"query": "hammer wrench", "limit": 1}));
+    assert_eq!(r["isError"], false, "{r}");
+    assert_eq!(
+        r["structuredContent"]["results"][0]["name"],
+        "tools.pdf:1-1"
+    );
+    assert_eq!(
+        r["structuredContent"]["partial"],
+        json!([{"path": "tools.pdf", "pages": [2]}])
+    );
+    let text = r["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.ends_with("Of tools.pdf the index has not the page 2, which could not be read.\n"),
+        "{text}"
+    );
+    // one that finds none of it says nothing of the file
+    let r = s.search(json!({"query": "zebra", "filters": ["language=text"]}));
+    assert_eq!(
+        r["structuredContent"]["results"][0]["name"],
+        "animals.txt:1-1"
+    );
+    assert_eq!(r["structuredContent"]["partial"], Json::Null);
+    assert!(
+        !r["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("tools.pdf")
+    );
+    s.end();
+}
+
+#[test]
 fn the_index_read_again_after_an_append_and_a_compaction() {
     let (top, dir) = directory();
     let mut s = Session::start(top.path(), &["-d", dir.to_str().unwrap()]);

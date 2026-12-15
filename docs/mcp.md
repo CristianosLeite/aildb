@@ -62,6 +62,24 @@ as `structuredContent`:
 `text` is the data of the record, the text of a chunk for a
 directory, or `null` for an index that keeps none.
 
+A result may be of a PDF file of which the index has not every page
+([index.md](index.md)). The `structuredContent` then has a second
+member, `partial`, with each such file among the results and the
+numbers of its pages that could not be read, and the text ends with
+a line for each:
+
+```
+{"results":[...],"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}]}
+```
+
+```
+Of manuals/pump.pdf the index has not the pages 2, 17, which could not be read.
+```
+
+What those pages say is in no result, so an answer from the results
+may lack it. A search whose results are of no such file has no
+`partial`.
+
 ## What is a failure
 
 A server that cannot serve does not start: a directory without an
@@ -125,7 +143,9 @@ between two calls, an append and a compaction by another process and
 an index made anew with another model between two calls, with a
 file that is new at the next one, `--stale`,
 the messages a client gets wrong, the file of an index by a vector
-and by words, and the servers that do not start. By hand on
+and by words, a result of a PDF file of which a page was not read
+and one of another file beside it, and the servers that do not
+start. By hand on
 2026-12-06 a session with the GGUF of nomic-embed-text answered four
 searches of an indexed directory.
 

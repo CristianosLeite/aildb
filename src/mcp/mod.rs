@@ -282,9 +282,35 @@ impl Server {
         if results.is_empty() {
             text.push_str("No record was found.\n");
         }
+        let mut structured = Map::new();
+        // a PDF file among the results of which pages were not read:
+        // what it says there is in no result, and whoever answers
+        // from these is told so
+        let partial: Vec<Json> = crate::index::partial(&index.root().sections)?
+            .into_iter()
+            .filter(|p| {
+                results
+                    .iter()
+                    .any(|r| r["fields"]["path"].as_str() == Some(p.path.as_str()))
+            })
+            .map(|p| {
+                let pages: Vec<String> = p.pages.iter().map(u64::to_string).collect();
+                text.push_str(&format!(
+                    "Of {} the index has not the page{} {}, which could not be read.\n",
+                    p.path,
+                    if pages.len() == 1 { "" } else { "s" },
+                    pages.join(", ")
+                ));
+                json!({"path": p.path, "pages": p.pages})
+            })
+            .collect();
+        structured.insert("results".into(), json!(results));
+        if !partial.is_empty() {
+            structured.insert("partial".into(), json!(partial));
+        }
         Ok(json!({
             "content": [{"type": "text", "text": text}],
-            "structuredContent": {"results": results},
+            "structuredContent": structured,
             "isError": false,
         }))
     }

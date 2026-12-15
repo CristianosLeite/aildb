@@ -675,3 +675,36 @@ fn a_file_of_any_length_is_indexed() {
     assert_eq!(r["removed"], 1);
     assert_eq!(names(&dir), ["short.txt:1-1"]);
 }
+
+#[test]
+fn the_line_says_the_pages_of_a_pdf_file_that_were_not_read() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    put(&dir, "a.txt", b"a zebra has stripes\n");
+    let whole = common::pdf_file(&[&["The giraffe is tall."]]);
+    put(&dir, "whole.pdf", &whole);
+    // an index of which every page was read names no file
+    let r = line(&index(&dir, &["-m", "fake:16"]));
+    assert_eq!(r["partial"], serde_json::json!([]));
+
+    let pages: &[&[&str]] = &[
+        &["The zebra has stripes."],
+        &["The giraffe is tall."],
+        &["A hammer drives a nail."],
+    ];
+    let holed = common::pdf_without_page(common::pdf_file(pages), 2);
+    put(&dir, "papers/holed.pdf", &holed);
+    let r = line(&index(&dir, &[]));
+    // the file is none that was passed over: it has its two records
+    assert_eq!(
+        (&r["added"], &r["passed_over"], &r["records"]),
+        (&1.into(), &0.into(), &4.into())
+    );
+    let said = serde_json::json!([{"path": "papers/holed.pdf", "pages": [2]}]);
+    assert_eq!(r["partial"], said);
+    assert!(names(&dir).contains(&"papers/holed.pdf:3-3".to_string()));
+    // and a run that reads no file says it as well
+    let r = line(&index(&dir, &[]));
+    assert_eq!((&r["unchanged"], &r["embedded"]), (&3.into(), &0.into()));
+    assert_eq!(r["partial"], said);
+}

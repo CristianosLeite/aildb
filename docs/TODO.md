@@ -28,10 +28,6 @@ decided in `.agents/knowledge/status/open-items.md`.
 - [ ] An image file as one record; it waits for the image embedding
   of step 5.
 
-- [ ] Report partially indexed PDFs by path and original page
-  number. Preserve usable chunks and expose the information in
-  structured output for CLI, desktop and MCP consumers.
-
 ## 8. The desktop interface
 
 The window is the program `aildb-desktop`, in a repository of its

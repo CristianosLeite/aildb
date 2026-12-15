@@ -185,3 +185,18 @@ pub fn pdf_file(pages: &[&[&str]]) -> Vec<u8> {
     );
     out
 }
+
+/// A file of `pdf_file` with its page `number`, from 1, made one that
+/// the reader cannot read: the page has no MediaBox, at which the
+/// reader ends its thread. The bytes are as many, so that every
+/// object is where the table says.
+#[allow(dead_code)]
+pub fn pdf_without_page(mut bytes: Vec<u8>, number: usize) -> Vec<u8> {
+    let mark: &[u8] = b"/MediaBox [0 0 612 792]";
+    let at = (0..bytes.len() - mark.len())
+        .filter(|i| bytes[*i..].starts_with(mark))
+        .nth(number - 1)
+        .expect("the file has no such page");
+    bytes[at..at + mark.len()].fill(b' ');
+    bytes
+}

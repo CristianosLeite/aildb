@@ -330,6 +330,14 @@ What is done, under the step of `TODO.md` it was an item of.
   rules its files were read by, and the files that version passed
   over or read otherwise are read again, once (`docs/index.md`,
   2026-12-14).
+- [x] A PDF file of which pages were not read is said, by its path
+  and the numbers of those pages: in the line of `aildb index`, of
+  every run for as long as the index has the file so, in the
+  summary of a run of the library and in the result of the MCP tool
+  for a file among the results. The index keeps the records of the
+  other pages. An index of aildb 0.3.1 has its PDF files read for
+  them, and not embedded again (`docs/index.md`, `docs/mcp.md`,
+  2026-12-14).
 
 ## 7. The MCP server
 
