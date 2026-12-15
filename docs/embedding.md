@@ -14,7 +14,10 @@ nomic-embed-text. A file that does not start with the four bytes
 and the reason. For a file that llama.cpp cannot load the reason is
 the first error llama.cpp logged of it: a model that was cut into
 several files and has one of them missing is refused with the name of
-the file that is not there.
+the file that is not there. So is a context that llama.cpp does not
+make for a model it loaded: the reason is the first error it logged
+while it made one, which for a graphics card that does not hold the
+context is the memory that was asked of it.
 
 The dimension of an index is that of its model. The identity of a
 model is the SHA-256 of its file: two files of the same bytes are one
@@ -127,6 +130,12 @@ with nomic-embed-text v1.5 took 8.2 and 8.6 seconds on the card, with
 at most 448 MiB of its memory in use, and 78.1 seconds with
 `--gpu-layers 0`, each measured with `time`. The test with a model
 file passed in that build.
+
+On 2026-12-14 the same build of this revision, asked for an embedding
+by Qwen3-Embedding-0.6B Q8_0 on that card, ended with "llama.cpp
+could not make a context: ggml_backend_cuda_buffer_type_alloc_buffer:
+allocating 4995.91 MiB on device 0: cudaMalloc failed: out of
+memory", where aildb 0.3.1 said "null reference from llama.cpp".
 
 `metal` is built and run by a job of the workflow
 `.github/workflows/release.yml`, on a machine of Apple that GitHub

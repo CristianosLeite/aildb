@@ -242,6 +242,10 @@ What is done, under the step of `TODO.md` it was an item of.
   (2026-12-06). It is not taken up, and the means of `build -g`,
   which were not tried, are not either: that work stays on the
   processor (2026-12-09).
+- [x] The cause of a context that llama.cpp does not make: the line
+  of the error has the first error llama.cpp logged while it made
+  one, as it has for a model that does not load, where it said
+  "null reference from llama.cpp" (`docs/embedding.md`, 2026-12-14).
 
 ## 6. The index of a directory
 

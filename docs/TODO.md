@@ -33,10 +33,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   with at most 2156 MiB of its memory in use. What is left: a
   context no larger than the texts of a run need or than the card
   holds, and a test of it.
-- [ ] The cause of a context that llama.cpp does not make. The line
-  of that run was "llama.cpp could not make a context: null
-  reference from llama.cpp", with nothing of the memory of the
-  card.
 - [ ] The prefixes of Qwen3-Embedding in `docs/embedding.md`: none
   before a document, and before a query the line "Instruct: Given a
   web search query, retrieve relevant passages that answer the

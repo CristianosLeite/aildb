@@ -247,10 +247,18 @@ impl Embedder for Llama {
             true => params.with_op_offload(false).with_offload_kqv(false),
             false => params,
         };
-        let mut context = self
-            .model
-            .new_context(backend()?, params)
-            .map_err(|e| failed("make a context", &e))?;
+        // llama.cpp says only that it gave no context: why is the
+        // first error it logged while it made one, as the memory of
+        // a card that does not hold it
+        let making = LOADING.lock().unwrap_or_else(|e| e.into_inner());
+        first_error();
+        let made = self.model.new_context(backend()?, params);
+        let reason = first_error();
+        drop(making);
+        let mut context = made.map_err(|e| match reason {
+            Some(reason) => failed("make a context", &reason),
+            None => failed("make a context", &e),
+        })?;
         let mut batch = LlamaBatch::new(self.context as usize, 1);
         let mut out = Vec::with_capacity(texts.len());
         let mut first = 0;
