@@ -338,6 +338,12 @@ What is done, under the step of `TODO.md` it was an item of.
   other pages. An index of aildb 0.3.1 has its PDF files read for
   them, and not embedded again (`docs/index.md`, `docs/mcp.md`,
   2026-12-14).
+- [x] A reader for each format behind one interface, the trait
+  `FileExtractor` of `src/index/extract.rs`: what names a file of
+  the format, what its bytes begin with, whether it is read whole,
+  and what its bytes give. A run asks the reader that is chosen for
+  a file. The text and the PDF file are read so and give the chunks
+  they gave (`docs/index.md`, 2026-12-15).
 
 ## 7. The MCP server
 

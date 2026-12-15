@@ -315,7 +315,7 @@ fn first_piece(rest: &[u8], most: usize) -> Option<&str> {
 }
 
 /// The bytes a PDF file begins with.
-const PDF: &[u8] = b"%PDF-";
+pub const PDF: &[u8] = b"%PDF-";
 
 /// Whether the file begins as a PDF file does. One that cannot be
 /// read does not: whoever reads it next finds why.

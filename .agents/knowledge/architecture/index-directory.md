@@ -1,6 +1,6 @@
 ---
 title: The index of a directory
-last-verified: 2026-12-14
+last-verified: 2026-12-15
 sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs
 status: current
 ---
@@ -137,6 +137,19 @@ refused by the command itself.
   executable is to need none, and a library of C++ under the GPL to
   link otherwise. Those three faults are to be mended in the crate.
   Waits for review.
+- **A format is a reader behind one trait** (2026-12-15).
+  `FileExtractor` of `src/index/extract.rs` says of a format what
+  names its files, what their bytes begin with, whether a file is
+  read whole and what its bytes give; the readers are a list in
+  the order they are asked, and the reader of a text is the one of
+  every file that none of them is chosen for, and of a file that
+  the chosen one cannot read at all. The run of `src/index/mod.rs`
+  names no format but for the rules of older manifests, which are
+  of PDF files. The text and the PDF file give what they gave: the
+  readers call `chunk::cut` and `chunk::pdf`, which stay public for
+  the programs that call them. Rejected: an enumeration of formats
+  matched in the run, which every new format would add a branch to
+  in each place that asks for one. Waits for review.
 - **A file is read page by page** (2026-12-13). The crate gives the
   pages by a loop that a panic at any page ends, so one page lost
   the file: a manual of 409 pages gave nothing. The file is opened

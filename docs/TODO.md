@@ -56,10 +56,6 @@ open for review.
 
 ## 6. The index of a directory
 
-- [ ] **v0.4.0** Give each format a reader behind a common interface
-  such as `FileExtractor`. Have it yield text chunks or an image with
-  the path, format and location in the file. Preserve the existing
-  text and PDF results.
 - [ ] **v0.4.0** Choose a reader by extension and file signature.
   For Word and Excel, inspect the contents of the ZIP package to
   distinguish the two formats.

@@ -2,6 +2,7 @@
 //! refreshed from the files of the directory (`docs/index.md`).
 
 pub mod chunk;
+pub mod extract;
 pub mod state;
 pub mod tree;
 
@@ -549,14 +550,16 @@ pub fn run_with(
         };
         let mut chunks = Vec::new();
         let mut unread = Vec::new();
-        let is_pdf = chunk::names_pdf(&entry.path);
         let file = dir.join(&entry.path);
         // a text of more bytes than are read at once is read in
         // parts, here for its sum and the number of its chunks, and
         // once more when its turn to be embedded comes
-        // one that is named as a PDF file and does not begin as one
-        // is a text as any other, and is not read whole for its name
-        let long = entry.bytes > MAX_FILE && !(is_pdf && chunk::begins_pdf(&file));
+        // one that is named as a file of another format and does not
+        // begin as one is a text as any other, and is not read whole
+        // for its name
+        let long = entry.bytes > MAX_FILE
+            && !(extract::named(&entry.path)
+                && extract::reader(&entry.path, &extract::first(&file)).whole());
         let mut counted = 0;
         if long {
             let from = match std::fs::File::open(&file) {
@@ -593,11 +596,9 @@ pub fn run_with(
             filed.bytes = bytes.len() as u64;
             filed.sha256 = sha256(&bytes);
             if stale || known.is_none_or(|k| k.sha256 != filed.sha256) {
-                if let Some(read) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten() {
+                if let Some(read) = extract::extract(&entry.path, &bytes, config.limits) {
                     chunks = read.chunks;
                     unread = read.unread;
-                } else if let Some(text) = chunk::text(&bytes) {
-                    chunks = chunk::cut(text, config.limits);
                 }
                 counted = chunks.len() as u64;
             } else if look {

@@ -42,6 +42,16 @@ read twice, once for its SHA-256 and the number of its chunks and
 once when they are embedded; one that is no text is read up to the
 part that shows it.
 
+Each format has a reader (`src/index/extract.rs`, the trait
+`FileExtractor`), which says what names a file of the format, what
+its bytes begin with, whether it is read whole, and what the bytes
+of a file give. A run asks the reader that is chosen for a file,
+the first whose format the path names and the first 8 bytes begin,
+and the reader of a text for every other file; a file that the
+chosen reader cannot read as its format at all is given to the
+reader of a text. Since 2026-12-15 the text and the PDF file are
+read so, and give the chunks they gave.
+
 A PDF file, one whose name ends with `.pdf` in either case and whose
 bytes begin with `%PDF-`, is read for the text of its pages. It is
 read whole into memory, whatever its length, since its reader takes
@@ -320,6 +330,11 @@ kinds of data part, so the data stay as they are.
 
 ## What was checked
 
+`tests/index_extract.rs` asks which reader is chosen for a name and
+the bytes a file begins with, and compares what the readers of a
+text and of a PDF file give with what `chunk::cut` and `chunk::pdf`
+give of the same bytes; the tests of the run and of the command were
+not changed for the readers, and pass.
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
 byte, files of which a page cannot be read, draws a form within
 itself, names one there that it does not draw, or is its own
