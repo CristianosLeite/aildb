@@ -1,6 +1,6 @@
 ---
 title: The search
-last-verified: 2026-12-09
+last-verified: 2026-12-14
 sources: docs/format.md, src/search/, tests/oracle_search.rs, tests/search_int8.rs
 status: current
 ---
@@ -182,3 +182,18 @@ waits for review.
 - **A compaction makes the groups again**, with the square root of
   the records that are left, whatever number the index was built
   with.
+- **A least score is asked for, and is no part of a search**
+  (2026-12-14): `search::at_least` leaves out of what a search found
+  the records below a score, `--min-score` of `aildb search` and
+  `min_score` of the MCP tool. A search gives the nearest records
+  whatever their scores, and a question that nothing answers has a
+  result too. It is applied to the records that were found, so the
+  result is the nearest `k` of at least that score, the same as a
+  search that scored only those; `Query` keeps its fields, which
+  programs build by name. No score is the default: what a score
+  means differs from model to model and from collection to
+  collection, and the validation of 0.3.1 found questions without
+  an answer whose first score was above that of right answers. It
+  is refused for `l2`, whose scores are distances: a most distance
+  would be another option, which nothing asked for. Waits for
+  review.

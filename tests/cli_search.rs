@@ -382,3 +382,62 @@ fn integers_of_8_bits_change_nothing_of_a_result() {
         }
     }
 }
+
+#[test]
+fn only_the_records_of_at_least_a_score() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = built(
+        dir.path(),
+        "cosine",
+        "{\"name\":\"x\",\"vector\":[2,0]}\n{\"name\":\"y\",\"vector\":[0,5]}\n{\"name\":\"-x\",\"vector\":[-1,0]}\n",
+    );
+    let x = "{\"rank\":1,\"score\":1,\"name\":\"x\",\"fields\":{}}\n";
+    let y = "{\"rank\":2,\"score\":0,\"name\":\"y\",\"fields\":{}}\n";
+    let minus = "{\"rank\":3,\"score\":-1,\"name\":\"-x\",\"fields\":{}}\n";
+    // a record of the score that is asked for is one of at least it
+    for (least, lines) in [
+        ("-2", vec![x, y, minus]),
+        ("-1", vec![x, y, minus]),
+        ("-0.5", vec![x, y]),
+        ("0", vec![x, y]),
+        ("0.5", vec![x]),
+        ("1", vec![x]),
+    ] {
+        let r = search(&file, &["-x", "1,0", "--min-score", least]);
+        assert_eq!((r.code, r.err.as_str()), (Some(0), ""), "{least}");
+        assert_eq!(r.out, lines.concat(), "{least}");
+    }
+    // none is near enough: no line, which is no error
+    let r = search(&file, &["-x", "1,0", "--min-score", "1.5"]);
+    assert_eq!((r.code, r.out.as_str(), r.err.as_str()), (Some(0), "", ""));
+    // it is of the records that were found: the nearest are counted
+    // first, and then those below the score are left out
+    let r = search(&file, &["-x", "1,0", "-k", "1", "--min-score", "-1"]);
+    assert_eq!(r.out, x);
+    // the product has a least score as well
+    let file = built(dir.path(), "dot", WHOLE);
+    let r = search(&file, &["-x", "1, 0.5", "--min-score", "1.5"]);
+    assert_eq!(
+        r.out,
+        r#"{"rank":1,"score":4,"name":"east","fields":{"lang":"rust","n":1}}
+{"rank":2,"score":4,"name":"east again","fields":{}}
+{"rank":3,"score":1.5,"name":"north","fields":{}}
+"#
+    );
+    // a number that is none
+    for least in ["nan", "inf"] {
+        let r = search(&file, &["-x", "1,0", "--min-score", least]);
+        assert_eq!(r.code, Some(2), "{least}");
+        assert_eq!(r.out, "");
+        assert_eq!(r.err, "aildb: the least score is a finite number\n");
+    }
+    // the scores of the distance are distances, which have none
+    let file = built(dir.path(), "l2", WHOLE);
+    let r = search(&file, &["-x", "0,0", "--min-score", "3"]);
+    assert_eq!(r.code, Some(2));
+    assert_eq!(r.out, "");
+    assert_eq!(
+        r.err,
+        "aildb: the scores of this index are distances, where lower is nearer: it has no least score\n"
+    );
+}

@@ -106,6 +106,7 @@ prints the nearest, nearest first.
 | `-r`, `--recall SHARE` | as `-p`, with the number of groups that found this share, above 0 and at most 1, of the ten nearest records when the index was built, and then every other group that may still hold one of the nearest, by how far the records found lie from the means of their groups: a query that is unlike the records reads more groups. `-r 1` starts with as many as found all of them. The result may miss records |
 | `--no-int8` | score every record from its vector, also in an index built with `--int8`; the result is the same |
 | `--data` | print the data of each record |
+| `--min-score SCORE` | print only the records of at least this score, for an index of the cosine or of the product ([A least score](#a-least-score)) |
 
 One of `-q` and `-x` is given, or `--text WORDS` for a directory that
 `aildb index` indexed ([index.md](index.md#a-search-by-text)). `FILE`
@@ -137,6 +138,28 @@ two options change nothing.
 Two records of the same score are in the order they have in the index.
 For the measure `cosine` the query may have any length but 0. An index
 of no records has no result, which is no error.
+
+### A least score
+
+A search gives the nearest records whatever their scores: a query
+that nothing of the index answers has a result as well, the records
+that are least unlike it. `--min-score SCORE` leaves out of the
+result the records of a score below `SCORE`. The nearest are found
+first, as many as `-k` says, and those below the score are then left
+out, so the result may have fewer records, or none, which is no
+error. Without the option nothing is left out.
+
+A score is no probability, and it is not the same for two models.
+For the cosine it is from -1 to 1, and what the nearest record of a
+query has depends on the model, on its prefixes and on the texts:
+the score that one model has for a text that answers a question,
+another has for one that does not. A least score is therefore found
+for one model and one collection, from questions whose answers are
+known, and is not carried to another.
+
+The option is of the measures whose higher score is nearer. With an
+index of `l2`, whose scores are distances, it ends the command with
+2, and so does a score that is not finite.
 
 A query that has another number of elements than the index has
 dimensions, or an element that is not finite, ends the command with 3,

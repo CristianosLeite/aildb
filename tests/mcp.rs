@@ -168,6 +168,23 @@ fn a_session_of_a_directory() {
         0
     );
     assert_eq!(s.names(json!({"query": "zebra", "recall": 0.9})).len(), 3);
+    // only the results of at least a score, which may be none
+    assert!(
+        tool["inputSchema"]["properties"]["min_score"]["description"]
+            .as_str()
+            .unwrap()
+            .contains("not a probability")
+    );
+    let all = json!({"query": "elephant giraffe zebra"});
+    assert_eq!(s.names(all).len(), 3);
+    assert_eq!(
+        s.names(json!({"query": "elephant giraffe zebra", "min_score": 0.99})),
+        ["animals.txt:1-1"]
+    );
+    let none = s.search(json!({"query": "elephant giraffe zebra", "min_score": 1.5}));
+    assert_eq!(none["isError"], false);
+    assert_eq!(none["structuredContent"]["results"], json!([]));
+    assert_eq!(none["content"][0]["text"], "No record was found.\n");
     s.end();
 }
 
@@ -314,6 +331,10 @@ fn what_a_client_gets_wrong() {
         (
             json!({"query": "x", "recall": 2}),
             "the share of the nearest records",
+        ),
+        (
+            json!({"query": "x", "min_score": "high"}),
+            "min_score is a number",
         ),
         (
             json!({"query": "fail-embedding"}),

@@ -8,7 +8,7 @@ use serde_json::{Map, Value as Json, json};
 use aildb::error::{Error, Result};
 use aildb::format::record::ValueRef;
 use aildb::search::filter::Filter;
-use aildb::search::{Query, search};
+use aildb::search::{Query, at_least, search};
 use aildb::store::Index;
 
 pub struct Args<'a> {
@@ -25,6 +25,8 @@ pub struct Args<'a> {
     pub probes: Option<usize>,
     pub recall: Option<f32>,
     pub data: bool,
+    /// Only the records of at least this score are printed.
+    pub least: Option<f32>,
 }
 
 /// The vector of the query, from the file or from the numbers.
@@ -124,6 +126,10 @@ pub fn run(args: &Args, out: &mut dyn Write) -> Result<()> {
             recall: args.recall,
         },
     )?;
+    let hits = match args.least {
+        Some(least) => at_least(&index, hits, least)?,
+        None => hits,
+    };
     // every line is made before the first is printed: a record that
     // cannot be read leaves no part of a result on the output
     let mut lines = Vec::with_capacity(hits.len());

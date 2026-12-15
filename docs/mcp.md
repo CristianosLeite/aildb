@@ -49,6 +49,7 @@ loaded in the place of the one the server had.
 | `limit` | how many results at most, 1 to 100; 10 if it is not given |
 | `filters` | strings, the filters of `aildb search` ([usage.md](usage.md#filters)): for a directory `language=rust`, `path^=src/`, `start>=100` |
 | `recall` | a share above 0 and at most 1, as `-r` of `aildb search`: fewer groups are scored and results may be missed. Without it the search is exact |
+| `min_score` | a number, as `--min-score` of `aildb search` ([usage.md](usage.md#a-least-score)): only the results of at least this score, which may be none. Without it the nearest results are given whatever their scores |
 
 Its result has the records as text, for the model that reads it, and
 as `structuredContent`:
@@ -143,7 +144,8 @@ between two calls, an append and a compaction by another process and
 an index made anew with another model between two calls, with a
 file that is new at the next one, `--stale`,
 the messages a client gets wrong, the file of an index by a vector
-and by words, a result of a PDF file of which a page was not read
+and by words, a least score that leaves one result and one that
+leaves none, a result of a PDF file of which a page was not read
 and one of another file beside it, and the servers that do not
 start. By hand on
 2026-12-06 a session with the GGUF of nomic-embed-text answered four
