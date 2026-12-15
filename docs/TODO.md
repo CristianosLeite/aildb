@@ -51,7 +51,3 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   result of a search without it kept as it is.
 - [ ] The corpus `ail` with Qwen3-Embedding, and a file of Qwen3 of
   4 bits, which the comparison of 2026-12-15 did not measure.
-- [ ] Publish a search-to-answer smoke example with an external
-  generator. Pass source path and line or page ranges. Verify a
-  cited answer for a known question and explicit abstention when
-  evidence is missing. Measure retrieval and generation separately.

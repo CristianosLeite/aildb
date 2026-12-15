@@ -414,6 +414,38 @@ question was not as expected, and the report is
 `build/answer/report.txt`. It needs the two model files and a
 llama.cpp that is built, and no network.
 
+Three runs of 2026-12-15 (UTC), at the revision `ecf110c`, on the
+machine of [the models compared](#the-models-compared), with
+`Qwen3-4B-Q4_K_M.gguf` (SHA-256 `7485fe6f…fdf5`) as the generator, on
+the processor, by `llama-completion` of llama.cpp at its build 12676
+(`d35dc4d9e`):
+
+| Embedding model | Instructions | The search found the passage of | As expected | A search | A generation |
+|---|---|---|---|---|---|
+| nomic, 4 bits, on the processor | `system.txt` | 2 of 4 | 7 of 7 | 15.1 ms | 29.1 s |
+| nomic, 4 bits, on the processor | `system-no-think.txt` | 2 of 4 | 6 of 7 | 15.6 ms | 11.3 s |
+| Qwen3-Embedding, 8 bits, on the card | `system.txt` | 4 of 4 | 7 of 7 | 48.4 ms | 24.1 s |
+
+The times are medians of the seven questions. `SYSTEM=` names
+another file of instructions to `tools/answer.sh`, and
+`example/answer/system-no-think.txt` is the same instructions with
+the word by which a model of Qwen3 is told to write no thought before
+its answer; the third run had `FEATURES=cuda` and the prefixes of
+Qwen3-Embedding.
+
+Where the search found the passage, the answer named it and had its
+words: "As cópias diárias são mantidas por 30 dias
+[backup-banco-de-dados.md:9-14]". The three questions that no text
+answers had `NÃO SEI` in every run. With nomic the search did not
+find the passage of two questions, one of them in other words than
+its text has. The generator that thought before its answer said `NÃO
+SEI` to both. The one that did not said it to one, and answered the
+other from a passage that is about something else, with its name:
+that the servers stay on for 30 minutes if the power fails, from the
+passage that says an account is locked for 30 minutes
+(`[senha-erp.txt:15-20]`). A name in brackets says where a statement
+was taken from, and not that the passage says it.
+
 ## What it says
 
 - The places are those of a model of general use on chunks of 40
@@ -481,6 +513,12 @@ llama.cpp that is built, and no network.
   on the card. So `--min-score` has no default, and a least score
   is found for one model, one collection and one build
   ([usage.md](usage.md#a-least-score)).
+- A model that generates text and is given the four nearest
+  passages named the right one for every question whose passage the
+  search had found, and said that it did not know for every question
+  that no text answers. What the search does not find, no generator
+  answers: at best it says so, and one of the three runs has an
+  answer that is wrong and names a passage.
 - A file is cut by its lines alone. aildb in AIL cut `.aiw` and
   `.md` files of its two own corpora at functions and headings, so
   its figures for them are not of the same chunks.

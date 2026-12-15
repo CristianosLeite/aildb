@@ -478,6 +478,14 @@ What is done, under the step of `TODO.md` it was an item of.
   3050 Laptop GPU of 4 GB, at the revision `3733848`, with the three
   files of the comparison by their SHA-256 (`docs/embedding.md`,
   2026-12-15).
+- [x] From a search to an answer: `make answer` gives the passages
+  that a search found, each under its file and its lines, to
+  `llama-completion` of llama.cpp with a model that generates, and
+  says whether the answer names the passage that has it, or says
+  that it does not know where the passages have none. With
+  Qwen3-4B, seven questions of seven were as expected in two runs
+  and six in a third; a search took 15.1 ms at the median and a
+  generation 29.1 s (`docs/evaluation.md`, 2026-12-15).
 
 ## 10. Distribution
 
