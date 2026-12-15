@@ -565,7 +565,7 @@ pub fn run_with(
             .map(|(path, _)| path.clone())
             .collect();
         rules.stale.extend(stale);
-    } else if rules.number < RULES {
+    } else if rules.number < 2 {
         look = manifest
             .files
             .keys()
@@ -576,7 +576,30 @@ pub fn run_with(
     // a manifest of older rules is written as one of these, also when
     // no file of it is read again
     let mut touched = rules.number < RULES && old.is_some();
+    // an index of older rules names no reader: its PDF files were
+    // read by the reader as it is, or are read again by the rules
+    // above, and no other format had one
+    if rules.number < 3 {
+        rules.readers = [(extract::Pdf.format().to_string(), 1)].into();
+    }
     rules.number = RULES;
+    // the files of a format whose reader is new, or gives other
+    // chunks than the one they were read by, are read again
+    for reader in extract::READERS {
+        let had = rules.readers.get(reader.format()).copied().unwrap_or(0);
+        if had < reader.version() {
+            let again: Vec<String> = manifest
+                .files
+                .keys()
+                .filter(|path| reader.names(path))
+                .cloned()
+                .collect();
+            rules.stale.extend(again);
+        }
+    }
+    let readers = extract::versions();
+    touched |= old.is_some() && rules.readers != readers;
+    rules.readers = readers;
 
     let listed = tree::list(dir)?;
     summary.git = listed.git;

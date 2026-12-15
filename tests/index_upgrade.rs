@@ -52,6 +52,7 @@ fn as_of_0_3_0(dir: &Path, change: impl FnOnce(&mut Json)) {
     o.remove("rules");
     o.remove("stale");
     o.remove("partial");
+    o.remove("readers");
     change(&mut v);
     w.sections()
         .insert(MANIFEST.to_string(), v.to_string().into_bytes());
@@ -107,7 +108,7 @@ fn what_another_version_passed_over_or_read_otherwise_is_read_again() {
     assert_eq!(got.len() as u64, 3 + chunks);
     assert_eq!(got.iter().filter(|n| n.starts_with("doc.pdf")).count(), 2);
     let (after, rules) = manifest(&dir);
-    assert_eq!((rules.number, rules.stale.len()), (2, 0));
+    assert_eq!((rules.number, rules.stale.len()), (3, 0));
     assert_eq!(after.files["long.txt"].chunks, chunks);
 
     // and then every file is as the index has it
@@ -165,7 +166,7 @@ fn a_run_that_is_ended_leaves_the_rest_to_be_read_again() {
     assert!(done.stopped);
     assert_eq!(done.records, 2);
     let (_, left) = manifest(&dir);
-    assert_eq!(left.number, 2);
+    assert_eq!(left.number, 3);
     assert_eq!(left.stale.iter().collect::<Vec<_>>(), ["long.txt"]);
 
     let chunks = cut(&long, Limits::default()).len() as u64;
@@ -185,7 +186,9 @@ fn as_of_0_3_1(dir: &Path, number: u64) {
     let mut w = Writer::append(&path).unwrap();
     let mut v: Json = serde_json::from_slice(&w.sections()[MANIFEST]).unwrap();
     v["rules"] = json!(number);
-    v.as_object_mut().unwrap().remove("partial");
+    let o = v.as_object_mut().unwrap();
+    o.remove("partial");
+    o.remove("readers");
     w.sections()
         .insert(MANIFEST.to_string(), v.to_string().into_bytes());
     w.publish().unwrap();
@@ -227,7 +230,7 @@ fn an_index_of_0_3_1_is_read_for_the_pages_it_has_not() {
         );
         assert_eq!(names(&dir), records);
         let (_, rules) = manifest(&dir);
-        assert_eq!(rules.number, 2);
+        assert_eq!(rules.number, 3);
         assert_eq!(rules.partial["holed.pdf"], [2]);
 
         // and then nothing is written

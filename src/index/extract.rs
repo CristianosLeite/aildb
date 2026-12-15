@@ -2,6 +2,7 @@
 //! a run asks the one that is chosen for a file what it gives
 //! (`docs/index.md`, "Which files").
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::chunk::{self, Chunk, Limits};
@@ -52,6 +53,14 @@ pub struct Extracted {
 pub trait FileExtractor: Sync {
     /// The name of the format, as `pdf`.
     fn format(&self) -> &'static str;
+
+    /// The number of what the reader gives: a reader that gives other
+    /// chunks of the same bytes than it did has a greater one, and a
+    /// run then reads again the files that the format names, once
+    /// (`docs/index.md`, "An index of another version").
+    fn version(&self) -> u64 {
+        1
+    }
 
     /// Whether the path names a file of the format, by its end.
     fn names(&self, path: &str) -> bool;
@@ -319,6 +328,15 @@ impl FileExtractor for Docx {
 /// The readers of the formats that are no text, in the order they are
 /// asked.
 pub static READERS: [&dyn FileExtractor; 5] = [&Pdf, &Png, &Jpeg, &Xlsx, &Docx];
+
+/// The readers of this aildb, each by the name of its format with its
+/// number, as a manifest keeps them.
+pub fn versions() -> BTreeMap<String, u64> {
+    READERS
+        .iter()
+        .map(|r| (r.format().to_string(), r.version()))
+        .collect()
+}
 
 /// The reader that the name and the first bytes of a file choose: the
 /// first whose format the path names and the bytes begin, and the one

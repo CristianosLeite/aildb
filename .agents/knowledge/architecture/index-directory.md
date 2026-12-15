@@ -210,6 +210,22 @@ refused by the command itself.
   above a block, which is long for what a chunk begins with. The
   headers, the footers and the notes are other parts and are not
   read. Waits for review.
+- **The manifest names its readers, each with a number**
+  (2026-12-15). Until the rules 2 a change of how a file is read
+  was a new number of the rules, with a branch in the run that knew
+  which files that number made stale. The rules 3 keep
+  `"readers"`, the format of each reader with its number
+  (`FileExtractor::version`): a run compares them with its own and
+  reads again the files that a new or changed reader names, by the
+  set `stale` that the rules 0 brought. So a format that gets a
+  reader, as the pictures will, and a reader that is mended need no
+  new number and no code in the run. An index of older rules is
+  taken to name the reader of PDF files as it is, since its files
+  are read again by the older rules where they need it. Rejected:
+  to read again every file that has no chunk, which reads every
+  binary file of a repository at each such change; and the number
+  of a reader kept with each file, which a manifest of 0.3.0 has no
+  place for. Waits for review.
 - **A file is read page by page** (2026-12-13). The crate gives the
   pages by a loop that a panic at any page ends, so one page lost
   the file: a manual of 409 pages gave nothing. The file is opened

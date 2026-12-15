@@ -366,6 +366,13 @@ What is done, under the step of `TODO.md` it was an item of.
   heading (`heading`), the first and the last block it is of, and
   for a table its number and its rows (`table`, `first_row`,
   `last_row`) (`docs/index.md`, 2026-12-15).
+- [x] The manifest names the readers its files were read by, each
+  with a number, as the rules 3: a run that finds a format without
+  its reader, as in an index of aildb 0.3.2, or with a reader of a
+  smaller number reads again the files whose name ends as that
+  format does, once. A run of a directory as it was reads no file,
+  and a file that is written again or goes away leaves no record of
+  what it was (`docs/index.md`, 2026-12-15).
 
 ## 7. The MCP server
 

@@ -114,8 +114,11 @@ pub struct Filed {
 /// passed over a text of more than 1 MiB and a PDF file of more than
 /// 64 MiB, and gave a PDF file up at the first page it could not
 /// read. 1 reads a file of any length and a PDF file page by page. 2
-/// says which pages of a PDF file were not read.
-pub const RULES: u64 = 2;
+/// says which pages of a PDF file were not read. 3 names the readers
+/// the files were read by, each with its number
+/// (`FileExtractor::version`): a format whose reader is new or gives
+/// other chunks than it did has its files read again.
+pub const RULES: u64 = 3;
 
 /// What a manifest says of the rules its files were read by. It is
 /// beside the manifest and not in it: `Manifest` is as a program that
@@ -132,6 +135,10 @@ pub struct Rules {
     /// numbers of those pages, from 1 and in their order: the index
     /// has the records of its other pages.
     pub partial: BTreeMap<String, Vec<u64>>,
+    /// The readers the files were read by, but for those of `stale`:
+    /// the name of each format with the number of its reader. A
+    /// format that is not named had no reader.
+    pub readers: BTreeMap<String, u64>,
 }
 
 impl Rules {
@@ -139,7 +146,9 @@ impl Rules {
     /// that aildb 0.3.0 wrote, which is the rules 0. A manifest of the
     /// rules 2 that does not name the files of which pages were not
     /// read was written last by aildb 0.3.1, which keeps the number
-    /// it found and knows nothing of them: it is of the rules 1.
+    /// it found and knows nothing of them: it is of the rules 1. And
+    /// one of the rules 3 that does not name the readers is of the
+    /// rules 2, for the same reason.
     pub fn decode(bytes: &[u8]) -> Result<Rules> {
         let bad = || Error::invalid("the manifest of the index is not one this aildb wrote");
         let v: Json = serde_json::from_slice(bytes).map_err(|_| bad())?;
@@ -170,10 +179,20 @@ impl Rules {
                 }
             }
         }
+        let mut readers = BTreeMap::new();
+        match &v["readers"] {
+            Json::Null => number = number.min(2),
+            named => {
+                for (format, n) in named.as_object().ok_or_else(bad)? {
+                    readers.insert(format.clone(), n.as_u64().ok_or_else(bad)?);
+                }
+            }
+        }
         Ok(Rules {
             number,
             stale,
             partial,
+            readers,
         })
     }
 }
@@ -209,6 +228,10 @@ impl Manifest {
                 .map(|(path, pages)| json!([path, pages]))
                 .collect();
             v["partial"] = json!(partial);
+        }
+        if rules.number >= 3 {
+            // also when it names none, as the pages above
+            v["readers"] = json!(rules.readers);
         }
         v.to_string().into_bytes()
     }
