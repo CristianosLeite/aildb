@@ -151,9 +151,10 @@ error. Without the option nothing is left out.
 
 A score is no probability, and it is not the same for two models.
 For the cosine it is from -1 to 1 in theory, and can be beyond
-either by a last digit, as `1.0000001` for a text that is the query,
-since it is a quotient of sums of binary32
-([format.md](format.md)): a program that reads a score does not take
+either by a last digit, as `1.0000001` for a text that is the query:
+the elements of the two vectors, once normalized, are rounded to
+binary32, and so is their product, which is the score
+([format.md](format.md)). A program that reads a score does not take
 1 for a limit. What the nearest record of a query has depends on the model, on its prefixes and on the texts:
 the score that one model has for a text that answers a question,
 another has for one that does not. A least score is therefore found
