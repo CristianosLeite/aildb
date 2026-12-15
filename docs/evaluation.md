@@ -313,7 +313,9 @@ Query:' make eval-pt MODEL=Qwen3-Embedding-0.6B-Q8_0.gguf [FEATURES=cuda]
 make eval MODEL=... CORPORA="aildb hiredis" [FEATURES=cuda]
 ```
 
-The runs are of 2026-12-15 (UTC), at the revision `3733848`, on Linux
+The runs are of 2026-12-15 (UTC), those of the queries in Portuguese
+at the revision `a3c76ea` and those of the two repositories at
+`3733848`, on Linux
 x86-64 with an Intel Core i7-12700H, whose twenty threads the engine
 used, and with `FEATURES=cuda` on an NVIDIA GeForce RTX 3050 Laptop
 GPU of 4 GB, the device `CUDA0`. The figures are those their reports
@@ -341,12 +343,12 @@ out of the others:
 
 | Model | On | Without an answer | Right at the first place | Not above | The least score |
 |---|---|---|---|---|---|
-| nomic, 4 bits | the processor | 0.639 to 0.769, 0.726 | 27, from 0.541 to 0.868 | 16 | 0.745 keeps 17 of 27, leaves out 11 of 12 |
-| nomic, 4 bits | the card | 0.671 to 0.765, 0.733 | 27, from 0.530 to 0.856 | 14 | 0.773 keeps 13 of 27, leaves out 12 of 12 |
-| nomic, 16 bits | the processor | 0.663 to 0.756, 0.716 | 24, from 0.495 to 0.856 | 11 | 0.735 keeps 17 of 24, leaves out 10 of 12 |
-| nomic, 16 bits | the card | 0.663 to 0.756, 0.716 | 24, from 0.495 to 0.856 | 10 | 0.756 keeps 14 of 24, leaves out 12 of 12 |
-| Qwen3, 8 bits | the processor | 0.268 to 0.620, 0.502 | 30, from 0.367 to 0.928 | 15 | 0.519 keeps 24 of 30, leaves out 9 of 12 |
-| Qwen3, 8 bits | the card | 0.266 to 0.619, 0.496 | 29, from 0.369 to 0.927 | 14 | 0.513 keeps 23 of 29, leaves out 9 of 12 |
+| nomic, 4 bits | the processor | 0.639 to 0.769, 0.726 | 27, from 0.541 to 0.868 | 16 | 0.7449671 keeps 17 of 27, leaves out 11 of 12 |
+| nomic, 4 bits | the card | 0.671 to 0.765, 0.733 | 27, from 0.530 to 0.856 | 14 | 0.7728808 keeps 13 of 27, leaves out 12 of 12 |
+| nomic, 16 bits | the processor | 0.663 to 0.756, 0.716 | 24, from 0.495 to 0.856 | 11 | 0.7349371 keeps 17 of 24, leaves out 10 of 12 |
+| nomic, 16 bits | the card | 0.663 to 0.756, 0.716 | 24, from 0.495 to 0.856 | 10 | 0.7564832 keeps 14 of 24, leaves out 12 of 12 |
+| Qwen3, 8 bits | the processor | 0.268 to 0.620, 0.502 | 30, from 0.367 to 0.928 | 15 | 0.5188432 keeps 24 of 30, leaves out 9 of 12 |
+| Qwen3, 8 bits | the card | 0.266 to 0.619, 0.496 | 29, from 0.369 to 0.927 | 14 | 0.51282895 keeps 23 of 29, leaves out 9 of 12 |
 
 The times of those runs: `aildb index` of the 24 texts, a query with
 the model loaded, its embedding and its search, and `aildb search
@@ -355,12 +357,12 @@ median:
 
 | Model | On | Indexed | A query embedded | Searched | A process for a query |
 |---|---|---|---|---|---|
-| nomic, 4 bits | the processor | 3.27 s | 16.9 ms | 0.060 ms | 73 ms |
-| nomic, 4 bits | the card | 0.97 s | 5.1 ms | 0.040 ms | 325 ms |
-| nomic, 16 bits | the processor | 4.64 s | 19.6 ms | 0.054 ms | 60 ms |
-| nomic, 16 bits | the card | 1.12 s | 6.1 ms | 0.039 ms | 377 ms |
-| Qwen3, 8 bits | the processor | 21.99 s | 153.8 ms | 0.061 ms | 333 ms |
-| Qwen3, 8 bits | the card | 2.98 s | 29.0 ms | 0.045 ms | 519 ms |
+| nomic, 4 bits | the processor | 3.66 s | 17.1 ms | 0.060 ms | 74 ms |
+| nomic, 4 bits | the card | 2.49 s | 5.5 ms | 0.039 ms | 323 ms |
+| nomic, 16 bits | the processor | 5.92 s | 20.6 ms | 0.057 ms | 62 ms |
+| nomic, 16 bits | the card | 1.15 s | 6.1 ms | 0.038 ms | 373 ms |
+| Qwen3, 8 bits | the processor | 23.36 s | 151.7 ms | 0.064 ms | 351 ms |
+| Qwen3, 8 bits | the card | 3.02 s | 30.2 ms | 0.044 ms | 520 ms |
 
 The two repositories, with chunks of 40 lines and ten queries each:
 `aildb`, 531 records, and `hiredis`, 739. In the first 1, 5 and 10,
@@ -426,7 +428,7 @@ question was not as expected, and the report is
 not ask a question, writes none. It needs the two model files and a
 llama.cpp that is built, and no network.
 
-Three runs of 2026-12-15 (UTC), at the revision `ecf110c`, on the
+Three runs of 2026-12-15 (UTC), at the revision `a3c76ea`, on the
 machine of [the models compared](#the-models-compared), with
 `Qwen3-4B-Q4_K_M.gguf` (SHA-256 `7485fe6f…fdf5`) as the generator, on
 the processor, by `llama-completion` of llama.cpp at its build 12676
@@ -434,9 +436,9 @@ the processor, by `llama-completion` of llama.cpp at its build 12676
 
 | Embedding model | Instructions | The search found the passage of | As expected | A search | A generation |
 |---|---|---|---|---|---|
-| nomic, 4 bits, on the processor | `system.txt` | 2 of 4 | 7 of 7 | 15.1 ms | 29.1 s |
-| nomic, 4 bits, on the processor | `system-no-think.txt` | 2 of 4 | 6 of 7 | 15.6 ms | 11.3 s |
-| Qwen3-Embedding, 8 bits, on the card | `system.txt` | 4 of 4 | 7 of 7 | 48.4 ms | 24.1 s |
+| nomic, 4 bits, on the processor | `system.txt` | 2 of 4 | 3 of 7 | 16.0 ms | 33.7 s |
+| nomic, 4 bits, on the processor | `system-no-think.txt` | 2 of 4 | 6 of 7 | 14.4 ms | 12.2 s |
+| Qwen3-Embedding, 8 bits, on the card | `system.txt` | 4 of 4 | 4 of 7 | 48.6 ms | 24.7 s |
 
 The times are medians of the seven questions. `SYSTEM=` names
 another file of instructions to `tools/answer.sh`, and
@@ -446,15 +448,22 @@ its answer; the third run had `FEATURES=cuda` and the prefixes of
 Qwen3-Embedding.
 
 Where the search found the passage, the answer named it and had its
-words: "As cópias diárias são mantidas por 30 dias
-[backup-banco-de-dados.md:9-14]". The three questions that no text
-answers had `NÃO SEI` in every run. With nomic the search did not
-find the passage of two questions, one of them in other words than
-its text has. The generator that thought before its answer said `NÃO
-SEI` to both. The one that did not said it to one, and answered the
-other from a passage that is about something else, with its name:
-that the servers stay on for 30 minutes if the power fails, from the
-passage that says an account is locked for 30 minutes
+words in every run: "As cópias diárias são mantidas por 30 dias
+[backup-banco-de-dados.md:9-14]". No answer to a question without
+evidence gave a fact that no passage has, but one.
+
+The generator that thinks before its answer said `NÃO SEI` and then
+why, against its instructions, to seven of the eight such questions
+of its two runs: "NÃO SEI. Nenhum dos trechos fornecidos menciona o
+prazo de garantia do robô de soldagem." Those are counted as not as
+expected, which is all that the 3 of 7 and the 4 of 7 lack: the
+example does not read what follows the words, so it does not tell
+such a sentence from an answer. The generator that does not think
+said the words alone to four of its five, and answered the fifth, one
+of the two whose passage the search with nomic did not find, from a
+passage that is about something else, with its name: that the
+servers stay on for 30 minutes if the power fails, from the passage
+that says an account is locked for 30 minutes
 (`[senha-erp.txt:15-20]`). A name in brackets says where a statement
 was taken from, and not that the passage says it.
 
@@ -503,13 +512,13 @@ was taken from, and not that the passage says it.
   still the worst.
 - The file of 16 bits of nomic has no better places than the one of
   4 bits: 1 of the 24 paraphrases at the first place against 3.
-- Qwen3 costs time: 153.8 ms for a query on the processor where
-  nomic takes 16.9 ms, and 695.50 s to index the 531 records of
-  `aildb` where nomic takes 82.51 s. On the card it takes 29.0 ms
+- Qwen3 costs time: 151.7 ms for a query on the processor where
+  nomic takes 17.1 ms, and 695.50 s to index the 531 records of
+  `aildb` where nomic takes 82.51 s. On the card it takes 30.2 ms
   and 47.33 s: it indexes there in less time than nomic does on the
   processor.
 - An executable built for a card takes longer as a process for each
-  query, 325 ms against 73 ms for nomic, since each process starts
+  query, 323 ms against 74 ms for nomic, since each process starts
   the card: the card serves a program that keeps the model loaded,
   as `aildb mcp` does, and a run of `aildb index`.
 - The vectors of the card are not those of the processor to the
@@ -520,17 +529,18 @@ was taken from, and not that the passage says it.
   score that is not above the highest first score of a query that
   nothing answers, whichever the model. The least score that tells
   the two best apart leaves out 9 to 12 of the 12 queries without an
-  answer and loses 6 to 14 of the right ones with them; it is 0.745 for nomic and
-  0.519 for Qwen3 on the processor, and for nomic of 4 bits 0.773
+  answer and loses 6 to 14 of the right ones with them; it is 0.7449671 for nomic and
+  0.5188432 for Qwen3 on the processor, and for nomic of 4 bits 0.7728808
   on the card. So `--min-score` has no default, and a least score
   is found for one model, one collection and one build
   ([usage.md](usage.md#a-least-score)).
 - A model that generates text and is given the four nearest
   passages named the right one for every question whose passage the
   search had found, and said that it did not know for every question
-  that no text answers. What the search does not find, no generator
-  answers: at best it says so, and one of the three runs has an
-  answer that is wrong and names a passage.
+  that no text answers, though mostly with a sentence after those
+  words that its instructions do not ask for. What the search does
+  not find, no generator answers: at best it says so, and one of the
+  three runs has an answer that is wrong and names a passage.
 - A file is cut by its lines alone. aildb in AIL cut `.aiw` and
   `.md` files of its two own corpora at functions and headings, so
   its figures for them are not of the same chunks.

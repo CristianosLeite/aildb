@@ -209,7 +209,13 @@ another. With the file of 4 bits of that model (`Q4_K_M`), in the run
 0.9971 on the card and 0.9971 on the processor, and the card against
 the processor 0.9959; the test, which asks for 0.9999, failed with
 it on both. An index is best made and searched by one command with
-one model file, as `aildb index` does.
+one model file, as `aildb index` does. On 2026-12-15, at the
+revision `a3c76ea` and on the processor (`AILDB_DEVICE=cpu make
+test-model MODEL=FILE`), the two tests that need a model file passed
+with the file of 16 bits of that model (`f16`) and with
+`Qwen3-Embedding-0.6B-Q8_0.gguf`, and both failed with the file of 4
+bits, the second, of texts of many runs, for the same reason: what
+is said of a run of those tests names the file and its bits.
 
 `vulkan` needs `glslc`, the library of Vulkan with its headers, and
 the headers of SPIR-V (on Ubuntu the packages `glslc`,
