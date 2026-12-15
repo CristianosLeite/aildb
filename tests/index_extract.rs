@@ -5,8 +5,8 @@
 mod common;
 
 use aildb::index::chunk::{self, Limits};
-use aildb::index::extract::{self, FIRST, FileExtractor, Pdf, READERS, Text};
-use common::pdf_file;
+use aildb::index::extract::{self, FIRST, FileExtractor, Package, Pdf, READERS, Text};
+use common::{pdf_file, zip_file};
 
 #[test]
 fn the_reader_of_a_file_is_chosen_by_its_name_and_its_first_bytes() {
@@ -32,6 +32,86 @@ fn the_reader_of_a_file_is_chosen_by_its_name_and_its_first_bytes() {
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), all);
+}
+
+/// The beginning of a PNG file and of a JPEG file, and no more of
+/// either.
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";
+const JPEG: &[u8] = b"\xff\xd8\xff\xe0\0\x10JFIF\0";
+
+#[test]
+fn a_picture_is_one_by_its_name_and_its_first_bytes() {
+    let format = |path: &str, bytes: &[u8]| extract::of(path, bytes).format();
+    assert_eq!(format("a/photo.png", PNG), "png");
+    assert_eq!(format("a/PHOTO.PNG", PNG), "png");
+    assert_eq!(format("a/photo.jpg", JPEG), "jpeg");
+    assert_eq!(format("a/photo.jpeg", JPEG), "jpeg");
+    assert_eq!(format("a/photo.JPG", JPEG), "jpeg");
+    // the name of one and the bytes of the other, a name of neither,
+    // and a text of that name
+    assert_eq!(format("a/photo.png", JPEG), "text");
+    assert_eq!(format("a/photo.jpg", PNG), "text");
+    assert_eq!(format("a/photo", PNG), "text");
+    assert_eq!(format("a/photo.png", b"a text"), "text");
+    assert_eq!(format("png", PNG), "text");
+    // the first bytes say as much, and both are read whole
+    assert_eq!(extract::reader("a.png", &PNG[..FIRST]).format(), "png");
+    assert!(extract::reader("a.png", &PNG[..FIRST]).whole());
+    assert!(extract::reader("a.jpg", &JPEG[..FIRST]).whole());
+    assert!(extract::named("a.png") && extract::named("a.jpeg"));
+}
+
+#[test]
+fn a_package_is_a_workbook_or_a_document_by_its_parts() {
+    let workbook = zip_file(&[
+        ("[Content_Types].xml", b"<Types/>"),
+        ("xl/workbook.xml", b"<workbook/>"),
+    ]);
+    let document = zip_file(&[
+        ("[Content_Types].xml", b"<Types/>"),
+        ("word/document.xml", b"<document/>"),
+    ]);
+    let other = zip_file(&[("a.txt", b"a text")]);
+    assert_eq!(extract::package(&workbook), Some(Package::Workbook));
+    assert_eq!(extract::package(&document), Some(Package::Document));
+    assert_eq!(extract::package(&other), Some(Package::Other));
+    // bytes that begin as a package and are none
+    assert_eq!(
+        extract::package(b"PK\x03\x04 and nothing of a package"),
+        None
+    );
+    assert_eq!(extract::package(b""), None);
+
+    let format = |path: &str, bytes: &[u8]| extract::of(path, bytes).format();
+    assert_eq!(format("a/table.xlsx", &workbook), "xlsx");
+    assert_eq!(format("a/letter.docx", &document), "docx");
+    assert_eq!(format("a/LETTER.DOCX", &document), "docx");
+    // which of the two a file is, is what its parts say
+    assert_eq!(format("a/table.docx", &workbook), "xlsx");
+    assert_eq!(format("a/letter.xlsx", &document), "docx");
+    // a package of neither, one of another name, and what is none
+    assert_eq!(format("a/other.xlsx", &other), "text");
+    assert_eq!(format("a/table.zip", &workbook), "text");
+    assert_eq!(format("a/table.xlsx", b"PK\x03\x04 nothing"), "text");
+    assert_eq!(format("a/table.xlsx", b"a text"), "text");
+    // by the first bytes alone both are read whole, whichever it is
+    assert!(extract::reader("a.docx", &document[..FIRST]).whole());
+    assert!(extract::reader("a.xlsx", &workbook[..FIRST]).whole());
+    assert!(!extract::reader("a.xlsx", b"a text").whole());
+
+    // none of the four gives a chunk yet, and none is read as a text
+    let limits = Limits::default();
+    for (path, bytes) in [
+        ("a.xlsx", &workbook[..]),
+        ("a.docx", &document[..]),
+        ("a.png", PNG),
+        ("a.jpg", JPEG),
+    ] {
+        assert_eq!(
+            extract::extract(path, bytes, limits),
+            Some(Default::default())
+        );
+    }
 }
 
 #[test]

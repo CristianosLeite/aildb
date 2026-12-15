@@ -344,6 +344,13 @@ What is done, under the step of `TODO.md` it was an item of.
   and what its bytes give. A run asks the reader that is chosen for
   a file. The text and the PDF file are read so and give the chunks
   they gave (`docs/index.md`, 2026-12-15).
+- [x] The reader of a file chosen by the end of its name and the
+  bytes it begins with: a PDF file, a picture of PNG or of JPEG, and
+  a ZIP package named `.xlsx` or `.docx`, which is a workbook or a
+  document by the part it has (`xl/workbook.xml`,
+  `word/document.xml`) and not by its name. The crate `zip` reads
+  the list of the parts. The readers of the four new formats give
+  no record yet (`docs/index.md`, 2026-12-15).
 
 ## 7. The MCP server
 

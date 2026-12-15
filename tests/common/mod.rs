@@ -200,3 +200,17 @@ pub fn pdf_without_page(mut bytes: Vec<u8>, number: usize) -> Vec<u8> {
     bytes[at..at + mark.len()].fill(b' ');
     bytes
 }
+
+/// A ZIP package of these parts, each a name and its bytes, as the
+/// files of Word and of Excel are.
+#[allow(dead_code)]
+pub fn zip_file(parts: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in parts {
+        zip.start_file(*name, zip::write::SimpleFileOptions::default())
+            .expect("a part is started");
+        zip.write_all(bytes).expect("a part is written");
+    }
+    zip.finish().expect("the package is ended").into_inner()
+}

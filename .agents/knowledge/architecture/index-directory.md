@@ -150,6 +150,23 @@ refused by the command itself.
   the programs that call them. Rejected: an enumeration of formats
   matched in the run, which every new format would add a branch to
   in each place that asks for one. Waits for review.
+- **A format is the name and the bytes both, and a package is
+  what its parts say** (2026-12-15). As for a PDF file since the
+  beginning, a picture is one of PNG or of JPEG if its name ends so
+  and its bytes begin so, and anything else is read as a text is.
+  A file named `.xlsx` or `.docx` that begins as a ZIP package is a
+  workbook if it has `xl/workbook.xml` and a document if it has
+  `word/document.xml`, whichever of the two names it has: a file
+  that was renamed is still what it is, and a ZIP package of another
+  kind under one of those names is none. The trait has `holds` for
+  it, which is given the whole bytes, since the first 8 say only
+  that it is a package. Rejected: the format by the bytes alone,
+  which would take a picture or a package that a repository keeps
+  under another name for a reason; and by the name alone, which is
+  what a text named `.pdf` showed to be wrong. The crate `zip` is
+  the one `calamine` asks for, in the same version, with the
+  feature for deflate by `zlib-rs`, which is Rust alone. Waits for
+  review.
 - **A file is read page by page** (2026-12-13). The crate gives the
   pages by a loop that a panic at any page ends, so one page lost
   the file: a manual of 409 pages gave nothing. The file is opened

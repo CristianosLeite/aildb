@@ -52,6 +52,26 @@ chosen reader cannot read as its format at all is given to the
 reader of a text. Since 2026-12-15 the text and the PDF file are
 read so, and give the chunks they gave.
 
+A file is of a format by its name and its bytes both:
+
+| Format | The name ends with, in either case | The bytes begin with | And |
+|---|---|---|---|
+| `pdf` | `.pdf` | `%PDF-` | |
+| `png` | `.png` | `89 50 4E 47 0D 0A 1A 0A` | |
+| `jpeg` | `.jpg`, `.jpeg` | `FF D8 FF` | |
+| `xlsx` | `.xlsx`, `.docx` | `50 4B 03 04`, a ZIP package | the package has the part `xl/workbook.xml` |
+| `docx` | `.xlsx`, `.docx` | `50 4B 03 04` | the package has the part `word/document.xml` |
+
+Which of the two a package of Word or of Excel is, is what its parts
+say, and not which of the two ends its name has: only the list of
+the parts of the package is read for it (the crate `zip`). A package
+that has neither part, bytes that begin as a package and are none,
+and a file that has the name of a format and not its bytes are read
+as a text is, and give nothing if they are none. A file of one of
+the five formats is read whole into memory. The readers of `png`,
+`jpeg`, `xlsx` and `docx` give no record yet
+([what is not done yet](#what-is-not-done-yet)).
+
 A PDF file, one whose name ends with `.pdf` in either case and whose
 bytes begin with `%PDF-`, is read for the text of its pages. It is
 read whole into memory, whatever its length, since its reader takes
@@ -293,8 +313,9 @@ a vector.
 
 ## What is not done yet
 
-An image file gives no record, and a PDF file none for a page that is
-a picture of text.
+A file of PNG, of JPEG, of Excel (`.xlsx`) or of Word (`.docx`) is
+known for what it is and gives no record yet, and a PDF file gives
+none for a page that is a picture of text.
 
 ## The data are not compressed
 
@@ -334,7 +355,10 @@ kinds of data part, so the data stay as they are.
 the bytes a file begins with, and compares what the readers of a
 text and of a PDF file give with what `chunk::cut` and `chunk::pdf`
 give of the same bytes; the tests of the run and of the command were
-not changed for the readers, and pass.
+not changed for the readers, and pass. It has the beginning of a
+PNG and of a JPEG file under the name of each and of the other, and
+ZIP packages that the test writes with the part of a workbook, of a
+document and of neither, under both names.
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
 byte, files of which a page cannot be read, draws a form within
 itself, names one there that it does not draw, or is its own

@@ -56,9 +56,6 @@ open for review.
 
 ## 6. The index of a directory
 
-- [ ] **v0.4.0** Choose a reader by extension and file signature.
-  For Word and Excel, inspect the contents of the ZIP package to
-  distinguish the two formats.
 - [ ] **v0.4.0** Make one record per PNG or JPEG image with the
   embedder of step 5. With a text-only model, report skipped images
   and continue indexing text.
