@@ -150,8 +150,11 @@ out, so the result may have fewer records, or none, which is no
 error. Without the option nothing is left out.
 
 A score is no probability, and it is not the same for two models.
-For the cosine it is from -1 to 1, and what the nearest record of a
-query has depends on the model, on its prefixes and on the texts:
+For the cosine it is from -1 to 1 in theory, and can be beyond
+either by a last digit, as `1.0000001` for a text that is the query,
+since it is a quotient of sums of binary32
+([format.md](format.md)): a program that reads a score does not take
+1 for a limit. What the nearest record of a query has depends on the model, on its prefixes and on the texts:
 the score that one model has for a text that answers a question,
 another has for one that does not. A least score is therefore found
 for one model and one collection, from questions whose answers are
