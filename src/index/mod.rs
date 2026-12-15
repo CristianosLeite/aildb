@@ -95,6 +95,9 @@ pub struct Summary {
     pub stopped: bool,
     pub git: bool,
     pub bytes: u64,
+    /// The files of the index whose bytes it keeps, as they were when
+    /// their records were made (`original`).
+    pub originals: u64,
     /// The PDF files of the index of which pages were not read, by
     /// their path, whichever run read them.
     pub partial: Vec<Partial>,
@@ -187,6 +190,75 @@ fn now() -> i128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos() as i128)
+}
+
+/// The bytes of originals that a run keeps before it publishes them,
+/// where it keeps those of files whose records the index has
+/// already: 256 MiB.
+const ORIGINALS: u64 = 256 << 20;
+
+/// What is read of a file, summed as it is read.
+struct Summed<R> {
+    from: R,
+    sum: Sha256,
+}
+
+impl<R: std::io::Read> std::io::Read for Summed<R> {
+    fn read(&mut self, to: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.from.read(to)?;
+        self.sum.update(&to[..n]);
+        Ok(n)
+    }
+}
+
+/// The bytes of `file` kept in the index as the original of `path`,
+/// in the place of what it kept of it, and whether they were: they
+/// are kept only if they are the bytes the run read, those of the
+/// length and of the sum that `filed` has. Of a file that is another
+/// by now, or went away, the index keeps no original, and the next
+/// run finds the file changed, or without its original, and reads
+/// it. The bytes are copied from the file as they are summed, and
+/// none is kept in memory.
+fn keep(writer: &mut Writer, file: &Path, path: &str, filed: &Filed) -> Result<bool> {
+    use std::io::Read;
+    writer.detach(path);
+    let from = match std::fs::File::open(file) {
+        Ok(from) => from,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
+    };
+    let mark = writer.mark();
+    let mut from = Summed {
+        from,
+        sum: Sha256::new(),
+    };
+    let same = match writer.attach(path, filed.bytes, &mut from) {
+        Ok(()) => {
+            // no byte more than it had, and the sum it had
+            let mut one = [0u8; 1];
+            let ended = loop {
+                match from.from.read(&mut one) {
+                    Ok(n) => break n == 0,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
+                }
+            };
+            let sum: String = from
+                .sum
+                .finalize()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            ended && sum == filed.sha256
+        }
+        // it ended before the bytes it had
+        Err(Error::Invalid(_)) => false,
+        Err(e) => return Err(e),
+    };
+    if !same {
+        writer.back_to(&mark)?;
+    }
+    Ok(same)
 }
 
 fn sha256(bytes: &[u8]) -> String {
@@ -520,7 +592,7 @@ pub struct Loaded<'a> {
 /// The writer of a run: one that appends to the index, or the lock
 /// alone until the header of a new file is known.
 enum Held {
-    Append(Writer),
+    Append(Box<Writer>),
     New(crate::store::writer::Lock),
 }
 
@@ -574,7 +646,7 @@ pub fn run_with(
     let mut summary = Summary::default();
     let (held, mut manifest, mut rules) = match &old {
         Some((c, m, r)) if c.same_records(&config) => (
-            Held::Append(Writer::append_held(&path, lock)?),
+            Held::Append(Box::new(Writer::append_held(&path, lock)?)),
             m.clone(),
             r.clone(),
         ),
@@ -621,7 +693,11 @@ pub fn run_with(
     // has none is read again for it, since it may be one that cannot
     // be read, one that has the name alone, or one whose pages have
     // no text, which is not said
-    if rules.number < 3 {
+    // a list that an aildb before 0.4.0 wrote: that run kept the
+    // originals the index had as they were, also of the files it
+    // found changed, so none is known to be the bytes of its records
+    let older = rules.number < 3;
+    if older {
         let unsaid: Vec<String> = manifest
             .files
             .iter()
@@ -662,6 +738,19 @@ pub fn run_with(
             tree::left_out(dir, path)?;
         }
     }
+    // the files whose records the index has and whose bytes it keeps
+    // not: one that an aildb before 0.4.0 indexed, and one that was
+    // written while a run read it. Each is read, and its bytes are
+    // kept if they are those the index has the sum of. After a run
+    // of such an aildb every file is one of them
+    let originals: BTreeSet<String> = match &held {
+        Held::Append(w) => w.attachments().keys().cloned().collect(),
+        Held::New(_) => BTreeSet::new(),
+    };
+    let lacks = |path: &str, known: &Filed| {
+        config.store && known.chunks > 0 && (older || !originals.contains(path))
+    };
+    let mut missing: Vec<(String, Filed)> = Vec::new();
     let mut todo: Vec<Todo> = Vec::new();
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     for entry in &listed.entries {
@@ -675,6 +764,7 @@ pub fn run_with(
         if let Some(k) = known
             && !stale
             && !look
+            && !lacks(&entry.path, k)
             && k.bytes == entry.bytes
             && k.modified == entry.modified
             && entry.modified < previous_run
@@ -791,6 +881,10 @@ pub fn run_with(
             summary.passed_over += u64::from(k.chunks == 0);
             filed.chunks = k.chunks;
             touched |= *k != filed;
+            if lacks(&entry.path, k) {
+                missing.push((entry.path.clone(), filed.clone()));
+                touched = true;
+            }
             manifest.files.insert(entry.path.clone(), filed);
             continue;
         }
@@ -839,6 +933,7 @@ pub fn run_with(
         summary.files = manifest.files.len() as u64;
         summary.records = w.root().live();
         summary.bytes = length(&path);
+        summary.originals = w.attachments().len() as u64;
         summary.partial = partial_of(&rules);
         summary.skipped = skipped_of(&rules);
         return Ok(summary);
@@ -859,7 +954,7 @@ pub fn run_with(
             (None, false) => None,
         };
     let mut writer = match held {
-        Held::Append(w) => w,
+        Held::Append(w) => *w,
         Held::New(lock) => {
             let dimension = engine.as_ref().map_or(0, |e| e.dimension());
             let header = Header::new(
@@ -890,6 +985,7 @@ pub fn run_with(
     };
     let mut kept_partial = old.as_ref().map_or(Vec::new(), |(_, _, r)| partial_of(r));
     let mut kept_skipped = old.as_ref().map_or(Vec::new(), |(_, _, r)| skipped_of(r));
+    let mut kept_originals = originals.len() as u64;
     let stopped = || {
         options
             .stop
@@ -904,11 +1000,38 @@ pub fn run_with(
         rules.stale.remove(p);
         rules.partial.remove(p);
         rules.skipped.remove(p);
+        writer.detach(p);
     }
+    let mut published = false;
+    // the originals that the index lacks, published as they come to
+    // many bytes, and the last of them with the first batch
+    let mut waiting = 0;
+    for (p, filed) in &missing {
+        if stopped() {
+            break;
+        }
+        keep(&mut writer, &dir.join(p), p, filed)?;
+        waiting += filed.bytes;
+        if waiting >= ORIGINALS {
+            writer
+                .sections()
+                .insert(CONFIG.to_string(), config.encode());
+            writer
+                .sections()
+                .insert(MANIFEST.to_string(), manifest.encode_with(&rules));
+            writer.publish()?;
+            published = true;
+            waiting = 0;
+            kept = (manifest.files.len() as u64, writer.root().live());
+            kept_partial = partial_of(&rules);
+            kept_skipped = skipped_of(&rules);
+            kept_originals = writer.attachments().len() as u64;
+        }
+    }
+    published &= waiting == 0;
     let files = todo.len() as u64;
     let mut files_done = 0;
     let mut at = 0;
-    let mut published = false;
     'run: while at < todo.len() || !published {
         if stopped() {
             summary.stopped = true;
@@ -1024,6 +1147,12 @@ pub fn run_with(
                 take_out(&mut writer, at)?;
             }
             let filed = read_again.take().unwrap_or_else(|| t.filed.clone());
+            // the bytes of a file that has records are kept with
+            // them, in the place of those the index kept of it
+            match config.store && filed.chunks > 0 {
+                true => keep(&mut writer, &dir.join(&t.path), &t.path, &filed)?,
+                false => writer.detach(&t.path),
+            };
             manifest.files.insert(t.path.clone(), filed);
             rules.stale.remove(&t.path);
             match t.unread.is_empty() {
@@ -1046,6 +1175,7 @@ pub fn run_with(
         kept = (manifest.files.len() as u64, writer.root().live());
         kept_partial = partial_of(&rules);
         kept_skipped = skipped_of(&rules);
+        kept_originals = writer.attachments().len() as u64;
         crate::hook::stop("batch-published");
         files_done += batch.len() as u64;
         at = end;
@@ -1064,6 +1194,7 @@ pub fn run_with(
         (summary.files, summary.records) = kept;
         summary.partial = kept_partial;
         summary.skipped = kept_skipped;
+        summary.originals = kept_originals;
         return Ok(summary);
     }
     // the length of the file, as a run that writes nothing has it:
@@ -1074,12 +1205,24 @@ pub fn run_with(
     summary.records = writer.root().live();
     summary.partial = kept_partial;
     summary.skipped = kept_skipped;
+    summary.originals = kept_originals;
+    // the bytes of the originals that the index kept of files that
+    // changed or went away since, which are in the file until it is
+    // written again
+    let detached = match writer.attachments().is_empty() && originals.is_empty() {
+        true => 0,
+        false => Index::open(&path)?.attachment_bytes().1,
+    };
     let segments = writer.root().segments.len();
     let written: u64 = writer.root().segments.iter().map(|s| s.records).sum();
     // many runs leave many small segments, each with groups of its
     // own or none, and records that were taken out: the file is then
-    // written again as one segment
-    if segments > SEGMENTS || written - summary.records > summary.records {
+    // written again as one segment, as it is when more than half of
+    // it is originals that it keeps no longer
+    if segments > SEGMENTS
+        || written - summary.records > summary.records
+        || detached > summary.bytes / 2
+    {
         let groups = config.groups && summary.records >= GROUPED as u64;
         // under the lock the run has had all along: the index that is
         // written again is the one this run published, which no other

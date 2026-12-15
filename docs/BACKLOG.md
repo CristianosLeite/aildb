@@ -78,6 +78,24 @@ What is done, under the step of `TODO.md` it was an item of.
   records, of 16,800,000 bytes of fields, as many of data and
   40,960,000 of vectors, plain and with groups, with 16,000 KiB for
   the data of the process (2026-12-06).
+- [x] The bytes of a file beside its records: an attachment, bytes
+  with a name in a block of their own that the section `attachments`
+  of the root names with their place, length and CRC-32
+  (`Writer::attach`, `detach`, `Index::attachment`). The index of a
+  directory keeps one for each path that has a record, of the bytes
+  its records were made of, and none with `--store off`; the line of
+  a run counts them (`originals`). The block has the kind of a
+  segment and no head, so aildb 0.3 opens and searches the file
+  (`docs/format.md`, 2026-12-15).
+- [x] An attachment is put, replaced and taken away by the root that
+  changes the records of its file, and a mark of a writer takes it
+  back. `check` finds the block, the sum and the zeros of each and
+  says the bytes that are named no longer (`detached`); `compact`
+  copies those the root names, and a run compacts a file of which
+  more than half is such bytes. An index of 0.3 gets its originals
+  at the next run with nothing embedded, as does one that 0.3
+  compacted or wrote since. `tests/kill_index.rs` ends a run at an
+  original that is written and not published (2026-12-15).
 
 ## 3. The exact search
 

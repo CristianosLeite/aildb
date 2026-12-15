@@ -24,13 +24,6 @@ open for review.
 
 ## 2. The file and its store
 
-- [ ] **v0.4.0** Keep one copy of the original bytes per indexed
-  path, shared by all its chunks. Try a reference from the manifest
-  to a checksummed range of bytes, separate from the searchable text.
-  With `--store off`, keep neither the original nor the chunk data.
-- [ ] **v0.4.0** Publish replacements and removals with their records.
-  Have `check` verify the references and bytes and `compact` copy only
-  live attachments. Test interrupted writes and indexes from 0.3.x.
 - [ ] **v0.4.0** Read an original by its indexed path through the
   library and a CLI command that writes to a chosen file. Compare
   SHA-256 sums before and after moving the index and removing the

@@ -233,7 +233,7 @@ checks all that [format.md](format.md#validation) lists. For a file it
 accepts it prints one line:
 
 ```
-{"version":1,"dimension":768,"measure":"cosine","records":1200,"removed":40,"segments":2,"groups":35,"int8":0,"sequence":3,"bytes":3904512,"tail":0,"sections":{"config":212}}
+{"version":1,"dimension":768,"measure":"cosine","records":1200,"removed":40,"segments":2,"groups":35,"int8":0,"sequence":3,"bytes":3904512,"tail":0,"sections":{"config":212},"attachments":0,"attached":0,"detached":0}
 ```
 
 | Field | Is |
@@ -250,6 +250,9 @@ accepts it prints one line:
 | `bytes` | where the root in use ends |
 | `tail` | the bytes of the file after that, which a writer that was interrupted left; they are no fault |
 | `sections` | the name of each section of the root and the length of its bytes |
+| `attachments` | the attachments of the index ([format.md](format.md#attachments)): the files whose bytes the index of a directory keeps |
+| `attached` | the bytes they are |
+| `detached` | the bytes of the blocks of attachments that the index names no longer; `compact` frees them |
 
 For a file it does not accept it ends with 3 and says the first thing
 that is wrong, and with 4 for a file it cannot read.
@@ -257,8 +260,9 @@ that is wrong, and with 4 for a file it cannot read.
 ## compact
 
 `aildb compact FILE` writes the index again as a file of one segment,
-without the records that were taken out, without the roots and
-segments that are no longer in use and without a tail, and puts it in
+without the records that were taken out, without the roots,
+segments and attachments that are no longer in use and without a
+tail, and puts it in
 the place of the old file. The records keep their order, unless the
 index had groups, which are then made again for the records that are
 left, and the sections keep their bytes; the sequence of the new file is 1. It prints:
@@ -273,9 +277,9 @@ in one step: a reader sees the old index or the new one
 ([durability.md](durability.md#a-new-file)).
 
 The memory a compaction takes does not grow with the index. The
-vectors, the names, the fields and the data of the records are read
-where the old file is mapped, as the new file is written, and none
-of them is held. It takes the lock of the index before it reads it,
+vectors, the names, the fields and the data of the records, and the
+attachments, are read where the old file is mapped, as the new file
+is written, and none of them is held. It takes the lock of the index before it reads it,
 so nothing that another writer publishes meanwhile is lost: a
 compaction while another process writes ends with 5. For an index
 with groups it holds the means, and keeps two numbers for each

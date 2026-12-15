@@ -367,6 +367,23 @@ refused by the command itself.
   binary file of a repository at each such change; and the number
   of a reader kept with each file, which a manifest of 0.3.0 has no
   place for. Waits for review.
+- **The original of a file is copied from the file, and only if it
+  is what was read** (2026-12-15). The bytes are read once more
+  from the directory when the records of the file are written, in
+  pieces, summed by SHA-256 as they go into the index: the run holds
+  the chunks of the files it is to embed and would hold their bytes
+  twice otherwise, a PDF file or a workbook many times. If the sum
+  or the length is another, what was written is taken back and the
+  file has no original until the next run, which finds it changed:
+  an original of other bytes than the records were made of is worse
+  than none. Only a file with a record has one; any file as an
+  attachment is after 0.4.0 (`docs/TODO.md`). `--store off` keeps
+  neither data nor originals, one choice for "no byte of a file in
+  the index". A run compacts when more than half of the file is
+  originals it names no longer: where originals are most of a file,
+  as with pictures and documents, that is when the dead are more
+  than the living, as for records; for texts the rule of the records
+  comes first. Waits for review.
 - **What a reader cannot read is said, and a run goes on**
   (2026-12-15). A reader gives its chunks or a line that says why
   not, and the run keeps the path and the line beside the manifest

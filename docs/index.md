@@ -16,7 +16,9 @@ leaves `.aildb.lock`, the lock of its writers
 a new file. None of the three is a file that is indexed. There is no
 other file and no directory of the index: the configuration and the
 list of the files that were indexed are sections of the root of the
-file, so the file copied elsewhere is the whole index.
+file, and the bytes of the files are in it
+([the original of a file](#the-original-of-a-file)), so the file
+copied elsewhere is the whole index.
 
 ## Which files
 
@@ -294,6 +296,36 @@ of a table is not done.
 The text the model is given is the prefix of a document and the text
 of the chunk.
 
+## The original of a file
+
+The index keeps the bytes of each file that has a record in it, as
+they were when its records were made: one copy for a path, however
+many chunks the file gave, as an attachment of the name of the path
+([format.md](format.md#attachments)). They are apart from the data
+of the records, the text of each chunk, which a search prints. So an
+index that is moved, or whose directory is gone, still has the file
+that a record is of: the picture, the workbook, the document.
+
+A file that gives no record has no original: a file that is no text,
+a blank one, a picture until a model embeds one, and a file that its
+reader could not read. With `--store off` the index keeps neither
+the data of a record nor the original of a file, and no byte of a
+file is in it.
+
+The bytes are copied from the file into the index when the records
+of the file are written, and are of the index in the root that gives
+it those records: a file that changed has its new bytes and its new
+records together, and one that went away, or gives no record now,
+loses both. They are kept only if they are the bytes the run read,
+of that length and that SHA-256: a file that was written between
+the two has no original until the next run, which finds it changed
+and reads it. None of it is held in memory: the file is read once
+more, in pieces, as it is written and summed.
+
+The bytes that the index keeps no longer stay in the file until it
+is compacted, as the records that were taken out do
+([what a run does again](#what-a-run-does-again)).
+
 ## The command
 
 ```
@@ -308,7 +340,7 @@ aildb index DIRECTORY [-m MODEL] [--document-prefix TEXT] [--query-prefix TEXT]
 | `--document-prefix TEXT` | what is put before the text of a chunk; nothing if it was never given |
 | `--query-prefix TEXT` | what is put before the words of a query |
 | `--lines N`, `--bytes N` | the most lines and the most bytes of a chunk, 1 or more and 64 to 65536 |
-| `--store on\|off` | whether the text of a chunk is kept as the data of its record; `on` in a new index |
+| `--store on\|off` | whether the text of a chunk is kept as the data of its record, and the bytes of a file as [its original](#the-original-of-a-file); `on` in a new index |
 | `--groups on\|off` | whether a segment of 1024 records or more is written in groups ([format.md](format.md)), as many as the square root of the records of the index with it, of 16 records a group at the least; `on` in a new index |
 | `--int8 on\|off` | whether the vectors are written as integers of 8 bits too; `off` in a new index |
 | `-t`, `--threads N`, `--gpu-layers N`, `--device NAME` | of the engine, as for `aildb embed`; they are not kept |
@@ -321,7 +353,7 @@ command is started in.
 <a id="the-line-of-a-run"></a>The command prints one line:
 
 ```
-{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}],"skipped":[{"path":"books/2019.xlsx","reason":"it is encrypted with a password, or of the format of Office before 2007"}]}
+{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"originals":198,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}],"skipped":[{"path":"books/2019.xlsx","reason":"it is encrypted with a password, or of the format of Office before 2007"}]}
 ```
 
 | Member | Is |
@@ -334,6 +366,7 @@ command is started in.
 | `rebuilt` | whether the index was made anew for another configuration |
 | `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
+| `originals` | the files whose bytes the index keeps: those that have a record, unless `--store off` |
 | `partial` | the PDF files of the index of which pages could not be read, each with its `path` and the numbers of those `pages`, from 1 and in their order; an empty list for an index that has every page. It is of the index and not of the run: a file is in it for as long as the index has it so, also in the line of a run that read no file. The index has the records of the other pages, and a search finds them |
 | `skipped` | the files of a format that has a reader of which the reader could read nothing, each with its `path` and the `reason`, a line for a person: an empty list for an index that has none. As `partial` it is of the index and not of the run. The index has no record of such a file, and the run went on with the others |
 | `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped. It is read while the run has the lock, or is what the run wrote when it compacted: the length of the index whose files and records the line counts, also when another run writes the file next |
@@ -360,8 +393,9 @@ A run that embeds much publishes part by part, after each 1024 chunks
 or so, each part a segment.
 
 A run that leaves more than 16 segments in the index, or more records
-that were taken out than records that are kept, compacts the file
-when it has published: the index is then one segment, in groups if
+that were taken out than records that are kept, or a file of which
+more than half is originals that the index keeps no longer, compacts
+the file when it has published: the index is then one segment, in groups if
 the index is to have them and has 1024 records or more, and
 `compacted` is true. So the segments of many small runs, none of
 which is large enough for groups of its own, become one that has
@@ -421,6 +455,18 @@ of the rules 2. A file of a workbook or of a document that one of
 those versions finds written again loses its records there, since
 it reads the file as a text, and the next run of this version reads
 it again.
+
+An index that an aildb before 0.4.0 made has the original of no
+file. The first run of this version reads each file that has
+records, and keeps its bytes if they are those the index has the
+SHA-256 of; it embeds none of them for that. aildb 0.3 opens and
+searches an index that has originals, and does not keep them
+([format.md](format.md#attachments)): its `compact` leaves the list
+of them and none of their bytes, and a run of its `index` leaves the
+original of a file that it found changed as it was. So a run of this
+version keeps again every original the list names where the file
+has none, and, after a run of an older aildb, which the list of the
+files shows by its rules, the original of every file.
 
 ## Another configuration
 
@@ -581,6 +627,32 @@ engine of the tests of two workbooks that another program wrote,
 with texts that the cells share, dates and formulas, gave 20
 records and printed their rows with `search --data`; no figure of
 it is kept.
+`tests/index_original.rs` indexes a text of many chunks, a PDF
+file, a workbook and a document beside four files that give no
+record, and the index has the bytes of the four that do, which
+`check` sums; a second run writes nothing; a file that changed, one
+that went away, one that gives no record now and a new one leave
+the originals of the files that have records, with their new bytes.
+With `--store off` no byte of a file is in the index, and an index
+made anew for the other choice has them or has none. An index from
+which every original was taken, as one of aildb 0.3 has none, gets
+them at the next run, which embeds only the file that changed; so
+do one whose list names originals where the file has none, and one
+that has an original of other bytes under a list of the rules 2. A
+file that is written while its chunk is embedded, with another
+length or the same, has no original after that run and has it after
+the next. A text that is read in parts has its original, and a run
+that leaves more than half of the file as originals it keeps no
+longer compacts it. `tests/store_attachment.rs` has what a writer
+puts, takes away and takes back, what `check` refuses of an
+attachment, what a compaction keeps, and a reader written in the
+test with the codec alone, which knows no attachment and finds the
+root and the segments of a file that has them before, between and
+after its segments. On 2026-12-15 the executable of aildb 0.3.2
+that is installed on the development machine checked and searched
+an index of two files with originals that this version had made,
+with status 0, and compacted a copy of it, which `check` of this
+version then refused and the next run of `index` mended.
 `tests/index_skipped.rs` indexes a directory with a workbook, a
 document and a picture that are read beside eleven files that are
 not: a workbook and a document whose XML is cut, a package that is
