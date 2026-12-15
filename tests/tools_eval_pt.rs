@@ -247,3 +247,39 @@ fn two_runs_of_eval_pt_at_a_time_write_a_report_each() {
     left.sort();
     assert_eq!(left, ["m.gguf.txt", "m.gguf.txt.part"]);
 }
+
+#[test]
+fn a_link_where_the_report_of_eval_pt_would_be_is_left() {
+    // a link to a file that is there, and one to nothing: neither is
+    // followed and neither is replaced, though the run would be whole
+    let top = tempfile::tempdir().unwrap();
+    let bin = stubs(top.path());
+    let out = top.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    let model = top.path().join("m.gguf");
+    std::fs::write(&model, b"a model, as far as the commands of a test go").unwrap();
+    let report = out.join("m.gguf.txt");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/eval-pt.sh");
+    std::fs::write(top.path().join("there"), b"of someone else").unwrap();
+    for to in ["../there", "../absent"] {
+        std::os::unix::fs::symlink(to, &report).unwrap();
+        let done = Command::new("sh")
+            .arg(&script)
+            .arg(&model)
+            .env("OUT", &out)
+            .env("BIN", &bin)
+            .env("RUN", "run")
+            .output()
+            .unwrap();
+        assert_eq!(done.status.code(), Some(2), "{to}: {}", text(&done.stderr));
+        assert!(text(&done.stderr).contains("is no file of a report"));
+        assert_eq!(std::fs::read_link(&report).unwrap(), Path::new(to));
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 1, "{to}");
+        std::fs::remove_file(&report).unwrap();
+    }
+    assert_eq!(
+        std::fs::read(top.path().join("there")).unwrap(),
+        b"of someone else"
+    );
+    assert!(!top.path().join("absent").exists());
+}

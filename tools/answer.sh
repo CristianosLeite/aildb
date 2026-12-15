@@ -45,7 +45,9 @@ cd "$top"
 cargo build --release ${FEATURES:+--features "$FEATURES"} --example answer --bin aildb
 bin=${CARGO_TARGET_DIR:-target}/release
 report=build/answer/report.txt
-if [ -e "$report" ] && { [ ! -f "$report" ] || [ -L "$report" ]; }; then
+# a link is no report, whether what it names is there or not: a
+# link to nothing would be replaced by the report, and not followed
+if [ -L "$report" ] || { [ -e "$report" ] && [ ! -f "$report" ]; }; then
 	echo "tools/answer.sh: $report is no file of a report: it was left as it is" >&2
 	exit 2
 fi
