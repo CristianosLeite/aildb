@@ -242,6 +242,21 @@ What is done, under the step of `TODO.md` it was an item of.
   (2026-12-06). It is not taken up, and the means of `build -g`,
   which were not tried, are not either: that work stays on the
   processor (2026-12-09).
+- [x] The cause of a context that llama.cpp does not make: the line
+  of the error has the first error llama.cpp logged while it made
+  one, as it has for a model that does not load, where it said
+  "null reference from llama.cpp" (`docs/embedding.md`, 2026-12-14).
+- [x] The context of a model sized for the texts and for the card:
+  it is made for the longest run of the texts of a call and not for
+  the 8192 tokens a text may have, and one that llama.cpp does not
+  make is asked again for runs of half the tokens. An NVIDIA GeForce
+  RTX 3050 Laptop GPU of 4 GB, which refused Qwen3-Embedding-0.6B
+  Q8_0 with any number of its layers, indexed 493 chunks with it in
+  49.90 seconds and at most 3240 MiB of its memory
+  (`docs/embedding.md`, 2026-12-14).
+- [x] The prefixes of Qwen3-Embedding in `docs/embedding.md`: none
+  before a document, and a line of instruction, a line end and
+  `Query:` before a query (2026-12-14).
 
 ## 6. The index of a directory
 
@@ -315,6 +330,14 @@ What is done, under the step of `TODO.md` it was an item of.
   rules its files were read by, and the files that version passed
   over or read otherwise are read again, once (`docs/index.md`,
   2026-12-14).
+- [x] A PDF file of which pages were not read is said, by its path
+  and the numbers of those pages: in the line of `aildb index`, of
+  every run for as long as the index has the file so, in the
+  summary of a run of the library and in the result of the MCP tool
+  for a file among the results. The index keeps the records of the
+  other pages. An index of aildb 0.3.1 has its PDF files read for
+  them, and not embedded again (`docs/index.md`, `docs/mcp.md`,
+  2026-12-14).
 
 ## 7. The MCP server
 
@@ -370,6 +393,10 @@ What is done, under the step of `TODO.md` it was an item of.
   longer here, the feature `gui` and the command `gui` are gone, and
   `aildb` without a command is a usage error in every build. The
   items above say what the window was when it left (2026-12-06).
+- [x] The library says its version, `aildb::VERSION`, which is what
+  `aildb --version` prints and what the MCP server announces: the
+  window has the engine in it and says with it which one
+  (2026-12-14).
 
 ## 9. Measurements and evaluation
 
@@ -425,6 +452,40 @@ What is done, under the step of `TODO.md` it was an item of.
   builds an index and searches it. The exact search took 34.13 ms
   at the 99th percentile and `recall 0.95` found 0.9887 of the ten
   nearest (`docs/evaluation.md`, 2026-12-10).
+- [x] Queries in Portuguese with their answers: `example/eval-pt`,
+  24 technical notes and 68 queries, in the words of their text, in
+  other words, by a code, and 12 that nothing answers; `make eval-pt
+  MODEL=FILE` gives the places of each kind and the first scores of
+  the queries with an answer beside those without
+  (`docs/evaluation.md`, 2026-12-14).
+- [x] The models compared with the tools of the repository:
+  nomic-embed-text v1.5 of 4 and of 16 bits and Qwen3-Embedding-0.6B
+  of 8 bits, each with its prefixes, on the same texts and chunks, on
+  the processor and on a card, by `make eval-pt` and `make eval`. By
+  other words than a text has, Qwen3 found 7 of 24 texts in
+  Portuguese at the first place and 19 within ten, nomic 3 and 12;
+  it took 153.8 ms for a query on the processor where nomic took
+  16.9 ms. The figures that were taken by hand on 2026-12-14, with
+  scripts outside the repository, are in no document
+  (`docs/evaluation.md`, 2026-12-15).
+- [x] What a score says, and a least score against the labels: a
+  score is of one model and one collection, and with the texts of
+  `example/eval-pt` no least score leaves out the queries without an
+  answer and keeps the right ones, so `--min-score` is asked for and
+  has no default (`docs/usage.md`, `docs/evaluation.md`, 2026-12-15).
+- [x] The executable built for a card run with model files on a card
+  that is no virtual one: the device `CUDA0`, an NVIDIA GeForce RTX
+  3050 Laptop GPU of 4 GB, at the revision `3733848`, with the three
+  files of the comparison by their SHA-256 (`docs/embedding.md`,
+  2026-12-15).
+- [x] From a search to an answer: `make answer` gives the passages
+  that a search found, each under its file and its lines, to
+  `llama-completion` of llama.cpp with a model that generates, and
+  says whether the answer names the passage that has it, or says
+  that it does not know where the passages have none. With
+  Qwen3-4B, seven questions of seven were as expected in two runs
+  and six in a third; a search took 15.1 ms at the median and a
+  generation 29.1 s (`docs/evaluation.md`, 2026-12-15).
 
 ## 10. Distribution
 

@@ -11,8 +11,12 @@
 #
 # DOCUMENT_PREFIX and QUERY_PREFIX are what the model asks for before a
 # text; those of nomic-embed-text if they are not set. INDEX_OPTIONS is
-# given to aildb index as it is. It needs git and the network the first
-# time, and takes the time of embedding every file of each corpus.
+# given to aildb index as it is. FEATURES names the feature of a
+# graphics card the commands are built with, and AILDB_DEVICE the
+# device. It needs git and the network the first time, and takes the
+# time of embedding every file of each corpus, which it prints: an
+# index that is there and is of this model and these prefixes is
+# refreshed and not made, in no time that says anything.
 set -eu
 
 [ $# -ge 1 ] || { echo "usage: tools/eval.sh MODEL [CORPUS]..." >&2; exit 2; }
@@ -25,14 +29,15 @@ cd "$top"
 : "${QUERY_PREFIX=search_query: }"
 : "${INDEX_OPTIONS=--int8 on}"
 
-cargo build --release --example eval --bin aildb
+# shellcheck disable=SC2086
+cargo build --release ${FEATURES:+--features "$FEATURES"} --example eval --bin aildb
 # where cargo put them
 bin=${CARGO_TARGET_DIR:-target}/release
 mkdir -p build/eval
 report=build/eval/report.txt
 {
 	echo "model $(basename "$model"), sha256 $(sha256sum "$model" | cut -d' ' -f1)"
-	echo "aildb $(git rev-parse HEAD), $(date -u +%Y-%m-%d)"
+	echo "aildb $(git rev-parse HEAD), $(date -u +%Y-%m-%d)${FEATURES:+, built with $FEATURES}${AILDB_DEVICE:+, on $AILDB_DEVICE}"
 } > "$report"
 
 for corpus in "$@"; do
@@ -52,9 +57,11 @@ for corpus in "$@"; do
 	{
 		echo
 		echo "== $corpus, $url at $revision"
+		began=$(date +%s.%N)
 		# shellcheck disable=SC2086
 		"$bin/aildb" index "$dir" -m "$model" \
 			--document-prefix "$DOCUMENT_PREFIX" --query-prefix "$QUERY_PREFIX" $INDEX_OPTIONS
+		echo "indexed in $(echo "$(date +%s.%N) - $began" | bc | sed 's/^\./0./; s/\(\.[0-9][0-9]\).*/\1/') s"
 		"$bin/examples/eval" "$dir" "example/eval/$corpus.tsv"
 	} > "$part" || { cat "$part"; exit 1; }
 	tee -a "$report" < "$part"

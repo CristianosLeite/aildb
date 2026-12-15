@@ -146,8 +146,9 @@ fn main() -> ExitCode {
                     end = Some(why(&bytes));
                     (2, 0)
                 }
-                Some(cut) if cut.is_empty() => (1, 0),
-                Some(cut) => {
+                Some(read) if read.chunks.is_empty() => (1, 0),
+                Some(read) => {
+                    let cut = read.chunks;
                     chunks += cut.len() as u64;
                     let mut of: Vec<usize> = cut.iter().map(|c| c.start).collect();
                     of.dedup();

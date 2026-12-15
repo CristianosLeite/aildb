@@ -10,6 +10,14 @@ A writer takes a lock before it reads or writes anything: an exclusive
 lock of the system on the file `<index>.lock`, which it makes if it is
 not there and never removes. A second writer does not wait: it ends
 with status 5. The lock goes when the process ends, however it ends.
+A writer that ends in a process that goes on gives the lock back
+itself, and does not leave it to the closing of the file. A process
+that another thread starts at that moment has the lock file too, from
+its fork to its exec, and the system holds the lock of a file for as
+long as any process has it open: the next writer of the same process
+would be told, for that instant, that another one writes.
+`tests/store_writer_children.rs` takes and drops the lock while four
+threads start processes.
 The lock is advisory and of one machine: two machines that write one
 file on a share are not kept apart.
 

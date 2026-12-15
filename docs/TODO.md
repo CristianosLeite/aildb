@@ -42,3 +42,19 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   `docs/performance.md`, and on 2026-12-10 with a million passages
   of text that the engine embedded, 34.13 ms
   (`docs/evaluation.md`).
+
+- [ ] A search by the words themselves, beside the vectors or in
+  their place, for a query that is a code or an abbreviation: of the
+  eight queries of `example/eval-pt` that are a code of a text, both
+  models that were compared find five or six at the first place
+  (`docs/evaluation.md`). To be tried against those labels, with the
+  result of a search without it kept as it is.
+- [ ] The corpus `ail` with Qwen3-Embedding, and a file of Qwen3 of
+  4 bits, which the comparison of 2026-12-15 did not measure.
+
+## 10. Distribution
+
+- [ ] The release of 0.3.2: the branch `version-0.3.2` merged into
+  `main`, the tag `v0.3.2` on that merge and the five archives of
+  the workflow in its release, which are the owner's. aildb-desktop
+  0.1.2 names the engine by that tag.

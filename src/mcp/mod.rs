@@ -13,7 +13,7 @@ use crate::error::{Error, Result};
 use crate::format::record::ValueRef;
 use crate::index::{self, Texts};
 use crate::search::filter::Filter;
-use crate::search::{Query, search};
+use crate::search::{Query, at_least, search};
 use crate::store::Index;
 
 /// The versions of the protocol that are answered as they are asked;
@@ -174,6 +174,11 @@ impl Server {
             json!({"type": "number", "exclusiveMinimum": 0, "maximum": 1,
                    "description": "Search faster and maybe miss results: the share of the nearest records to find, such as 0.95. Without it the search is exact."}),
         );
+        properties.insert(
+            "min_score".into(),
+            json!({"type": "number",
+                   "description": "Only results of at least this score, for an index whose higher score is nearer. A score is a similarity, not a probability, and what is a good one differs from model to model and from collection to collection: without it the nearest results are given whatever their score."}),
+        );
         json!({
             "name": "search",
             "description": what,
@@ -208,6 +213,10 @@ impl Server {
             Json::Null => None,
             x => Some(x.as_f64().ok_or_else(|| bad("recall is a number"))? as f32),
         };
+        let least = match &args["min_score"] {
+            Json::Null => None,
+            x => Some(x.as_f64().ok_or_else(|| bad("min_score is a number"))? as f32),
+        };
         let vector: Vec<f32> = if self.by_text() {
             let text = args["query"]
                 .as_str()
@@ -237,6 +246,10 @@ impl Server {
                 recall,
             },
         )?;
+        let hits = match least {
+            Some(least) => at_least(index, hits, least)?,
+            None => hits,
+        };
         let mut results = Vec::with_capacity(hits.len());
         let mut text = String::new();
         for (rank, hit) in hits.iter().enumerate() {
@@ -282,9 +295,35 @@ impl Server {
         if results.is_empty() {
             text.push_str("No record was found.\n");
         }
+        let mut structured = Map::new();
+        // a PDF file among the results of which pages were not read:
+        // what it says there is in no result, and whoever answers
+        // from these is told so
+        let partial: Vec<Json> = index::partial(&index.root().sections)?
+            .into_iter()
+            .filter(|p| {
+                results
+                    .iter()
+                    .any(|r| r["fields"]["path"].as_str() == Some(p.path.as_str()))
+            })
+            .map(|p| {
+                let pages: Vec<String> = p.pages.iter().map(u64::to_string).collect();
+                text.push_str(&format!(
+                    "Of {} the index has not the page{} {}, which could not be read.\n",
+                    p.path,
+                    if pages.len() == 1 { "" } else { "s" },
+                    pages.join(", ")
+                ));
+                json!({"path": p.path, "pages": p.pages})
+            })
+            .collect();
+        structured.insert("results".into(), json!(results));
+        if !partial.is_empty() {
+            structured.insert("partial".into(), json!(partial));
+        }
         Ok(json!({
             "content": [{"type": "text", "text": text}],
-            "structuredContent": {"results": results},
+            "structuredContent": structured,
             "isError": false,
         }))
     }
@@ -356,7 +395,7 @@ impl Server {
                 json!({
                     "protocolVersion": version,
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "aildb", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": "aildb", "version": crate::VERSION},
                     "instructions": "The tool search finds the records of a local vector index that are nearest a query.",
                 })
             }

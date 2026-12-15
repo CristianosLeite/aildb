@@ -49,6 +49,7 @@ loaded in the place of the one the server had.
 | `limit` | how many results at most, 1 to 100; 10 if it is not given |
 | `filters` | strings, the filters of `aildb search` ([usage.md](usage.md#filters)): for a directory `language=rust`, `path^=src/`, `start>=100` |
 | `recall` | a share above 0 and at most 1, as `-r` of `aildb search`: fewer groups are scored and results may be missed. Without it the search is exact |
+| `min_score` | a number, as `--min-score` of `aildb search` ([usage.md](usage.md#a-least-score)): only the results of at least this score, which may be none. Without it the nearest results are given whatever their scores |
 
 Its result has the records as text, for the model that reads it, and
 as `structuredContent`:
@@ -61,6 +62,24 @@ as `structuredContent`:
 
 `text` is the data of the record, the text of a chunk for a
 directory, or `null` for an index that keeps none.
+
+A result may be of a PDF file of which the index has not every page
+([index.md](index.md)). The `structuredContent` then has a second
+member, `partial`, with each such file among the results and the
+numbers of its pages that could not be read, and the text ends with
+a line for each:
+
+```
+{"results":[...],"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}]}
+```
+
+```
+Of manuals/pump.pdf the index has not the pages 2, 17, which could not be read.
+```
+
+What those pages say is in no result, so an answer from the results
+may lack it. A search whose results are of no such file has no
+`partial`.
 
 ## What is a failure
 
@@ -125,7 +144,10 @@ between two calls, an append and a compaction by another process and
 an index made anew with another model between two calls, with a
 file that is new at the next one, `--stale`,
 the messages a client gets wrong, the file of an index by a vector
-and by words, and the servers that do not start. By hand on
+and by words, a least score that leaves one result and one that
+leaves none, a result of a PDF file of which a page was not read
+and one of another file beside it, and the servers that do not
+start. By hand on
 2026-12-06 a session with the GGUF of nomic-embed-text answered four
 searches of an indexed directory.
 

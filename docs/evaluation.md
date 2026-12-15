@@ -240,6 +240,243 @@ recall 0.95: found 0.9887 of the ten nearest, p50 2.80 ms, p99 32.30 ms, read 0.
 recall 0.99: found 0.9983 of the ten nearest, p50 7.45 ms, p99 31.63 ms, read 0.2810 of the records; an answer among the ten nearest of 164 queries, the mean of 1/place 0.3664
 ```
 
+## Queries in Portuguese
+
+`example/eval-pt/` is a collection for what the repositories do not
+ask: texts in another language than English, questions in other
+words than their text, and questions that nothing answers.
+
+`texts/` has 24 technical notes in Portuguese, written for it on
+2026-12-14: what went wrong with a machine or a service of a factory
+and what was done, each of 20 to 27 lines. `queries.tsv` has 68
+queries, each with its kind before the words:
+
+| Kind | Queries | Is |
+|---|---|---|
+| `direct` | 24 | one for each text, in words of the text |
+| `paraphrase` | 24 | one for each text, in other words than the text has: a person who does not know how it was written |
+| `identifier` | 8 | a code, a tag or an address of a text and little else: `F0021`, `AP-07`, `10.20.4.90` |
+| `none` | 12 | what no text answers, of which seven are about a thing a text is about, as the flow of the compressor, and five about nothing of the texts; the path is `-` |
+
+The queries were written before any text was embedded and are not
+changed for the place they get.
+
+```
+make eval-pt MODEL=/path/to/model.gguf [FEATURES=cuda]
+```
+
+`tools/eval-pt.sh` copies the texts into a directory that it makes
+for the run in `build/eval-pt` and takes away at its end, indexes
+them with chunks of 12 lines, so that a text is three or four
+records and the line of a query tells them apart, and runs
+`examples/eval.rs`, which prints for a query with a kind its place,
+the score of its first record and the kind, and then:
+
+- for each kind that has answers, how many queries have a place
+  within 1, 3, 5 and 10, and the mean of 1/place;
+- for the queries without an answer, the lowest, the highest and
+  the median of their first scores;
+- the first scores of the queries whose first record is the right
+  one, how many of them are not above the highest first score of a
+  query without an answer, and the least score that tells the two
+  best apart, the share kept of the ones and the share left out of
+  the others weighing the same ([usage.md](usage.md#a-least-score)).
+  That score is printed as `search` prints one, with every digit
+  that tells it from the next, so that `--min-score` given those
+  digits keeps the records the line counts: `tests/example_eval.rs`
+  gives them back to a search;
+- the time of a query with the model loaded, its embedding and its
+  search, at the median.
+
+The script then asks every query of `aildb search --text`, a process
+for each, which loads the model, and prints the median of their
+times. The prefixes are given as for `make eval`. It needs a model
+file and no network, and its report is `build/eval-pt/<model>.txt`.
+A run of which a step fails, the index, the evaluation or a search,
+ends with the status of that step and writes no report: the one of a
+run before it is left as it is (`tests/tools_eval_pt.rs`). Beside
+its report a run writes only in that directory of its own: a model
+file that is in the directory of the reports, and a directory there
+by its name, are as they were after it. The lines of a report are
+written in that directory too and take the name of the report when
+they are whole, so two runs of one model at a time, as one on the
+processor and one on a card, each write a report of their own, and
+the one that ends last is the report.
+
+## The models compared
+
+Two models were given the same texts, cut the same way, each with the
+prefixes its authors ask for ([embedding.md](embedding.md#a-model)):
+nomic-embed-text v1.5, of 768 dimensions, as a file of 4 bits
+(`nomic-embed-text-v1.5.Q4_K_M.gguf`, SHA-256 `d4e38889…95ac`) and as
+one of 16 (`nomic-embed-text-v1.5-f16.gguf`, SHA-256
+`970aa74c…f0e6`), and Qwen3-Embedding-0.6B, of 1024 dimensions and of
+many languages, as a file of 8 bits (`Qwen3-Embedding-0.6B-Q8_0.gguf`,
+SHA-256 `06507c7b…e439`). Qwen3 was given no prefix before a document
+and its line of instruction before a query:
+
+```
+DOCUMENT_PREFIX= QUERY_PREFIX='Instruct: Given a web search query, retrieve relevant passages that answer the query
+Query:' make eval-pt MODEL=Qwen3-Embedding-0.6B-Q8_0.gguf [FEATURES=cuda]
+make eval MODEL=... CORPORA="aildb hiredis" [FEATURES=cuda]
+```
+
+The runs are of 2026-12-15 (UTC), those of the queries in Portuguese
+at the revision `a3c76ea` and those of the two repositories at
+`3733848`, on Linux
+x86-64 with an Intel Core i7-12700H, whose twenty threads the engine
+used, and with `FEATURES=cuda` on an NVIDIA GeForce RTX 3050 Laptop
+GPU of 4 GB, the device `CUDA0`. The figures are those their reports
+have.
+
+The queries in Portuguese, of 94 records. In the first 1, 3 and 10,
+and the mean of 1/place, for each kind:
+
+| Model | On | `direct`, of 24 | `paraphrase`, of 24 | `identifier`, of 8 |
+|---|---|---|---|---|
+| nomic, 4 bits | the processor | 18, 23, 24; 0.8507 | 3, 7, 12; 0.2510 | 6, 8, 8; 0.8750 |
+| nomic, 4 bits | the card | 18, 24, 24; 0.8542 | 3, 6, 13; 0.2313 | 6, 7, 8; 0.8281 |
+| nomic, 16 bits | the processor | 18, 24, 24; 0.8542 | 1, 7, 13; 0.2162 | 5, 7, 7; 0.7375 |
+| nomic, 16 bits | the card | 18, 24, 24; 0.8542 | 1, 7, 13; 0.2159 | 5, 7, 7; 0.7375 |
+| Qwen3, 8 bits | the processor | 17, 24, 24; 0.8403 | 7, 15, 19; 0.4727 | 6, 8, 8; 0.8750 |
+| Qwen3, 8 bits | the card | 16, 24, 24; 0.8194 | 7, 15, 19; 0.4725 | 6, 8, 8; 0.8750 |
+
+The scores, for a least score ([usage.md](usage.md#a-least-score)).
+The first scores of the 12 queries that nothing answers, from the
+lowest to the highest and their median; the first scores of the
+queries whose first record is the right one, and how many of those
+are not above the highest of the others; and the least score that
+tells the two best apart, with what it keeps of the ones and leaves
+out of the others:
+
+| Model | On | Without an answer | Right at the first place | Not above | The least score |
+|---|---|---|---|---|---|
+| nomic, 4 bits | the processor | 0.639 to 0.769, 0.726 | 27, from 0.541 to 0.868 | 16 | 0.7449671 keeps 17 of 27, leaves out 11 of 12 |
+| nomic, 4 bits | the card | 0.671 to 0.765, 0.733 | 27, from 0.530 to 0.856 | 14 | 0.7728808 keeps 13 of 27, leaves out 12 of 12 |
+| nomic, 16 bits | the processor | 0.663 to 0.756, 0.716 | 24, from 0.495 to 0.856 | 11 | 0.7349371 keeps 17 of 24, leaves out 10 of 12 |
+| nomic, 16 bits | the card | 0.663 to 0.756, 0.716 | 24, from 0.495 to 0.856 | 10 | 0.7564832 keeps 14 of 24, leaves out 12 of 12 |
+| Qwen3, 8 bits | the processor | 0.268 to 0.620, 0.502 | 30, from 0.367 to 0.928 | 15 | 0.5188432 keeps 24 of 30, leaves out 9 of 12 |
+| Qwen3, 8 bits | the card | 0.266 to 0.619, 0.496 | 29, from 0.369 to 0.927 | 14 | 0.51282895 keeps 23 of 29, leaves out 9 of 12 |
+
+The times of those runs: `aildb index` of the 24 texts, a query with
+the model loaded, its embedding and its search, and `aildb search
+--text` as a process for each query, which loads the model, at the
+median:
+
+| Model | On | Indexed | A query embedded | Searched | A process for a query |
+|---|---|---|---|---|---|
+| nomic, 4 bits | the processor | 3.66 s | 17.1 ms | 0.060 ms | 74 ms |
+| nomic, 4 bits | the card | 2.49 s | 5.5 ms | 0.039 ms | 323 ms |
+| nomic, 16 bits | the processor | 5.92 s | 20.6 ms | 0.057 ms | 62 ms |
+| nomic, 16 bits | the card | 1.15 s | 6.1 ms | 0.038 ms | 373 ms |
+| Qwen3, 8 bits | the processor | 23.36 s | 151.7 ms | 0.064 ms | 351 ms |
+| Qwen3, 8 bits | the card | 3.02 s | 30.2 ms | 0.044 ms | 520 ms |
+
+The two repositories, with chunks of 40 lines and ten queries each:
+`aildb`, 531 records, and `hiredis`, 739. In the first 1, 5 and 10,
+the mean of 1/place, and the time of `aildb index`:
+
+| Model | On | `aildb` | Indexed | `hiredis` | Indexed |
+|---|---|---|---|---|---|
+| nomic, 4 bits | the processor | 6, 7, 7; 0.6618 | 82.51 s | 1, 5, 5; 0.2725 | 100.23 s |
+| nomic, 4 bits | the card | 6, 7, 7; 0.6606 | 10.57 s | 2, 5, 5; 0.3390 | 12.98 s |
+| Qwen3, 8 bits | the processor | 7, 8, 8; 0.7401 | 695.50 s | 3, 7, 9; 0.4391 | 651.40 s |
+| Qwen3, 8 bits | the card | 7, 8, 8; 0.7404 | 47.33 s | 3, 7, 9; 0.4377 | 51.58 s |
+
+Not measured: the corpus `ail` with Qwen3, and a file of Qwen3 of 4
+bits. No search by the words themselves, beside the vectors or in
+their place, was tried for the queries that are a code
+([TODO.md](TODO.md)).
+
+## From a search to an answer
+
+aildb finds passages and writes no answer. A model that generates
+text writes one from them, and is a program of its own:
+`example/answer/` and `tools/answer.sh` show the two together, with
+`llama-completion` of llama.cpp as that program.
+
+```
+make answer MODEL=/path/to/embedding.gguf GENERATOR=/path/to/generator.gguf LLAMA=/path/to/llama-completion
+```
+
+The texts in Portuguese of `example/eval-pt/texts` are indexed as
+`make eval-pt` indexes them. `examples/answer.rs` then searches them
+for each question of `example/answer/questions.tsv`, and gives the
+four nearest records to the generator, each under its name in
+brackets, `[nobreak.md:8-16]`, which is its file and its lines, with
+the question after them and the instructions of
+`example/answer/system.txt` before: to answer from the passages
+alone, to name the passage of each statement, and to say `NÃO SEI`
+where the passages have no answer. The records are given whatever
+their scores: no least score is asked for.
+
+A line of the questions is a kind, the question, a path, a line of
+that path and words. Four questions are of the kind `answered`: a
+text answers them at that line, with those words. Three are of the
+kind `none`: no text answers them, and two of those are about a
+thing a text is about. A question is as expected:
+
+- if the search found the passage that has its line, when the answer
+  names that passage and has the words, and does not say `NÃO SEI`;
+- if the search did not find it, or no text answers, when the answer
+  is `NÃO SEI` and nothing else, as the instructions ask: the
+  generator was given no evidence, and an answer that says those
+  words and then more is not as expected, whatever the rest says.
+  The case of the words and the points around them are not looked
+  at (`tests/example_answer.rs`).
+
+For each question the passages, the answer and the verdict are
+printed, with the time of the search, which has the embedding of the
+question in it, and the time of the generation, which has the load
+of its model in it: the generator is a process for each question.
+A thought that the model writes before its answer, between `<think>`
+and `</think>`, is no part of the answer. The status is 1 if a
+question was not as expected, and the report is
+`build/answer/report.txt`; a run whose index fails, or that could
+not ask a question, writes none. Its texts, their index and the
+lines of its report are in a directory of the run, as those of
+`make eval-pt` are. It needs the two model files and a
+llama.cpp that is built, and no network.
+
+Three runs of 2026-12-15 (UTC), at the revision `a3c76ea`, on the
+machine of [the models compared](#the-models-compared), with
+`Qwen3-4B-Q4_K_M.gguf` (SHA-256 `7485fe6f…fdf5`) as the generator, on
+the processor, by `llama-completion` of llama.cpp at its build 12676
+(`d35dc4d9e`):
+
+| Embedding model | Instructions | The search found the passage of | As expected | A search | A generation |
+|---|---|---|---|---|---|
+| nomic, 4 bits, on the processor | `system.txt` | 2 of 4 | 3 of 7 | 16.0 ms | 33.7 s |
+| nomic, 4 bits, on the processor | `system-no-think.txt` | 2 of 4 | 6 of 7 | 14.4 ms | 12.2 s |
+| Qwen3-Embedding, 8 bits, on the card | `system.txt` | 4 of 4 | 4 of 7 | 48.6 ms | 24.7 s |
+
+The times are medians of the seven questions. `SYSTEM=` names
+another file of instructions to `tools/answer.sh`, and
+`example/answer/system-no-think.txt` is the same instructions with
+the word by which a model of Qwen3 is told to write no thought before
+its answer; the third run had `FEATURES=cuda` and the prefixes of
+Qwen3-Embedding.
+
+Where the search found the passage, the answer named it and had its
+words in every run: "As cópias diárias são mantidas por 30 dias
+[backup-banco-de-dados.md:9-14]". No answer to a question without
+evidence gave a fact that no passage has, but one.
+
+The generator that thinks before its answer said `NÃO SEI` and then
+why, against its instructions, to seven of the eight such questions
+of its two runs: "NÃO SEI. Nenhum dos trechos fornecidos menciona o
+prazo de garantia do robô de soldagem." Those are counted as not as
+expected, which is all that the 3 of 7 and the 4 of 7 lack: the
+example does not read what follows the words, so it does not tell
+such a sentence from an answer. The generator that does not think
+said the words alone to four of its five, and answered the fifth, one
+of the two whose passage the search with nomic did not find, from a
+passage that is about something else, with its name: that the
+servers stay on for 30 minutes if the power fails, from the passage
+that says an account is locked for 30 minutes
+(`[senha-erp.txt:15-20]`). A name in brackets says where a statement
+was taken from, and not that the passage says it.
+
 ## What it says
 
 - The places are those of a model of general use on chunks of 40
@@ -276,6 +513,44 @@ recall 0.99: found 0.9983 of the ten nearest, p50 7.45 ms, p99 31.63 ms, read 0.
   queries that read on take what the exact search takes. Of 238
   queries 165 have an answer among their ten nearest records, and
   `recall` lost it for two of them at 0.95 and for one at 0.99.
+- In Portuguese both models find a text by its own words: 16 to 18
+  of 24 at the first place, and all 24 within the first three but
+  for one run. By other words than the text has, Qwen3 finds 7 of 24
+  at the first place and 19 within ten, and nomic 3 and 12. A code
+  of a text is found at the first place for 6 of 8 by both. In the
+  two repositories Qwen3 has the better places too, and `hiredis` is
+  still the worst.
+- The file of 16 bits of nomic has no better places than the one of
+  4 bits: 1 of the 24 paraphrases at the first place against 3.
+- Qwen3 costs time: 151.7 ms for a query on the processor where
+  nomic takes 17.1 ms, and 695.50 s to index the 531 records of
+  `aildb` where nomic takes 82.51 s. On the card it takes 30.2 ms
+  and 47.33 s: it indexes there in less time than nomic does on the
+  processor.
+- An executable built for a card takes longer as a process for each
+  query, 323 ms against 74 ms for nomic, since each process starts
+  the card: the card serves a program that keeps the model loaded,
+  as `aildb mcp` does, and a run of `aildb index`.
+- The vectors of the card are not those of the processor to the
+  last bit, and a place can be another: the figures of the two
+  differ by one query at the most.
+- A score does not tell an answer from none. Of the queries whose
+  first record is the right one, from 10 of 24 to 16 of 27 have a
+  score that is not above the highest first score of a query that
+  nothing answers, whichever the model. The least score that tells
+  the two best apart leaves out 9 to 12 of the 12 queries without an
+  answer and loses 6 to 14 of the right ones with them; it is 0.7449671 for nomic and
+  0.5188432 for Qwen3 on the processor, and for nomic of 4 bits 0.7728808
+  on the card. So `--min-score` has no default, and a least score
+  is found for one model, one collection and one build
+  ([usage.md](usage.md#a-least-score)).
+- A model that generates text and is given the four nearest
+  passages named the right one for every question whose passage the
+  search had found, and said that it did not know for every question
+  that no text answers, though mostly with a sentence after those
+  words that its instructions do not ask for. What the search does
+  not find, no generator answers: at best it says so, and one of the
+  three runs has an answer that is wrong and names a passage.
 - A file is cut by its lines alone. aildb in AIL cut `.aiw` and
   `.md` files of its two own corpora at functions and headings, so
   its figures for them are not of the same chunks.

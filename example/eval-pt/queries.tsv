@@ -1,0 +1,68 @@
+direct	a impressora Zebra parou de receber os trabalhos de impressão	impressora-etiquetas.md	8
+paraphrase	por que as etiquetas pararam de sair na expedição e como foi resolvido	impressora-etiquetas.md	18
+direct	quais entradas digitais comandam a partida e a parada do compressor	compressor.txt	9
+paraphrase	como se liga e se desliga o equipamento de ar comprimido à distância	compressor.txt	9
+direct	diferença de inventário acima de 2% da quantidade	estoque.txt	15
+paraphrase	o que fazer quando a contagem das prateleiras não bate com o sistema	estoque.txt	16
+direct	a imagem da câmera de inspeção sumia por alguns segundos	camera-inspecao.md	8
+paraphrase	o vídeo da linha caía quando o motor ao lado dava partida, qual foi o conserto	camera-inspecao.md	21
+direct	onde ficam os arquivos da cópia de segurança dos programas de CLP	clp-backup.md	11
+paraphrase	com que frequência se salva a lógica dos controladores da fábrica	clp-backup.md	5
+direct	inversor desarma por sobrecorrente na aceleração da esteira	inversor-frequencia.md	7
+paraphrase	o acionamento do motor cai quando a correia arranca cheia depois de ficar parada	inversor-frequencia.md	18
+direct	os coletores de dados perdiam a conexão no fundo do galpão	rede-sem-fio-galpao.md	5
+paraphrase	sinal de wifi fraco entre as prateleiras de bobinas, o que foi alterado	rede-sem-fio-galpao.md	18
+direct	tolerância aceita na calibração das balanças de piso	balanca.txt	16
+paraphrase	de quanto em quanto tempo se confere se a pesagem da expedição está certa	balanca.txt	3
+direct	de quanto em quanto tempo as baterias do nobreak são trocadas	nobreak.md	13
+paraphrase	por quantos minutos os servidores ficam ligados se faltar luz	nobreak.md	9
+direct	por quanto tempo as cópias diárias do banco de dados do ERP são mantidas	backup-banco-de-dados.md	11
+paraphrase	como se sabe que o backup do sistema de gestão realmente pode ser recuperado	backup-banco-de-dados.md	18
+direct	a correia da esteira corria para o lado esquerdo e raspava na lateral	esteira-desalinhada.txt	5
+paraphrase	como centralizar a cinta do transportador que está saindo de lado	esteira-desalinhada.txt	18
+direct	a temperatura indicada do forno oscilava 15 °C	sensor-temperatura-forno.md	7
+paraphrase	a leitura da estufa ficava variando sozinha, qual peça estava com defeito	sensor-temperatura-forno.md	13
+direct	o leitor de código de barras não avançava para o campo seguinte	leitor-codigo-de-barras.txt	6
+paraphrase	o scanner do recebimento não manda o enter depois de ler	leitor-codigo-de-barras.txt	17
+direct	nível baixo de óleo de lubrificação das guias do torno	torno-cnc.md	5
+paraphrase	a máquina de usinagem parou no meio da peça por falta de lubrificante, o que foi feito	torno-cnc.md	16
+direct	quando a bateria da empilhadeira deve ir para a carga	empilhadeira.txt	8
+paraphrase	posso recarregar o veículo do armazém um pouquinho na hora do almoço	empilhadeira.txt	9
+direct	o certificado do servidor de VPN havia expirado	vpn.md	11
+paraphrase	ninguém de casa conseguia entrar na rede da empresa, qual era o motivo	vpn.md	11
+direct	a tela da IHM congelava e o toque não respondia	ihm.md	7
+paraphrase	o painel do operador da máquina de envase travava, como foi corrigido de vez	ihm.md	18
+direct	alarme de alta pressão de condensação do chiller	chiller.txt	8
+paraphrase	a água gelada dos moldes estava saindo quente demais, qual era a sujeira	chiller.txt	12
+direct	água no piso elevado debaixo do ar-condicionado da sala de servidores	ar-condicionado-servidores.md	7
+paraphrase	vazamento no climatizador do datacenter por causa de um cano entupido	ar-condicionado-servidores.md	12
+direct	calibrar o ponto central da ferramenta do robô de soldagem pelo método dos quatro pontos	robo-soldagem.md	16
+paraphrase	depois de uma batida a solda ficou fora da junta, como se acertou o robô	robo-soldagem.md	16
+direct	a garra de ventosas da paletizadora deixava cair caixas	paletizadora.txt	5
+paraphrase	a sucção que segura os volumes estava fraca, qual componente foi substituído	paletizadora.txt	20
+direct	potência das antenas do portal de RFID da doca	etiquetas-rfid.md	19
+paraphrase	alguns paletes saíam sem ser identificados automaticamente na expedição de cargas	etiquetas-rfid.md	8
+direct	senha provisória do ERP válida por 24 horas	senha-erp.txt	13
+paraphrase	esqueci meu acesso ao sistema de gestão, como recupero	senha-erp.txt	5
+direct	teste semanal do gerador a diesel sem carga	gerador.md	8
+paraphrase	em quanto tempo a energia de emergência entra quando a rede elétrica cai	gerador.md	26
+identifier	F0021	inversor-frequencia.md	7
+identifier	alarme 2041	torno-cnc.md	5
+identifier	A-118	compressor.txt	17
+identifier	TIC-204	sensor-temperatura-forno.md	3
+identifier	AP-07	rede-sem-fio-galpao.md	11
+identifier	FQ-031	balanca.txt	22
+identifier	disjuntor Q7	ihm.md	24
+identifier	10.20.4.90	impressora-etiquetas.md	18
+none	qual é a vazão em metros cúbicos por hora do compressor	-	0
+none	qual a temperatura do forno para assar um bolo de cenoura	-	0
+none	quem é o fornecedor das ventosas da paletizadora	-	0
+none	como configurar o VLAN do switch do escritório	-	0
+none	qual o torque de aperto das rodas da empilhadeira	-	0
+none	quando vence a licença do antivírus	-	0
+none	qual o consumo de diesel do gerador por hora em plena carga	-	0
+none	como trocar o toner da impressora a laser do financeiro	-	0
+none	qual é o salário de um técnico de automação	-	0
+none	qual a pressão dos pneus do caminhão de entrega	-	0
+none	como declarar o imposto de renda	-	0
+none	qual o prazo de garantia do robô de soldagem	-	0

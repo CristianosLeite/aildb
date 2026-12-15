@@ -1,0 +1,22 @@
+Unidade de ar comprimido - compressor de parafuso K-02
+
+A unidade fornece ar comprimido para a linha de montagem e para as
+ferramentas pneumáticas da manutenção.
+
+Partida e parada
+
+A partida e a parada da unidade são comandadas por duas entradas
+digitais do controlador: DI1 liga o compressor e DI2 desliga. Os
+sinais vêm do painel da linha, e não do botão local, que só funciona
+com a chave em modo manual.
+
+Faixa de pressão
+
+O compressor entra em carga quando a pressão do reservatório cai a
+6,5 bar e alivia ao atingir 8,0 bar. Abaixo de 5,0 bar por mais de
+dois minutos o controlador registra o alarme A-118, baixa pressão.
+
+Manutenção
+
+O filtro de ar é trocado a cada 2000 horas e o óleo a cada 4000
+horas. O dreno do reservatório é verificado toda segunda-feira.

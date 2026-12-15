@@ -1,0 +1,25 @@
+Esteira transportadora da embalagem - correia desalinhada
+
+Sintoma
+
+A correia da esteira 4 corria para o lado esquerdo e raspava na
+lateral, soltando fiapos de borracha sobre as caixas.
+
+Causa
+
+O rolo de retorno perto do tambor de acionamento estava fora de
+esquadro, depois da troca de um rolamento, e o esticador tinha mais
+tensão de um lado que do outro.
+
+Ajuste
+
+O rolo foi realinhado com o esquadro e os dois fusos do esticador
+foram igualados. O ajuste fino foi feito com a esteira rodando
+vazia, um quarto de volta por vez no fuso do lado para onde a correia
+corria, esperando três voltas completas da correia entre um ajuste e
+outro.
+
+Verificação
+
+A correia deve ficar centrada com a esteira vazia e com carga. A
+borda gasta foi aparada, e a correia segue em uso.

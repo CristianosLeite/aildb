@@ -55,7 +55,7 @@ pub fn compact_held(writer: Writer, groups: Option<bool>) -> Result<Compacted> {
     written(&path, groups, held)
 }
 
-fn written(path: &Path, groups: Option<bool>, held: std::fs::File) -> Result<Compacted> {
+fn written(path: &Path, groups: Option<bool>, held: super::writer::Lock) -> Result<Compacted> {
     let index = Index::open(path)?;
     index.verify()?;
     let bytes_before = index.end() + index.tail();

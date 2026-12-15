@@ -1,0 +1,22 @@
+Calibração das balanças da expedição
+
+As balanças de piso da expedição são verificadas no primeiro dia útil
+de cada mês com pesos padrão de 20 kg, certificados.
+
+Procedimento
+
+1. Limpar a plataforma e conferir se está nivelada.
+2. Zerar a balança sem carga.
+3. Colocar um peso padrão no centro e anotar a leitura.
+4. Repetir com o peso em cada um dos quatro cantos.
+5. Somar pesos até 500 kg e anotar a leitura a cada 100 kg.
+
+Tolerância
+
+A diferença aceita é de 0,1 kg até 100 kg e de 0,2 kg acima disso.
+Fora da tolerância a balança recebe a etiqueta vermelha de
+interdição e a assistência credenciada é chamada para o ajuste.
+
+Registro
+
+As leituras ficam no formulário FQ-031, arquivado por cinco anos.

@@ -332,14 +332,27 @@ pub fn names_pdf(path: &str) -> bool {
     path.len() >= 4 && path.as_bytes()[path.len() - 4..].eq_ignore_ascii_case(b".pdf")
 }
 
+/// What was read of a PDF file.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pdf {
+    /// A chunk is the text of a page, and its two lines are the
+    /// number of that page, from 1.
+    pub chunks: Vec<Chunk>,
+    /// The numbers of the pages that the reader could not read, in
+    /// their order: the file has more than its chunks say. A page
+    /// without text, as a page that is a picture is, is none of them.
+    pub unread: Vec<u64>,
+}
+
 /// The chunks of a PDF file, or nothing for bytes that are no PDF
 /// file or that cannot be read as one. A chunk is the text of a page,
 /// and its two lines are the number of that page, from 1; a page of
 /// more text than the limits allow is cut as a text is, into chunks of
 /// that one page. A page without text, as a page that is a picture
 /// is, gives no chunk, and so does a page that the reader cannot
-/// read: the file is read page by page, and the others are kept.
-pub fn pdf(bytes: &[u8], limits: Limits) -> Option<Vec<Chunk>> {
+/// read, whose number is kept: the file is read page by page, and
+/// the others are kept.
+pub fn pdf(bytes: &[u8], limits: Limits) -> Option<Pdf> {
     if !bytes.starts_with(PDF) {
         return None;
     }
@@ -353,13 +366,14 @@ pub fn pdf(bytes: &[u8], limits: Limits) -> Option<Vec<Chunk>> {
         }
         Some(doc)
     })??;
-    let mut out = Vec::new();
+    let mut out = Pdf::default();
     let ids = quietly(|| doc.get_pages())?;
     for (number, id) in ids {
         // the reader calls itself for a form within a form and for a
         // page tree, with no end if one is within itself: the stack
         // of the thread would end, and the process with it
         if !quietly(|| ends(&doc, id)).unwrap_or(false) {
+            out.unread.push(u64::from(number));
             continue;
         }
         let page = quietly(|| {
@@ -369,6 +383,7 @@ pub fn pdf(bytes: &[u8], limits: Limits) -> Option<Vec<Chunk>> {
             Some(text)
         });
         let Some(Some(page)) = page else {
+            out.unread.push(u64::from(number));
             continue;
         };
         // what is no text in a string of a file is left out
@@ -377,7 +392,7 @@ pub fn pdf(bytes: &[u8], limits: Limits) -> Option<Vec<Chunk>> {
             .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
             .collect();
         for piece in cut(&clean, limits) {
-            out.push(Chunk {
+            out.chunks.push(Chunk {
                 start: number as usize,
                 end: number as usize,
                 text: piece.text,

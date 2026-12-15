@@ -12,7 +12,7 @@ use llama_cpp_2::llama_batch::LlamaBatch;
 use llama_cpp_2::model::LlamaModel;
 use llama_cpp_2::model::params::LlamaModelParams;
 
-use super::{Embedder, Kind, Options};
+use super::{Embedder, Kind, Options, TOGETHER};
 use crate::error::{Error, Result};
 
 /// What llama.cpp logged as errors since the list was last emptied,
@@ -125,9 +125,6 @@ pub fn devices() -> Result<Vec<super::Device>> {
         .collect())
 }
 
-/// The most texts that one run of the model embeds.
-const TOGETHER: usize = 32;
-
 pub struct Llama {
     model: LlamaModel,
     threads: i32,
@@ -136,6 +133,10 @@ pub struct Llama {
     processor: bool,
     /// The most tokens of a text that the model takes.
     context: u32,
+    /// The most tokens of the texts of one run: as many as a text may
+    /// have, and fewer once a context of a run was not made, as on a
+    /// card that does not hold it.
+    most: usize,
 }
 
 impl Llama {
@@ -205,6 +206,52 @@ impl Llama {
             threads: i32::try_from(threads).unwrap_or(i32::MAX),
             processor: layers == Some(0),
             context,
+            most: context as usize,
+        })
+    }
+
+    /// A context of `model` for runs of at most `size` tokens. It is
+    /// given the model and not the engine, which changes what it
+    /// asks for while it holds a context that was refused.
+    fn context(
+        model: &LlamaModel,
+        size: usize,
+        threads: i32,
+        processor: bool,
+    ) -> Result<llama_cpp_2::context::LlamaContext<'_>> {
+        // as many tokens as a multiple of the sequences it has:
+        // llama.cpp ends the process for a context of fewer tokens
+        // than sequences, and for one of a model that takes the mean
+        // of its tokens whose sequences do not divide its tokens
+        let size = u32::try_from(size.max(1).next_multiple_of(TOGETHER)).unwrap_or(u32::MAX);
+        // one buffer for the texts of a run of the model, so that each
+        // may be as long as the run
+        let params = LlamaContextParams::default()
+            .with_n_ctx(NonZeroU32::new(size))
+            .with_n_batch(size)
+            .with_n_ubatch(size)
+            .with_n_seq_max(TOGETHER as u32)
+            .with_kv_unified(true)
+            .with_n_threads(threads)
+            .with_n_threads_batch(threads)
+            .with_embeddings(true);
+        // llama.cpp gives a card operations of a model whose layers
+        // are all on the processor, unless it is told not to
+        let params = match processor {
+            true => params.with_op_offload(false).with_offload_kqv(false),
+            false => params,
+        };
+        // llama.cpp says only that it gave no context: why is the
+        // first error it logged while it made one, as the memory of
+        // a card that does not hold it
+        let making = LOADING.lock().unwrap_or_else(|e| e.into_inner());
+        first_error();
+        let made = model.new_context(backend()?, params);
+        let reason = first_error();
+        drop(making);
+        made.map_err(|e| {
+            let reason = reason.unwrap_or_else(|| e.to_string());
+            Error::Embedding(format!("llama.cpp could not make a context: {reason}"))
         })
     }
 }
@@ -230,44 +277,34 @@ impl Embedder for Llama {
             }
             tokens.push(t);
         }
-        // one buffer for the texts of a run of the model, so that each
-        // may be as long as the model takes
-        let params = LlamaContextParams::default()
-            .with_n_ctx(NonZeroU32::new(self.context))
-            .with_n_batch(self.context)
-            .with_n_ubatch(self.context)
-            .with_n_seq_max(TOGETHER as u32)
-            .with_kv_unified(true)
-            .with_n_threads(self.threads)
-            .with_n_threads_batch(self.threads)
-            .with_embeddings(true);
-        // llama.cpp gives a card operations of a model whose layers
-        // are all on the processor, unless it is told not to
-        let params = match self.processor {
-            true => params.with_op_offload(false).with_offload_kqv(false),
-            false => params,
-        };
-        let mut context = self
-            .model
-            .new_context(backend()?, params)
-            .map_err(|e| failed("make a context", &e))?;
-        let mut batch = LlamaBatch::new(self.context as usize, 1);
-        let mut out = Vec::with_capacity(texts.len());
-        let mut first = 0;
-        while first < tokens.len() {
-            // the texts that follow, as many as the model takes in one
-            // run: each is a sequence of its own in it
-            let mut end = first;
-            let mut sum = 0;
-            while end < tokens.len()
-                && end - first < TOGETHER
-                && sum + tokens[end].len() <= self.context as usize
-            {
-                sum += tokens[end].len();
-                end += 1;
+        if tokens.is_empty() {
+            return Ok(Vec::new());
+        }
+        let lengths: Vec<usize> = tokens.iter().map(Vec::len).collect();
+        let longest = lengths.iter().copied().max().unwrap_or(1);
+        // the context is made for the longest run of these texts, not
+        // for the longest the model takes: a card holds a context of
+        // the texts of an index where it holds none of 8192 tokens.
+        // One that is still not made is asked again for runs of half
+        // the tokens, down to a text alone
+        let (mut context, runs, size) = loop {
+            let runs = super::runs(&lengths, self.most);
+            let size = runs
+                .iter()
+                .map(|r| lengths[r.clone()].iter().sum())
+                .max()
+                .unwrap_or(longest);
+            match Llama::context(&self.model, size, self.threads, self.processor) {
+                Ok(context) => break (context, runs, size),
+                Err(_) if size > longest => self.most = (size / 2).max(longest),
+                Err(e) => return Err(e),
             }
+        };
+        let mut batch = LlamaBatch::new(size, 1);
+        let mut out = Vec::with_capacity(texts.len());
+        for run in runs {
             batch.clear();
-            for (seq, t) in tokens[first..end].iter().enumerate() {
+            for (seq, t) in tokens[run.clone()].iter().enumerate() {
                 batch
                     .add_sequence(t, seq as i32, false)
                     .map_err(|e| failed("take a text", &e))?;
@@ -276,7 +313,7 @@ impl Embedder for Llama {
             context
                 .decode(&mut batch)
                 .map_err(|e| failed("embed a text", &e))?;
-            for seq in 0..end - first {
+            for seq in 0..run.len() {
                 let vector = context.embeddings_seq_ith(seq as i32).map_err(|e| {
                     failed(
                         "give an embedding; the model may be none for embeddings",
@@ -290,7 +327,6 @@ impl Embedder for Llama {
                 }
                 out.push(vector.to_vec());
             }
-            first = end;
         }
         Ok(out)
     }

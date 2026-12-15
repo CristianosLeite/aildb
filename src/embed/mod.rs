@@ -63,6 +63,31 @@ pub struct Device {
     pub memory_free: u64,
 }
 
+/// The most texts that one run of the model embeds.
+pub const TOGETHER: usize = 32;
+
+/// How texts of these many tokens are given to a model: the texts
+/// that follow one another are one run of it, as many as `TOGETHER`
+/// and of no more tokens in all than `most`. A text of more tokens
+/// than `most` is a run of its own. The context of a model is made
+/// for the longest run, and so is no larger than the texts need; it
+/// is public for the test of it.
+pub fn runs(tokens: &[usize], most: usize) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut first = 0;
+    while first < tokens.len() {
+        let mut end = first + 1;
+        let mut sum = tokens[first];
+        while end < tokens.len() && end - first < TOGETHER && sum + tokens[end] <= most {
+            sum += tokens[end];
+            end += 1;
+        }
+        out.push(first..end);
+        first = end;
+    }
+    out
+}
+
 /// The devices of the engine, in the order llama.cpp has them. An
 /// executable that was built for no card has the processor alone.
 pub fn devices() -> Result<Vec<Device>> {

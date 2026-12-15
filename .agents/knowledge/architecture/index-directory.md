@@ -219,6 +219,29 @@ refused by the command itself.
   which entries it makes stale. Rejected: a number for every file,
   which changes the entry that 0.3.0 reads; another version of the
   manifest, which 0.3.0 refuses. Waits for review.
+- **The pages of a PDF file that were not read are kept beside the
+  manifest** (2026-12-14): `partial`, a path and the numbers of its
+  pages, a third key of `Rules`, and the rules 2. A run of 0.3.1
+  said two records and no file passed over of a file of three pages
+  whose second it could not read, and nothing told a reader of the
+  line that the index had not all of it. They are kept and not only
+  said by the run that read the file, since the next run does not
+  read a file that did not change, and a search is made long after:
+  the line of every run has them, and the result of the MCP tool
+  for the files among its results. A page without text is none of
+  them: the reader read it, and a page that is a picture is what
+  `docs/index.md` already says is not done. An index of the rules 1
+  has its PDF files read, and those whose bytes are the ones it has
+  keep their records: only the pages are learned, so nothing is
+  embedded, where the rules 1 embedded every PDF file of an index
+  of 0.3.0 again because their records were others. They are all
+  read before the first publication, so no list of files still to
+  be looked at is kept. The key is written also when it names no
+  file: 0.3.1 writes the number it found and drops the key, and a
+  manifest of the rules 2 without it is taken for one of the rules
+  1. Rejected: to count such a file in `passed_over`, which says a
+  name that gave no record; a count alone, which does not say where
+  to look. Waits for review.
 - **A run compacts by itself** (2026-12-06) when it leaves more than
   16 segments or more records taken out than kept. The writer is
   dropped first and the compaction takes the lock again, so another

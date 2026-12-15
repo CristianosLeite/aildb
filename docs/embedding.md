@@ -14,7 +14,10 @@ nomic-embed-text. A file that does not start with the four bytes
 and the reason. For a file that llama.cpp cannot load the reason is
 the first error llama.cpp logged of it: a model that was cut into
 several files and has one of them missing is refused with the name of
-the file that is not there.
+the file that is not there. So is a context that llama.cpp does not
+make for a model it loaded: the reason is the first error it logged
+while it made one, which for a graphics card that does not hold the
+context is the memory that was asked of it.
 
 The dimension of an index is that of its model. The identity of a
 model is the SHA-256 of its file: two files of the same bytes are one
@@ -25,7 +28,33 @@ document than for a query; nomic-embed-text has `search_document: `
 and `search_query: `. The engine adds none by itself: a command is
 given the prefix.
 
-A text of more tokens than the model takes is embedded by its start.
+Qwen3-Embedding has none before a document. Before a query it has a
+line that says what is asked for, a line end and `Query:`, with
+nothing after the colon:
+
+```
+Instruct: Given a web search query, retrieve relevant passages that answer the query
+Query:
+```
+
+A shell gives it as one argument within quotes that has the line end
+in it, to `--query-prefix` of `aildb index` or to `-p` of `aildb
+embed --query`, and `--document-prefix` is not given: `aildb index`
+puts nothing before a chunk then.
+
+A text of more tokens than the model takes is embedded by its start:
+as many tokens as the model was trained with, and 8192 at most.
+
+The texts of a call are given to the model in runs, the texts that
+follow one another, at most 32 and of no more tokens in all than a
+text may have. The context of the model is made for the longest run
+of the call, to the next multiple of 32 tokens, and not for what the
+model takes: a few short texts ask for the memory of a few tokens.
+If llama.cpp does not make it, as on a graphics card that does not
+hold it, the texts are cut into runs of half its tokens and it is
+asked again, down to a context of the longest text alone; the engine
+then stays with those runs while it is loaded. Only a context of one
+text that is not made ends the command.
 
 ## aildb embed
 
@@ -128,6 +157,23 @@ at most 448 MiB of its memory in use, and 78.1 seconds with
 `--gpu-layers 0`, each measured with `time`. The test with a model
 file passed in that build.
 
+On 2026-12-14 the same build of this revision, asked for an embedding
+by Qwen3-Embedding-0.6B Q8_0 on that card, ended with "llama.cpp
+could not make a context: ggml_backend_cuda_buffer_type_alloc_buffer:
+allocating 4995.91 MiB on device 0: cudaMalloc failed: out of
+memory", where aildb 0.3.1 said "null reference from llama.cpp".
+
+That context was one of 8192 tokens, the most a text may have, for
+whatever was embedded. With the context made for the texts of a
+call, on the same day, card and build at the revision that brought
+it, `aildb embed` of three short texts with that model gave their
+vectors, and `aildb index` of a copy of `docs` and `src`, 493 chunks
+in 51 files, took 49.90 seconds by `time`, with at most 3240 MiB of
+the memory of the card in use as `nvidia-smi` said it every 0.3
+seconds. On the processor the vectors of nomic-embed-text v1.5 and
+of Qwen3-Embedding-0.6B for three texts are, element by element,
+those of aildb 0.3.1.
+
 `metal` is built and run by a job of the workflow
 `.github/workflows/release.yml`, on a machine of Apple that GitHub
 runs: `macos-26-arm64`, an Apple M1 that is a virtual machine, whose
@@ -163,7 +209,13 @@ another. With the file of 4 bits of that model (`Q4_K_M`), in the run
 0.9971 on the card and 0.9971 on the processor, and the card against
 the processor 0.9959; the test, which asks for 0.9999, failed with
 it on both. An index is best made and searched by one command with
-one model file, as `aildb index` does.
+one model file, as `aildb index` does. On 2026-12-15, at the
+revision `a3c76ea` and on the processor (`AILDB_DEVICE=cpu make
+test-model MODEL=FILE`), the two tests that need a model file passed
+with the file of 16 bits of that model (`f16`) and with
+`Qwen3-Embedding-0.6B-Q8_0.gguf`, and both failed with the file of 4
+bits, the second, of texts of many runs, for the same reason: what
+is said of a run of those tests names the file and its bits.
 
 `vulkan` needs `glslc`, the library of Vulkan with its headers, and
 the headers of SPIR-V (on Ubuntu the packages `glslc`,
@@ -223,4 +275,26 @@ with the feature `fake-embedder`; the executable that is distributed
 takes the name `fake:4` for a file. With the engine it checks the two
 kinds of file that are no model. One test needs a model file and is
 run by hand, `AILDB_TEST_MODEL=FILE cargo test --test cli_embed --
---ignored`.
+--ignored`, and so is one of 70 texts of several lengths, more than
+one run takes, each of which has the vector it has alone to a cosine
+above 0.999. `tests/embed_context.rs` is how the texts of a call are
+cut into runs, and that the longest run is what the texts need: it
+calls the function that the engine cuts them with, since the engine
+of the tests makes no context.
+
+On 2026-12-15 (UTC) the executable of the revision `3733848`, built
+with `--features cuda` on Linux x86-64, was run with model files on a
+card that is no virtual one. `aildb devices` listed `CUDA0`, of the
+backend `CUDA`, an NVIDIA GeForce RTX 3050 Laptop GPU of 3974103040
+bytes, and `CPU`, an Intel Core i7-12700H; no device was named to the
+commands, and llama.cpp took the card. `make eval-pt` and `make eval`
+with `FEATURES=cuda` then indexed and searched with
+`nomic-embed-text-v1.5.Q4_K_M.gguf` (SHA-256
+`d4e388894e09cf3816e8b0896d81d265b55e7a9fff9ab03fe8bf4ef5e11295ac`),
+`nomic-embed-text-v1.5-f16.gguf`
+(`970aa74c0a90ef7482477cf803618e776e173c007bf957f635f1015bfcfef0e6`)
+and `Qwen3-Embedding-0.6B-Q8_0.gguf`
+(`06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439`),
+whose context the engine of 0.3.1 could not make on that card:
+[evaluation.md](evaluation.md#the-models-compared) has what they
+printed, beside the same runs on the processor.

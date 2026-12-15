@@ -1,6 +1,6 @@
 ---
 title: The embedding engine
-last-verified: 2026-12-09
+last-verified: 2026-12-14
 sources: docs/embedding.md, src/embed/, tests/cli_embed.rs
 status: current
 ---
@@ -35,6 +35,23 @@ What was chosen for step 5 on 2026-12-06. It waits for review.
   measured), so two runs of `index` that cut their batches at other
   places give vectors that differ in their last digits. Taken for
   the time it saves; waits for review.
+- **A context of the texts of a call, not of the model**
+  (2026-12-14): the context was of as many tokens as a text may
+  have, 8192 at most, whatever was embedded, and a card of 4 GB
+  refused that of Qwen3-Embedding-0.6B, 4996 MiB. The texts are cut
+  into tokens before a context is made, so it is made for the
+  longest run of them, to the next multiple of 32: llama.cpp ends
+  the process for a context of fewer tokens than its 32 sequences,
+  and for one of a model that takes the mean of its tokens
+  (nomic-embed-text) whose tokens the sequences do not divide. A
+  context that is refused is asked again for runs of half its
+  tokens, down to the longest text, and the engine keeps that limit:
+  the memory of a card is found by asking, since what a context
+  takes of it depends on the model and is not said before. Rejected:
+  a fixed smaller limit, 2048, which would cut a long text short on
+  a card that holds it, and a limit computed from the free memory
+  of the device, which needs what each model takes for a token.
+  Waits for review.
 - **The backend is started once in a process** and its log is turned
   off: llama.cpp writes many lines to the standard error, which is
   where a command writes its one line of an error.

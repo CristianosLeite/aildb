@@ -51,6 +51,7 @@ fn as_of_0_3_0(dir: &Path, change: impl FnOnce(&mut Json)) {
     let o = v.as_object_mut().unwrap();
     o.remove("rules");
     o.remove("stale");
+    o.remove("partial");
     change(&mut v);
     w.sections()
         .insert(MANIFEST.to_string(), v.to_string().into_bytes());
@@ -106,7 +107,7 @@ fn what_another_version_passed_over_or_read_otherwise_is_read_again() {
     assert_eq!(got.len() as u64, 3 + chunks);
     assert_eq!(got.iter().filter(|n| n.starts_with("doc.pdf")).count(), 2);
     let (after, rules) = manifest(&dir);
-    assert_eq!((rules.number, rules.stale.len()), (1, 0));
+    assert_eq!((rules.number, rules.stale.len()), (2, 0));
     assert_eq!(after.files["long.txt"].chunks, chunks);
 
     // and then every file is as the index has it
@@ -164,7 +165,7 @@ fn a_run_that_is_ended_leaves_the_rest_to_be_read_again() {
     assert!(done.stopped);
     assert_eq!(done.records, 2);
     let (_, left) = manifest(&dir);
-    assert_eq!(left.number, 1);
+    assert_eq!(left.number, 2);
     assert_eq!(left.stale.iter().collect::<Vec<_>>(), ["long.txt"]);
 
     let chunks = cut(&long, Limits::default()).len() as u64;
@@ -173,4 +174,67 @@ fn a_run_that_is_ended_leaves_the_rest_to_be_read_again() {
     assert_eq!((done.embedded, done.records), (chunks, 2 + chunks));
     let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
     assert_eq!((done.unchanged, done.embedded), (3, 0));
+}
+
+/// The manifest of the index of `dir` written again as aildb 0.3.1
+/// wrote one, which names the rules 1 and nothing of the pages of a
+/// PDF file that were not read; or, with `number`, as that version
+/// writes the manifest of a later one, whose number it keeps.
+fn as_of_0_3_1(dir: &Path, number: u64) {
+    let path = dir.join(".aildb");
+    let mut w = Writer::append(&path).unwrap();
+    let mut v: Json = serde_json::from_slice(&w.sections()[MANIFEST]).unwrap();
+    v["rules"] = json!(number);
+    v.as_object_mut().unwrap().remove("partial");
+    w.sections()
+        .insert(MANIFEST.to_string(), v.to_string().into_bytes());
+    w.publish().unwrap();
+}
+
+#[test]
+fn an_index_of_0_3_1_is_read_for_the_pages_it_has_not() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"a zebra has stripes\n").unwrap();
+    let whole = common::pdf_file(&[&["The giraffe is tall."], &["A hammer drives a nail."]]);
+    std::fs::write(dir.join("whole.pdf"), &whole).unwrap();
+    let holed =
+        common::pdf_without_page(common::pdf_file(&[&["first"], &["second"], &["third"]]), 2);
+    std::fs::write(dir.join("holed.pdf"), &holed).unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        ..Default::default()
+    };
+    run(&dir, &options, &mut |_| {}).unwrap();
+    let records = names(&dir);
+    assert_eq!(records.len(), 5);
+
+    // by the number it wrote, and by the number of this version, which
+    // it keeps when it writes a manifest that it found
+    for number in [1, 2] {
+        as_of_0_3_1(&dir, number);
+        let (_, rules) = manifest(&dir);
+        assert_eq!((rules.number, rules.partial.len()), (1, 0));
+        let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+        // the files are read and none is embedded again: their bytes
+        // are those the index has, and so are its records
+        assert_eq!((done.changed, done.unchanged, done.embedded), (0, 3, 0));
+        assert_eq!(done.partial.len(), 1);
+        assert_eq!(
+            (done.partial[0].path.as_str(), &done.partial[0].pages[..]),
+            ("holed.pdf", &[2][..])
+        );
+        assert_eq!(names(&dir), records);
+        let (_, rules) = manifest(&dir);
+        assert_eq!(rules.number, 2);
+        assert_eq!(rules.partial["holed.pdf"], [2]);
+
+        // and then nothing is written
+        let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+        let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+        assert_eq!((done.unchanged, done.embedded), (3, 0));
+        assert_eq!(done.partial.len(), 1);
+        assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+    }
 }

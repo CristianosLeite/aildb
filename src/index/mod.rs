@@ -90,6 +90,39 @@ pub struct Summary {
     pub stopped: bool,
     pub git: bool,
     pub bytes: u64,
+    /// The PDF files of the index of which pages were not read, by
+    /// their path, whichever run read them.
+    pub partial: Vec<Partial>,
+}
+
+/// A PDF file of which the index has not every page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Partial {
+    pub path: String,
+    /// The numbers of the pages that the reader could not read, from
+    /// 1 and in their order. A page without text is none of them.
+    pub pages: Vec<u64>,
+}
+
+/// The PDF files of which pages were not read, as the sections of the
+/// root of an index say them: none for an index that names none, as
+/// one that is of no directory.
+pub fn partial(sections: &BTreeMap<String, Vec<u8>>) -> Result<Vec<Partial>> {
+    match sections.get(MANIFEST) {
+        Some(m) => Ok(partial_of(&Rules::decode(m)?)),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn partial_of(rules: &Rules) -> Vec<Partial> {
+    rules
+        .partial
+        .iter()
+        .map(|(path, pages)| Partial {
+            path: path.clone(),
+            pages: pages.clone(),
+        })
+        .collect()
 }
 
 /// How far a run is, for whoever shows it.
@@ -208,6 +241,8 @@ struct Todo {
     path: String,
     filed: Filed,
     chunks: Vec<Chunk>,
+    /// The pages of a PDF file that were not read.
+    unread: Vec<u64>,
     new: bool,
     /// Whether it is read in parts when it is embedded: `chunks` is
     /// empty then.
@@ -378,7 +413,7 @@ pub struct Loaded<'a> {
 /// alone until the header of a new file is known.
 enum Held {
     Append(Writer),
-    New(std::fs::File),
+    New(crate::store::writer::Lock),
 }
 
 /// `run` with an engine that is loaded already, if `given` is one. It
@@ -405,9 +440,12 @@ pub fn run_with(
     // file: no other run writes between what this one read and what
     // it publishes
     let lock = lock(&path)?;
+    // the records the index has before this run publishes
+    let mut had_records = 0;
     let old = match std::fs::symlink_metadata(&path) {
         Ok(m) if m.is_file() => {
             let index = Index::open(&path)?;
+            had_records = index.root().live();
             let sections = &index.root().sections;
             let (config, manifest) = state(sections, &path)?;
             // `state` found the manifest
@@ -442,7 +480,11 @@ pub fn run_with(
     };
     let previous_run = manifest.run;
     manifest.run = started;
-    if rules.number < RULES {
+    // the PDF files of an index that says nothing of the pages that
+    // were not read: each is read for them, and keeps its records if
+    // its bytes are those the index has
+    let mut look: BTreeSet<String> = BTreeSet::new();
+    if rules.number == 0 {
         // written by an aildb that passed over a file for its length,
         // which has no sum there, and that read a PDF file otherwise:
         // what those files give now is not what the manifest says
@@ -453,8 +495,18 @@ pub fn run_with(
             .map(|(path, _)| path.clone())
             .collect();
         rules.stale.extend(stale);
-        rules.number = RULES;
+    } else if rules.number < RULES {
+        look = manifest
+            .files
+            .keys()
+            .filter(|path| chunk::names_pdf(path))
+            .cloned()
+            .collect();
     }
+    // a manifest of older rules is written as one of these, also when
+    // no file of it is read again
+    let mut touched = rules.number < RULES && old.is_some();
+    rules.number = RULES;
 
     let listed = tree::list(dir)?;
     summary.git = listed.git;
@@ -470,7 +522,6 @@ pub fn run_with(
     }
     let mut todo: Vec<Todo> = Vec::new();
     let mut seen: BTreeSet<&str> = BTreeSet::new();
-    let mut touched = false;
     for entry in &listed.entries {
         seen.insert(&entry.path);
         let known = manifest.files.get(&entry.path);
@@ -478,8 +529,10 @@ pub fn run_with(
         // not read, unless it was written as the last run began or
         // after: a change within the grain of the clock would be missed
         let stale = rules.stale.contains(&entry.path);
+        let look = look.contains(&entry.path);
         if let Some(k) = known
             && !stale
+            && !look
             && k.bytes == entry.bytes
             && k.modified == entry.modified
             && entry.modified < previous_run
@@ -495,6 +548,7 @@ pub fn run_with(
             chunks: 0,
         };
         let mut chunks = Vec::new();
+        let mut unread = Vec::new();
         let is_pdf = chunk::names_pdf(&entry.path);
         let file = dir.join(&entry.path);
         // a text of more bytes than are read at once is read in
@@ -539,12 +593,24 @@ pub fn run_with(
             filed.bytes = bytes.len() as u64;
             filed.sha256 = sha256(&bytes);
             if stale || known.is_none_or(|k| k.sha256 != filed.sha256) {
-                if let Some(pages) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten() {
-                    chunks = pages;
+                if let Some(read) = is_pdf.then(|| chunk::pdf(&bytes, config.limits)).flatten() {
+                    chunks = read.chunks;
+                    unread = read.unread;
                 } else if let Some(text) = chunk::text(&bytes) {
                     chunks = chunk::cut(text, config.limits);
                 }
                 counted = chunks.len() as u64;
+            } else if look {
+                // the bytes the index has: its records stay, and the
+                // file is read for the pages they are not of
+                match chunk::pdf(&bytes, config.limits) {
+                    Some(read) if !read.unread.is_empty() => {
+                        rules.partial.insert(entry.path.clone(), read.unread);
+                    }
+                    _ => {
+                        rules.partial.remove(&entry.path);
+                    }
+                }
             }
         }
         if let Some(k) = known
@@ -570,6 +636,7 @@ pub fn run_with(
             path: entry.path.clone(),
             filed,
             chunks,
+            unread,
             new: known.is_none(),
             long: long && counted > 0,
         });
@@ -601,6 +668,7 @@ pub fn run_with(
         summary.files = manifest.files.len() as u64;
         summary.records = w.root().live();
         summary.bytes = length(&path);
+        summary.partial = partial_of(&rules);
         return Ok(summary);
     }
 
@@ -641,8 +709,14 @@ pub fn run_with(
     }
 
     // what the index has until this run publishes, which is what a
-    // run that is stopped leaves
-    let mut kept = (manifest.files.len() as u64, writer.root().live());
+    // run that is stopped leaves: the files and the records of the
+    // index that is published, as the pages that were not read are,
+    // also when the run makes the index anew and its writer has none
+    let mut kept = match &old {
+        Some((_, had, _)) if summary.rebuilt => (had.files.len() as u64, had_records),
+        _ => (manifest.files.len() as u64, writer.root().live()),
+    };
+    let mut kept_partial = old.as_ref().map_or(Vec::new(), |(_, _, r)| partial_of(r));
     let stopped = || {
         options
             .stop
@@ -655,6 +729,7 @@ pub fn run_with(
         }
         manifest.files.remove(p);
         rules.stale.remove(p);
+        rules.partial.remove(p);
     }
     let files = todo.len() as u64;
     let mut files_done = 0;
@@ -778,6 +853,10 @@ pub fn run_with(
             let filed = read_again.take().unwrap_or_else(|| t.filed.clone());
             manifest.files.insert(t.path.clone(), filed);
             rules.stale.remove(&t.path);
+            match t.unread.is_empty() {
+                true => rules.partial.remove(&t.path),
+                false => rules.partial.insert(t.path.clone(), t.unread.clone()),
+            };
         }
         writer
             .sections()
@@ -788,6 +867,7 @@ pub fn run_with(
         writer.publish()?;
         published = true;
         kept = (manifest.files.len() as u64, writer.root().live());
+        kept_partial = partial_of(&rules);
         crate::hook::stop("batch-published");
         files_done += batch.len() as u64;
         at = end;
@@ -804,6 +884,7 @@ pub fn run_with(
         drop(writer);
         crate::hook::stop("run-ended");
         (summary.files, summary.records) = kept;
+        summary.partial = kept_partial;
         return Ok(summary);
     }
     // the length of the file, as a run that writes nothing has it:
@@ -812,6 +893,7 @@ pub fn run_with(
     summary.bytes = length(&path);
     summary.files = manifest.files.len() as u64;
     summary.records = writer.root().live();
+    summary.partial = kept_partial;
     let segments = writer.root().segments.len();
     let written: u64 = writer.root().segments.iter().map(|s| s.records).sum();
     // many runs leave many small segments, each with groups of its

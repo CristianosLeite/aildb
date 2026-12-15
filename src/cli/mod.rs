@@ -134,6 +134,10 @@ enum Command {
         /// Print the data of each record
         #[arg(long)]
         data: bool,
+        /// Print only the records of at least this score, for an index
+        /// of the cosine or of the product
+        #[arg(long, value_name = "SCORE", allow_hyphen_values = true)]
+        min_score: Option<f32>,
     },
     /// Make or refresh the index of a directory, the file .aildb in it
     Index {
@@ -304,6 +308,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             recall,
             no_int8,
             data,
+            min_score,
         } => search::run(
             &search::Args {
                 file: &file,
@@ -323,6 +328,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 probes,
                 recall,
                 data,
+                least: min_score,
             },
             out,
         ),

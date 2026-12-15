@@ -412,6 +412,27 @@ pub fn search(index: &Index, query: &Query) -> Result<Vec<Hit>> {
     search_counted(index, query).map(|(hits, _)| hits)
 }
 
+/// Of the records a search found, those of a score of at least
+/// `least`: a result may then have fewer records than were asked
+/// for, or none, where the nearest records are not near. It is of
+/// the measures whose higher score is nearer, the cosine and the
+/// product; the scores of an index of the distance are distances,
+/// which have no least. What a score of a model means is not the same
+/// for every model and every collection (`docs/usage.md`).
+pub fn at_least(index: &Index, mut hits: Vec<Hit>, least: f32) -> Result<Vec<Hit>> {
+    if !least.is_finite() {
+        return Err(Error::Usage("the least score is a finite number".into()));
+    }
+    if index.header().measure == Measure::L2 {
+        return Err(Error::Usage(
+            "the scores of this index are distances, where lower is nearer: it has no least score"
+                .into(),
+        ));
+    }
+    hits.retain(|h| h.score >= least);
+    Ok(hits)
+}
+
 /// `search`, and how much of the index it read.
 pub fn search_counted(index: &Index, query: &Query) -> Result<(Vec<Hit>, Counts)> {
     let q = prepare(index, query)?;

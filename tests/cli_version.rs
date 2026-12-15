@@ -12,6 +12,8 @@ fn version() {
         assert_eq!(r.code, Some(0));
         assert_eq!(r.out, format!("aildb {}\n", env!("CARGO_PKG_VERSION")));
         assert_eq!(r.err, "");
+        // the library says the same version to a program that has it
+        assert_eq!(r.out, format!("aildb {}\n", ::aildb::VERSION));
     }
 }
 
