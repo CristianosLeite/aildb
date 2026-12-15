@@ -18,7 +18,7 @@ fn example(name: &str) -> PathBuf {
         .parent()
         .unwrap()
         .join("examples")
-        .join(name);
+        .join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
     assert!(
         path.is_file(),
         "{} is not built: `cargo test` builds it when no one test is named",
