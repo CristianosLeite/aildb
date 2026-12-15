@@ -157,6 +157,14 @@ another has for one that does not. A least score is therefore found
 for one model and one collection, from questions whose answers are
 known, and is not carried to another.
 
+`make eval-pt` prints one for its texts, the score that tells the
+queries whose first record is the right one best apart from the
+queries that nothing answers. For the models that were compared it
+left out 9 to 12 of 12 queries without an answer and lost 6 to 14 of
+24 to 30 right ones with them: with those texts no score leaves out
+the ones and keeps the others
+([evaluation.md](evaluation.md#the-models-compared)).
+
 The option is of the measures whose higher score is nearer. With an
 index of `l2`, whose scores are distances, it ends the command with
 2, and so does a score that is not finite.

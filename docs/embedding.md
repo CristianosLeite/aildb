@@ -275,3 +275,20 @@ above 0.999. `tests/embed_context.rs` is how the texts of a call are
 cut into runs, and that the longest run is what the texts need: it
 calls the function that the engine cuts them with, since the engine
 of the tests makes no context.
+
+On 2026-12-15 (UTC) the executable of the revision `3733848`, built
+with `--features cuda` on Linux x86-64, was run with model files on a
+card that is no virtual one. `aildb devices` listed `CUDA0`, of the
+backend `CUDA`, an NVIDIA GeForce RTX 3050 Laptop GPU of 3974103040
+bytes, and `CPU`, an Intel Core i7-12700H; no device was named to the
+commands, and llama.cpp took the card. `make eval-pt` and `make eval`
+with `FEATURES=cuda` then indexed and searched with
+`nomic-embed-text-v1.5.Q4_K_M.gguf` (SHA-256
+`d4e388894e09cf3816e8b0896d81d265b55e7a9fff9ab03fe8bf4ef5e11295ac`),
+`nomic-embed-text-v1.5-f16.gguf`
+(`970aa74c0a90ef7482477cf803618e776e173c007bf957f635f1015bfcfef0e6`)
+and `Qwen3-Embedding-0.6B-Q8_0.gguf`
+(`06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439`),
+whose context the engine of 0.3.1 could not make on that card:
+[evaluation.md](evaluation.md#the-models-compared) has what they
+printed, beside the same runs on the processor.

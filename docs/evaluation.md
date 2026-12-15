@@ -288,6 +288,89 @@ for each, which loads the model, and prints the median of their
 times. The prefixes are given as for `make eval`. It needs a model
 file and no network, and its report is `build/eval-pt/<model>.txt`.
 
+## The models compared
+
+Two models were given the same texts, cut the same way, each with the
+prefixes its authors ask for ([embedding.md](embedding.md#a-model)):
+nomic-embed-text v1.5, of 768 dimensions, as a file of 4 bits
+(`nomic-embed-text-v1.5.Q4_K_M.gguf`, SHA-256 `d4e38889…95ac`) and as
+one of 16 (`nomic-embed-text-v1.5-f16.gguf`, SHA-256
+`970aa74c…f0e6`), and Qwen3-Embedding-0.6B, of 1024 dimensions and of
+many languages, as a file of 8 bits (`Qwen3-Embedding-0.6B-Q8_0.gguf`,
+SHA-256 `06507c7b…e439`). Qwen3 was given no prefix before a document
+and its line of instruction before a query:
+
+```
+DOCUMENT_PREFIX= QUERY_PREFIX='Instruct: Given a web search query, retrieve relevant passages that answer the query
+Query:' make eval-pt MODEL=Qwen3-Embedding-0.6B-Q8_0.gguf [FEATURES=cuda]
+make eval MODEL=... CORPORA="aildb hiredis" [FEATURES=cuda]
+```
+
+The runs are of 2026-12-15 (UTC), at the revision `3733848`, on Linux
+x86-64 with an Intel Core i7-12700H, whose twenty threads the engine
+used, and with `FEATURES=cuda` on an NVIDIA GeForce RTX 3050 Laptop
+GPU of 4 GB, the device `CUDA0`. The figures are those their reports
+have.
+
+The queries in Portuguese, of 94 records. In the first 1, 3 and 10,
+and the mean of 1/place, for each kind:
+
+| Model | On | `direct`, of 24 | `paraphrase`, of 24 | `identifier`, of 8 |
+|---|---|---|---|---|
+| nomic, 4 bits | the processor | 18, 23, 24; 0.8507 | 3, 7, 12; 0.2510 | 6, 8, 8; 0.8750 |
+| nomic, 4 bits | the card | 18, 24, 24; 0.8542 | 3, 6, 13; 0.2313 | 6, 7, 8; 0.8281 |
+| nomic, 16 bits | the processor | 18, 24, 24; 0.8542 | 1, 7, 13; 0.2162 | 5, 7, 7; 0.7375 |
+| nomic, 16 bits | the card | 18, 24, 24; 0.8542 | 1, 7, 13; 0.2159 | 5, 7, 7; 0.7375 |
+| Qwen3, 8 bits | the processor | 17, 24, 24; 0.8403 | 7, 15, 19; 0.4727 | 6, 8, 8; 0.8750 |
+| Qwen3, 8 bits | the card | 16, 24, 24; 0.8194 | 7, 15, 19; 0.4725 | 6, 8, 8; 0.8750 |
+
+The scores, for a least score ([usage.md](usage.md#a-least-score)).
+The first scores of the 12 queries that nothing answers, from the
+lowest to the highest and their median; the first scores of the
+queries whose first record is the right one, and how many of those
+are not above the highest of the others; and the least score that
+tells the two best apart, with what it keeps of the ones and leaves
+out of the others:
+
+| Model | On | Without an answer | Right at the first place | Not above | The least score |
+|---|---|---|---|---|---|
+| nomic, 4 bits | the processor | 0.639 to 0.769, 0.726 | 27, from 0.541 to 0.868 | 16 | 0.745 keeps 17 of 27, leaves out 11 of 12 |
+| nomic, 4 bits | the card | 0.671 to 0.765, 0.733 | 27, from 0.530 to 0.856 | 14 | 0.773 keeps 13 of 27, leaves out 12 of 12 |
+| nomic, 16 bits | the processor | 0.663 to 0.756, 0.716 | 24, from 0.495 to 0.856 | 11 | 0.735 keeps 17 of 24, leaves out 10 of 12 |
+| nomic, 16 bits | the card | 0.663 to 0.756, 0.716 | 24, from 0.495 to 0.856 | 10 | 0.756 keeps 14 of 24, leaves out 12 of 12 |
+| Qwen3, 8 bits | the processor | 0.268 to 0.620, 0.502 | 30, from 0.367 to 0.928 | 15 | 0.519 keeps 24 of 30, leaves out 9 of 12 |
+| Qwen3, 8 bits | the card | 0.266 to 0.619, 0.496 | 29, from 0.369 to 0.927 | 14 | 0.513 keeps 23 of 29, leaves out 9 of 12 |
+
+The times of those runs: `aildb index` of the 24 texts, a query with
+the model loaded, its embedding and its search, and `aildb search
+--text` as a process for each query, which loads the model, at the
+median:
+
+| Model | On | Indexed | A query embedded | Searched | A process for a query |
+|---|---|---|---|---|---|
+| nomic, 4 bits | the processor | 3.27 s | 16.9 ms | 0.060 ms | 73 ms |
+| nomic, 4 bits | the card | 0.97 s | 5.1 ms | 0.040 ms | 325 ms |
+| nomic, 16 bits | the processor | 4.64 s | 19.6 ms | 0.054 ms | 60 ms |
+| nomic, 16 bits | the card | 1.12 s | 6.1 ms | 0.039 ms | 377 ms |
+| Qwen3, 8 bits | the processor | 21.99 s | 153.8 ms | 0.061 ms | 333 ms |
+| Qwen3, 8 bits | the card | 2.98 s | 29.0 ms | 0.045 ms | 519 ms |
+
+The two repositories, with chunks of 40 lines and ten queries each:
+`aildb`, 531 records, and `hiredis`, 739. In the first 1, 5 and 10,
+the mean of 1/place, and the time of `aildb index`:
+
+| Model | On | `aildb` | Indexed | `hiredis` | Indexed |
+|---|---|---|---|---|---|
+| nomic, 4 bits | the processor | 6, 7, 7; 0.6618 | 82.51 s | 1, 5, 5; 0.2725 | 100.23 s |
+| nomic, 4 bits | the card | 6, 7, 7; 0.6606 | 10.57 s | 2, 5, 5; 0.3390 | 12.98 s |
+| Qwen3, 8 bits | the processor | 7, 8, 8; 0.7401 | 695.50 s | 3, 7, 9; 0.4391 | 651.40 s |
+| Qwen3, 8 bits | the card | 7, 8, 8; 0.7404 | 47.33 s | 3, 7, 9; 0.4377 | 51.58 s |
+
+Not measured: the corpus `ail` with Qwen3, and a file of Qwen3 of 4
+bits. No search by the words themselves, beside the vectors or in
+their place, was tried for the queries that are a code
+([TODO.md](TODO.md)).
+
 ## What it says
 
 - The places are those of a model of general use on chunks of 40
@@ -324,6 +407,37 @@ file and no network, and its report is `build/eval-pt/<model>.txt`.
   queries that read on take what the exact search takes. Of 238
   queries 165 have an answer among their ten nearest records, and
   `recall` lost it for two of them at 0.95 and for one at 0.99.
+- In Portuguese both models find a text by its own words: 16 to 18
+  of 24 at the first place, and all 24 within the first three but
+  for one run. By other words than the text has, Qwen3 finds 7 of 24
+  at the first place and 19 within ten, and nomic 3 and 12. A code
+  of a text is found at the first place for 6 of 8 by both. In the
+  two repositories Qwen3 has the better places too, and `hiredis` is
+  still the worst.
+- The file of 16 bits of nomic has no better places than the one of
+  4 bits: 1 of the 24 paraphrases at the first place against 3.
+- Qwen3 costs time: 153.8 ms for a query on the processor where
+  nomic takes 16.9 ms, and 695.50 s to index the 531 records of
+  `aildb` where nomic takes 82.51 s. On the card it takes 29.0 ms
+  and 47.33 s: it indexes there in less time than nomic does on the
+  processor.
+- An executable built for a card takes longer as a process for each
+  query, 325 ms against 73 ms for nomic, since each process starts
+  the card: the card serves a program that keeps the model loaded,
+  as `aildb mcp` does, and a run of `aildb index`.
+- The vectors of the card are not those of the processor to the
+  last bit, and a place can be another: the figures of the two
+  differ by one query at the most.
+- A score does not tell an answer from none. Of the queries whose
+  first record is the right one, from 10 of 24 to 16 of 27 have a
+  score that is not above the highest first score of a query that
+  nothing answers, whichever the model. The least score that tells
+  the two best apart leaves out 9 to 12 of the 12 queries without an
+  answer and loses 6 to 14 of the right ones with them; it is 0.745 for nomic and
+  0.519 for Qwen3 on the processor, and for nomic of 4 bits 0.773
+  on the card. So `--min-score` has no default, and a least score
+  is found for one model, one collection and one build
+  ([usage.md](usage.md#a-least-score)).
 - A file is cut by its lines alone. aildb in AIL cut `.aiw` and
   `.md` files of its two own corpora at functions and headings, so
   its figures for them are not of the same chunks.

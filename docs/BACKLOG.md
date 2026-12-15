@@ -452,6 +452,32 @@ What is done, under the step of `TODO.md` it was an item of.
   builds an index and searches it. The exact search took 34.13 ms
   at the 99th percentile and `recall 0.95` found 0.9887 of the ten
   nearest (`docs/evaluation.md`, 2026-12-10).
+- [x] Queries in Portuguese with their answers: `example/eval-pt`,
+  24 technical notes and 68 queries, in the words of their text, in
+  other words, by a code, and 12 that nothing answers; `make eval-pt
+  MODEL=FILE` gives the places of each kind and the first scores of
+  the queries with an answer beside those without
+  (`docs/evaluation.md`, 2026-12-14).
+- [x] The models compared with the tools of the repository:
+  nomic-embed-text v1.5 of 4 and of 16 bits and Qwen3-Embedding-0.6B
+  of 8 bits, each with its prefixes, on the same texts and chunks, on
+  the processor and on a card, by `make eval-pt` and `make eval`. By
+  other words than a text has, Qwen3 found 7 of 24 texts in
+  Portuguese at the first place and 19 within ten, nomic 3 and 12;
+  it took 153.8 ms for a query on the processor where nomic took
+  16.9 ms. The figures that were taken by hand on 2026-12-14, with
+  scripts outside the repository, are in no document
+  (`docs/evaluation.md`, 2026-12-15).
+- [x] What a score says, and a least score against the labels: a
+  score is of one model and one collection, and with the texts of
+  `example/eval-pt` no least score leaves out the queries without an
+  answer and keeps the right ones, so `--min-score` is asked for and
+  has no default (`docs/usage.md`, `docs/evaluation.md`, 2026-12-15).
+- [x] The executable built for a card run with model files on a card
+  that is no virtual one: the device `CUDA0`, an NVIDIA GeForce RTX
+  3050 Laptop GPU of 4 GB, at the revision `3733848`, with the three
+  files of the comparison by their SHA-256 (`docs/embedding.md`,
+  2026-12-15).
 
 ## 10. Distribution
 

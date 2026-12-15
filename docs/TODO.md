@@ -43,53 +43,15 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   of text that the engine embedded, 34.13 ms
   (`docs/evaluation.md`).
 
-- [ ] Add labeled Portuguese technical queries with direct wording,
-  paraphrases and unanswerable examples. Compare Nomic variants
-  with multilingual GGUF alternatives using identical corpus and
-  chunking, model-specific prefixes, MRR and recall@k.
-- [ ] Document score interpretation. Evaluate an opt-in score
-  threshold and lexical or hybrid retrieval for identifiers and
-  abbreviations. Calibrate abstention by model and corpus against
-  labeled examples and preserve the default top-k behavior.
+- [ ] A search by the words themselves, beside the vectors or in
+  their place, for a query that is a code or an abbreviation: of the
+  eight queries of `example/eval-pt` that are a code of a text, both
+  models that were compared find five or six at the first place
+  (`docs/evaluation.md`). To be tried against those labels, with the
+  result of a search without it kept as it is.
+- [ ] The corpus `ail` with Qwen3-Embedding, and a file of Qwen3 of
+  4 bits, which the comparison of 2026-12-15 did not measure.
 - [ ] Publish a search-to-answer smoke example with an external
   generator. Pass source path and line or page ranges. Verify a
   cited answer for a known question and explicit abstention when
   evidence is missing. Measure retrieval and generation separately.
-- [ ] Run a release smoke test with a real GGUF on a physical GPU.
-  Record the selected backend, model identity and build revision.
-- [ ] The comparison of 2026-12-14 made with the tools of the
-  repository and written in `docs/evaluation.md`. It compared
-  nomic-embed-text v1.5 Q4_K_M (SHA-256 `d4e38889…95ac`) with
-  Qwen3-Embedding-0.6B Q8_0 at `3e0fa2f`, on an Intel Core
-  i7-12700H and an NVIDIA GeForce RTX 3050 Laptop GPU of 4 GB. It
-  was run by scripts that are kept outside the repository, so its
-  figures are no figures of a document yet:
-  - `examples/eval` on the corpora `aildb` and `hiredis`, cloned as
-    `tools/eval.sh` clones them, with `--int8 on`. In the first 1,
-    5 and 10 and the mean reciprocal rank, on the processor: nomic
-    6, 7, 7 and 0.6618 for `aildb`, 1, 5, 5 and 0.2725 for
-    `hiredis`; Qwen3 7, 8, 8 and 0.7401, and 3, 7, 9 and 0.4391. On
-    the card: nomic 6, 7, 7 and 0.6606, and 2, 5, 5 and 0.3390;
-    Qwen3, in the copy with a context of 2048, 7, 8, 8 and 0.7403,
-    and 3, 7, 9 and 0.4461.
-  - `aildb index` of the 531 records of `aildb` and the 739 of
-    `hiredis`: on the processor 84 and 111 seconds with nomic, 754
-    and 715 with Qwen3; on the card 10.7 and 13.4 seconds with
-    nomic and at most 290 MiB of its memory, 47.5 and 47.2 with
-    Qwen3 and at most 2156 MiB.
-  - 24 texts of three lines in Portuguese, written for the run, and
-    for each a question in its words and one in other words. Each
-    model had every text first for the question in its words. For
-    the one in other words nomic had 4 of 24 first and 9 in the
-    first 3, Qwen3 17 and 23; without its line of instruction Qwen3
-    had 17 and 22.
-  - `aildb search --text` of those questions, a process each, the
-    median: 77 ms with nomic and 809 ms with Qwen3 on the processor,
-    337 and 560 ms on the card. At most 155 MB and 1.6 GB of memory
-    on the processor.
-  - Of 8 questions that no text answers, the highest first score
-    was 0.768 with nomic and 0.650 with Qwen3, above the first
-    score of 11 of 28 and 18 of 41 right answers: a threshold on
-    the score does not tell them apart.
-  What it did not measure: the corpus `ail`, a search with the
-  model kept loaded, and Qwen3 as a file of 4 bits.
