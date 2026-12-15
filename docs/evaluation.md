@@ -371,6 +371,49 @@ bits. No search by the words themselves, beside the vectors or in
 their place, was tried for the queries that are a code
 ([TODO.md](TODO.md)).
 
+## From a search to an answer
+
+aildb finds passages and writes no answer. A model that generates
+text writes one from them, and is a program of its own:
+`example/answer/` and `tools/answer.sh` show the two together, with
+`llama-completion` of llama.cpp as that program.
+
+```
+make answer MODEL=/path/to/embedding.gguf GENERATOR=/path/to/generator.gguf LLAMA=/path/to/llama-completion
+```
+
+The texts in Portuguese of `example/eval-pt/texts` are indexed as
+`make eval-pt` indexes them. `examples/answer.rs` then searches them
+for each question of `example/answer/questions.tsv`, and gives the
+four nearest records to the generator, each under its name in
+brackets, `[nobreak.md:8-16]`, which is its file and its lines, with
+the question after them and the instructions of
+`example/answer/system.txt` before: to answer from the passages
+alone, to name the passage of each statement, and to say `NÃO SEI`
+where the passages have no answer. The records are given whatever
+their scores: no least score is asked for.
+
+A line of the questions is a kind, the question, a path, a line of
+that path and words. Four questions are of the kind `answered`: a
+text answers them at that line, with those words. Three are of the
+kind `none`: no text answers them, and two of those are about a
+thing a text is about. A question is as expected:
+
+- if the search found the passage that has its line, when the answer
+  names that passage and has the words, and does not say `NÃO SEI`;
+- if the search did not find it, or no text answers, when the answer
+  says `NÃO SEI`: the generator was given no evidence.
+
+For each question the passages, the answer and the verdict are
+printed, with the time of the search, which has the embedding of the
+question in it, and the time of the generation, which has the load
+of its model in it: the generator is a process for each question.
+A thought that the model writes before its answer, between `<think>`
+and `</think>`, is no part of the answer. The status is 1 if a
+question was not as expected, and the report is
+`build/answer/report.txt`. It needs the two model files and a
+llama.cpp that is built, and no network.
+
 ## What it says
 
 - The places are those of a model of general use on chunks of 40

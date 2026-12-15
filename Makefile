@@ -20,6 +20,13 @@
 #                  texts of example/eval-pt and queries in their words,
 #                  in other words, by a code and without an answer; it
 #                  needs a model file and no network
+# make answer MODEL=FILE GENERATOR=FILE LLAMA=PROGRAM [FEATURES=cuda]
+#                  from a search to an answer, of docs/evaluation.md:
+#                  the texts of example/eval-pt searched for the
+#                  questions of example/answer, and the passages given
+#                  to llama-completion of llama.cpp with a model that
+#                  generates; it needs the two model files, a llama.cpp
+#                  that is built, and no network
 # make eval-large   the evaluation of a large collection of
 #                  docs/evaluation.md, a million word vectors that are
 #                  fetched: it needs curl, unzip and the network the
@@ -80,6 +87,9 @@ eval:
 eval-pt:
 	tools/eval-pt.sh $(MODEL)
 
+answer:
+	tools/answer.sh $(MODEL) $(GENERATOR) $(LLAMA)
+
 eval-large:
 	tools/eval-large.sh
 
@@ -104,4 +114,4 @@ image:
 image-check:
 	MODEL=$(MODEL) tools/image-check.sh
 
-.PHONY: all test test-model bench eval eval-pt eval-large eval-text parts pdfs dist dist-check image image-check
+.PHONY: all test test-model bench eval eval-pt answer eval-large eval-text parts pdfs dist dist-check image image-check
