@@ -1,7 +1,7 @@
 ---
 title: Measurements and evaluation
-last-verified: 2026-12-09
-sources: benches/search.rs, examples/eval.rs, tools/eval.sh, docs/performance.md, docs/evaluation.md
+last-verified: 2026-12-15
+sources: benches/search.rs, examples/eval.rs, examples/answer.rs, tools/eval.sh, tools/eval-pt.sh, tools/answer.sh, docs/performance.md, docs/evaluation.md
 status: current
 ---
 
@@ -77,3 +77,24 @@ What was chosen for step 9 on 2026-12-06. It waits for review.
   finds itself. Rejected: queries that are records, which a search
   finds in their own group. The run with text that is embedded here
   stays in `docs/TODO.md`. Waits for review.
+- **A report is of a run that was made to its end** (2026-12-15).
+  `tools/eval-pt.sh` and `tools/answer.sh` wrote their lines within a
+  group of commands that was tested as one, where the shell does not
+  end at a command that fails: a run with a file that is no model
+  printed a median of 68 searches that had all failed, with status
+  0, in the place of the report before it. A step that fails now
+  ends the run, and the lines of that run are shown and not kept.
+  `BIN` and `OUT` let `tests/tools_eval_pt.rs` run the script with
+  what `cargo test` built, in a directory of its own.
+- **What an example prints is checked as it is printed**
+  (2026-12-15). The least score of `examples/eval.rs` was printed
+  with three decimals and could be above the score it was taken
+  from, so `--min-score` with it left out the record the line
+  counted; it is printed with every digit now. `examples/answer.rs`
+  took an answer for "I do not know" when it had those words
+  anywhere; it is the whole answer now, since the instructions ask
+  for those words alone and what follows them has no passage behind
+  it. A generator that says the words and then why is counted as
+  not as expected: the figures of `docs/evaluation.md` say how
+  often. `tests/example_eval.rs` and `tests/example_answer.rs` run
+  the examples that `cargo test` builds.

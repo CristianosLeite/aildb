@@ -45,6 +45,17 @@ use aildb::store::Index;
 /// What the model says where the passages have no answer.
 const UNKNOWN: &str = "NÃO SEI";
 
+/// Whether an answer is those words and nothing else, as the
+/// instructions ask: its case and the points and spaces around it are
+/// not looked at. An answer that says them and then answers all the
+/// same was given no evidence for what it says after them.
+fn only_unknown(answer: &str) -> bool {
+    answer
+        .trim_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation())
+        .to_uppercase()
+        == UNKNOWN
+}
+
 /// A passage that was found: its name, its path and its lines, its
 /// score, its text.
 struct Passage {
@@ -214,13 +225,14 @@ fn run(args: &[String]) -> Result<bool> {
             .iter()
             .find(|p| p.path == path && p.lines.0 <= at && at <= p.lines.1);
         let unknown = answer.to_uppercase().contains(UNKNOWN);
+        let only = only_unknown(&answer);
         let as_expected = match (kind, evidence) {
             ("answered", Some(p)) => {
                 !unknown
                     && answer.contains(&format!("[{}]", p.name))
                     && answer.to_lowercase().contains(&words.to_lowercase())
             }
-            ("answered", None) | ("none", _) => unknown,
+            ("answered", None) | ("none", _) => only,
             _ => {
                 return Err(Error::invalid(format!(
                     "line {} of the questions has the kind {kind:?}",
@@ -248,8 +260,11 @@ fn run(args: &[String]) -> Result<bool> {
             match (kind, evidence) {
                 ("answered", None) => ": the search did not find the passage that answers",
                 _ => "",
-            }
+            },
         );
+        if unknown && !only && evidence.is_none() {
+            println!("  the answer says {UNKNOWN} and more than it");
+        }
         println!();
         asked += 1;
         expected += usize::from(as_expected);

@@ -409,7 +409,11 @@ thing a text is about. A question is as expected:
 - if the search found the passage that has its line, when the answer
   names that passage and has the words, and does not say `NÃO SEI`;
 - if the search did not find it, or no text answers, when the answer
-  says `NÃO SEI`: the generator was given no evidence.
+  is `NÃO SEI` and nothing else, as the instructions ask: the
+  generator was given no evidence, and an answer that says those
+  words and then more is not as expected, whatever the rest says.
+  The case of the words and the points around them are not looked
+  at (`tests/example_answer.rs`).
 
 For each question the passages, the answer and the verdict are
 printed, with the time of the search, which has the embedding of the
