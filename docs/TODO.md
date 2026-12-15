@@ -51,3 +51,10 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   result of a search without it kept as it is.
 - [ ] The corpus `ail` with Qwen3-Embedding, and a file of Qwen3 of
   4 bits, which the comparison of 2026-12-15 did not measure.
+
+## 10. Distribution
+
+- [ ] The release of 0.3.2: the branch `version-0.3.2` merged into
+  `main`, the tag `v0.3.2` on that merge and the five archives of
+  the workflow in its release, which are the owner's. aildb-desktop
+  0.1.2 names the engine by that tag.
