@@ -167,6 +167,27 @@ refused by the command itself.
   the one `calamine` asks for, in the same version, with the
   feature for deflate by `zlib-rs`, which is Rust alone. Waits for
   review.
+- **A workbook is rows under their headings** (2026-12-15). The
+  crate `calamine` 0.40 reads a workbook, and it is asked for the
+  cells one by one (`worksheet_cells_reader`) and not for the range
+  of a sheet, which is a rectangle of every cell between the first
+  and the last: a sheet with one cell far away would be a hundred
+  million of them before the crate refuses. A chunk is rows of one
+  sheet, a line each with ` | ` between the cells, under the name
+  of the sheet and its first row, which is taken for the headings
+  and repeated in every chunk, so that a row far down is embedded
+  with what its columns are. The record keeps what a text has
+  (`path`, `start`, `end`, `language`) and adds `sheet` and
+  `cells`; `start` and `end` are rows, so a filter by them works
+  as it does for lines, and the name is `PATH:SHEET!CELLS`. The
+  place of a chunk is beside it in what a reader gives (`Place`),
+  and `Chunk` is as it was for the programs that make one.
+  Rejected: a line of `heading: value` pairs for each row, which
+  repeats the headings in every row and leaves a third of a chunk
+  for the cells; the headings of a table found by the tables that
+  the workbook names, which few workbooks have. The date of a cell
+  is written without the crate `chrono`, from the numbers that
+  `calamine` gives. Waits for review.
 - **A file is read page by page** (2026-12-13). The crate gives the
   pages by a loop that a panic at any page ends, so one page lost
   the file: a manual of 409 pages gave nothing. The file is opened

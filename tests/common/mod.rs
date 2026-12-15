@@ -214,3 +214,102 @@ pub fn zip_file(parts: &[(&str, &[u8])]) -> Vec<u8> {
     }
     zip.finish().expect("the package is ended").into_inner()
 }
+
+/// What a text is in XML.
+#[allow(dead_code)]
+pub fn xml(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// The name of a column of a sheet, from 0: `A`, `Z`, `AA`. It is
+/// computed here with no code of the engine.
+#[allow(dead_code)]
+pub fn column(mut n: usize) -> String {
+    let mut out = String::new();
+    loop {
+        out.insert(0, (b'A' + (n % 26) as u8) as char);
+        if n < 26 {
+            return out;
+        }
+        n = n / 26 - 1;
+    }
+}
+
+/// A cell of a sheet of `xlsx_file`: its row, from 1, its column, from
+/// 0, and what it says.
+#[allow(dead_code)]
+pub type SheetCell<'a> = (u32, usize, &'a str);
+
+/// A workbook of Excel of these sheets, each a name and the cells
+/// that have something, each with its row, from 1, its column, from
+/// 0, and what it says: a cell that says a number is a number, and
+/// any other is a text of its own. The file is the least that Excel
+/// reads: the types, the relations, the workbook and a part for each
+/// sheet.
+#[allow(dead_code)]
+pub fn xlsx_file(sheets: &[(&str, &[SheetCell])]) -> Vec<u8> {
+    let mut types = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>"#,
+    );
+    let mut book = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>"#,
+    );
+    let mut relations = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
+    );
+    let mut parts: Vec<(String, Vec<u8>)> = Vec::new();
+    for (i, (name, cells)) in sheets.iter().enumerate() {
+        let n = i + 1;
+        types.push_str(&format!(
+            r#"<Override PartName="/xl/worksheets/sheet{n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#
+        ));
+        book.push_str(&format!(
+            r#"<sheet name="{}" sheetId="{n}" r:id="rId{n}"/>"#,
+            xml(name)
+        ));
+        relations.push_str(&format!(
+            r#"<Relationship Id="rId{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{n}.xml"/>"#
+        ));
+        let mut sheet = String::from(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>"#,
+        );
+        let mut rows: Vec<u32> = cells.iter().map(|c| c.0).collect();
+        rows.sort_unstable();
+        rows.dedup();
+        for row in rows {
+            sheet.push_str(&format!(r#"<row r="{row}">"#));
+            let mut of_row: Vec<&SheetCell> = cells.iter().filter(|c| c.0 == row).collect();
+            of_row.sort_by_key(|c| c.1);
+            for (_, col, said) in of_row {
+                let at = format!("{}{row}", column(*col));
+                match said.parse::<f64>() {
+                    Ok(_) => sheet.push_str(&format!(r#"<c r="{at}"><v>{said}</v></c>"#)),
+                    Err(_) => sheet.push_str(&format!(
+                        r#"<c r="{at}" t="inlineStr"><is><t xml:space="preserve">{}</t></is></c>"#,
+                        xml(said)
+                    )),
+                }
+            }
+            sheet.push_str("</row>");
+        }
+        sheet.push_str("</sheetData></worksheet>");
+        parts.push((format!("xl/worksheets/sheet{n}.xml"), sheet.into_bytes()));
+    }
+    types.push_str("</Types>");
+    book.push_str("</sheets></workbook>");
+    relations.push_str("</Relationships>");
+    let top = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
+    let mut all: Vec<(&str, &[u8])> = vec![
+        ("[Content_Types].xml", types.as_bytes()),
+        ("_rels/.rels", top.as_bytes()),
+        ("xl/workbook.xml", book.as_bytes()),
+        ("xl/_rels/workbook.xml.rels", relations.as_bytes()),
+    ];
+    for (name, bytes) in &parts {
+        all.push((name, bytes));
+    }
+    zip_file(&all)
+}

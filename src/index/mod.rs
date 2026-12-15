@@ -5,6 +5,7 @@ pub mod chunk;
 pub mod extract;
 pub mod state;
 pub mod tree;
+pub mod xlsx;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -22,6 +23,7 @@ use crate::search::score::normalize;
 use crate::store::writer::lock;
 use crate::store::{Index, NewSegment, Writer, compact_held};
 use chunk::{Chunk, Limits, MAX_FILE};
+use extract::{FileExtractor, Place};
 use state::{CONFIG, Config, Filed, MANIFEST, Manifest, RULES, Rules};
 
 /// The chunks that are embedded and written before the index is
@@ -241,13 +243,32 @@ pub fn state(sections: &BTreeMap<String, Vec<u8>>, path: &Path) -> Result<(Confi
 struct Todo {
     path: String,
     filed: Filed,
+    /// What its records say as `language`: the format of the reader
+    /// that gave its chunks, and for a text what the end of its path
+    /// names.
+    language: &'static str,
     chunks: Vec<Chunk>,
+    /// The place of each chunk, for a format that has places.
+    places: Vec<Place>,
     /// The pages of a PDF file that were not read.
     unread: Vec<u64>,
     new: bool,
     /// Whether it is read in parts when it is embedded: `chunks` is
     /// empty then.
     long: bool,
+}
+
+impl Todo {
+    /// These chunks of the file, which are all of them, or those of
+    /// a text that is read in parts, which has no places.
+    fn of<'a>(&'a self, chunks: &'a [Chunk]) -> Of<'a> {
+        Of {
+            path: &self.path,
+            language: self.language,
+            chunks,
+            places: &self.places,
+        }
+    }
 }
 
 /// Where the records of each path in `paths` are: the block of their
@@ -290,6 +311,23 @@ fn take_out(writer: &mut Writer, places: &[(u64, u64)]) -> Result<()> {
     Ok(())
 }
 
+/// The chunks of a file that are embedded together, and what their
+/// records say of the file.
+struct Of<'a> {
+    path: &'a str,
+    language: &'static str,
+    chunks: &'a [Chunk],
+    places: &'a [Place],
+}
+
+/// What a text is said to be in: what the end of its path names.
+fn language_of(format: &'static str, path: &str) -> &'static str {
+    match format == extract::Text.format() {
+        true => chunk::language(path),
+        false => format,
+    }
+}
+
 /// What embeds the chunks of files and writes them as a segment.
 struct Part<'a, 'e> {
     engine: Option<&'a mut (dyn Embedder + 'e)>,
@@ -309,28 +347,40 @@ impl Part<'_, '_> {
     /// run.
     fn add(
         &mut self,
-        files: &[(&String, &Vec<Chunk>)],
+        files: &[Of],
         summary: &mut Summary,
         progress: &mut dyn FnMut(Progress),
     ) -> Result<bool> {
         let (config, dimension) = (self.config, self.dimension);
-        let count = files.iter().map(|(_, c)| c.len()).sum();
+        let count = files.iter().map(|f| f.chunks.len()).sum();
         let engine = self
             .engine
             .as_deref_mut()
             .ok_or_else(|| Error::Embedding("the engine was not loaded".into()))?;
         let mut records = Vec::with_capacity(count);
         let mut texts: Vec<&str> = Vec::with_capacity(count);
-        for (path, chunks) in files {
-            let language = chunk::language(path);
-            for c in chunks.iter() {
-                records.push(
-                    Record::new(format!("{}:{}-{}", path, c.start, c.end))
-                        .with("path", Value::Text(path.to_string()))
-                        .with("start", Value::Integer(c.start as i64))
-                        .with("end", Value::Integer(c.end as i64))
-                        .with("language", Value::Text(language.to_string())),
-                );
+        for f in files {
+            let path = f.path;
+            for (i, c) in f.chunks.iter().enumerate() {
+                let place = f.places.get(i);
+                let name = match place {
+                    None => format!("{}:{}-{}", path, c.start, c.end),
+                    Some(Place::Cells { sheet, cells }) => format!("{path}:{sheet}!{cells}"),
+                };
+                let mut record = Record::new(name)
+                    .with("path", Value::Text(path.to_string()))
+                    .with("start", Value::Integer(c.start as i64))
+                    .with("end", Value::Integer(c.end as i64))
+                    .with("language", Value::Text(f.language.to_string()));
+                match place {
+                    None => {}
+                    Some(Place::Cells { sheet, cells }) => {
+                        record = record
+                            .with("sheet", Value::Text(sheet.clone()))
+                            .with("cells", Value::Text(cells.clone()));
+                    }
+                }
+                records.push(record);
                 texts.push(&c.text);
             }
         }
@@ -549,7 +599,9 @@ pub fn run_with(
             chunks: 0,
         };
         let mut chunks = Vec::new();
+        let mut places = Vec::new();
         let mut unread = Vec::new();
+        let mut format = extract::Text.format();
         let file = dir.join(&entry.path);
         // a text of more bytes than are read at once is read in
         // parts, here for its sum and the number of its chunks, and
@@ -597,7 +649,9 @@ pub fn run_with(
             filed.sha256 = sha256(&bytes);
             if stale || known.is_none_or(|k| k.sha256 != filed.sha256) {
                 if let Some(read) = extract::extract(&entry.path, &bytes, config.limits) {
+                    format = read.format;
                     chunks = read.chunks;
+                    places = read.places;
                     unread = read.unread;
                 }
                 counted = chunks.len() as u64;
@@ -636,7 +690,9 @@ pub fn run_with(
         todo.push(Todo {
             path: entry.path.clone(),
             filed,
+            language: language_of(format, &entry.path),
             chunks,
+            places,
             unread,
             new: known.is_none(),
             long: long && counted > 0,
@@ -799,7 +855,7 @@ pub fn run_with(
                 if some.len() < size {
                     return Ok(true);
                 }
-                let went = part.add(&[(&t.path, &some)], &mut summary, progress)?;
+                let went = part.add(&[t.of(&some)], &mut summary, progress)?;
                 written += some.len() as u64;
                 some.clear();
                 Ok(went)
@@ -822,7 +878,7 @@ pub fn run_with(
                 continue;
             }
             if !read.whole
-                || (!some.is_empty() && !part.add(&[(&t.path, &some)], &mut summary, progress)?)
+                || (!some.is_empty() && !part.add(&[t.of(&some)], &mut summary, progress)?)
             {
                 summary.stopped = true;
                 break 'run;
@@ -837,8 +893,7 @@ pub fn run_with(
             filed.chunks = written;
             read_again = Some(filed);
         } else if count > 0 {
-            let files: Vec<(&String, &Vec<Chunk>)> =
-                todo[at..end].iter().map(|t| (&t.path, &t.chunks)).collect();
+            let files: Vec<Of> = todo[at..end].iter().map(|t| t.of(&t.chunks)).collect();
             if !part.add(&files, &mut summary, progress)? {
                 summary.stopped = true;
                 break 'run;

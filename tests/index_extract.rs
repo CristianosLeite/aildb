@@ -99,18 +99,17 @@ fn a_package_is_a_workbook_or_a_document_by_its_parts() {
     assert!(extract::reader("a.xlsx", &workbook[..FIRST]).whole());
     assert!(!extract::reader("a.xlsx", b"a text").whole());
 
-    // none of the four gives a chunk yet, and none is read as a text
+    // a document and a picture give no chunk yet, and are not read
+    // as a text
     let limits = Limits::default();
-    for (path, bytes) in [
-        ("a.xlsx", &workbook[..]),
-        ("a.docx", &document[..]),
-        ("a.png", PNG),
-        ("a.jpg", JPEG),
+    for (path, bytes, format) in [
+        ("a.docx", &document[..], "docx"),
+        ("a.png", PNG, "png"),
+        ("a.jpg", JPEG, "jpeg"),
     ] {
-        assert_eq!(
-            extract::extract(path, bytes, limits),
-            Some(Default::default())
-        );
+        let read = extract::extract(path, bytes, limits).unwrap();
+        assert_eq!(read.format, format);
+        assert!(read.chunks.is_empty() && read.places.is_empty());
     }
 }
 
@@ -134,6 +133,7 @@ fn a_text_and_a_pdf_file_give_what_they_gave() {
     let text = "one\ntwo\n\nthree\nfour\nfive\nsix\n";
     let read = extract::extract("a.txt", text.as_bytes(), limits).unwrap();
     assert_eq!(read.chunks, chunk::cut(text, limits));
+    assert_eq!(read.format, "text");
     assert!(read.chunks.len() > 1 && read.unread.is_empty());
     // what is no text gives nothing
     assert_eq!(extract::extract("a.txt", b"a\0b", limits), None);
@@ -141,6 +141,8 @@ fn a_text_and_a_pdf_file_give_what_they_gave() {
     let bytes = pdf_file(&[&["The zebra has stripes."], &["A hammer drives a nail."]]);
     let read = extract::extract("a.pdf", &bytes, limits).unwrap();
     let pdf = chunk::pdf(&bytes, limits).unwrap();
+    assert_eq!(read.format, "pdf");
+    assert!(read.places.is_empty());
     assert_eq!((read.chunks, read.unread), (pdf.chunks, pdf.unread));
     // one page of it cannot be read: its number is kept
     let bytes = common::pdf_without_page(bytes, 2);

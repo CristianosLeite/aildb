@@ -521,6 +521,91 @@ fn a_pdf_file_is_indexed_by_its_pages() {
 }
 
 #[test]
+fn a_workbook_is_indexed_by_the_rows_of_its_sheets() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    let bytes = common::xlsx_file(&[
+        (
+            "Prices",
+            &[
+                (1, 0, "Fruit"),
+                (1, 1, "Price"),
+                (2, 0, "Apple"),
+                (2, 1, "1.5"),
+            ],
+        ),
+        ("Notes", &[(2, 1, "Who"), (3, 1, "Ana")]),
+    ]);
+    put(&dir, "books/prices.xlsx", &bytes);
+    // a file of that name that is a text is taken for what it is, and
+    // a package that is no workbook gives nothing
+    put(&dir, "notes.xlsx", b"only text\n");
+    put(
+        &dir,
+        "other.xlsx",
+        &common::zip_file(&[("a.txt", b"a text")]),
+    );
+    let r = line(&index(&dir, &["-m", "fake:16"]));
+    assert_eq!(r["files"], 3);
+    assert_eq!(r["records"], 3);
+    assert_eq!(r["passed_over"], 1);
+    assert_eq!(
+        names(&dir),
+        [
+            "books/prices.xlsx:Notes!B2:B3",
+            "books/prices.xlsx:Prices!A1:B2",
+            "notes.xlsx:1-1"
+        ]
+    );
+    let index_file = Index::open(&dir.join(".aildb")).unwrap();
+    let s = &index_file.segments()[0];
+    let records = index_file.records(s).unwrap();
+    let at = (0..records.len())
+        .find(|i| records.get(*i).unwrap().name == "books/prices.xlsx:Prices!A1:B2")
+        .unwrap();
+    let fields = format!("{:?}", records.get(at).unwrap().to_owned().fields);
+    for field in [
+        "\"path\": Text(\"books/prices.xlsx\")",
+        "\"start\": Integer(1)",
+        "\"end\": Integer(2)",
+        "\"language\": Text(\"xlsx\")",
+        "\"sheet\": Text(\"Prices\")",
+        "\"cells\": Text(\"A1:B2\")",
+    ] {
+        assert!(fields.contains(field), "{field} in {fields}");
+    }
+    let data = index_file.data(s).unwrap().unwrap();
+    assert_eq!(
+        data.get(at).unwrap(),
+        b"Prices\nFruit | Price\nApple | 1.5\n"
+    );
+
+    // a run that reads nothing again, and the file with a row more
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["unchanged"], 3);
+    assert_eq!(r["embedded"], 0);
+    let bytes = common::xlsx_file(&[(
+        "Prices",
+        &[
+            (1, 0, "Fruit"),
+            (1, 1, "Price"),
+            (2, 0, "Apple"),
+            (2, 1, "1.5"),
+            (3, 0, "Pear"),
+            (3, 1, "2"),
+        ],
+    )]);
+    put(&dir, "books/prices.xlsx", &bytes);
+    let r = line(&index(&dir, &[]));
+    assert_eq!(r["changed"], 1);
+    assert_eq!(r["records"], 2);
+    assert_eq!(
+        names(&dir),
+        ["books/prices.xlsx:Prices!A1:B3", "notes.xlsx:1-1"]
+    );
+}
+
+#[test]
 fn a_run_that_leaves_many_segments_compacts() {
     let top = tempfile::tempdir().unwrap();
     let dir = top.path().join("d");

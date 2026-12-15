@@ -5,12 +5,31 @@
 use std::path::Path;
 
 use super::chunk::{self, Chunk, Limits};
+use super::xlsx;
+
+/// Where a chunk is in its file, for a format whose chunks are not
+/// lines of a text or a page: what a record of the chunk says of it
+/// beside `start` and `end`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Place {
+    /// Rows of a sheet of a workbook: the name of the sheet and the
+    /// range of the cells as Excel writes it, `A2:F40`. `start` and
+    /// `end` of the chunk are its first and its last row.
+    Cells { sheet: String, cells: String },
+}
 
 /// What a reader gives of a file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Extracted {
+    /// The format of the reader that gave it, as `pdf`; `text` for a
+    /// file that was read as a text.
+    pub format: &'static str,
     /// The chunks of the file, in its order.
     pub chunks: Vec<Chunk>,
+    /// The place of each chunk, as many as the chunks, for a format
+    /// that has places; none for a text and a PDF file, whose chunks
+    /// say their lines and their page.
+    pub places: Vec<Place>,
     /// The numbers of the parts of the file that the reader could not
     /// read, from 1 and in their order, where the format has parts
     /// that are read one by one: the pages of a PDF file.
@@ -73,8 +92,9 @@ impl FileExtractor for Text {
 
     fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted> {
         chunk::text(bytes).map(|text| Extracted {
+            format: self.format(),
             chunks: chunk::cut(text, limits),
-            unread: Vec::new(),
+            ..Extracted::default()
         })
     }
 }
@@ -101,8 +121,10 @@ impl FileExtractor for Pdf {
 
     fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted> {
         chunk::pdf(bytes, limits).map(|read| Extracted {
+            format: self.format(),
             chunks: read.chunks,
             unread: read.unread,
+            ..Extracted::default()
         })
     }
 }
@@ -145,7 +167,10 @@ impl FileExtractor for Png {
     }
 
     fn extract(&self, _: &[u8], _: Limits) -> Option<Extracted> {
-        Some(Extracted::default())
+        Some(Extracted {
+            format: self.format(),
+            ..Extracted::default()
+        })
     }
 }
 
@@ -170,7 +195,10 @@ impl FileExtractor for Jpeg {
     }
 
     fn extract(&self, _: &[u8], _: Limits) -> Option<Extracted> {
-        Some(Extracted::default())
+        Some(Extracted {
+            format: self.format(),
+            ..Extracted::default()
+        })
     }
 }
 
@@ -204,8 +232,8 @@ pub fn package(bytes: &[u8]) -> Option<Package> {
 /// file is, is what its parts say, and not which of these it has.
 const PACKAGES: &[&str] = &[".xlsx", ".docx"];
 
-/// A workbook of Excel. Its reader gives nothing yet (`docs/TODO.md`,
-/// step 6).
+/// A workbook of Excel, read for the rows of its sheets
+/// (`xlsx::sheets`, `xlsx::cut`).
 pub struct Xlsx;
 
 impl FileExtractor for Xlsx {
@@ -229,8 +257,14 @@ impl FileExtractor for Xlsx {
         true
     }
 
-    fn extract(&self, _: &[u8], _: Limits) -> Option<Extracted> {
-        Some(Extracted::default())
+    fn extract(&self, bytes: &[u8], limits: Limits) -> Option<Extracted> {
+        let (chunks, places) = xlsx::cut(&xlsx::sheets(bytes)?, limits);
+        Some(Extracted {
+            format: self.format(),
+            chunks,
+            places,
+            ..Extracted::default()
+        })
     }
 }
 
@@ -259,7 +293,10 @@ impl FileExtractor for Docx {
     }
 
     fn extract(&self, _: &[u8], _: Limits) -> Option<Extracted> {
-        Some(Extracted::default())
+        Some(Extracted {
+            format: self.format(),
+            ..Extracted::default()
+        })
     }
 }
 

@@ -69,8 +69,19 @@ that has neither part, bytes that begin as a package and are none,
 and a file that has the name of a format and not its bytes are read
 as a text is, and give nothing if they are none. A file of one of
 the five formats is read whole into memory. The readers of `png`,
-`jpeg`, `xlsx` and `docx` give no record yet
+`jpeg` and `docx` give no record yet
 ([what is not done yet](#what-is-not-done-yet)).
+
+A workbook of Excel is read for the cells of its sheets (the crate
+`calamine`), those that are worksheets, hidden ones among them, in
+the order of the workbook. A cell is what it says as a text: a text
+without the blanks around it, a number as the file keeps it, a date
+as `2026-12-15`, with its time as `2026-12-15 08:30:00` where it has
+one, the value of a formula as the file keeps it and not the
+formula. The cells are read one by one as they come in the file,
+and a sheet is its rows that have a cell with something in it: no
+sheet is held as a rectangle of its cells. A workbook of which a
+sheet cannot be read gives no record.
 
 A PDF file, one whose name ends with `.pdf` in either case and whose
 bytes begin with `%PDF-`, is read for the text of its pages. It is
@@ -114,6 +125,37 @@ A chunk of a PDF file is the text of a page. Its `start` and `end`
 are both the number of the page, from 1, its `language` is `pdf`, and
 a page of more text than the limits allow is several chunks of that
 page. A page without text, as one that is a picture, gives none.
+
+A chunk of a workbook is rows of one sheet that follow one another.
+A row is a line: its cells from the first column that the sheet has
+a cell in to the last that the row has, with ` | ` between two and
+nothing for a cell that is empty, so that a cell is under the
+heading of its column; a cell of several lines is one line. The
+chunk begins with two lines that every chunk of the sheet repeats,
+the name of the sheet and the first row of the sheet that is not
+empty, which is taken for the headings of its columns, and has at
+most `--lines` rows after them and `--bytes` bytes in all. Where
+those two lines would be more than half of the bytes of a chunk the
+headings are a row as any other and the chunk begins with the name
+alone, and where the name alone would be half, with nothing. A row
+of more bytes than a chunk has left is cut into pieces at
+characters, each a chunk of that one row. The record of such a
+chunk:
+
+| | Is |
+|---|---|
+| name | `PATH:SHEET!CELLS`, as `books/prices.xlsx:Prices!A2:F40` |
+| `path` | the path, a text |
+| `start`, `end` | the first and the last row of the chunk, from 1, integers |
+| `language` | `xlsx` |
+| `sheet` | the name of the sheet, a text |
+| `cells` | the range of the cells as Excel writes it, a text: from the first column of the sheet and the first row of the chunk to the last column of the sheet and the last row of the chunk. The first chunk of a sheet has the row of the headings in its range, and the others have not |
+| data | the text of the chunk, unless `--store off` |
+
+The first row is taken for the headings whatever it is: a sheet
+that begins with a title, or whose table begins further down, has
+that row repeated, or none where it is long. To find the headings
+of a table is not done.
 
 The text the model is given is the prefix of a document and the text
 of the chunk.
@@ -313,7 +355,7 @@ a vector.
 
 ## What is not done yet
 
-A file of PNG, of JPEG, of Excel (`.xlsx`) or of Word (`.docx`) is
+A file of PNG, of JPEG or of Word (`.docx`) is
 known for what it is and gives no record yet, and a PDF file gives
 none for a page that is a picture of text.
 
@@ -359,6 +401,20 @@ not changed for the readers, and pass. It has the beginning of a
 PNG and of a JPEG file under the name of each and of the other, and
 ZIP packages that the test writes with the part of a workbook, of a
 document and of neither, under both names.
+`tests/index_xlsx.rs` reads workbooks that the test writes part by
+part: sheets with a row and a cell that are empty, one that begins
+at the cell C3, one without cells, numbers and texts; chunks cut by
+their rows and by their bytes, with the headings in each and every
+row in one of them; a row of more bytes than a chunk, whose pieces
+give it back; headings and a name too long to repeat; and the names
+of the columns up to `XFD`. `tests/cli_index.rs` indexes a workbook
+beside a text of its name and a package that is none, compares the
+fields and the data of a record, and runs again after a row was
+added. On 2026-12-15, on the development machine, a run with the
+engine of the tests of two workbooks that another program wrote,
+with texts that the cells share, dates and formulas, gave 20
+records and printed their rows with `search --data`; no figure of
+it is kept.
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
 byte, files of which a page cannot be read, draws a form within
 itself, names one there that it does not draw, or is its own

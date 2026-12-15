@@ -351,6 +351,13 @@ What is done, under the step of `TODO.md` it was an item of.
   `word/document.xml`) and not by its name. The crate `zip` reads
   the list of the parts. The readers of the four new formats give
   no record yet (`docs/index.md`, 2026-12-15).
+- [x] A workbook of Excel (`.xlsx`) indexed by the rows of its
+  sheets, read with the crate `calamine` cell by cell: a chunk is
+  rows of one sheet within the limits of a chunk, under the name of
+  the sheet and its first row, the headings, which every chunk of
+  the sheet repeats; its record says the sheet and the range of its
+  cells (`sheet`, `cells`, as `Prices` and `A2:F40`) and its first
+  and last row (`docs/index.md`, 2026-12-15).
 
 ## 7. The MCP server
 
