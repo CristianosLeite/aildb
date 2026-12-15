@@ -395,7 +395,7 @@ impl Server {
                 json!({
                     "protocolVersion": version,
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "aildb", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": "aildb", "version": crate::VERSION},
                     "instructions": "The tool search finds the records of a local vector index that are nearest a query.",
                 })
             }

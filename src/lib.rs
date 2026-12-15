@@ -5,6 +5,11 @@
 //! process: an error is returned, and only `src/main.rs` and `src/cli`
 //! turn one into a line and an exit status.
 
+/// The version of aildb, as `aildb --version` prints it after the
+/// name: a program that has the library in it says with it which
+/// engine it has.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 pub mod build;
 pub mod embed;
 pub mod error;

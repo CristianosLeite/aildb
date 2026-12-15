@@ -393,6 +393,10 @@ What is done, under the step of `TODO.md` it was an item of.
   longer here, the feature `gui` and the command `gui` are gone, and
   `aildb` without a command is a usage error in every build. The
   items above say what the window was when it left (2026-12-06).
+- [x] The library says its version, `aildb::VERSION`, which is what
+  `aildb --version` prints and what the MCP server announces: the
+  window has the engine in it and says with it which one
+  (2026-12-14).
 
 ## 9. Measurements and evaluation
 
