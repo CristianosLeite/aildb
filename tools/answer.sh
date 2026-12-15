@@ -48,6 +48,17 @@ rm -rf "$dir"
 mkdir -p "$dir"
 cp example/eval-pt/texts/* "$dir/"
 report=build/answer/report.txt
+# the report of a run before this one is left as it is unless this one
+# has every step done but the last, whose status says that an answer
+# was not as expected and whose lines are the report all the same
+ended() {
+	status=$?
+	[ "$status" -eq 0 ] && return
+	[ -f "$report.part" ] && cat "$report.part" >&2
+	rm -f "$report.part"
+	exit "$status"
+}
+trap ended EXIT
 # git is not asked which files are of the directory: it is in the
 # work tree of this repository, which ignores it
 export GIT_CEILING_DIRECTORIES="$top/build/answer"
@@ -64,7 +75,11 @@ status=0
 	echo
 	"$bin/examples/answer" "$dir" example/answer/questions.tsv "$SYSTEM" \
 		"$llama" "$generator" "$PASSAGES" || status=$?
-} > "$report.part" || { cat "$report.part"; exit 1; }
+	# 1 is an answer that was not as expected; another status is a
+	# question that was not asked to the end
+	[ "$status" -le 1 ] || exit "$status"
+} > "$report.part"
 mv "$report.part" "$report"
 cat "$report"
+trap - EXIT
 exit "$status"

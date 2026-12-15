@@ -19,7 +19,13 @@
 # given to aildb index as it is: chunks of 12 lines, so that a text is
 # several records and the line of a query tells them apart. FEATURES
 # names the feature of a graphics card the commands are built with,
-# and AILDB_DEVICE the device. It needs no network.
+# and AILDB_DEVICE the device. OUT is another directory than
+# build/eval-pt, and BIN a directory that has aildb and examples/eval
+# built already, in which case nothing is built: the test of this
+# script gives both. It needs no network.
+#
+# The report is written only by a run of which every step was done:
+# the index, the evaluation and each search.
 set -eu
 
 [ $# -eq 1 ] || { echo "usage: tools/eval-pt.sh MODEL" >&2; exit 2; }
@@ -30,19 +36,36 @@ cd "$top"
 : "${QUERY_PREFIX=search_query: }"
 : "${INDEX_OPTIONS=--int8 on --lines 12}"
 
-# shellcheck disable=SC2086
-cargo build --release ${FEATURES:+--features "$FEATURES"} --example eval --bin aildb
-# where cargo put them
-bin=${CARGO_TARGET_DIR:-target}/release
+if [ -z "${BIN-}" ]; then
+	# shellcheck disable=SC2086
+	cargo build --release ${FEATURES:+--features "$FEATURES"} --example eval --bin aildb
+	# where cargo put them
+	BIN=${CARGO_TARGET_DIR:-target}/release
+fi
+bin=$BIN
+: "${OUT=build/eval-pt}"
+mkdir -p "$OUT"
+out=$(cd "$OUT" && pwd)
 name=$(basename "$model")
-dir=build/eval-pt/$name
+dir=$out/$name
+report=$out/$name.txt
+# A step that fails ends the run with its status, and the report of a
+# run before it is left as it is: the lines of this one are shown and
+# taken away.
+ended() {
+	status=$?
+	[ "$status" -eq 0 ] && return
+	[ -f "$report.part" ] && cat "$report.part" >&2
+	rm -f "$report.part"
+	exit "$status"
+}
+trap ended EXIT
 rm -rf "$dir"
 mkdir -p "$dir"
 cp example/eval-pt/texts/* "$dir/"
-report=build/eval-pt/$name.txt
-# git is not asked which files are of the directory: it is in the
-# work tree of this repository, which ignores it
-export GIT_CEILING_DIRECTORIES="$top/build/eval-pt"
+# git is not asked which files are of the directory: it may be in a
+# work tree that ignores it, as build/ is in that of this repository
+export GIT_CEILING_DIRECTORIES="$out"
 {
 	echo "model $name, sha256 $(sha256sum "$model" | cut -d' ' -f1)"
 	echo "aildb $(git rev-parse HEAD), $(date -u +%Y-%m-%d)${FEATURES:+, built with $FEATURES}${AILDB_DEVICE:+, on $AILDB_DEVICE}"
@@ -65,6 +88,6 @@ export GIT_CEILING_DIRECTORIES="$top/build/eval-pt"
 	count=$(wc -l < "$times")
 	echo "aildb search --text, a process for each of $count queries: $(sort -n "$times" | sed -n "$(( (count + 1) / 2 ))p") ms at the median"
 	rm -f "$times"
-} > "$report.part" || { cat "$report.part"; exit 1; }
+} > "$report.part"
 mv "$report.part" "$report"
 cat "$report"

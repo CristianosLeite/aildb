@@ -287,6 +287,9 @@ The script then asks every query of `aildb search --text`, a process
 for each, which loads the model, and prints the median of their
 times. The prefixes are given as for `make eval`. It needs a model
 file and no network, and its report is `build/eval-pt/<model>.txt`.
+A run of which a step fails, the index, the evaluation or a search,
+ends with the status of that step and writes no report: the one of a
+run before it is left as it is (`tests/tools_eval_pt.rs`).
 
 ## The models compared
 
@@ -411,7 +414,8 @@ of its model in it: the generator is a process for each question.
 A thought that the model writes before its answer, between `<think>`
 and `</think>`, is no part of the answer. The status is 1 if a
 question was not as expected, and the report is
-`build/answer/report.txt`. It needs the two model files and a
+`build/answer/report.txt`; a run whose index fails, or that could
+not ask a question, writes none. It needs the two model files and a
 llama.cpp that is built, and no network.
 
 Three runs of 2026-12-15 (UTC), at the revision `ecf110c`, on the
