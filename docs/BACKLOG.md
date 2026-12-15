@@ -246,6 +246,14 @@ What is done, under the step of `TODO.md` it was an item of.
   of the error has the first error llama.cpp logged while it made
   one, as it has for a model that does not load, where it said
   "null reference from llama.cpp" (`docs/embedding.md`, 2026-12-14).
+- [x] The context of a model sized for the texts and for the card:
+  it is made for the longest run of the texts of a call and not for
+  the 8192 tokens a text may have, and one that llama.cpp does not
+  make is asked again for runs of half the tokens. An NVIDIA GeForce
+  RTX 3050 Laptop GPU of 4 GB, which refused Qwen3-Embedding-0.6B
+  Q8_0 with any number of its layers, indexed 493 chunks with it in
+  49.90 seconds and at most 3240 MiB of its memory
+  (`docs/embedding.md`, 2026-12-14).
 
 ## 6. The index of a directory
 

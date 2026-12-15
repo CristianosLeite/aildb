@@ -20,3 +20,4 @@ in `docs/TODO.md`.
 - [ ] 2026-12-06 — A search does not sum the parts of a segment, only `check` does ([page](../architecture/format.md)): to be reviewed
 - [ ] 2026-12-06 — A search by `recall` reads groups beyond those of its table, by a share that it measures in the query; chosen by the agent, to be reviewed with its figures in `docs/performance.md` ([page](../architecture/search.md))
 - [ ] 2026-12-06 — The window is a program of its own, `aildb-desktop`, and no command of this executable ([page](../architecture/starting-point.md))
+- [ ] 2026-12-14 — The context of a model is made for the longest run of the texts of a call, and asked again for half the tokens when llama.cpp refuses it, down to one text; the limit that was found is kept while the model is loaded. Chosen by the agent, to be reviewed ([page](../architecture/embedding.md))

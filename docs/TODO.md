@@ -22,17 +22,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   (`.agents/knowledge/architecture/embedding.md`). What is left is
   the engine itself: a model that is a GGUF file and its projector,
   `Embedder` given an image, and `aildb embed` of one.
-- [ ] The context of a model sized for the card it is made on. A
-  context and its batch are the context the model was trained
-  with, at most 8192 tokens (`src/embed/llama.rs`). On 2026-12-14,
-  at `3e0fa2f` built with `cuda` and CUDA 13.3, Qwen3-Embedding-0.6B
-  Q8_0 (SHA-256 `06507c7b…3e439`), whose context is 32768, was
-  refused by an NVIDIA GeForce RTX 3050 Laptop GPU of 4 GB with any
-  number of its layers there; `--gpu-layers 0` embedded. A copy of
-  the sources with 2048 in the place of 8192 embedded on the card,
-  with at most 2156 MiB of its memory in use. What is left: a
-  context no larger than the texts of a run need or than the card
-  holds, and a test of it.
 - [ ] The prefixes of Qwen3-Embedding in `docs/embedding.md`: none
   before a document, and before a query the line "Instruct: Given a
   web search query, retrieve relevant passages that answer the

@@ -255,3 +255,55 @@ fn a_model_file() {
         vectors[0].len()
     );
 }
+
+/// With a model file: more texts than one run of the model takes, of
+/// several lengths, each give a vector, and a text has the vector it
+/// has alone, or one beside it: the context is made for the texts of
+/// a call, and the model is the same in a context of any length.
+#[cfg(feature = "llama")]
+#[test]
+#[ignore = "needs a model file, named by AILDB_TEST_MODEL"]
+fn a_model_file_and_texts_of_many_runs() {
+    let model = std::env::var("AILDB_TEST_MODEL").expect("AILDB_TEST_MODEL names no model file");
+    let texts: Vec<String> = (0..70)
+        .map(|i| {
+            format!(
+                "search_document: {}",
+                "the pump of line 3 was stopped. ".repeat(1 + i % 9)
+            )
+        })
+        .collect();
+    let vectors = |texts: &[String]| -> Vec<Vec<f64>> {
+        let mut args = vec!["-m", model.as_str()];
+        args.extend(texts.iter().map(String::as_str));
+        let r = embed(&args);
+        assert_eq!(r.code, Some(0), "{}", r.err);
+        r.out
+            .lines()
+            .map(|l| {
+                let v: serde_json::Value = serde_json::from_str(l).unwrap();
+                v["vector"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_f64().unwrap())
+                    .collect()
+            })
+            .collect()
+    };
+    let all = vectors(&texts);
+    assert_eq!(all.len(), texts.len());
+    let cosine = |a: &[f64], b: &[f64]| {
+        let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+        let len = |v: &[f64]| v.iter().map(|x| x * x).sum::<f64>().sqrt();
+        dot / (len(a) * len(b))
+    };
+    for i in [0, 8, 33, 69] {
+        let alone = vectors(&texts[i..=i]);
+        let near = cosine(&all[i], &alone[0]);
+        assert!(
+            near > 0.999,
+            "the text {i} alone and with the others: {near}"
+        );
+    }
+}

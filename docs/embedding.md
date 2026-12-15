@@ -28,7 +28,19 @@ document than for a query; nomic-embed-text has `search_document: `
 and `search_query: `. The engine adds none by itself: a command is
 given the prefix.
 
-A text of more tokens than the model takes is embedded by its start.
+A text of more tokens than the model takes is embedded by its start:
+as many tokens as the model was trained with, and 8192 at most.
+
+The texts of a call are given to the model in runs, the texts that
+follow one another, at most 32 and of no more tokens in all than a
+text may have. The context of the model is made for the longest run
+of the call, to the next multiple of 32 tokens, and not for what the
+model takes: a few short texts ask for the memory of a few tokens.
+If llama.cpp does not make it, as on a graphics card that does not
+hold it, the texts are cut into runs of half its tokens and it is
+asked again, down to a context of the longest text alone; the engine
+then stays with those runs while it is loaded. Only a context of one
+text that is not made ends the command.
 
 ## aildb embed
 
@@ -137,6 +149,17 @@ could not make a context: ggml_backend_cuda_buffer_type_alloc_buffer:
 allocating 4995.91 MiB on device 0: cudaMalloc failed: out of
 memory", where aildb 0.3.1 said "null reference from llama.cpp".
 
+That context was one of 8192 tokens, the most a text may have, for
+whatever was embedded. With the context made for the texts of a
+call, on the same day, card and build at the revision that brought
+it, `aildb embed` of three short texts with that model gave their
+vectors, and `aildb index` of a copy of `docs` and `src`, 493 chunks
+in 51 files, took 49.90 seconds by `time`, with at most 3240 MiB of
+the memory of the card in use as `nvidia-smi` said it every 0.3
+seconds. On the processor the vectors of nomic-embed-text v1.5 and
+of Qwen3-Embedding-0.6B for three texts are, element by element,
+those of aildb 0.3.1.
+
 `metal` is built and run by a job of the workflow
 `.github/workflows/release.yml`, on a machine of Apple that GitHub
 runs: `macos-26-arm64`, an Apple M1 that is a virtual machine, whose
@@ -232,4 +255,9 @@ with the feature `fake-embedder`; the executable that is distributed
 takes the name `fake:4` for a file. With the engine it checks the two
 kinds of file that are no model. One test needs a model file and is
 run by hand, `AILDB_TEST_MODEL=FILE cargo test --test cli_embed --
---ignored`.
+--ignored`, and so is one of 70 texts of several lengths, more than
+one run takes, each of which has the vector it has alone to a cosine
+above 0.999. `tests/embed_context.rs` is how the texts of a call are
+cut into runs, and that the longest run is what the texts need: it
+calls the function that the engine cuts them with, since the engine
+of the tests makes no context.
