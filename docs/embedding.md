@@ -28,6 +28,20 @@ document than for a query; nomic-embed-text has `search_document: `
 and `search_query: `. The engine adds none by itself: a command is
 given the prefix.
 
+Qwen3-Embedding has none before a document. Before a query it has a
+line that says what is asked for, a line end and `Query:`, with
+nothing after the colon:
+
+```
+Instruct: Given a web search query, retrieve relevant passages that answer the query
+Query:
+```
+
+A shell gives it as one argument within quotes that has the line end
+in it, to `--query-prefix` of `aildb index` or to `-p` of `aildb
+embed --query`, and `--document-prefix` is not given: `aildb index`
+puts nothing before a chunk then.
+
 A text of more tokens than the model takes is embedded by its start:
 as many tokens as the model was trained with, and 8192 at most.
 

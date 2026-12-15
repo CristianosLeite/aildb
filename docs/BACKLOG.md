@@ -254,6 +254,9 @@ What is done, under the step of `TODO.md` it was an item of.
   Q8_0 with any number of its layers, indexed 493 chunks with it in
   49.90 seconds and at most 3240 MiB of its memory
   (`docs/embedding.md`, 2026-12-14).
+- [x] The prefixes of Qwen3-Embedding in `docs/embedding.md`: none
+  before a document, and a line of instruction, a line end and
+  `Query:` before a query (2026-12-14).
 
 ## 6. The index of a directory
 

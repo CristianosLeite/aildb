@@ -22,10 +22,6 @@ decided in `.agents/knowledge/status/open-items.md`.
   (`.agents/knowledge/architecture/embedding.md`). What is left is
   the engine itself: a model that is a GGUF file and its projector,
   `Embedder` given an image, and `aildb embed` of one.
-- [ ] The prefixes of Qwen3-Embedding in `docs/embedding.md`: none
-  before a document, and before a query the line "Instruct: Given a
-  web search query, retrieve relevant passages that answer the
-  query", a line end and "Query:".
 
 ## 6. The index of a directory
 
