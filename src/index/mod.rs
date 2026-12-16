@@ -1082,6 +1082,10 @@ pub fn run_with(
     let readers = extract::versions();
     touched |= old.is_some() && rules.readers != readers;
     rules.readers = readers;
+    // whether the list is written as of other rules or readers than
+    // it had: the first batch of the run publishes it so, for every
+    // file, also those whose turn has not come
+    let upgraded = touched;
 
     let listed = tree::list(dir)?;
     summary.git = listed.git;
@@ -1332,6 +1336,17 @@ pub fn run_with(
             None => summary.added += 1,
         }
         summary.passed_over += u64::from(counted == 0);
+        // a file that is another than the index has it is not
+        // looked at for what the older rules and readers left of
+        // it: the two cuts above are of the bytes it has now, not
+        // of those its records are of. If the run ends before the
+        // batch of the file is published and the file is then
+        // again as the index has it, nothing else would say that
+        // its records are of before, so it is read again until
+        // they are published
+        if upgraded && known.is_some() {
+            rules.stale.insert(entry.path.clone());
+        }
         todo.push(Todo {
             path: entry.path.clone(),
             filed,

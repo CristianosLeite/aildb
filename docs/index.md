@@ -664,6 +664,17 @@ that the reader of texts gives the chunks of is embedded again and
 counted in `changed`, and one that the reader of PDF files reads
 keeps its records and is counted in `unchanged`.
 
+A run that finds older rules or readers writes the list as of
+those of now with the first batch that it publishes, for every file
+of the index. A file that is another than the index has it is not
+looked at for what the older ones left of it, since it is read and
+embedded anyway. Until the batch of such a file is published the
+list says that it is to be read again: if the run ends before, as
+when the engine fails, and the file is then again as the index has
+it, the next run reads it all the same and its records are those of
+an index that is made now, where its sum alone would say that
+nothing changed.
+
 aildb 0.3.0 reads an index that this version wrote, and searches it.
 A run of it writes the list without the rules, and the next run of
 this version reads those files again. aildb 0.3.1 does the same, and

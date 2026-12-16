@@ -598,6 +598,76 @@ fn a_text_that_was_cut_at_a_blank_line_after_a_few_words_is_cut_again() {
     assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
 }
 
+/// A run that finds an index of older readers publishes the list as
+/// of the readers of now with its first batch. A text that is then
+/// another than the index has it, and whose batch is not published
+/// since the engine fails, keeps its records of before; when its
+/// bytes are again those the index has, nothing but the list says
+/// that the records were cut by the reader of before. The list says
+/// it: the text is read again, and the records are those of an
+/// index that is made now.
+#[test]
+fn a_text_of_before_whose_batch_failed_is_cut_again_when_it_is_as_it_was() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let limits = Limits {
+        lines: 4,
+        bytes: 400,
+    };
+    let text = "Title\n\nBody\n";
+    std::fs::write(dir.join("z.txt"), text).unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        store: Some(false),
+        lines: Some(limits.lines),
+        bytes: Some(limits.bytes),
+        ..Default::default()
+    };
+    run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!(names(&dir), ["z.txt:1-3"]);
+    as_of_texts_cut_at_every_blank_line(&dir, limits);
+    assert_eq!(names(&dir), ["z.txt:1-2", "z.txt:3-3"]);
+
+    // a text that fills the first batch, and the text of before as
+    // one that the engine fails on, in the batch after it
+    let lines = aildb::index::BATCH * limits.lines;
+    std::fs::write(dir.join("a.txt"), "alpha\n".repeat(lines)).unwrap();
+    std::fs::write(dir.join("z.txt"), "fail-embedding\n").unwrap();
+    let failed = run(&dir, &Options::default(), &mut |_| {}).unwrap_err();
+    assert_eq!(failed.status(), 7, "{failed}");
+    let kept = names(&dir);
+    assert_eq!(kept.len(), aildb::index::BATCH + 2);
+    assert!(kept.contains(&"z.txt:1-2".to_string()));
+    let (_, rules) = manifest(&dir);
+    assert_eq!(rules.readers["text"], 3);
+    assert!(rules.stale.contains("z.txt"));
+
+    // the text as the index has it: it is read all the same, and
+    // cut as a text is cut now
+    std::fs::write(dir.join("z.txt"), text).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((done.changed, done.unchanged, done.embedded), (1, 1, 1));
+    let (_, rules) = manifest(&dir);
+    assert_eq!(rules.stale.len(), 0);
+
+    // the records of an index of the same files that is made now
+    let other = top.path().join("other");
+    std::fs::create_dir(&other).unwrap();
+    for name in ["a.txt", "z.txt"] {
+        std::fs::copy(dir.join(name), other.join(name)).unwrap();
+    }
+    run(&other, &options, &mut |_| {}).unwrap();
+    assert_eq!(names(&dir), names(&other));
+    assert!(names(&dir).contains(&"z.txt:1-3".to_string()));
+
+    // and then every file is as the index has it
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((done.unchanged, done.embedded), (2, 0));
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+}
+
 /// The index of `dir` written again as an aildb whose readers of
 /// pictures had the number 1 made it: the manifest names them so,
 /// and the record `name` has the vector that the engine gives of

@@ -396,6 +396,22 @@ refused by the command itself.
   version of it that older builds refuse, for what one run mends.
   `tests/index_upgrade.rs` writes the index of before with another
   vector for a picture. Waits for review.
+- **A file that waits for its batch in a run of newer rules is
+  said to be read again** (2026-12-16). The first batch of a run
+  publishes the list with the rules and readers of now for every
+  file. A file whose bytes were others than the index had was
+  compared with nothing of before, went to its batch, and when
+  the run ended before that batch, by an engine that failed or a
+  process that was ended, and the file was written back, its sum
+  said that nothing changed: the records of the reader of before
+  stayed, as a text cut at a blank line after a few words. Every
+  file that the index knows and that waits for a batch in such a
+  run is in the list of the files to read again until its batch
+  is published. A run of the same rules and readers does not do
+  it, since the records of a file that is as the index has it are
+  then of this reader. Rejected: to compare the two cuts of the
+  bytes that the file has now, which says nothing of the records.
+  Waits for review.
 - **The reader of JPEG has the number 4** (2026-12-16). The walk
   of `embed::check` took a file that ends in its frame for one the
   reader refuses, and the reader reads a byte after the last one
