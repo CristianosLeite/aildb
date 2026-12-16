@@ -502,7 +502,11 @@ which the example embeds on the device that the variable names, as
 `aildb search --text` does. The example of the run below opened the
 model with no device named; the executable of that run was built
 for the processor alone, without `FEATURES`, and `aildb devices` of
-such a build names no other device.
+such a build names no other device. The report takes the place of
+the one before only if every step of the run was done: a run that
+cannot say the sum of the model or of the projector, or the
+revision, as one in sources without their history, ends there with
+the report of before as it was.
 
 On 2026-12-16, on an Intel Core i7-12700H with 20 threads, on the
 processor (`AILDB_DEVICE=cpu`), at `68b2019`, with
