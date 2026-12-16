@@ -313,6 +313,147 @@ fn a_cell_that_was_deleted_is_no_cell_of_its_row() {
     assert_eq!(read, [rows(&[&["the first row"]])]);
 }
 
+/// A paragraph that has this text, then a text box with this within
+/// it, then a last text.
+fn boxed(before: &str, within: &str, after: &str) -> String {
+    format!(
+        "<w:p><w:r><w:t>{before}</w:t></w:r><w:r><mc:AlternateContent><mc:Choice><w:txbxContent>{within}</w:txbxContent></mc:Choice></mc:AlternateContent></w:r><w:r><w:t>{after}</w:t></w:r></w:p>"
+    )
+}
+
+#[test]
+fn a_table_in_a_text_box_is_what_is_left_of_it() {
+    // a cell and a row that were deleted are no text of the paragraph
+    // the box is in
+    let body = format!(
+        "<w:p><w:r><w:txbxContent><w:tbl><w:tr>{}{}</w:tr>{}</w:tbl></w:txbxContent></w:r></w:p>",
+        table_cell("Kept", false),
+        table_cell("Removed", true),
+        table_row(&["Withdrawn"], true)
+    );
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(read, [paragraph("Kept")]);
+    // and no chunk has their words
+    let (chunks, places) = docx::cut(&read, Limits::default());
+    assert_eq!(said(&chunks, &places), [("Kept\n", 1, 1, "", None)]);
+
+    // the same table in the body and in a box: the same cells are left
+    let deleted = format!(
+        "<w:tbl><w:tr>{}{}{}</w:tr><w:tr>{}{}{}</w:tr>{}</w:tbl>",
+        table_cell("Name", false),
+        table_cell("RemovedHeading", true),
+        table_cell("Salary", false),
+        table_cell("Ana", false),
+        table_cell("RemovedValue", true),
+        table_cell("23456", false),
+        table_row(&["RemovedRow", "34567"], true)
+    );
+    let body = [deleted.clone(), boxed("Before", &deleted, "After")].concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(
+        read,
+        [
+            rows(&[&["Name", "Salary"], &["Ana", "23456"]]),
+            // the cells of the table are words of the paragraph, apart
+            // from one another and from the words around the box
+            paragraph("Before Name Salary Ana 23456 After"),
+        ]
+    );
+
+    // a row of which every cell was deleted, and a table of which
+    // nothing is left: the words around the box are apart all the same
+    let gone = format!(
+        "<w:tbl><w:tr>{}</w:tr>{}</w:tbl>",
+        table_cell("gone", true),
+        table_row(&["gone too"], true)
+    );
+    let read = docx::blocks(&docx_file(&boxed("Before", &gone, "After"))).unwrap();
+    assert_eq!(read, [paragraph("Before After")]);
+    // and a paragraph that has nothing else is no block
+    let alone = format!("<w:p><w:r><w:txbxContent>{gone}</w:txbxContent></w:r></w:p>");
+    let read = docx::blocks(&docx_file(&alone)).unwrap();
+    assert_eq!(read, []);
+
+    // paragraphs and a table in one box, in their order
+    let within = [p("above"), table(&[&["a", "b"], &["c", "d"]]), p("below")].concat();
+    let read = docx::blocks(&docx_file(&boxed("Before", &within, "After"))).unwrap();
+    assert_eq!(read, [paragraph("Before above a b c d below After")]);
+
+    // a table within a cell of the table of a box: the cells that were
+    // deleted of either are left out, and all that is in them
+    let inner = format!(
+        "<w:tbl><w:tr>{}{}</w:tr></w:tbl>",
+        table_cell("inner gone", true),
+        table_cell("inner kept", false)
+    );
+    let outer = format!(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr><w:cellDel w:id="4" w:author="a"/></w:tcPr>{}{inner}</w:tc><w:tc>{}{inner}</w:tc></w:tr></w:tbl>"#,
+        p("outer gone"),
+        p("outer kept")
+    );
+    let read = docx::blocks(&docx_file(&boxed("Before", &outer, "After"))).unwrap();
+    assert_eq!(read, [paragraph("Before outer kept inner kept After")]);
+
+    // a box with a table in a cell of a table of the body: what is left
+    // of the table of the box is of the text of that cell, and the
+    // mark of a cell of the box is not that of the cell the box is in
+    let cell = boxed(
+        "in the cell",
+        &format!(
+            "<w:tbl><w:tr>{}{}</w:tr></w:tbl>",
+            table_cell("boxed gone", true),
+            table_cell("boxed kept", false)
+        ),
+        "after the box",
+    );
+    let body = format!(
+        "<w:tbl><w:tr><w:tc>{cell}</w:tc>{}</w:tr><w:tr>{}<w:tc>{cell}</w:tc></w:tr></w:tbl>",
+        table_cell("beside", false),
+        table_cell("below", false),
+    );
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let text = "in the cell boxed kept after the box";
+    assert_eq!(read, [rows(&[&[text, "beside"], &["below", text]])]);
+    // and a box in a cell that was deleted is deleted with it
+    let body = format!(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr><w:cellDel w:id="5" w:author="a"/></w:tcPr>{cell}</w:tc>{}</w:tr></w:tbl>"#,
+        table_cell("beside", false)
+    );
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(read, [rows(&[&["beside"]])]);
+
+    // a heading with a box: the style of a paragraph of a cell of the
+    // box is not that of the paragraph the box is in, nor the other
+    // way
+    let styled_cell = format!(
+        "<w:tbl><w:tr><w:tc>{}</w:tc></w:tr></w:tbl>",
+        h("in a cell")
+    );
+    let body = [
+        boxed("A text", &styled_cell, "of the body"),
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="Ttulo1"/></w:pPr><w:r><w:t>A heading</w:t></w:r><w:r><w:txbxContent>{}</w:txbxContent></w:r></w:p>"#,
+            table(&[&["with a table"]])
+        ),
+    ]
+    .concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(
+        read,
+        [
+            paragraph("A text in a cell of the body"),
+            heading("A heading with a table"),
+        ]
+    );
+
+    // a table that does not end in its box is no document
+    let cut = common::zip_file(&[(
+        "word/document.xml",
+        b"<w:document><w:body><w:p><w:r><w:txbxContent><w:tbl><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc></w:tr></w:txbxContent></w:r></w:p></w:body></w:document>",
+    )]);
+    assert_eq!(docx::blocks(&cut), None);
+}
+
 #[test]
 fn the_former_properties_of_a_paragraph_are_not_its_properties() {
     let body = [

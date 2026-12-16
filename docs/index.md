@@ -108,7 +108,11 @@ the body is a paragraph. A table is its rows of cells: the paragraphs of a
 cell are one text, and so is a table within a cell. The paragraphs
 of a text box are of the paragraph that has the box, once, with a
 blank before them and after them, so that the last word of a box
-and the word of the run after it are two. A text
+and the word of the run after it are two. A table of a text box
+is of that paragraph too, the texts of its cells with a blank
+between two: those that are left of it, as of a table of the
+body, so a row and a cell that were deleted while the changes are
+kept give the paragraph no word. A text
 that was deleted while the changes are kept, with all that is in
 the runs that were deleted, the code of a field,
 the headers, the footers, the notes and the comments are not read.
@@ -637,6 +641,13 @@ properties alone say so; a column that was deleted so beside two
 that are kept, of which the text of no chunk has a word, a cell
 whose former properties alone have the mark, a table within a cell
 that was deleted, and a row and a table of which every cell was; a
+table in a text box with a cell and a row that were deleted, of
+which the paragraph and its chunk have no word, the same table in
+the body and in a box, a box whose table has nothing left and one
+with paragraphs around its table, a table within a cell of the
+table of a box, a box with such a table in a cell of a table of
+the body and in a cell that was deleted, and a heading beside a
+box whose cell has the style of one; a
 package that is no document, XML that does not end, within a
 paragraph, after one, after a table and after the body, and XML
 that ends and has another root or no body. It cuts them

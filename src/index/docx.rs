@@ -118,6 +118,13 @@ struct Table {
     gone: bool,
     /// Whether a cell of the row that is being read was deleted.
     less: bool,
+    /// The paragraph that the table is within, as a table of a text
+    /// box is: how many paragraphs were open where the table began,
+    /// the text of the outermost so far, and whether it is a heading.
+    /// The paragraphs of the table are counted from none, so that
+    /// their text is that of their cells and of nothing else until
+    /// the table ends.
+    within: Option<(usize, String, bool)>,
 }
 
 /// A text added to another with a blank between the two.
@@ -140,7 +147,9 @@ fn join(to: &mut String, text: &str) {
 /// document. A
 /// paragraph without text is no block. What a paragraph has within
 /// it, as the paragraphs of a text box, is of its text, with a blank
-/// before it and after it, and what the
+/// before it and after it; of a table within it, the cells that are
+/// left when its rows and its cells that were deleted are taken out,
+/// which is known where the table ends, and not before. What the
 /// document keeps for a program that cannot draw something
 /// (`Fallback`) and what was deleted are not read: a row of a table
 /// that was deleted while the changes are kept
@@ -219,7 +228,20 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                 // so no more, and a paragraph that was a heading
                 // then is none
                 former if !empty && former.ends_with("PrChange") => skipped = 1,
-                "tbl" if !empty => tables.push(Table::default()),
+                "tbl" if !empty => {
+                    // a table within a paragraph, as one of a text
+                    // box: the paragraph waits as it is, and the
+                    // table is read as one of the body is
+                    let within = (paragraphs > 0).then(|| {
+                        let outer = (paragraphs, std::mem::take(&mut text), heading);
+                        paragraphs = 0;
+                        outer
+                    });
+                    tables.push(Table {
+                        within,
+                        ..Table::default()
+                    });
+                }
                 "tr" if !empty => {
                     if let Some(t) = tables.last_mut() {
                         t.row = Vec::new();
@@ -358,6 +380,25 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                     let Some(done) = tables.pop() else {
                         continue;
                     };
+                    if let Some((open, before, was)) = done.within {
+                        // the paragraph the table is within goes
+                        // on: the cells that are left of the table
+                        // are words of it, apart from one another
+                        // and from those before and after them. A
+                        // row and a cell that were deleted are not
+                        // among them, since no text of the table
+                        // came to the paragraph before here
+                        paragraphs = open;
+                        text = before;
+                        heading = was;
+                        for cell in done.rows.iter().flatten() {
+                            join(&mut text, cell);
+                        }
+                        if !text.is_empty() {
+                            text.push(' ');
+                        }
+                        continue;
+                    }
                     match tables.last_mut() {
                         // a table within a cell is of the text of
                         // that cell

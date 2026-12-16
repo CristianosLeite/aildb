@@ -260,6 +260,26 @@ refused by the command itself.
   a column that is gone above nothing. A cell that was inserted or
   merged while the changes are kept (`w:cellIns`, `w:cellMerge`) is
   read as any other. Waits for review.
+- **A table within a paragraph is read apart from it**
+  (2026-12-15). A text box is within a run of a paragraph and may
+  have a table (`w:txbxContent`). The text of every run went to the
+  one text of the outermost paragraph while a paragraph was open,
+  so the words of a cell of such a table were in the paragraph
+  before the cell ended, and a cell or a row that was deleted while
+  the changes are kept left its words there: a search found them.
+  Where a table begins within a paragraph, the paragraph waits with
+  its text, its depth and whether it is a heading, and the table is
+  read as one of the body is, its paragraphs counted from none;
+  where it ends, the cells that are left are joined to the text of
+  the paragraph, with a blank between two and before and after
+  them, and the paragraph goes on. So the style of a paragraph of a
+  cell says nothing of the paragraph the box is in. The table is no
+  block of its own and the paragraph has its cells as words, not as
+  rows with ` | `: a box is of its paragraph, as before. Rejected:
+  to take the words of a cell out of the text of the paragraph where
+  the cell is found deleted, which needs the place of each cell in
+  that text; and a block of its own for the table of a box, which
+  would cut the paragraph in two. Waits for review.
 - **A heading is a style of one of ten names** (2026-12-15). The
   name of a style was taken for that of a heading if it began with
   `heading `, so `Heading Notes` and the `heading 1 Char` of the
