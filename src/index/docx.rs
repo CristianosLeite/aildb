@@ -101,6 +101,11 @@ struct Table {
     /// Whether the row that is being read was deleted while the
     /// changes are kept: its properties say so.
     deleted: bool,
+    /// Whether the cell that is being read was deleted so: its own
+    /// properties say it, and not those of its row.
+    gone: bool,
+    /// Whether a cell of the row that is being read was deleted.
+    less: bool,
 }
 
 /// A text added to another with a blank between the two.
@@ -127,7 +132,9 @@ fn join(to: &mut String, text: &str) {
 /// (`Fallback`) and what was deleted are not read: a row of a table
 /// that was deleted while the changes are kept
 /// (`<w:trPr><w:del/></w:trPr>`) is no row of its table, though its
-/// cells have their text as any other. Neither are the properties
+/// cells have their text as any other, and a cell that was deleted so
+/// (`<w:tcPr><w:cellDel/></w:tcPr>`) is no cell of its row, nor is a
+/// row of which every cell was. Neither are the properties
 /// that something had before a change that is kept: a paragraph is
 /// a heading by the style and the level it has now. The headers, the footers and
 /// the notes are other parts of the package, and are not read.
@@ -152,6 +159,8 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
     let mut skipped = 0usize;
     // whether the properties of a row are being read
     let mut of_row = false;
+    // and whether those of a cell are
+    let mut of_cell = false;
     // the elements that are open, whether the outermost is a
     // document, and whether it has a body
     let mut open = 0usize;
@@ -193,6 +202,7 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                     if let Some(t) = tables.last_mut() {
                         t.row = Vec::new();
                         t.deleted = false;
+                        t.less = false;
                     }
                 }
                 "trPr" => of_row = !empty,
@@ -201,9 +211,16 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                         t.deleted = true;
                     }
                 }
+                "tcPr" => of_cell = !empty,
+                "cellDel" if of_cell => {
+                    if let Some(t) = tables.last_mut() {
+                        t.gone = true;
+                    }
+                }
                 "tc" => {
                     if let Some(t) = tables.last_mut() {
                         t.cell = String::new();
+                        t.gone = false;
                         if empty {
                             // a cell of nothing is a cell of its row
                             t.row.push(String::new());
@@ -271,17 +288,28 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                 "tc" => {
                     if let Some(t) = tables.last_mut() {
                         let cell = std::mem::take(&mut t.cell);
-                        t.row.push(cell);
+                        // a cell that was deleted is none of its
+                        // row, with all that is in it: the cells
+                        // after it are under the headings that are
+                        // left
+                        if std::mem::take(&mut t.gone) {
+                            t.less = true;
+                        } else {
+                            t.row.push(cell);
+                        }
                     }
                 }
                 "trPr" => of_row = false,
+                "tcPr" => of_cell = false,
                 "tr" => {
                     if let Some(t) = tables.last_mut() {
                         let row = std::mem::take(&mut t.row);
                         // a row that was deleted is none of the
                         // table: the first that is left is the
-                        // headings of its columns
-                        if !std::mem::take(&mut t.deleted) {
+                        // headings of its columns; and so is a row
+                        // of which every cell was deleted
+                        let none = std::mem::take(&mut t.less) && row.is_empty();
+                        if !std::mem::take(&mut t.deleted) && !none {
                             t.rows.push(row);
                         }
                     }

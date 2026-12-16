@@ -228,6 +228,22 @@ refused by the command itself.
   above a block, which is long for what a chunk begins with. The
   headers, the footers and the notes are other parts and are not
   read. Waits for review.
+- **A cell of a table that was deleted is none of its row**
+  (2026-12-15). Word keeps the text of a cell that was deleted
+  while the changes are kept as that of any other, and says the
+  deletion in the properties of the cell (`w:cellDel`), apart from
+  that of a row (`w:del` in `w:trPr`): a column that was deleted is
+  that mark in one cell of every row. The reader keeps it for the
+  cell that is open in each table that is open and leaves the cell
+  out of its row before the table is a block, so no heading and no
+  chunk has it; the cells after it move under the headings that are
+  left, as they do in Word when the change is accepted. A row that
+  is left with no cell is no row, as one that was deleted is, so
+  the rows after it are numbered as they will be. Rejected: an
+  empty text in the place of the cell, which keeps the heading of
+  a column that is gone above nothing. A cell that was inserted or
+  merged while the changes are kept (`w:cellIns`, `w:cellMerge`) is
+  read as any other. Waits for review.
 - **The manifest names its readers, each with a number**
   (2026-12-15). Until the rules 2 a change of how a file is read
   was a new number of the rules, with a branch in the run that knew

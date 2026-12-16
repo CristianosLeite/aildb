@@ -105,7 +105,12 @@ A row of a table that was deleted so, which its properties say
 (`<w:trPr><w:del/></w:trPr>`) while its cells keep their text as
 any other, is no row of its table: the rows that are left are
 numbered without it, and the first of them is the headings of the
-columns.
+columns. A cell that was deleted so, which its own properties say
+(`<w:tcPr><w:cellDel/></w:tcPr>`), is no cell of its row, with all
+that is in it: a column that was deleted is in no row, and the
+cells after it are under the headings that are left. A row of
+which every cell was deleted is no row. The mark in the properties
+that a cell had before a change (`w:tcPrChange`) deletes nothing.
 A document whose XML does not end gives no record, and is said
 with the files that are not read: one in which an element is still
 open where the XML ends, also the document or its body after a
@@ -594,7 +599,10 @@ box with what is kept for an older program, a cell of two
 paragraphs, a table within a cell, a row and a table of nothing; a
 row of the data and a first row that were deleted while the changes
 are kept, a table of which every row was, and a row whose former
-properties alone say so; a
+properties alone say so; a column that was deleted so beside two
+that are kept, of which the text of no chunk has a word, a cell
+whose former properties alone have the mark, a table within a cell
+that was deleted, and a row and a table of which every cell was; a
 package that is no document, XML that does not end, within a
 paragraph, after one, after a table and after the body, and XML
 that ends and has another root or no body. It cuts them

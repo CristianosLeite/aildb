@@ -169,6 +169,113 @@ fn a_row_that_was_deleted_is_no_row_of_its_table() {
     assert_eq!(read, [rows(&[&["kept"]])]);
 }
 
+/// A cell of a table with this text, deleted while the changes are
+/// kept if `deleted` says so: its properties have the mark.
+fn table_cell(text: &str, deleted: bool) -> String {
+    let mark = match deleted {
+        true => {
+            r#"<w:tcPr><w:tcW w:w="2000" w:type="dxa"/><w:cellDel w:id="1" w:author="a" w:date="2026-12-15T08:00:00Z"/></w:tcPr>"#
+        }
+        false => r#"<w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr>"#,
+    };
+    format!("<w:tc>{mark}{}</w:tc>", p(text))
+}
+
+#[test]
+fn a_cell_that_was_deleted_is_no_cell_of_its_row() {
+    // a column that was deleted beside one that is kept, and one
+    // after it: the cells of the row that are left are its cells
+    let mut body = String::from("<w:tbl>");
+    for (name, was, now) in [
+        ("Name", "Previous salary", "Salary"),
+        ("Ana", "12345", "23456"),
+        ("Rui", "34567", "45678"),
+    ] {
+        body.push_str("<w:tr>");
+        body.push_str(&table_cell(name, false));
+        body.push_str(&table_cell(was, true));
+        body.push_str(&table_cell(now, false));
+        body.push_str("</w:tr>");
+    }
+    body.push_str("</w:tbl>");
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(
+        read,
+        [rows(&[
+            &["Name", "Salary"],
+            &["Ana", "23456"],
+            &["Rui", "45678"]
+        ])]
+    );
+    // the text of the chunks, which is what a model is given and what
+    // a search gives back, has nothing of the column
+    let (chunks, places) = docx::cut(&read, Limits::default());
+    assert_eq!(
+        said(&chunks, &places),
+        [(
+            "Name | Salary\nAna | 23456\nRui | 45678\n",
+            1,
+            1,
+            "",
+            Some((1, 1, 3))
+        )]
+    );
+    let limits = Limits {
+        lines: 1,
+        bytes: 1500,
+    };
+    let (chunks, _) = docx::cut(&read, limits);
+    assert_eq!(chunks.len(), 2);
+    assert!(chunks.iter().all(|c| c.text.starts_with("Name | Salary\n")));
+    assert!(
+        chunks
+            .iter()
+            .all(|c| !c.text.contains("Previous") && !c.text.contains("12345"))
+    );
+
+    // a cell whose former properties alone have the mark is a cell
+    // still, and so is the cell after one that was deleted
+    let changed = format!(
+        r#"<w:tc><w:tcPr><w:tcPrChange w:id="2" w:author="a"><w:tcPr><w:cellDel w:id="3" w:author="a"/></w:tcPr></w:tcPrChange></w:tcPr>{}</w:tc>"#,
+        p("kept")
+    );
+    let body = format!(
+        "<w:tbl><w:tr>{}{changed}{}</w:tr></w:tbl>",
+        table_cell("gone", true),
+        table_cell("after", false)
+    );
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(read, [rows(&[&["kept", "after"]])]);
+
+    // a table within a cell that was deleted is of no cell, and the
+    // mark of a cell of a table within a cell is not that of the
+    // cell the table is in
+    let inner = format!(
+        "<w:tbl><w:tr>{}{}</w:tr></w:tbl>",
+        table_cell("inner gone", true),
+        table_cell("inner kept", false)
+    );
+    let body = format!(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr><w:cellDel w:id="4" w:author="a"/></w:tcPr>{}{inner}</w:tc><w:tc>{}{inner}</w:tc></w:tr></w:tbl>"#,
+        p("outer gone"),
+        p("outer kept")
+    );
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(read, [rows(&[&["outer kept inner kept"]])]);
+
+    // a row of which every cell was deleted is no row of its table,
+    // and a table that has no other row is no block
+    let body = format!(
+        "<w:tbl><w:tr>{}{}</w:tr><w:tr>{}</w:tr></w:tbl><w:tbl><w:tr>{}</w:tr></w:tbl>",
+        table_cell("gone", true),
+        table_cell("gone too", true),
+        table_cell("the first row", false),
+        table_cell("gone", true)
+    );
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(read, [rows(&[&["the first row"]])]);
+}
+
 #[test]
 fn the_former_properties_of_a_paragraph_are_not_its_properties() {
     let body = [
