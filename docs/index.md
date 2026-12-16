@@ -851,7 +851,13 @@ that were changed in the file of the index, and of a file that is
 no index of a directory. It names the index as the file to write,
 by its path and by a hard link to it in another directory: the
 command ends with 2, the file has the bytes it had, and `check`
-accepts it.
+accepts it. On Unix it runs the command in a process that writes no
+file beyond 1024 bytes, for an original of 12288: the status is 4, a
+file that was there has the bytes it had, none is there where none
+was, also through a symbolic link, and the directory has no other
+file; with room for the bytes the file that the link names is
+written, with the mode it had, and a pipe with a name is written
+where it is and is a pipe still.
 `tests/index_skipped.rs` indexes a directory with a workbook, a
 document and a picture that are read beside eleven files that are
 not: a workbook and a document whose XML is cut, a package that is

@@ -307,8 +307,19 @@ records were made. It prints:
 ```
 
 with the number of the bytes it wrote and their SHA-256, the whole
-64 digits. `OUTPUT` is made, or written over if it is there; it is
-not written when the command fails.
+64 digits. `OUTPUT` is made, or takes the place of the file that is
+there, and only whole: the bytes are written to a new file beside
+it, `.aildb-original.<process>.<number>.tmp` in its directory, which
+is synced and then given the name `OUTPUT`. When the command fails,
+also while it writes, as on a disk that is full, that file is
+removed: a file that was `OUTPUT` has the bytes it had, and where
+none was there is none. A command that is killed while it writes
+may leave the file of that name beside `OUTPUT`, which is of no
+use. So the directory of `OUTPUT` is one that a file can be made
+in. The file that takes the place of another has its mode; through
+a symbolic link the file that the link names is the one written,
+and the link stays. What is there and is no regular file, a pipe or
+a device as `/dev/stdout`, is written where it is.
 
 The bytes are summed before they are written: bytes that have
 another CRC-32 than the root of the index says end the command with

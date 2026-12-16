@@ -273,3 +273,146 @@ fn a_hard_link_to_the_index_is_not_written() {
     assert_eq!(get(&link, "doc.txt", &to).code, Some(0));
     assert_eq!(std::fs::read(&to).unwrap(), b"a zebra has stripes\n");
 }
+
+/// `aildb original FILE PATH -o TO` in a process that writes no file
+/// beyond `most` bytes: a write that would go further is ended with
+/// an error where it is, and not with the signal that ends the
+/// process.
+#[cfg(unix)]
+fn get_within(file: &Path, path: &str, to: &Path, most: u64) -> Ran {
+    use std::os::unix::process::CommandExt;
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_aildb"));
+    command
+        .args([
+            "original".as_ref(),
+            file.as_os_str(),
+            path.as_ref(),
+            "-o".as_ref(),
+            to.as_os_str(),
+        ])
+        .env_remove("AILDB_DEVICE");
+    // what is run between the fork and the exec is of the child
+    // alone, and is three calls of the system that a handler of a
+    // signal may make: they change what the system keeps for that
+    // process and touch no memory but a value of the stack. A signal
+    // that is ignored is ignored still after the exec
+    unsafe {
+        command.pre_exec(move || {
+            if libc::signal(libc::SIGXFSZ, libc::SIG_IGN) == libc::SIG_ERR {
+                return Err(std::io::Error::last_os_error());
+            }
+            let mut now = std::mem::zeroed::<libc::rlimit>();
+            if libc::getrlimit(libc::RLIMIT_FSIZE, &mut now) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            now.rlim_cur = (most as libc::rlim_t).min(now.rlim_max);
+            if libc::setrlimit(libc::RLIMIT_FSIZE, &now) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let o = command.output().unwrap();
+    Ran {
+        code: o.status.code(),
+        out: String::from_utf8(o.stdout).unwrap(),
+        err: String::from_utf8(o.stderr).unwrap(),
+    }
+}
+
+/// The names of the files of a directory, in their order.
+#[cfg(unix)]
+fn names(at: &Path) -> Vec<String> {
+    let mut names: Vec<_> = std::fs::read_dir(at)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// A write that is not whole leaves the file that was there as it
+/// was, and none where none was. The write is ended by the limit of
+/// the length of a file, which is set for the command alone.
+#[cfg(unix)]
+#[test]
+fn a_write_that_fails_leaves_what_was_there() {
+    use std::os::unix::fs::PermissionsExt;
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "review data\n".repeat(1024);
+    std::fs::write(dir.join("doc.txt"), &text).unwrap();
+    assert_eq!(index(&dir, &["-m", "fake:16"]).code, Some(0));
+    let out = top.path().join("out");
+    std::fs::create_dir(&out).unwrap();
+    let to = out.join("out.txt");
+
+    // a file that was there, with a mode of its own
+    std::fs::write(&to, b"prior contents").unwrap();
+    std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o640)).unwrap();
+    let r = get_within(&dir, "doc.txt", &to, 1024);
+    assert_eq!(r.code, Some(4), "{}", r.err);
+    assert_eq!(r.out, "");
+    assert!(
+        r.err
+            .starts_with(&format!("aildb: cannot write {}: ", to.display())),
+        "{}",
+        r.err
+    );
+    assert_eq!(std::fs::read(&to).unwrap(), b"prior contents");
+    // and nothing beside it
+    assert_eq!(names(&out), ["out.txt"]);
+
+    // no file where none was
+    std::fs::remove_file(&to).unwrap();
+    let r = get_within(&dir, "doc.txt", &to, 1024);
+    assert_eq!(r.code, Some(4), "{}", r.err);
+    assert_eq!(r.out, "");
+    assert_eq!(names(&out), [""; 0]);
+
+    // through a symbolic link: the file it names is as it was, and
+    // the link is one still
+    let named = out.join("named.txt");
+    std::fs::write(&named, b"prior contents").unwrap();
+    std::os::unix::fs::symlink("named.txt", &to).unwrap();
+    assert_eq!(get_within(&dir, "doc.txt", &to, 1024).code, Some(4));
+    assert_eq!(std::fs::read(&named).unwrap(), b"prior contents");
+    assert_eq!(names(&out), ["named.txt", "out.txt"]);
+
+    // the limit is what ended them: with room for the bytes the
+    // file is written whole, where the link names it and with the
+    // mode it had
+    std::fs::set_permissions(&named, std::fs::Permissions::from_mode(0o640)).unwrap();
+    let r = get_within(&dir, "doc.txt", &to, 1 << 20);
+    assert_eq!((r.code, r.err.as_str()), (Some(0), ""));
+    assert_eq!(std::fs::read(&named).unwrap(), text.as_bytes());
+    assert!(std::fs::symlink_metadata(&to).unwrap().is_symlink());
+    let mode = std::fs::metadata(&named).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o640);
+    assert_eq!(names(&out), ["named.txt", "out.txt"]);
+
+    // what is no regular file is written where it is, and stays
+    // what it was: a pipe with a name, which is read here
+    let pipe = out.join("pipe");
+    let c = std::ffi::CString::new(pipe.as_os_str().as_encoded_bytes()).unwrap();
+    // the call reads the path, which ends with a zero
+    assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+    // opened so that neither the open nor a read waits for a writer
+    let mut from = {
+        use std::os::unix::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&pipe)
+            .unwrap()
+    };
+    let r = get(&dir, "doc.txt", &pipe);
+    assert_eq!((r.code, r.err.as_str()), (Some(0), ""));
+    let mut got = Vec::new();
+    std::io::Read::read_to_end(&mut from, &mut got).unwrap();
+    assert_eq!(got, text.as_bytes());
+    use std::os::unix::fs::FileTypeExt;
+    assert!(std::fs::metadata(&pipe).unwrap().file_type().is_fifo());
+    assert_eq!(names(&out), ["named.txt", "out.txt", "pipe"]);
+}

@@ -418,6 +418,24 @@ refused by the command itself.
   write is not opened to be looked at. Rejected: the numbers read
   with `std` on Unix alone, which leaves Windows with the paths.
   Waits for review.
+- **An original is written beside the file and takes its name
+  when it is whole** (2026-12-16). `aildb original` wrote into the
+  file it was given, which cut what was there before the first
+  byte: a write that failed, as on a full disk, left a part of the
+  original in the place of the file of before. The bytes go now to
+  a new file of the same directory, made under a name that no file
+  has, which is synced and renamed over the file, and removed if a
+  byte is not written. The directory is that of the file because a
+  rename is one step only within a volume. A symbolic link is
+  followed, and what is no regular file is written where it is: a
+  rename would put a file in the place of `/dev/null` or of a pipe.
+  The price is that the directory must take a new file, where a
+  file that could be written in a directory that could not was
+  enough before. Rejected: to write in place where the directory
+  refuses a new file, which gives the old loss back without a word;
+  and a stop point for the write that fails, since the limit of the
+  length of a file, set for the child of a test alone, has the
+  system refuse it. Waits for review.
 - **What a reader cannot read is said, and a run goes on**
   (2026-12-15). A reader gives its chunks or a line that says why
   not, and the run keeps the path and the line beside the manifest

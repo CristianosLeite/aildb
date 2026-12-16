@@ -1,7 +1,7 @@
 //! `aildb original FILE PATH -o OUTPUT`.
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -33,8 +33,7 @@ pub fn run(file: &Path, path: &str, output: &Path, out: &mut dyn Write) -> Resul
             output.display()
         )));
     }
-    std::fs::write(output, bytes)
-        .map_err(|e| Error::io(format!("cannot write {}", output.display()), e))?;
+    write(output, bytes).map_err(|e| Error::io(format!("cannot write {}", output.display()), e))?;
     let sum: String = Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -58,4 +57,72 @@ pub fn run(file: &Path, path: &str, output: &Path, out: &mut dyn Write) -> Resul
 fn is_index(index: &Path, output: &Path) -> bool {
     std::fs::metadata(output).is_ok_and(|m| m.is_file())
         && same_file::is_same_file(index, output).unwrap_or(false)
+}
+
+/// `bytes` as the file `output`, whole or not at all: they are
+/// written to a new file beside it, which takes its name when every
+/// byte is written and synced, and is removed if one is not. So a
+/// write that fails leaves the file that was there as it was, and
+/// none where none was.
+///
+/// What is there and is no regular file, a pipe or a device, is
+/// written where it is: it keeps nothing that a write could spoil,
+/// and a file is not to take its place. A symbolic link is followed,
+/// as a write to its path would follow it: the new file is beside
+/// the file it names, and the link stays.
+fn write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let there = std::fs::metadata(output).ok();
+    let link = std::fs::symlink_metadata(output).is_ok_and(|m| m.file_type().is_symlink());
+    let place = match (&there, link) {
+        (Some(m), _) if !m.is_file() => return std::fs::write(output, bytes),
+        (Some(_), true) => output.canonicalize()?,
+        // a link that names no file is written through, for the
+        // file it names to be made
+        (None, true) => return std::fs::write(output, bytes),
+        (_, false) => output.to_path_buf(),
+    };
+    let dir = match place.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
+    };
+    let (temporary, mut file) = temporary(dir)?;
+    let written = file
+        .write_all(bytes)
+        .and_then(|()| {
+            // the file that was there gives its mode to the one that
+            // takes its place, where the system has one to give: a
+            // system that refuses has the mode of a new file
+            if let Some(m) = &there {
+                let _ = file.set_permissions(m.permissions());
+            }
+            file.sync_all()
+        })
+        .and_then(|()| {
+            drop(file);
+            std::fs::rename(&temporary, &place)
+        });
+    if written.is_err() {
+        // nothing more can be done for a file that is not removed
+        let _ = std::fs::remove_file(&temporary);
+    }
+    written
+}
+
+/// A new file of `dir` under a name that no file of it has, open to
+/// be written: the name has the number of the process, and a number
+/// that is counted up while a file of the name is there.
+fn temporary(dir: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
+    let mut n = 0u32;
+    loop {
+        let path = dir.join(format!(".aildb-original.{}.{n}.tmp", std::process::id()));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < u32::MAX => n += 1,
+            Err(e) => return Err(e),
+        }
+    }
 }
