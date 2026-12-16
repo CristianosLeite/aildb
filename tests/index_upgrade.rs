@@ -432,7 +432,7 @@ fn a_text_that_was_said_as_a_pdf_file_is_read_again_as_a_text() {
     assert_eq!((done.files, done.records), (4, 5));
     assert_eq!(sources(&dir), now);
     let (_, rules) = manifest(&dir);
-    assert_eq!((rules.readers["text"], rules.stale.len()), (3, 0));
+    assert_eq!((rules.readers["text"], rules.stale.len()), (4, 0));
 
     // and then every file is as the index has it
     let bytes = std::fs::read(dir.join(".aildb")).unwrap();
@@ -448,6 +448,13 @@ fn a_text_that_was_said_as_a_pdf_file_is_read_again_as_a_text() {
 /// text are kept. The index has one segment without data, of the
 /// engine of the tests and no prefix.
 fn as_of_texts_cut_at_every_blank_line(dir: &Path, limits: Limits) {
+    as_of_texts_cut_so_by(dir, limits, 2);
+}
+
+/// The same with the number `reader` for the reader of texts in the
+/// manifest: 3 is what a run of that number left that published the
+/// list of its readers and ended before the batch of a text.
+fn as_of_texts_cut_so_by(dir: &Path, limits: Limits, reader: u64) {
     use aildb::embed::{Embedder, Kind};
     let path = dir.join(".aildb");
     let (header, vectors, records, sections) = {
@@ -498,7 +505,7 @@ fn as_of_texts_cut_at_every_blank_line(dir: &Path, limits: Limits) {
             let entry = files.iter_mut().find(|f| f[0] == json!(p)).unwrap();
             entry[4] = json!(chunks.len());
         }
-        v["readers"]["text"] = json!(2);
+        v["readers"]["text"] = json!(reader);
         sections.insert(MANIFEST.to_string(), v.to_string().into_bytes());
         (header, vectors, records, sections)
     };
@@ -589,7 +596,7 @@ fn a_text_that_was_cut_at_a_blank_line_after_a_few_words_is_cut_again() {
     );
     assert_eq!(names(&dir), now);
     let (_, rules) = manifest(&dir);
-    assert_eq!((rules.readers["text"], rules.stale.len()), (3, 0));
+    assert_eq!((rules.readers["text"], rules.stale.len()), (4, 0));
 
     // and then every file is as the index has it
     let bytes = std::fs::read(dir.join(".aildb")).unwrap();
@@ -640,7 +647,7 @@ fn a_text_of_before_whose_batch_failed_is_cut_again_when_it_is_as_it_was() {
     assert_eq!(kept.len(), aildb::index::BATCH + 2);
     assert!(kept.contains(&"z.txt:1-2".to_string()));
     let (_, rules) = manifest(&dir);
-    assert_eq!(rules.readers["text"], 3);
+    assert_eq!(rules.readers["text"], 4);
     assert!(rules.stale.contains("z.txt"));
 
     // the text as the index has it: it is read all the same, and
@@ -660,6 +667,63 @@ fn a_text_of_before_whose_batch_failed_is_cut_again_when_it_is_as_it_was() {
     run(&other, &options, &mut |_| {}).unwrap();
     assert_eq!(names(&dir), names(&other));
     assert!(names(&dir).contains(&"z.txt:1-3".to_string()));
+
+    // and then every file is as the index has it
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((done.unchanged, done.embedded), (2, 0));
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+}
+
+/// An index whose list names the reader of texts by its number 3 may
+/// have a text as the reader of the number 2 cut it, with nothing
+/// that says it is to be read again: a run of the number 3 published
+/// the list with its first batch and ended before the batch of that
+/// text, and the text is as the index has it. A run reads the texts
+/// of such an index for the two cuts: the one that is cut otherwise
+/// is embedded again, the one whose two cuts are the same is not,
+/// and the records are those of an index that is made now.
+#[test]
+fn a_text_of_an_index_of_the_reader_3_that_is_cut_as_before_is_cut_again() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let limits = Limits {
+        lines: 4,
+        bytes: 400,
+    };
+    std::fs::write(dir.join("z.txt"), "Title\n\nBody\n").unwrap();
+    std::fs::write(dir.join("same.txt"), "a zebra has stripes\n").unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        store: Some(false),
+        lines: Some(limits.lines),
+        bytes: Some(limits.bytes),
+        ..Default::default()
+    };
+    run(&dir, &options, &mut |_| {}).unwrap();
+    let now = names(&dir);
+    assert_eq!(now, ["same.txt:1-1", "z.txt:1-3"]);
+    as_of_texts_cut_so_by(&dir, limits, 3);
+    assert_eq!(names(&dir), ["same.txt:1-1", "z.txt:1-2", "z.txt:3-3"]);
+    let (_, rules) = manifest(&dir);
+    assert_eq!((rules.readers["text"], rules.stale.len()), (3, 0));
+
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert!(!done.rebuilt);
+    assert_eq!((done.changed, done.unchanged, done.embedded), (1, 1, 1));
+    assert_eq!(names(&dir), now);
+    let (_, rules) = manifest(&dir);
+    assert_eq!((rules.readers["text"], rules.stale.len()), (4, 0));
+
+    // the records of an index of the same files that is made now
+    let other = top.path().join("other");
+    std::fs::create_dir(&other).unwrap();
+    for name in ["same.txt", "z.txt"] {
+        std::fs::copy(dir.join(name), other.join(name)).unwrap();
+    }
+    run(&other, &options, &mut |_| {}).unwrap();
+    assert_eq!(names(&dir), names(&other));
 
     // and then every file is as the index has it
     let bytes = std::fs::read(dir.join(".aildb")).unwrap();

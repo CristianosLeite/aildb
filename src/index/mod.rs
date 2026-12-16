@@ -1077,8 +1077,12 @@ pub fn run_with(
     // there now only if the chunk has a least number of words: every
     // file that has records and that may be one the reader of texts
     // gave the chunks of is read, and one that is cut otherwise than
-    // it was is embedded again, the others keep their records
-    let recut = rules.readers.get(extract::Text.format()).copied() < Some(3);
+    // it was is embedded again, the others keep their records. An
+    // index of the number 3 is read so too: a run of that number
+    // that ended before its last batch may have left a text as it
+    // was cut before with nothing that says so, and the texts it has
+    // cut already are embedded once more if the two cuts differ
+    let recut = rules.readers.get(extract::Text.format()).copied() < Some(4);
     let readers = extract::versions();
     touched |= old.is_some() && rules.readers != readers;
     rules.readers = readers;

@@ -633,9 +633,11 @@ What is done, under the step of `TODO.md` it was an item of.
   1/place 0.867 where it was 0.754, and no query had a worse place.
   `make eval-pt` with nomic-embed-text had 24 of 56 first before
   and after and a mean reciprocal rank of 0.5647 where it was
-  0.5641. The reader of texts has the number 3, and an index of
+  0.5641. The reader of texts has the number 4, and an index of
   before has its texts read once and those that are cut otherwise
-  embedded again (`docs/evaluation.md`, `docs/index.md`,
+  embedded again; the number 3 was of the revisions of the branch
+  in which a run that ended before the batch of a text could leave
+  it as it was cut before (`docs/evaluation.md`, `docs/index.md`,
   2026-12-16).
 
 ## 10. Distribution

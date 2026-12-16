@@ -412,6 +412,27 @@ refused by the command itself.
   then of this reader. Rejected: to compare the two cuts of the
   bytes that the file has now, which says nothing of the records.
   Waits for review.
+- **The reader of texts has the number 4** (2026-12-16). The list
+  of the files to read again keeps a file that waits for its batch
+  only since the decision above. A run of a revision before it,
+  whose reader of texts had the number 3 already, published the
+  list as of that number with its first batch, and when it ended
+  before the batch of a text that was then written back, the index
+  has the number 3, the text as the number 2 cut it and nothing
+  that says so: the two cuts were compared only for a number below
+  3. No release has that number, only revisions of the branch that
+  the desktop named. With the number 4 the texts of an index of
+  the number 3 are read for the two cuts as those of an older one
+  are, once, and one whose cuts differ is embedded again. Such an
+  index does not say by which cut the records of a text are, so
+  the texts it has cut as they are cut now are embedded once more
+  too if their cuts differ; one whose cuts are the same is not.
+  Rejected: to say in the documents that an index of those
+  revisions is made anew, which leaves a wrong passage in an index
+  with no word of it; to compare the number of the records of a
+  file with the chunks of each cut, which two cuts of the same
+  number of chunks defeat. `tests/index_upgrade.rs` writes such an
+  index. Waits for review.
 - **The reader of JPEG has the number 4** (2026-12-16). The walk
   of `embed::check` took a file that ends in its frame for one the
   reader refuses, and the reader reads a byte after the last one
@@ -813,7 +834,8 @@ refused by the command itself.
   before (`cut_with` with 0), since a greater number of the reader
   of PDF files embeds every PDF file of an index again, and the
   chunks of a workbook and of a document begin with what they are
-  under already. The reader of texts has the number 3. It names
+  under already. The reader of texts had the number 3 for it, and
+  has the number 4 since (above). It names
   every file, so a run that finds a smaller number does not read
   again the files it names, which would embed the whole index: it
   reads each file that has records, but one that is named as a

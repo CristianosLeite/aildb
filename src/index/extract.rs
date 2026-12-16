@@ -121,9 +121,14 @@ impl FileExtractor for Text {
     /// are embedded again. 3 since a chunk that a blank line ends has
     /// a least number of words (`chunk::LEAST_WORDS`): the texts are
     /// read again for it, and only those that are cut otherwise than
-    /// they were are embedded again.
+    /// they were are embedded again. 4 since a run that reads an
+    /// index of older readers keeps a file that waits for its batch
+    /// among those that are read again: a run of the number 3 that
+    /// ended before the batch of a text may have left its records as
+    /// they were cut before, which nothing in its index says, so the
+    /// texts of such an index are read for the two cuts once more.
     fn version(&self) -> u64 {
-        3
+        4
     }
 
     fn names(&self, _: &str) -> bool {

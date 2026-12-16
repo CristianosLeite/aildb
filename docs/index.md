@@ -567,9 +567,13 @@ is embedded. The two readers of a ZIP package each name both of its ends, so
 a file named `.docx` is read again with the workbooks.
 
 The reader of texts is chosen for every file that no other reader
-takes, so it is not asked which files it names. Its number is 3
-since a blank line ends no chunk of a few words
-([how a file is cut](#how-a-file-is-cut)). A run that finds a list
+takes, so it is not asked which files it names. Its number is 4:
+it was 3 since a blank line ends no chunk of a few words
+([how a file is cut](#how-a-file-is-cut)), and a list that names
+the number 3 may be of a run that ended before the batch of a text
+and left it as it was cut before, with nothing that says so, which
+a run did until the files that wait for a batch were kept among
+those to read again (below). A run that finds a list
 with a smaller number for it, or none, reads once every file that
 has records, but one that is named as a workbook, a document or a
 picture and begins as one: a text is cut as it was and as it is now,
@@ -580,7 +584,10 @@ read too, since it is a text all the same if it is not read as a PDF
 file: such a text is cut again as any other, and a PDF file keeps
 its records. A text of more than 1048576 bytes is read in parts
 for each of the two cuts, and their chunks are compared by their
-lines and lengths, of which none is held.
+lines and lengths, of which none is held. In an index of the number
+3 the texts whose two cuts differ are embedded once more, also
+those that it has cut as they are cut now: its records do not say
+by which cut they are.
 
 The readers of `png` and of `jpeg` have the number 2 since
 2026-12-16, and the one of `jpeg` the number 4 since later changes
