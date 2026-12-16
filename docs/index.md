@@ -570,6 +570,19 @@ it writes for that alone if for nothing else. Its bytes are in the
 file until it is written again, as those of a file that this version
 found gone ([`compact`](usage.md#compact)).
 
+After a run of an older aildb the first root of a run of this
+version names no original but those the run has kept again by then:
+it takes every original out of that root and puts each back when it
+has read the file and found the bytes the index has the SHA-256 of.
+That root says by its rules that the list is of this version, and a
+run that finds the list so asks of an original only that it is
+there and as long as its file. A run keeps the originals again part
+by part, a root after each 256 MiB of them, so a run that is ended
+between two parts leaves the files it did not come to without an
+original, and not with one of other bytes that are as many: the
+next run keeps theirs, and until then `aildb original` says of each
+that the next run keeps it.
+
 ## Another configuration
 
 The vectors and the records of an index are of its model, by the
@@ -822,7 +835,14 @@ made anew for the other choice has them or has none. An index from
 which every original was taken, as one of aildb 0.3 has none, gets
 them at the next run, which embeds only the file that changed; so
 do one whose list names originals where the file has none, and one
-that has an original of other bytes under a list of the rules 2. An
+that has an original of other bytes under a list of the rules 2.
+`tests/index_original_ended.rs` has such an index of two files, the
+original of the second of the bytes it had before and as many, and
+a run that publishes after each original, by a point of the tests,
+and is told to end at its first root: that root names the original
+of the first file alone, the next run keeps the second and embeds
+nothing, `aildb original` writes the bytes the file has, and the
+run after it writes nothing. An
 index as a run of aildb 0.3.2 leaves it that found one of three
 files gone, or written with no byte, written by the test with the
 library, names two originals after the next run, and after `compact`

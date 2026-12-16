@@ -1,7 +1,7 @@
 ---
 title: The index of a directory
 last-verified: 2026-12-16
-sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs, tests/index_original.rs, src/cli/original.rs, tests/cli_original.rs
+sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs, tests/index_original.rs, tests/index_original_ended.rs, src/cli/original.rs, tests/cli_original.rs
 status: current
 ---
 
@@ -403,6 +403,33 @@ refused by the command itself.
   those of another, and would leave the bytes named until then; and
   to count them in `removed`, which is the files that went away
   since the list was written. Waits for review.
+- **After a run of an older aildb the first root names only the
+  originals that were kept again** (2026-12-16). Such a run leaves
+  the original of a file that it found changed as it was, so this
+  version keeps every original again, a root after each 256 MiB.
+  The first of those roots has the list with the rules of this
+  version, by which the next run knows that the originals are its
+  own and asks of each only its length: a run that was ended after
+  that root left the originals it had not come to as the older run
+  left them, and one of other bytes that were as many was never
+  kept again, while `original` refused it by its sum. So a run that
+  finds the list of older rules takes every original out of its
+  first root, and `keep` puts each back with the bytes that were
+  read. It fits the originals of paths without a record, which
+  leave with the same root whatever the rules. It costs no byte
+  more, since each original was written again already, and a run
+  that is ended leaves files without an original until the next
+  one, where they had one that might be of other bytes. Rejected:
+  the paths that are still to be kept written beside the list,
+  which is a new member of the manifest and a set to keep true at
+  every publication for what the absence of an original says
+  already; and the sum of every original compared at each run,
+  which reads every original of an index each time. A run that is
+  told to end while it keeps originals again says `stopped` now,
+  also when it had published all it kept. The test has the run
+  publish after each original by the point `originals-held` of
+  `hook::fails`, since files of 256 MiB are no test. Waits for
+  review.
 - **The file an original is written to is not the index, by the
   file and not by its path** (2026-12-16). `aildb original` maps the
   index and writes bytes of the mapping, so a file that is the index

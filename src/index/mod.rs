@@ -1364,17 +1364,34 @@ pub fn run_with(
     for p in &orphans {
         writer.detach(p);
     }
+    // after a run of an aildb before 0.4.0 no original is known to
+    // be the bytes of its records, and the first root of this run
+    // says by its rules that the list is of this version: a run that
+    // finds it so asks of an original only that it is there and as
+    // long as its file. So every original leaves the index with that
+    // root, and each is of it again when this run has read its file
+    // and kept its bytes. A run that is ended between the two leaves
+    // the others without one, which the next run sees and keeps
+    if older {
+        for p in originals.keys() {
+            writer.detach(p);
+        }
+    }
     let mut published = false;
     // the originals that the index lacks, published as they come to
     // many bytes, and the last of them with the first batch
     let mut waiting = 0;
     for (p, filed) in &missing {
         if stopped() {
+            // the originals that are left are the next run's
+            summary.stopped = true;
             break;
         }
         keep(&mut writer, &dir.join(p), p, filed)?;
         waiting += filed.bytes;
-        if waiting >= ORIGINALS {
+        // a test says that the bytes are too many already, where it
+        // would need files of 256 MiB to have them so
+        if waiting >= ORIGINALS || crate::hook::fails("originals-held") {
             writer
                 .sections()
                 .insert(CONFIG.to_string(), config.encode());
