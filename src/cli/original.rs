@@ -85,16 +85,21 @@ fn is_index(index: &Path, output: &Path) -> std::io::Result<bool> {
 /// written where it is: it keeps nothing that a write could spoil,
 /// and a file is not to take its place. A symbolic link is followed,
 /// as a write to its path would follow it: the new file is beside
-/// the file it names, and the link stays.
+/// the file it names, and the link stays. So it is for a link that
+/// names a file that is not there, which is made as a new file is,
+/// whole or not at all. Where the system does not say what is
+/// there, or what a link names, nothing is written.
 fn write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let there = std::fs::metadata(output).ok();
+    let there = match std::fs::metadata(output) {
+        Ok(m) => Some(m),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e),
+    };
     let link = std::fs::symlink_metadata(output).is_ok_and(|m| m.file_type().is_symlink());
     let place = match (&there, link) {
         (Some(m), _) if !m.is_file() => return std::fs::write(output, bytes),
         (Some(_), true) => output.canonicalize()?,
-        // a link that names no file is written through, for the
-        // file it names to be made
-        (None, true) => return std::fs::write(output, bytes),
+        (None, true) => named(output)?,
         (_, false) => output.to_path_buf(),
     };
     let dir = match place.parent() {
@@ -122,6 +127,32 @@ fn write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
         let _ = std::fs::remove_file(&temporary);
     }
     written
+}
+
+/// The path of the file that the symbolic link `link` names and that
+/// is not there: what the link says, from the directory of the link
+/// when it is no path from the root, and so on while that is a link
+/// too. The system is not asked for it, since it makes a path
+/// canonical only when a file is at its end.
+fn named(link: &Path) -> std::io::Result<PathBuf> {
+    let mut at = link.to_path_buf();
+    // as many links as a system follows in one path, and more than
+    // any path that is no loop has
+    for _ in 0..40 {
+        match std::fs::symlink_metadata(&at) {
+            Ok(m) if m.file_type().is_symlink() => {
+                let to = std::fs::read_link(&at)?;
+                at = match at.parent() {
+                    Some(dir) => dir.join(to),
+                    None => to,
+                };
+            }
+            Ok(_) => return Ok(at),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(at),
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::other("too many symbolic links"))
 }
 
 /// A new file of `dir` under a name that no file of it has, open to

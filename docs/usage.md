@@ -318,8 +318,13 @@ may leave the file of that name beside `OUTPUT`, which is of no
 use. So the directory of `OUTPUT` is one that a file can be made
 in. The file that takes the place of another has its mode; through
 a symbolic link the file that the link names is the one written,
-and the link stays. What is there and is no regular file, a pipe or
-a device as `/dev/stdout`, is written where it is.
+and the link stays. A link that names a file that is not there has
+that file made as a new one is, beside where the link names it and
+only whole; a link whose file cannot be found, in a directory that
+is not there or through links that name each other, ends the
+command with 4, and nothing is made. What is there and is no
+regular file, a pipe or a device as `/dev/stdout`, is written where
+it is.
 
 The bytes are summed before they are written: bytes that have
 another CRC-32 than the root of the index says end the command with

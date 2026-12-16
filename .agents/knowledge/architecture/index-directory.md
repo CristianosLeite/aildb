@@ -480,6 +480,22 @@ refused by the command itself.
   and a stop point for the write that fails, since the limit of the
   length of a file, set for the child of a test alone, has the
   system refuse it. Waits for review.
+- **A link to a file that is not there is written as a new file
+  is** (2026-12-16). `aildb original` wrote through a symbolic link
+  whose file was not there, for the system to make the file: a
+  write that failed left the first bytes of the original where the
+  link names it, a file that looks like one that was written. The
+  command reads now what the link says, from the directory of the
+  link when it is no path from the root and through every link
+  that it names in turn, and writes the new file beside that path
+  and renames it there. The system is not asked for the path, since
+  it makes a path canonical only when a file is at its end. A link
+  that leads nowhere, in a directory that is not there or in a
+  loop, and any error of the question of what is at the path but
+  that nothing is, end the command with 4, and the link and what it
+  names are as they were. Rejected: to remove the file that a write
+  through the link left, which removes a file that another process
+  made there meanwhile. Waits for review.
 - **What a reader cannot read is said, and a run goes on**
   (2026-12-15). A reader gives its chunks or a line that says why
   not, and the run keeps the path and the line beside the manifest

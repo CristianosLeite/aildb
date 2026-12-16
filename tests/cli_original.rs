@@ -488,6 +488,84 @@ fn a_write_that_fails_leaves_what_was_there() {
     assert_eq!(mode & 0o777, 0o640);
     assert_eq!(names(&out), ["named.txt", "out.txt"]);
 
+    // through a symbolic link to a file that is not there: none is
+    // made of a write that fails, beside the link or elsewhere
+    let absent = out.join("absent.txt");
+    let through = out.join("through.txt");
+    std::os::unix::fs::symlink("absent.txt", &through).unwrap();
+    let r = get_within(&dir, "doc.txt", &through, 1024);
+    assert_eq!(r.code, Some(4), "{}", r.err);
+    assert_eq!(r.out, "");
+    assert!(
+        r.err
+            .starts_with(&format!("aildb: cannot write {}: ", through.display())),
+        "{}",
+        r.err
+    );
+    assert!(!absent.exists());
+    assert!(std::fs::symlink_metadata(&through).unwrap().is_symlink());
+    assert_eq!(names(&out), ["named.txt", "out.txt", "through.txt"]);
+    // and with room for the bytes the file is made where the link
+    // names it, whole, and the link is one still
+    let r = get_within(&dir, "doc.txt", &through, 1 << 20);
+    assert_eq!((r.code, r.err.as_str()), (Some(0), ""));
+    assert_eq!(std::fs::read(&absent).unwrap(), text.as_bytes());
+    assert!(std::fs::symlink_metadata(&through).unwrap().is_symlink());
+    assert_eq!(
+        std::fs::read_link(&through).unwrap(),
+        Path::new("absent.txt")
+    );
+    assert_eq!(
+        names(&out),
+        ["absent.txt", "named.txt", "out.txt", "through.txt"]
+    );
+    std::fs::remove_file(&absent).unwrap();
+    std::fs::remove_file(&through).unwrap();
+
+    // a link that names a link, in another directory, that names a
+    // file that is not there: the file is made where the last says
+    let far = top.path().join("far");
+    std::fs::create_dir(&far).unwrap();
+    std::os::unix::fs::symlink("made.txt", far.join("second")).unwrap();
+    std::os::unix::fs::symlink("../far/second", &through).unwrap();
+    assert_eq!(get_within(&dir, "doc.txt", &through, 1024).code, Some(4));
+    assert_eq!(names(&far), ["second"]);
+    let r = get(&dir, "doc.txt", &through);
+    assert_eq!((r.code, r.err.as_str()), (Some(0), ""));
+    assert_eq!(
+        std::fs::read(far.join("made.txt")).unwrap(),
+        text.as_bytes()
+    );
+    assert_eq!(names(&far), ["made.txt", "second"]);
+    assert_eq!(names(&out), ["named.txt", "out.txt", "through.txt"]);
+    std::fs::remove_file(&through).unwrap();
+
+    // links whose file cannot be found are left as they are, and
+    // nothing is made: one in a directory that is not there, and
+    // two that name each other
+    std::os::unix::fs::symlink("none/absent.txt", &through).unwrap();
+    let r = get(&dir, "doc.txt", &through);
+    assert_eq!(r.code, Some(4), "{}", r.err);
+    assert_eq!(names(&out), ["named.txt", "out.txt", "through.txt"]);
+    std::fs::remove_file(&through).unwrap();
+    std::os::unix::fs::symlink("back.txt", &through).unwrap();
+    std::os::unix::fs::symlink("through.txt", out.join("back.txt")).unwrap();
+    let r = get(&dir, "doc.txt", &through);
+    assert_eq!(r.code, Some(4), "{}", r.err);
+    assert_eq!(r.out, "");
+    for (link, to) in [
+        (&through, "back.txt"),
+        (&out.join("back.txt"), "through.txt"),
+    ] {
+        assert_eq!(std::fs::read_link(link).unwrap(), Path::new(to));
+    }
+    assert_eq!(
+        names(&out),
+        ["back.txt", "named.txt", "out.txt", "through.txt"]
+    );
+    std::fs::remove_file(&through).unwrap();
+    std::fs::remove_file(out.join("back.txt")).unwrap();
+
     // what is no regular file is written where it is, and stays
     // what it was: a pipe with a name, which is read here
     let pipe = out.join("pipe");
