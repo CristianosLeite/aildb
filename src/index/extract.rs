@@ -309,8 +309,14 @@ impl FileExtractor for Jpeg {
     }
 
     /// 2 since the same day and for the same as the reader of PNG.
+    /// 3 since the engine makes no points of a file that has a
+    /// segment which cannot be read before its first scan, or no
+    /// scan (`embed::check`): an index of the number 2 may have the
+    /// record of such a file, with a vector of points that were not
+    /// read, so every file that the format names is tried again,
+    /// once.
     fn version(&self) -> u64 {
-        2
+        3
     }
 
     fn names(&self, path: &str) -> bool {

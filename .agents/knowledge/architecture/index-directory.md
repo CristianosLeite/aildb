@@ -396,6 +396,24 @@ refused by the command itself.
   version of it that older builds refuse, for what one run mends.
   `tests/index_upgrade.rs` writes the index of before with another
   vector for a picture. Waits for review.
+- **The reader of JPEG has the number 3** (2026-12-16). Since the
+  same day the engine makes no points of a file of JPEG that has a
+  segment which cannot be read before its first scan, or no scan
+  (`embedding.md`); before, stb_image gave points of such a file
+  when the segment was after the frame, and a vector was made of
+  them. An index that a build of the number 2 made has the record
+  of such a file, and the file is as the index has it, so no run
+  read it again. With the number 3 every file that the format
+  names in such an index is read and every picture of JPEG
+  embedded again, once; the file that is none has no record and
+  is said among `skipped`. The reader of PNG stays 2: nothing of
+  what is made of a file of PNG changed. Only the files that the
+  walk refuses could be tried again, which costs no model; that
+  is not done, since the number of a reader is what a run has to
+  know of an older index, and the builds of the number 2 are
+  those of one day of a version that is not released.
+  `tests/index_upgrade.rs` writes the index of the number 2 with
+  the record of such a file.
 - **The original of a file is copied from the file, and only if it
   is what was read** (2026-12-15). The bytes are read once more
   from the directory when the records of the file are written, in

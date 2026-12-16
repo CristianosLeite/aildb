@@ -157,9 +157,11 @@ members. What is new and changes no program:
   JPEG are no picture, for the files that the reader of llama.cpp
   gives up without a reason and for a file of JPEG of which it
   gives points that it read of no scan.
-- `index::extract::versions` gives 2 for `png` and for `jpeg`, where
-  a build of this version before 2026-12-16 gave 1: a run on an
-  index of such a build embeds every picture of it again, once
+- `index::extract::versions` gives 2 for `png` and 3 for `jpeg`,
+  where a build of this version before 2026-12-16 gave 1 for both
+  and builds of that day gave 2 for `jpeg`: a run on an index of
+  such a build embeds again, once, every picture of it whose reader
+  had a smaller number
   ([index.md](index.md#an-index-of-another-version)).
 
 aildb-desktop at its branch `card-memory-limit`, which was written

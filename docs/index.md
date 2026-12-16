@@ -546,7 +546,7 @@ that is ended leaves the rest for the next.
 
 Since the rules 3 the list names the readers its files were read
 by, each by its format with a number (`"readers"`, as
-`{"docx":1,"jpeg":2,"pdf":1,"png":2,"text":3,"xlsx":1}`). A reader that gives
+`{"docx":1,"jpeg":3,"pdf":1,"png":2,"text":3,"xlsx":1}`). A reader that gives
 other chunks of the same bytes than it did, or whose chunks the
 engine embeds otherwise than it did, has a greater number
 (`FileExtractor::version`), and a format that the list does not name
@@ -583,7 +583,8 @@ for each of the two cuts, and their chunks are compared by their
 lines and lengths, of which none is held.
 
 The readers of `png` and of `jpeg` have the number 2 since
-2026-12-16. What they say of a file is what they said; what the
+2026-12-16, and the one of `jpeg` the number 3 since a later change
+of that day, which is said after this. What they say of a file is what they said; what the
 engine does with a picture is not: it gives the model no picture of
 more tokens than the index asks for, where a picture much longer
 than it is high was given whole, and it reads the points itself
@@ -612,6 +613,30 @@ nothing and left the file of the index byte for byte. With the
 executable of the commit before this one the same run embedded the
 copy alone, and the search gave it 0.33345157 and the picture of
 before 0.310062.
+
+The reader of `jpeg` has the number 3 since the engine makes no
+points of a file of JPEG that has, before its first scan, a segment
+which cannot be read, or that has no scan
+([embedding.md](embedding.md#a-model-of-images)): it made a vector
+of such a file when the segment was after the frame, and an index
+of the number 2 has that record of a file that is as the index has
+it. A run that finds a smaller number than 3 reads again every file
+that the format names and embeds again every picture of JPEG, once;
+a file that is none loses its record and is said among `"skipped"`.
+The reader of `png` has the number 2 still, and a picture of PNG in
+an index of the number 2 is not read. Only builds of 2026-12-16
+wrote the number 2. On that day, on the same machine and with the
+same model, the executable of `cargo build` of the commit `81cea9b`
+indexed (`--device cpu -t 4`) a picture of JPEG of 64 by 48 points
+that FFmpeg made, written with its tables after the frame, the same
+with the length of its table of quantization said as 66 where it is
+67, and a picture of PNG: three records. `aildb index` of the
+commit that has this paragraph then counted the two files of JPEG
+in `changed` and the picture of PNG in `unchanged`, embedded one,
+left two records and said the file of the shorter length among
+`"skipped"`; a search found the two pictures and no other record,
+and the next run embedded nothing and left the file of the index
+byte for byte.
 
 The reader of texts has a number too, and names every file, so its
 number has a rule of its own. It is 2 since a text that has the name
@@ -1172,6 +1197,12 @@ same bytes beside it: the run embeds every picture that the engine
 reads, the two have the score that an index made now gives them,
 and the run after it does nothing; and in an index whose model
 embeds no image the picture is read and the engine is asked for
+nothing. And it writes an index again as the reader of JPEG of the
+number 2 left it, with the record of a file whose table after the
+frame says a length of one byte less than it has: the run reads the
+two files of JPEG, embeds the one that is a picture, takes the
+record of the other out and says it among `"skipped"`, reads
+neither the picture of PNG nor the text, and the run after it does
 nothing.
 `tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
 a time and compares the chunks with those of the whole text, lines of

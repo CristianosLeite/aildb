@@ -409,10 +409,11 @@ feature `static-stdcxx` the first is linked in
   same walk, so the pictures of JPEG of the tests have the head of
   a scan after their frame (`jpeg_begun`), and `jpeg_parts` of
   `tests/common/mod.rs` is a picture of 64 by 48 points that the
-  test writes, which Pillow, FFmpeg and stb_image read. The number
-  of the reader of JPEG stays 2, which it has since the same day:
-  an index that a build of that day made of such a file keeps its
-  record until the file is another. Waits for review.
+  test writes, which Pillow, FFmpeg and stb_image read. The
+  reader of JPEG has the number 3 for it, since a change after
+  this one of the same day (`index-directory.md`): an index that a
+  build of the number 2 made of such a file would keep its record
+  until the file is another. Waits for review.
 - **The engine reads the points of a picture with stb_image
   itself** (2026-12-16). It called `MtmdBitmap::from_buffer`, which
   is `mtmd_helper_bitmap_init_from_buf` of llama.cpp

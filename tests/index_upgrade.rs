@@ -605,6 +605,17 @@ fn a_text_that_was_cut_at_a_blank_line_after_a_few_words_is_cut_again() {
 /// it is now has another vector than the one of now. The index has
 /// one segment without data and keeps the bytes of no file.
 fn as_of_pictures_embedded_otherwise(dir: &Path, name: &str, words: &str) {
+    as_of_other_readers(dir, name, words, |v| {
+        v["readers"]["png"] = json!(1);
+        v["readers"]["jpeg"] = json!(1);
+    });
+}
+
+/// The index of `dir` written again with the vector that the engine
+/// gives of `words` for the record `name`, and with its manifest as
+/// `change` makes it. The index has one segment without data and
+/// keeps the bytes of no file.
+fn as_of_other_readers(dir: &Path, name: &str, words: &str, change: impl FnOnce(&mut Json)) {
     use aildb::embed::{Embedder, Kind};
     let path = dir.join(".aildb");
     let (header, vectors, records, sections) = {
@@ -636,8 +647,7 @@ fn as_of_pictures_embedded_otherwise(dir: &Path, name: &str, words: &str) {
         assert!(found, "no record {name}");
         let mut sections = index.root().sections.clone();
         let mut v: Json = serde_json::from_slice(&sections[MANIFEST]).unwrap();
-        v["readers"]["png"] = json!(1);
-        v["readers"]["jpeg"] = json!(1);
+        change(&mut v);
         sections.insert(MANIFEST.to_string(), v.to_string().into_bytes());
         (header, vectors, records, sections)
     };
@@ -684,8 +694,8 @@ fn score(dir: &Path, words: &str, name: &str) -> f32 {
     panic!("no record {name}");
 }
 
-/// The readers of pictures have the number 2 since the engine gives
-/// a model no picture of more tokens than were asked for: an index
+/// The readers of pictures have a greater number than 1 since the
+/// engine gives a model no picture of more tokens than were asked for: an index
 /// of the number 1 has, of a picture that is given otherwise now,
 /// the vector of before, and a file with the same bytes that is new
 /// would have another. Every picture of such an index is embedded
@@ -754,7 +764,7 @@ fn a_picture_of_an_index_of_older_readers_of_pictures_is_embedded_again_once() {
         ["a.png", "b.png", "nail.jpg", "notes.txt:1-1"].map(String::from)
     );
     let (_, rules) = manifest(&dir);
-    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 2));
+    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 3));
     assert_eq!(rules.stale.len(), 0);
 
     // and then every file is as the index has it
@@ -793,5 +803,108 @@ fn a_picture_of_older_readers_in_an_index_of_texts_asks_for_no_vector() {
     let bytes = std::fs::read(dir.join(".aildb")).unwrap();
     let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
     assert_eq!((done.unchanged, done.embedded), (2, 0));
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+}
+
+/// The reader of JPEG has the number 3 since the engine makes no
+/// points of a file that has no scan it can read. An index of the
+/// number 2 may have the record of a file whose tables, after its
+/// frame, say another length than they have: its vector is of points
+/// that were not read, and the file is as the index has it, so no
+/// run would look at it. Every file of JPEG of such an index is
+/// tried again, once: that one has no record any longer and is
+/// said, a picture that is one is embedded and found, and a picture
+/// of PNG, whose reader has the number it had, is not read.
+#[test]
+fn a_file_of_jpeg_of_an_index_of_the_reader_2_is_tried_again_once() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let p = common::jpeg_parts();
+    let whole = common::jpeg_of(&[
+        &p.application,
+        &p.frame,
+        &p.quantization,
+        &p.huffman,
+        &p.scan,
+    ]);
+    let short = common::jpeg_of(&[
+        &p.application,
+        &p.frame,
+        &common::jpeg_shorter(&p.quantization, 1),
+        &p.huffman,
+        &p.scan,
+    ]);
+    assert_eq!(whole.len(), short.len());
+    assert!(aildb::embed::check::unread(&short).is_some());
+    // a picture with words, which the engine of the tests embeds
+    let mut nail = common::jpeg_begun(1024, 768, 0xC0, 8);
+    nail.extend_from_slice(b" hammer nail workshop ");
+    std::fs::write(dir.join("nail.jpg"), &nail).unwrap();
+    let mut zebra = common::png_head(640, 480);
+    zebra.extend_from_slice(b" zebra stripes savanna ");
+    std::fs::write(dir.join("zebra.png"), &zebra).unwrap();
+    std::fs::write(dir.join("notes.txt"), b"a giraffe is tall\n").unwrap();
+    // the file as a picture, of which the index has a record
+    std::fs::write(dir.join("short.jpg"), &whole).unwrap();
+    let options = Options {
+        model: Some("fake-images:32".into()),
+        store: Some(false),
+        ..Default::default()
+    };
+    let first = run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!((first.records, first.skipped.len()), (4, 0));
+    let now = score(&dir, "hammer nail workshop", "nail.jpg");
+    aildb::store::compact_as(&dir.join(".aildb"), Some(false)).unwrap();
+
+    // the file with the length of its table of one byte less, and
+    // the index as a reader of the number 2 left it: the record of
+    // the file, and the entry of the bytes that the file has; the
+    // other picture of JPEG with another vector than it has now
+    std::fs::write(dir.join("short.jpg"), &short).unwrap();
+    let modified = aildb::index::tree::modified(&std::fs::metadata(dir.join("short.jpg")).unwrap());
+    let sum = aildb::embed::file_sha256(&dir.join("short.jpg")).unwrap();
+    as_of_other_readers(&dir, "nail.jpg", "the nail of before", |v| {
+        v["readers"]["jpeg"] = json!(2);
+        let files = v["files"].as_array_mut().unwrap();
+        let entry = files
+            .iter_mut()
+            .find(|f| f[0] == json!("short.jpg"))
+            .unwrap();
+        entry[2] = json!(modified.to_string());
+        entry[3] = json!(sum);
+    });
+    assert_ne!(score(&dir, "hammer nail workshop", "nail.jpg"), now);
+    assert!(names(&dir).contains(&"short.jpg".to_string()));
+    let (_, rules) = manifest(&dir);
+    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 2));
+
+    // the two files of JPEG are read: one is embedded, the other
+    // has no record and is said. The picture of PNG and the text
+    // are as the index has them
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert!(!done.rebuilt);
+    assert_eq!((done.added, done.changed, done.unchanged), (0, 2, 2));
+    assert_eq!((done.embedded, done.records, done.skipped.len()), (1, 3, 1));
+    assert_eq!(done.skipped[0].path, "short.jpg");
+    let reason = &done.skipped[0].reason;
+    assert!(
+        reason.contains("another length than its segment says"),
+        "{reason}"
+    );
+    assert_eq!(
+        names(&dir),
+        ["nail.jpg", "notes.txt:1-1", "zebra.png"].map(String::from)
+    );
+    assert_eq!(score(&dir, "hammer nail workshop", "nail.jpg"), now);
+    let (_, rules) = manifest(&dir);
+    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 3));
+    assert_eq!(rules.stale.len(), 0);
+
+    // and then every file is as the index has it
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((done.unchanged, done.embedded, done.records), (4, 0, 3));
+    assert_eq!(done.skipped.len(), 1);
     assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
 }
