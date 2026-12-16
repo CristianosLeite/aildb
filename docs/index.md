@@ -896,7 +896,13 @@ with status 0 and two records, said the two files that are cut in
 `skipped`, each as `it begins as a picture and is not read as one:
 llama.cpp could not read an image: its bytes are no picture that it
 reads`, and counted them in `passed_over`; a second run read no
-file, embedded nothing and said the same two.
+file, embedded nothing and said the same two. Later on that day,
+with the executable of `cargo build` of the commit by which the
+engine reads the points of a picture itself
+([embedding.md](embedding.md#a-model-of-images)), such a directory
+gave the same counts and the same two files in both runs, and the
+reason of the picture that is cut at half its bytes ended with the
+words of the reader, `(outofdata)`.
 
 `tests/index_extract.rs` asks which reader is chosen for a name and
 the bytes a file begins with, and compares what the readers of a

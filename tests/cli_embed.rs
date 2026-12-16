@@ -591,3 +591,74 @@ fn a_model_file_and_texts_of_many_runs() {
         );
     }
 }
+
+/// A picture is read by the engine alone, whatever the machine has:
+/// the reader of pictures of llama.cpp went on, for bytes that it
+/// made no picture of, to start `ffprobe` and `ffmpeg` if the `PATH`
+/// had them, and took what they made of the bytes, so a picture
+/// that ends before its last chunk was embedded on a machine with
+/// FFmpeg and refused on one without. Here the `PATH` has two
+/// programs of those names that write a line when they are started,
+/// and then it has none: the same bytes end the command the same
+/// way, and no program was started. It needs the two files of a
+/// model of images, as `a_model_of_images`, and the scripts are of
+/// Unix.
+#[cfg(all(feature = "llama", unix))]
+#[test]
+#[ignore = "needs a model of images and its projector, named by AILDB_TEST_MODEL and AILDB_TEST_PROJECTOR"]
+fn a_picture_is_read_without_the_programs_of_the_machine() {
+    use std::os::unix::fs::PermissionsExt;
+    let model = std::env::var("AILDB_TEST_MODEL").expect("AILDB_TEST_MODEL names no model file");
+    let Ok(projector) = std::env::var("AILDB_TEST_PROJECTOR") else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let whole = common::png_file(256, 256, |x, y| [x as u8, y as u8, (x ^ y) as u8]);
+    // without its last chunk, `IEND`, of 12 bytes
+    let cut = &whole[..whole.len() - 12];
+    let whole = common::write(dir.path(), "whole.png", &whole);
+    let cut = common::write(dir.path(), "cut.png", cut);
+    // the programs, which say that they were started
+    let tools = dir.path().join("tools");
+    let none = dir.path().join("none");
+    std::fs::create_dir(&tools).unwrap();
+    std::fs::create_dir(&none).unwrap();
+    let started = dir.path().join("started");
+    for name in ["ffmpeg", "ffprobe"] {
+        let file = tools.join(name);
+        let script = format!(
+            "#!/bin/sh\necho {name} >> '{}'\nexit 1\n",
+            started.display()
+        );
+        std::fs::write(&file, script).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let run = |path: &std::path::Path, image: &std::path::Path| {
+        let args: Vec<&std::ffi::OsStr> = [
+            "embed".as_ref(),
+            "-m".as_ref(),
+            model.as_ref(),
+            "--projector".as_ref(),
+            projector.as_ref(),
+            "--device".as_ref(),
+            "cpu".as_ref(),
+            "--image".as_ref(),
+            image.as_os_str(),
+        ]
+        .to_vec();
+        common::aildb_env(&args, &[("PATH", path.to_str().unwrap())])
+    };
+    // the picture that is cut is none on either machine
+    let (with, without) = (run(&tools, &cut), run(&none, &cut));
+    assert_eq!(with.code, Some(3), "{}", with.err);
+    assert!(with.err.contains("cut.png: "), "{}", with.err);
+    assert!(with.err.contains("could not read an image"), "{}", with.err);
+    assert_eq!((&with.out, &with.err), (&without.out, &without.err));
+    assert_eq!(without.code, Some(3));
+    // and the whole one has the same vector on both
+    let (with, without) = (run(&tools, &whole), run(&none, &whole));
+    assert_eq!((with.err.as_str(), with.code), ("", Some(0)));
+    assert_eq!((&with.out, without.code), (&without.out, Some(0)));
+    assert!(with.out.starts_with("{\"vector\":["), "{}", with.out);
+    assert!(!started.exists(), "{:?}", std::fs::read_to_string(&started));
+}

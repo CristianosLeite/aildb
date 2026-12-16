@@ -3,7 +3,9 @@
 //! built for one, on a graphics card.
 
 use std::num::NonZeroU32;
+use std::os::raw::{c_char, c_int, c_void};
 use std::path::Path;
+use std::ptr::NonNull;
 use std::sync::{Mutex, OnceLock};
 
 use llama_cpp_2::context::params::LlamaContextParams;
@@ -16,6 +18,7 @@ use llama_cpp_2::mtmd::{MtmdBitmap, MtmdContext, MtmdContextParams, MtmdInputTex
 
 use super::{Embedder, Kind, Options, TOGETHER};
 use crate::error::{Error, Result};
+use crate::index::extract::{JPEG, PNG};
 
 /// What llama.cpp logged as errors since the list was last emptied,
 /// a line each, and whether the line that is being written is one of
@@ -155,6 +158,110 @@ const REPRESENT: &str = "Represent the user's input.";
 
 /// What stands for the input while the form of a model is made.
 const INPUT: &str = "\u{1}aildb-input\u{1}";
+
+// stb_image, the reader of pictures that llama.cpp has in its
+// sources and compiles into its library `mtmd`
+// (`vendor/stb/stb_image.h`, in `tools/mtmd/mtmd-helper.cpp`). It
+// is called here and not through `mtmd_helper_bitmap_init_from_buf`,
+// which calls it too: that function goes on, for bytes that are no
+// picture, to start the programs `ffprobe` and `ffmpeg` if the
+// machine has them, and takes what they make of the bytes. The
+// three functions are of C and are in the library as the header
+// declares them.
+unsafe extern "C" {
+    fn stbi_load_from_memory(
+        buffer: *const u8,
+        len: c_int,
+        x: *mut c_int,
+        y: *mut c_int,
+        channels_in_file: *mut c_int,
+        desired_channels: c_int,
+    ) -> *mut u8;
+    fn stbi_failure_reason() -> *const c_char;
+    fn stbi_image_free(data: *mut c_void);
+}
+
+/// The points of a picture as stb_image gave them: three bytes
+/// each, red, green and blue, row by row, in memory that it frees.
+struct Points {
+    data: NonNull<u8>,
+    width: u32,
+    height: u32,
+}
+
+impl Points {
+    /// The points of the picture that `image` is the file of, of PNG
+    /// or of JPEG. Nothing is started and nothing but the bytes is
+    /// read, so the same bytes give the same points, or the same
+    /// reason, on every machine.
+    fn read(image: &[u8]) -> Result<Points> {
+        let unread = |why: &str| Error::Image(format!("llama.cpp could not read an image: {why}"));
+        // stb_image reads other formats too, and takes for one of
+        // them bytes that have no head at all
+        if !image.starts_with(PNG) && !image.starts_with(JPEG) {
+            return Err(unread("its bytes begin as no picture of PNG or of JPEG"));
+        }
+        let len = c_int::try_from(image.len())
+            .map_err(|_| unread("it has more bytes than a picture is read of"))?;
+        let (mut x, mut y, mut channels): (c_int, c_int, c_int) = (0, 0, 0);
+        // SAFETY: the buffer is `len` bytes that live through the
+        // call, and the three numbers are written to places that do
+        let data =
+            unsafe { stbi_load_from_memory(image.as_ptr(), len, &mut x, &mut y, &mut channels, 3) };
+        let Some(data) = NonNull::new(data) else {
+            // SAFETY: the reason is nothing or a text of the library
+            // that ends with a zero and is never freed; it is the one
+            // of this thread, or of the last picture that was not
+            // read where the compiler has no such variable
+            let reason = unsafe {
+                let reason = stbi_failure_reason();
+                match reason.is_null() {
+                    true => None,
+                    false => Some(std::ffi::CStr::from_ptr(reason).to_string_lossy()),
+                }
+            };
+            // a few words of stb_image, as `bad png sig`. The reason
+            // of a chunk of PNG that it does not know begins with the
+            // four bytes of its name, which are of the file: one
+            // that is not letters, digits and blanks is not said,
+            // and neither is the empty one of a file that ends where
+            // a chunk would begin, whose name is read as zeros
+            let said = |r: &std::borrow::Cow<str>| {
+                !r.trim().is_empty() && r.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ')
+            };
+            return Err(unread(&match reason.filter(said) {
+                Some(reason) => format!("its bytes are no picture that it reads ({reason})"),
+                None => "its bytes are no picture that it reads".to_string(),
+            }));
+        };
+        let points = Points {
+            data,
+            width: u32::try_from(x).unwrap_or(0),
+            height: u32::try_from(y).unwrap_or(0),
+        };
+        // what the library of the projector takes the length of
+        let bytes = u64::from(points.width) * u64::from(points.height) * 3;
+        if bytes == 0 || bytes > u64::from(u32::MAX) {
+            return Err(unread("it has no point, or more than a picture is read of"));
+        }
+        Ok(points)
+    }
+
+    fn bytes(&self) -> &[u8] {
+        let len = self.width as usize * self.height as usize * 3;
+        // SAFETY: stb_image gave `width * height * 3` bytes at
+        // `data`, three for each point as it was asked, which are
+        // freed only when this is dropped
+        unsafe { std::slice::from_raw_parts(self.data.as_ptr(), len) }
+    }
+}
+
+impl Drop for Points {
+    fn drop(&mut self) {
+        // SAFETY: the memory is what stb_image gave, freed once
+        unsafe { stbi_image_free(self.data.as_ptr().cast()) }
+    }
+}
 
 struct Images {
     projector: MtmdContext,
@@ -491,15 +598,13 @@ impl Embedder for Llama {
             // the picture is read and made the tokens of the model,
             // in the place the form of the chat has for an input.
             // The reader gives nothing for bytes that it cannot make
-            // the points of a picture of, and for nothing else: the
-            // model is not asked before it has them, so this is of
-            // the image and no failure of the model
-            let bitmap = MtmdBitmap::from_buffer(&with.projector, image, false).map_err(|_| {
-                Error::Image(
-                    "llama.cpp could not read an image: its bytes are no picture that it reads"
-                        .into(),
-                )
-            })?;
+            // the points of a picture of: the model is not asked
+            // before it has them, so this is of the image and no
+            // failure of the model
+            let points = Points::read(image)?;
+            let bitmap = MtmdBitmap::from_image_data(points.width, points.height, points.bytes())
+                .map_err(|e| failed("take the points of an image", &e))?;
+            drop(points);
             let text = MtmdInputText {
                 text: format!(
                     "{}{}{}",

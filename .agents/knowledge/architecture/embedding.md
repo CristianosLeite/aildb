@@ -211,15 +211,11 @@ feature `static-stdcxx` the first is linked in
   (2026-12-16). `Embedder::embed_images` gives `Error::Image` for
   bytes that the engine makes no picture of, and `Error::Embedding`
   for everything else, so a caller can leave the image and go on
-  with the model. In `llama.rs` it is the one call that gives the
-  bitmap (`MtmdBitmap::from_buffer`, `mtmd_helper_bitmap_init_from_buf`
-  of llama.cpp): by its source it gives nothing when `stb_image`
-  decodes no picture from the bytes, and when the bytes begin as a
-  file of sound and the model takes none, and it is done before the
-  model is asked for anything. What comes after it, the tokens and
-  the evaluation, is of the model and stays `Error::Embedding`.
-  llama.cpp does not say why a picture was not decoded, so the text
-  of the error says only that it was not. Its exit status is 3, an
+  with the model. In `llama.rs` it is the reading of the points of
+  the picture (`Points::read`), which is done before the model is
+  asked for anything. What comes after it, the tokens and the
+  evaluation, is of the model and stays `Error::Embedding`. Its
+  exit status is 3, an
   input that is not valid, and not 7: `aildb embed --image` of a
   file that is no picture ended with 7 before. The engine of the
   tests takes an image whose bytes have `unreadable-picture` for one
@@ -228,6 +224,49 @@ feature `static-stdcxx` the first is linked in
   words, so nothing of their bytes could say it otherwise. Rejected:
   a member of the error that is already there, which every caller
   would have to read a text for. Waits for review.
+- **The engine reads the points of a picture with stb_image
+  itself** (2026-12-16). It called `MtmdBitmap::from_buffer`, which
+  is `mtmd_helper_bitmap_init_from_buf` of llama.cpp
+  (`tools/mtmd/mtmd-helper.cpp`): that function asks `stb_image`
+  for the points, and when it gives none goes on, in a library
+  compiled with `MTMD_VIDEO`, to `mtmd_helper_video_init_from_buf`,
+  which starts `ffprobe` and `ffmpeg` from the `PATH` on the bytes
+  and takes a frame of what they give. `MTMD_VIDEO` is `ON` in the
+  `CMakeLists.txt` of `tools/mtmd` unless it is set, and the
+  `build.rs` of the crate `llama-cpp-sys-2` 0.1.161 has no feature
+  for it and gives CMake the variables of the environment whose
+  names begin with `CMAKE_` or `GGML_` alone, so nothing sets it
+  and the library of every build had it. A picture of PNG of 256 by 256 points without its chunk
+  `IEND` ended `aildb embed` with status 3 on a `PATH` without the
+  programs and was embedded with FFmpeg 8.0.1 on it; an index kept
+  the one or the other answer, since a picture that is not read is
+  one of `skipped` until its file is another. The engine now calls
+  `stbi_load_from_memory` itself, for three bytes a point as that
+  function did, and gives the points to `MtmdBitmap::from_image_data`
+  (`mtmd_bitmap_init`): no program is started, and the points of a
+  picture that was read are byte for byte those of before, so no
+  vector of an index is another and no figure of an evaluation was
+  run again for it. The three functions of stb_image are declared
+  in `llama.rs`: `mtmd-helper.cpp` defines `STB_IMAGE_IMPLEMENTATION`
+  without `STB_IMAGE_STATIC`, and the header declares them `extern
+  "C"`, so the library `mtmd` that is linked has them (`nm` of
+  `libmtmd.a` names the three as `T`). A crate that hid them would
+  not link, which a build says. The engine takes only bytes that
+  begin as a file of PNG or of JPEG: `stb_image` reads other
+  formats, one of which has no head. The text of the error has the
+  reason of `stbi_failure_reason` when it is letters, digits and
+  blanks: the reason of a chunk of PNG that is not known begins
+  with the four bytes of its name, which are of the file. The
+  bitmap has no name (`mtmd_bitmap_set_id`), which llama.cpp has
+  for a cache of its server and nothing of a vector. Rejected: to
+  build the library without `MTMD_VIDEO`, which is a variable of
+  CMake that the crate gives no way to set and that a program
+  which names aildb as a dependency would have to set too; a
+  decoder of PNG and of JPEG in Rust (the crates `png` and
+  `zune-jpeg`), which are two more dependencies and give other
+  points of a picture of JPEG than `stb_image`, so every vector of
+  such a picture would be another. `tests/cli_embed.rs` has the
+  test with a model, which is run by hand. Waits for review.
 - **llama.cpp gives the embedding of an image in the space of the
   texts of a model** (2026-12-09). The experiment that step 5 began
   with was made on the development machine, with a program that is

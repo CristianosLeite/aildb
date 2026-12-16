@@ -123,11 +123,21 @@ is: on the processor with `--device cpu` or no layer on a card.
 
 An image that the engine cannot read is no failure of the model,
 and the engine says it as an error of its own kind (`Error::Image`):
-bytes that are no picture, and a file that begins as a picture and
-has not its points. The reader of pictures of llama.cpp is asked for
-the points before the model is asked for anything, and gives none
-for such bytes and for nothing else; it does not say why. The model
-is as it was, and embeds the next image. `aildb embed` ends with
+bytes that begin as no picture of PNG or of JPEG, and a file that
+begins as one and has not its points. The points are read by
+stb_image, the reader of pictures that llama.cpp has in its sources,
+before the model is asked for anything, and the text of the error
+has the few words that it says of why, as `outofdata`, when they are
+letters and digits. The engine calls that reader itself and gives
+the points to llama.cpp: the function of llama.cpp that takes the
+bytes of a file starts the programs `ffprobe` and `ffmpeg` for
+bytes that stb_image makes no picture of, if the machine has them,
+and takes what they make of the bytes, so a picture of PNG without
+its last chunk was embedded on a machine with FFmpeg and refused on
+one without. Nothing is started for a picture now, and the same
+bytes are the same picture, or none, on every machine; the points of
+a picture that was read before are the same, and so is its vector.
+The model is as it was, and embeds the next image. `aildb embed` ends with
 status 3, as for an input that is not valid, and `aildb index` says
 the file and goes on ([index.md](index.md#a-picture)).
 
@@ -397,7 +407,19 @@ with status 3, the name of the file and `could not read an image`.
 On the same day it passed with a picture of 448 by 448 points too,
 which had the same vector without the option and with
 `--image-tokens 576`, and with `--image-tokens 64` another one, of
-a cosine with the first between 0.5 and 0.9999.
+a cosine with the first between 0.5 and 0.9999. A second test that
+is run so, on Unix, gives the command a picture of PNG of 256 by 256
+points and the same file without its last 12 bytes, each once with a
+`PATH` that has two programs named `ffmpeg` and `ffprobe` which
+write a line when they are started, and once with a `PATH` that has
+nothing: the whole picture has the same line both times, the other
+ends the command with status 3 and the same words both times, and
+neither program was started. It passed on 2026-12-16 with the two
+files above, on a processor. By hand on that day, with FFmpeg 8 of
+the machine on the `PATH`, the file without its last bytes ended
+the command with status 3 where the engine of before gave it a
+vector, and the whole picture had the line it had before, byte for
+byte.
 
 `tests/cli_embed.rs` runs `aildb embed` with the engine of the tests,
 which makes a vector from the words of a text and is compiled only
