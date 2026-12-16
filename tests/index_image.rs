@@ -259,6 +259,80 @@ fn a_picture_that_is_written_while_the_run_embeds_has_no_record() {
 }
 
 #[test]
+fn a_picture_that_goes_away_while_the_run_embeds_and_comes_back_is_read() {
+    for store in [true, false] {
+        let top = tempfile::tempdir().unwrap();
+        let dir = top.path().join("d");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), b"a giraffe is tall\n").unwrap();
+        let zebra = picture(png_head(64, 64), "zebra");
+        std::fs::write(dir.join("b.png"), &zebra).unwrap();
+        // the picture goes away when the text before it is embedded
+        let mut gone = false;
+        let first = Options {
+            store: Some(store),
+            ..options("fake-images:32")
+        };
+        let done = run(&dir, &first, &mut |p| {
+            if p.embedded == 1 && !gone {
+                std::fs::remove_file(dir.join("b.png")).unwrap();
+                gone = true;
+            }
+        })
+        .unwrap();
+        assert!(gone);
+        assert_eq!((done.records, done.embedded), (1, 1));
+        assert_eq!(done.originals, u64::from(store));
+        // the bytes the run had read are there again: the index has
+        // their sum and no record of them, and the next run reads
+        // them whatever the sum says
+        std::fs::write(dir.join("b.png"), &zebra).unwrap();
+        let done = again(&dir);
+        assert_eq!((done.records, done.embedded), (2, 1));
+        assert_eq!(done.originals, 2 * u64::from(store));
+        assert_eq!(nearest(&dir, "zebra").0, "b.png");
+        let index = Index::open(&dir.join(".aildb")).unwrap();
+        match (store, aildb::index::original(&index, "b.png").unwrap()) {
+            (true, aildb::index::Original::Kept(bytes)) => assert_eq!(bytes, &zebra[..]),
+            (false, aildb::index::Original::NotKept(_)) => {}
+            (_, other) => panic!("{other:?}"),
+        }
+        drop(index);
+        // and the run after it has nothing to do
+        let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+        let same = again(&dir);
+        assert_eq!((same.unchanged, same.embedded, same.records), (2, 0, 2));
+        assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn a_picture_that_went_away_while_the_run_embedded_and_stays_away_leaves_the_index() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"a giraffe is tall\n").unwrap();
+    std::fs::write(dir.join("b.png"), picture(png_head(64, 64), "zebra")).unwrap();
+    let mut gone = false;
+    run(&dir, &options("fake-images:32"), &mut |p| {
+        if p.embedded == 1 && !gone {
+            std::fs::remove_file(dir.join("b.png")).unwrap();
+            gone = true;
+        }
+    })
+    .unwrap();
+    assert!(gone);
+    let done = again(&dir);
+    assert_eq!((done.files, done.records, done.removed), (1, 1, 1));
+    // nothing says of the path that it is to be read again
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    let rules =
+        aildb::index::state::Rules::decode(&index.root().sections[aildb::index::state::MANIFEST])
+            .unwrap();
+    assert!(rules.stale.is_empty());
+}
+
+#[test]
 fn many_pictures_are_published_a_few_at_a_time() {
     let top = tempfile::tempdir().unwrap();
     let dir = top.path().join("d");

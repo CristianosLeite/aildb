@@ -318,8 +318,11 @@ prefix of a document is not put before a picture.
 
 A picture is given to the model alone, one run of it for each, and
 its bytes are read from the directory then: a picture that is
-written between the listing and its turn has no record of this run,
-and the next run reads it. A run publishes after 16 pictures, as
+written, or goes away, between the listing and its turn has no
+record of this run, and the next run reads it: the manifest says of
+its path that it is to be read whatever its length, its time and its
+sum say, so a picture that has again the bytes the run had read is
+embedded then, and one that stayed away leaves the index. A run publishes after 16 pictures, as
 after 512 chunks of text, a picture counting as 32 of them. A file
 that has the head of a picture and that llama.cpp cannot make one
 of ends the run with status 7 and the path, as a text the engine
@@ -719,7 +722,10 @@ picture as its original; a picture that changed or went away; a
 model of texts that leaves the pictures out and counts them, also
 in a run that reads nothing, and the index made anew for a model of
 the other kind; a picture that is written while the run embeds the
-file before it, which has no record until the next run; and 40
+file before it, which has no record until the next run, one that
+goes away then and is there again with the same bytes, which the
+next run embeds and keeps the bytes of, with `--store off` too, and
+one that stays away, which leaves the index; and 40
 pictures of which a run that is told to end after 20 has published
 16. `tests/cli_index.rs` gives the command `--projector`: the
 records of the pictures and what `search --text` prints of one, the

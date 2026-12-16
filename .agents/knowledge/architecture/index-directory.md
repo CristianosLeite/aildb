@@ -577,3 +577,17 @@ refused by the command itself.
   apart (`docs/TODO.md`). Rejected: a second index or a second
   model for the pictures, which is two files or two spaces. Waits
   for review.
+- **A picture that was not embedded is read by the next run whatever
+  its sum says** (2026-12-15). A picture is read twice, at the
+  listing and at its turn, and one that went away or had other bytes
+  at its turn has no record; its entry was written with the sum of
+  the first reading and no chunk, so a file that had those bytes
+  again, a picture that was moved away and back or written in two
+  steps, was found unchanged by every run and never embedded, with
+  nothing said of it. Its path is now in the set `stale` of the
+  manifest until a run embeds it or finds it gone. A text needs
+  nothing of the kind: its records are made of the bytes of the one
+  reading that gave the sum, and a long text has the sum of its
+  second reading. Rejected: an entry without a sum, which a run
+  takes for a file that was not read to its end and counts
+  otherwise. Waits for review.

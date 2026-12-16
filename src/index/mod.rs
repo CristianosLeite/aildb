@@ -1432,7 +1432,7 @@ pub fn run_with(
                 break 'run;
             }
         }
-        let missed = std::mem::take(&mut part.missed);
+        let lost = std::mem::take(&mut part.missed);
         let batch = &todo[at..end];
         // the records these files had leave the index in the root that
         // gives it their new ones
@@ -1441,9 +1441,13 @@ pub fn run_with(
                 take_out(&mut writer, at)?;
             }
             let mut filed = read_again.take().unwrap_or_else(|| t.filed.clone());
-            // a picture that was written since the run read it has
-            // no record, and the next run reads it by its time
-            if missed.contains(&t.path) {
+            // a picture that was written, or went away, since the run
+            // read it has no record, and the entry has the sum of the
+            // bytes that were read: the next run reads the file
+            // whatever its length, its time and its sum say, since it
+            // may have those bytes again
+            let missed = lost.contains(&t.path);
+            if missed {
                 filed.chunks = 0;
             }
             // the bytes of a file that has records are kept with
@@ -1453,7 +1457,10 @@ pub fn run_with(
                 false => writer.detach(&t.path),
             };
             manifest.files.insert(t.path.clone(), filed);
-            rules.stale.remove(&t.path);
+            match missed {
+                true => rules.stale.insert(t.path.clone()),
+                false => rules.stale.remove(&t.path),
+            };
             match t.unread.is_empty() {
                 true => rules.partial.remove(&t.path),
                 false => rules.partial.insert(t.path.clone(), t.unread.clone()),
