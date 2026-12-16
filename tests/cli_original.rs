@@ -226,3 +226,50 @@ fn what_is_said_of_a_file_the_index_keeps_no_bytes_of() {
     std::fs::create_dir(&empty).unwrap();
     assert!(run(&empty, &options, &mut |_| {}).is_err());
 }
+
+/// Another name of the file of the index is the index: nothing is
+/// written through it, whatever its path says.
+#[cfg(any(unix, windows))]
+#[test]
+fn a_hard_link_to_the_index_is_not_written() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("doc.txt"), b"a zebra has stripes\n").unwrap();
+    assert_eq!(index(&dir, &["-m", "fake:16"]).code, Some(0));
+    let file = dir.join(".aildb");
+    let before = std::fs::read(&file).unwrap();
+    // a second name of the same file, in another directory
+    let link = top.path().join("link");
+    std::fs::hard_link(&file, &link).unwrap();
+    for named in [&dir, &file, &link] {
+        let r = get(named, "doc.txt", &link);
+        assert_eq!(r.code, Some(2), "{}", r.err);
+        assert_eq!(r.out, "");
+        assert!(r.err.contains("is the index"), "{}", r.err);
+        // the index is as it was, byte for byte, under both names
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+        assert_eq!(std::fs::read(&link).unwrap(), before);
+        let check = common::on("check", &file);
+        assert_eq!(check.code, Some(0), "{}", check.err);
+    }
+    // and the other way: the index by its link, written to its name
+    let r = get(&link, "doc.txt", &file);
+    assert_eq!(r.code, Some(2), "{}", r.err);
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    // no file was left beside either
+    let names = |at: &Path| {
+        let mut names: Vec<_> = std::fs::read_dir(at)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(names(top.path()), ["d", "link"]);
+    assert_eq!(names(&dir), [".aildb", ".aildb.lock", "doc.txt"]);
+    // a file that is not the index is written
+    let to = top.path().join("out");
+    assert_eq!(get(&link, "doc.txt", &to).code, Some(0));
+    assert_eq!(std::fs::read(&to).unwrap(), b"a zebra has stripes\n");
+}

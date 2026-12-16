@@ -51,6 +51,7 @@ dependencies = [
  "pdf-extract",
  "quick-xml",
  "rayon",
+ "same-file",
  "serde_json",
  "sha2 0.11.3",
  "tempfile",

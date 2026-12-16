@@ -1,7 +1,7 @@
 ---
 title: The index of a directory
-last-verified: 2026-12-15
-sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs, tests/index_original.rs
+last-verified: 2026-12-16
+sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs, tests/index_original.rs, src/cli/original.rs, tests/cli_original.rs
 status: current
 ---
 
@@ -403,6 +403,21 @@ refused by the command itself.
   those of another, and would leave the bytes named until then; and
   to count them in `removed`, which is the files that went away
   since the list was written. Waits for review.
+- **The file an original is written to is not the index, by the
+  file and not by its path** (2026-12-16). `aildb original` maps the
+  index and writes bytes of the mapping, so a file that is the index
+  would be cut to nothing as it is opened and read as it is written.
+  It compared the two paths made canonical, which are one for a
+  symbolic link and two for a hard link: with a hard link as the
+  file to write the index was left with no byte. It asks now whether
+  the two are one file, by the device and the number of the file on
+  Unix and by the volume and the index of the file on Windows, which
+  the crate `same-file` knows (the Unlicense or MIT, no notice
+  asked; `Cargo.lock` had it already for another crate). Only a
+  regular file is asked, so a pipe that is named as the file to
+  write is not opened to be looked at. Rejected: the numbers read
+  with `std` on Unix alone, which leaves Windows with the paths.
+  Waits for review.
 - **What a reader cannot read is said, and a run goes on**
   (2026-12-15). A reader gives its chunks or a line that says why
   not, and the run keeps the path and the line beside the manifest

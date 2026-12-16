@@ -324,4 +324,8 @@ that says which of four it is:
 
 A file that is no index of a directory ends it with 3 too, `OUTPUT`
 that is the index itself with 2, and one that cannot be written
-with 4.
+with 4. `OUTPUT` is the index when it is the same file, under
+whatever name: its path, a symbolic link to it, or another hard link
+of it, which has a path of its own. The index is mapped while its
+bytes are written, so the command asks the system whether the two
+are one file before it opens `OUTPUT`, and the index is as it was.

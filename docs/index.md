@@ -848,7 +848,10 @@ elsewhere alone, removes the directory, and writes each again: the
 bytes and their SHA-256 are those of the files as they were. It has
 the line of each of the four cases of a file without bytes, of bytes
 that were changed in the file of the index, and of a file that is
-no index of a directory.
+no index of a directory. It names the index as the file to write,
+by its path and by a hard link to it in another directory: the
+command ends with 2, the file has the bytes it had, and `check`
+accepts it.
 `tests/index_skipped.rs` indexes a directory with a workbook, a
 document and a picture that are read beside eleven files that are
 not: a workbook and a document whose XML is cut, a package that is
