@@ -564,7 +564,7 @@ refused by the command itself.
   the run, the batches, the manifest and the originals treat it as
   any file; it is read from the directory when its turn comes and
   not held from the listing, compared by its SHA-256, so the memory
-  of a run is one picture. It counts as 32 chunks of a batch, a
+  of a run is one picture. It counts as 64 chunks of a batch of 1024, a
   guess from the 2 to 9 seconds a picture took on a processor. Its
   record has no `start` and `end`, which would say nothing, and the
   name of its path alone. With a model of texts the pictures are

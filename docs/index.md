@@ -322,8 +322,11 @@ written, or goes away, between the listing and its turn has no
 record of this run, and the next run reads it: the manifest says of
 its path that it is to be read whatever its length, its time and its
 sum say, so a picture that has again the bytes the run had read is
-embedded then, and one that stayed away leaves the index. A run publishes after 16 pictures, as
-after 512 chunks of text, a picture counting as 32 of them. A file
+embedded then, and one that stayed away leaves the index. A run
+publishes after 16 pictures, as after 1024 chunks of text, a
+picture counting as 64 of them: a part of pictures and texts takes
+files for as long as the chunks of its texts and 64 for each of its
+pictures are within 1024. A file
 that has the head of a picture and that llama.cpp cannot make one
 of ends the run with status 7 and the path, as a text the engine
 fails on does; what was published before it stays.
