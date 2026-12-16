@@ -155,7 +155,8 @@ members. What is new and changes no program:
   the points of one that would be more than were asked for.
   `embed::check::unread` says why the bytes of a file of PNG or of
   JPEG are no picture, for the files that the reader of llama.cpp
-  gives up without a reason.
+  gives up without a reason and for a file of JPEG of which it
+  gives points that it read of no scan.
 - `index::extract::versions` gives 2 for `png` and for `jpeg`, where
   a build of this version before 2026-12-16 gave 1: a run on an
   index of such a build embeds every picture of it again, once

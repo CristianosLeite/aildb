@@ -703,7 +703,7 @@ fn a_picture_of_an_index_of_older_readers_of_pictures_is_embedded_again_once() {
     };
     let stripes = wide("red blue stripes");
     std::fs::write(dir.join("a.png"), &stripes).unwrap();
-    let mut nail = common::jpeg_head(1024, 768, 0xC0, 8);
+    let mut nail = common::jpeg_begun(1024, 768, 0xC0, 8);
     nail.extend_from_slice(b" hammer nail workshop ");
     std::fs::write(dir.join("nail.jpg"), &nail).unwrap();
     std::fs::write(dir.join("notes.txt"), b"a giraffe is tall\n").unwrap();

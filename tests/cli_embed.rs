@@ -712,3 +712,150 @@ fn a_picture_that_the_reader_gives_up_without_a_reason_is_no_failure_of_the_engi
         assert_eq!(line["skipped"].as_array().unwrap().len(), 1);
     }
 }
+
+/// A picture of JPEG whose tables say a length of one byte less than
+/// they have, with the tables before the frame and between the
+/// frame and the scan. For the second the reader of pictures of
+/// llama.cpp ends at the table without a failure and gives the
+/// points of no scan, of which a vector was made: the engine asks
+/// the bytes first. The pictures of the two orders have one vector,
+/// as have those with other segments that a reader takes; each of
+/// the four files ends the command with status 3, and a run of the
+/// index has a record of the two pictures and of the text and says
+/// the four among `skipped`, as the run after it does. It needs the
+/// two files of a model of images, as `a_model_of_images`.
+#[cfg(feature = "llama")]
+#[test]
+#[ignore = "needs a model of images and its projector, named by AILDB_TEST_MODEL and AILDB_TEST_PROJECTOR"]
+fn a_picture_of_jpeg_with_tables_of_another_length_is_no_picture_in_either_order() {
+    let model = std::env::var("AILDB_TEST_MODEL").expect("AILDB_TEST_MODEL names no model file");
+    let Ok(projector) = std::env::var("AILDB_TEST_PROJECTOR") else {
+        return;
+    };
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let p = common::jpeg_parts();
+    let orders = |quantization: &[u8], huffman: &[u8]| {
+        [
+            common::jpeg_of(&[&p.application, quantization, huffman, &p.frame, &p.scan]),
+            common::jpeg_of(&[&p.application, &p.frame, quantization, huffman, &p.scan]),
+        ]
+    };
+    let with = ["-m", &model, "--projector", &projector, "--device", "cpu"];
+    let image = |file: &std::path::Path| {
+        let mut args = with.to_vec();
+        args.extend(["--image", file.to_str().unwrap()]);
+        embed(&args)
+    };
+    let [before, after] = orders(&p.quantization, &p.huffman);
+    // segments that a reader takes between the frame and the scan:
+    // an interval of no block, a comment, bytes of 0xFF before a
+    // marker, and each table of Huffman codes in a segment of its own
+    let segment = |marker: u8, body: &[u8]| {
+        let mut out = vec![0xFF, marker];
+        out.extend_from_slice(&(body.len() as u16 + 2).to_be_bytes());
+        out.extend_from_slice(body);
+        out
+    };
+    let mut filled = vec![0xFF, 0xFF];
+    filled.extend_from_slice(&segment(0xC4, &p.huffman[4..23]));
+    let others = common::jpeg_of(&[
+        &p.application,
+        &p.frame,
+        &segment(0xDD, &[0, 0]),
+        &p.quantization,
+        &segment(0xFE, b"a comment"),
+        &filled,
+        &segment(0xC4, &p.huffman[23..]),
+        &p.scan,
+    ]);
+    let mut vectors = Vec::new();
+    for (name, bytes) in [
+        ("before.jpg", &before),
+        ("after.jpg", &after),
+        ("others.jpg", &others),
+    ] {
+        let r = image(&common::write(&dir, name, bytes));
+        assert_eq!((r.err.as_str(), r.code), ("", Some(0)), "{name}");
+        vectors.push(r.out);
+    }
+    assert_eq!(vectors[0], vectors[1]);
+    assert_eq!(vectors[0], vectors[2]);
+    std::fs::remove_file(dir.join("others.jpg")).unwrap();
+    let less = [
+        (
+            "quantization",
+            orders(&common::jpeg_shorter(&p.quantization, 1), &p.huffman),
+        ),
+        (
+            "huffman",
+            orders(&p.quantization, &common::jpeg_shorter(&p.huffman, 1)),
+        ),
+    ];
+    for (table, [before, after]) in &less {
+        for (order, bytes) in [("before", before), ("after", after)] {
+            let name = format!("{order}-{table}.jpg");
+            let r = image(&common::write(&dir, &name, bytes));
+            assert_eq!(r.code, Some(3), "{name}: {}", r.err);
+            assert_eq!(r.out, "", "{name}");
+            assert!(
+                r.err.contains("another length than its segment says"),
+                "{}",
+                r.err
+            );
+        }
+    }
+    common::write(&dir, "notes.txt", b"a giraffe is tall\n");
+    for run in 0..2 {
+        let mut args: Vec<&std::ffi::OsStr> = vec!["index".as_ref(), dir.as_os_str()];
+        args.extend(with.iter().map(std::ffi::OsStr::new));
+        let ceiling = top.path().to_str().unwrap();
+        let r = common::aildb_env(&args, &[("GIT_CEILING_DIRECTORIES", ceiling)]);
+        assert_eq!(r.code, Some(0), "{}", r.err);
+        let line: serde_json::Value = serde_json::from_str(r.out.lines().last().unwrap()).unwrap();
+        assert_eq!((&line["records"], &line["files"]), (&3.into(), &7.into()));
+        assert_eq!(line["embedded"], if run == 0 { 3 } else { 0 });
+        let said: Vec<&str> = line["skipped"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["path"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            said,
+            [
+                "after-huffman.jpg",
+                "after-quantization.jpg",
+                "before-huffman.jpg",
+                "before-quantization.jpg"
+            ]
+        );
+    }
+    // the records that are published
+    let words: [&std::ffi::OsStr; 8] = [
+        "search".as_ref(),
+        dir.as_os_str(),
+        "--text".as_ref(),
+        "a grey board of squares".as_ref(),
+        "--device".as_ref(),
+        "cpu".as_ref(),
+        "-k".as_ref(),
+        "10".as_ref(),
+    ];
+    let ceiling = top.path().to_str().unwrap();
+    let r = common::aildb_env(&words, &[("GIT_CEILING_DIRECTORIES", ceiling)]);
+    assert_eq!(r.code, Some(0), "{}", r.err);
+    let mut names: Vec<String> = r
+        .out
+        .lines()
+        .map(|l| {
+            serde_json::from_str::<serde_json::Value>(l).unwrap()["name"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    names.sort();
+    assert_eq!(names, ["after.jpg", "before.jpg", "notes.txt:1-1"]);
+}

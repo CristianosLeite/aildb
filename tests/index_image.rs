@@ -14,7 +14,7 @@ use aildb::format::record::ValueRef;
 use aildb::index::{Options, Texts, run};
 use aildb::search::{Query, search};
 use aildb::store::Index;
-use common::{jpeg_head, png_head};
+use common::png_head;
 
 /// A picture with words after its head, which the engine of the
 /// tests embeds.
@@ -98,7 +98,10 @@ fn a_picture_is_one_record_of_a_model_that_embeds_images() {
     let dir = top.path().join("d");
     std::fs::create_dir_all(dir.join("photos")).unwrap();
     let zebra = picture(png_head(640, 480), "zebra stripes savanna");
-    let nail = picture(jpeg_head(1024, 768, 0xC0, 8), "hammer nail workshop");
+    let nail = picture(
+        common::jpeg_begun(1024, 768, 0xC0, 8),
+        "hammer nail workshop",
+    );
     std::fs::write(dir.join("photos/zebra.png"), &zebra).unwrap();
     std::fs::write(dir.join("photos/nail.JPG"), &nail).unwrap();
     std::fs::write(dir.join("notes.txt"), b"a giraffe is tall\n").unwrap();
@@ -231,7 +234,7 @@ fn a_model_of_texts_leaves_the_pictures_out_and_counts_them() {
     std::fs::write(dir.join("a.png"), picture(png_head(64, 64), "zebra")).unwrap();
     std::fs::write(
         dir.join("b.jpeg"),
-        picture(jpeg_head(64, 64, 0xC0, 8), "nail"),
+        picture(common::jpeg_begun(64, 64, 0xC0, 8), "nail"),
     )
     .unwrap();
     std::fs::write(dir.join("short.png"), b"\x89PNG\r\n\x1a\n\0").unwrap();
@@ -602,6 +605,81 @@ fn a_picture_whose_packed_points_cannot_be_unpacked_is_said_and_the_run_goes_on(
     let mended = again(&dir);
     assert_eq!((mended.changed, mended.embedded, mended.records), (1, 1, 2));
     assert_eq!(mended.skipped.len(), 0);
+}
+
+/// A picture of JPEG whose tables say another length than they have
+/// is no picture, wherever the tables are: before the frame, where
+/// the reader of llama.cpp gives none, and between the frame and
+/// the scan, where it gives the points of no scan without a
+/// failure, which were embedded. The bytes say it for both
+/// (`embed::check`), and the engine of the tests asks them: the
+/// pictures of the two orders have a record each, the four files
+/// with a length of one byte less have none and are said, and a
+/// run after that one keeps it so.
+#[test]
+fn a_picture_of_jpeg_with_tables_of_another_length_has_no_record() {
+    use aildb::index::skipped;
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = common::jpeg_parts();
+    let orders = |quantization: &[u8], huffman: &[u8]| {
+        [
+            common::jpeg_of(&[&p.application, quantization, huffman, &p.frame, &p.scan]),
+            common::jpeg_of(&[&p.application, &p.frame, quantization, huffman, &p.scan]),
+        ]
+    };
+    let [before, after] = orders(&p.quantization, &p.huffman);
+    std::fs::write(dir.join("before.jpg"), &before).unwrap();
+    std::fs::write(dir.join("after.jpg"), &after).unwrap();
+    let [before, after] = orders(&common::jpeg_shorter(&p.quantization, 1), &p.huffman);
+    assert_eq!(before.len(), after.len());
+    std::fs::write(dir.join("before-quantization.jpg"), &before).unwrap();
+    std::fs::write(dir.join("after-quantization.jpg"), &after).unwrap();
+    let [before, after] = orders(&p.quantization, &common::jpeg_shorter(&p.huffman, 1));
+    std::fs::write(dir.join("before-huffman.jpg"), &before).unwrap();
+    std::fs::write(dir.join("after-huffman.jpg"), &after).unwrap();
+    std::fs::write(dir.join("notes.txt"), b"a giraffe is tall\n").unwrap();
+
+    let done = run(&dir, &options("fake-images:32"), &mut |_| {}).unwrap();
+    assert_eq!((done.files, done.records, done.embedded), (7, 3, 3));
+    assert_eq!((done.originals, done.passed_over), (3, 4));
+    let said: Vec<&str> = done.skipped.iter().map(|s| s.path.as_str()).collect();
+    assert_eq!(
+        said,
+        [
+            "after-huffman.jpg",
+            "after-quantization.jpg",
+            "before-huffman.jpg",
+            "before-quantization.jpg"
+        ]
+    );
+    for s in &done.skipped {
+        assert!(
+            s.reason.contains("another length than its segment says"),
+            "{}",
+            s.reason
+        );
+    }
+    let published = |dir: &Path| -> Vec<String> { records(dir).into_iter().map(|r| r.0).collect() };
+    assert_eq!(
+        published(&dir),
+        ["after.jpg", "before.jpg", "notes.txt:1-1"]
+    );
+    {
+        let index = Index::open(&dir.join(".aildb")).unwrap();
+        assert_eq!(skipped(&index.root().sections).unwrap(), done.skipped);
+    }
+    // the next run reads nothing and has the same records
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let same = again(&dir);
+    assert_eq!((same.unchanged, same.embedded, same.records), (7, 0, 3));
+    assert_eq!(same.skipped, done.skipped);
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+    assert_eq!(
+        published(&dir),
+        ["after.jpg", "before.jpg", "notes.txt:1-1"]
+    );
 }
 
 /// The score of the record `name` for the words, which is 0 for a

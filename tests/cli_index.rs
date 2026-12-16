@@ -889,7 +889,7 @@ fn the_pictures_are_indexed_with_the_projector_of_a_model() {
     let mut zebra = common::png_head(640, 480);
     zebra.extend_from_slice(b" zebra stripes ");
     put(&dir, "zebra.png", &zebra);
-    let mut nail = common::jpeg_head(800, 600, 0xC2, 8);
+    let mut nail = common::jpeg_begun(800, 600, 0xC2, 8);
     nail.extend_from_slice(b" hammer nail ");
     put(&dir, "nail.jpg", &nail);
     // a model of texts: the pictures have no record, and are counted

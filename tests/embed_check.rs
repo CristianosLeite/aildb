@@ -1,7 +1,9 @@
 //! What the bytes of a file say against a picture where the reader
 //! of pictures of the engine says nothing (`embed::check`): the few
 //! files that it gives up without a reason, which are told from a
-//! picture that it had no memory for. No model is needed.
+//! picture that it had no memory for, and the files of JPEG of
+//! which it gives points that it read of no scan. No model is
+//! needed.
 
 mod common;
 
@@ -133,12 +135,224 @@ fn a_scan_of_a_part_that_the_frame_has_not_is_no_picture() {
     let why = unread(&scan(&[1, 2, 9])).unwrap();
     assert!(why.contains("its frame has not"), "{why}");
     assert!(unread(&scan(&[7])).is_some());
-    // the head alone, a file that ends in its scan, and a scan
-    // before any frame say nothing
-    assert_eq!(unread(&head), None);
-    let cut = scan(&[1, 2, 9]);
-    assert_eq!(unread(&cut[..cut.len() - 6]), None);
+    // the head of a scan that the reader says itself: of more parts
+    // than the frame, of another length, and before any frame
+    assert_eq!(unread(&scan(&[1, 2, 3, 9])), None);
+    let mut long = scan(&[1, 2, 9]);
+    let at = head.len() + 3;
+    long[at] += 1;
+    assert_eq!(unread(&long), None);
     let mut first = vec![0xFF, 0xD8, 0xFF, 0xDA, 0, 8, 1, 9, 0, 0, 63, 0];
     first.extend_from_slice(&head[2..]);
-    assert_eq!(unread(&first), None);
+    assert!(unread(&first).unwrap().contains("before its frame"));
+    // and the head as the engine of the tests is given it, with
+    // words where the scan would be
+    let mut words = common::jpeg_begun(64, 48, 0xC0, 8);
+    words.extend_from_slice(b" hammer nail workshop ");
+    assert_eq!(unread(&words), None);
+}
+
+/// The files of the two orders of the tables: before the frame, as
+/// most files have them, and between the frame and the scan.
+fn orders(quantization: &[u8], huffman: &[u8]) -> [Vec<u8>; 2] {
+    let p = common::jpeg_parts();
+    [
+        common::jpeg_of(&[&p.application, quantization, huffman, &p.frame, &p.scan]),
+        common::jpeg_of(&[&p.application, &p.frame, quantization, huffman, &p.scan]),
+    ]
+}
+
+#[test]
+fn tables_of_another_length_than_they_say_are_no_picture_after_the_frame() {
+    let p = common::jpeg_parts();
+    assert_eq!((p.quantization[3], p.huffman[3]), (67, 39));
+    let [before, after] = orders(&p.quantization, &p.huffman);
+    assert_eq!((unread(&before), unread(&after)), (None, None));
+    // one byte less is said by each segment, with every byte of the
+    // file where it was. Before the frame the reader gives no
+    // picture; after the frame it gives the points of no scan. Both
+    // are said here
+    let less = [
+        orders(&common::jpeg_shorter(&p.quantization, 1), &p.huffman),
+        orders(&p.quantization, &common::jpeg_shorter(&p.huffman, 1)),
+    ];
+    for [before, after] in &less {
+        let why = unread(before).unwrap();
+        assert!(
+            why.contains("another length than its segment says"),
+            "{why}"
+        );
+        assert!(why.contains("before its frame"), "{why}");
+        let why = unread(after).unwrap();
+        assert!(
+            why.contains("another length than its segment says"),
+            "{why}"
+        );
+        assert!(why.contains("before a scan"), "{why}");
+    }
+    // and one byte more, and the tables of Huffman codes cut between
+    // the two
+    let mut more = p.quantization.clone();
+    more[3] += 1;
+    assert!(unread(&orders(&more, &p.huffman)[1]).is_some());
+    assert!(unread(&orders(&p.quantization, &common::jpeg_shorter(&p.huffman, 10))[1]).is_some());
+}
+
+/// A segment with its marker and its length.
+fn segment(marker: u8, body: &[u8]) -> Vec<u8> {
+    let mut out = vec![0xFF, marker];
+    out.extend_from_slice(&(body.len() as u16 + 2).to_be_bytes());
+    out.extend_from_slice(body);
+    out
+}
+
+#[test]
+fn what_a_reader_takes_between_the_frame_and_the_scan_is_a_picture() {
+    let p = common::jpeg_parts();
+    let between = |segments: &[&[u8]]| {
+        let mut all: Vec<&[u8]> = vec![&p.application, &p.frame];
+        all.extend_from_slice(segments);
+        all.push(&p.scan);
+        common::jpeg_of(&all)
+    };
+    // numbers of two bytes in a table of quantization, with one of
+    // a byte in the same segment
+    let mut wide = vec![0x11];
+    wide.extend_from_slice(&[0, 8].repeat(64));
+    wide.push(0x02);
+    wide.extend_from_slice(&[8; 64]);
+    let wide = segment(0xDB, &wide);
+    // each table of Huffman codes in a segment of its own
+    let (dc, ac) = (
+        segment(0xC4, &p.huffman[4..23]),
+        segment(0xC4, &p.huffman[23..]),
+    );
+    // an interval, a comment, what an application wrote, also as
+    // Adobe does and with no byte at all, the number of the lines,
+    // and bytes of 0xFF before a marker
+    let interval = segment(0xDD, &[0, 0]);
+    let comment = segment(0xFE, b"a comment");
+    let adobe = segment(0xEE, b"Adobe\0\x64\0\0\0\0\x01");
+    let empty = segment(0xE5, &[]);
+    let lines = segment(0xDC, &[0, 48]);
+    let mut filled = vec![0xFF, 0xFF, 0xFF];
+    filled.extend_from_slice(&p.huffman);
+    for segments in [
+        &[&p.quantization[..], &p.huffman[..]][..],
+        &[&p.quantization, &wide, &dc, &ac],
+        &[
+            &interval,
+            &p.quantization,
+            &comment,
+            &adobe,
+            &empty,
+            &filled,
+        ],
+        &[&p.quantization, &p.huffman, &lines],
+        &[],
+    ] {
+        assert_eq!(unread(&between(segments)), None);
+    }
+    // a frame of the kind that is read in several scans
+    let mut several = p.frame.clone();
+    several[1] = 0xC2;
+    let file = common::jpeg_of(&[
+        &p.application,
+        &several,
+        &p.quantization,
+        &p.huffman,
+        &p.scan,
+    ]);
+    assert_eq!(unread(&file), None);
+    // bytes that are no segment between two of them before the
+    // frame, which the reader passes
+    let file = common::jpeg_of(&[
+        &p.application,
+        &[0, 0, 7],
+        &p.quantization,
+        &p.huffman,
+        &p.frame,
+        &p.scan,
+    ]);
+    assert_eq!(unread(&file), None);
+    // whatever follows the head of the first scan is not looked at:
+    // a scan that ends early, and a file without its end
+    let whole = between(&[&p.quantization, &p.huffman]);
+    assert_eq!(unread(&whole[..whole.len() - 8]), None);
+}
+
+#[test]
+fn a_file_that_the_reader_ends_before_any_scan_is_no_picture() {
+    let p = common::jpeg_parts();
+    let between = |segments: &[&[u8]]| {
+        let mut all: Vec<&[u8]> = vec![&p.application, &p.quantization, &p.huffman, &p.frame];
+        all.extend_from_slice(segments);
+        all.push(&p.scan);
+        common::jpeg_of(&all)
+    };
+    assert_eq!(unread(&between(&[])), None);
+    // segments that the reader does not take: a table of
+    // quantization of a kind and of a number that there is not,
+    // tables of Huffman codes of a kind that there is not, of more
+    // codes than a table has and of more codes of a length than the
+    // length has, an interval of another length, a comment of no
+    // length, a second frame, a marker that it does not know, and
+    // bytes that are no segment
+    let mut kind = p.quantization.clone();
+    kind[4] = 0x20;
+    let mut number = p.quantization.clone();
+    number[4] = 0x04;
+    let mut class = p.huffman.clone();
+    class[4] = 0x20;
+    let mut many = vec![0x00];
+    many.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 0, 255, 2, 0, 0, 0, 0, 0, 0]);
+    many.extend_from_slice(&[0; 257]);
+    let many = segment(0xC4, &many);
+    let codes = segment(
+        0xC4,
+        &[
+            0x00, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2,
+        ],
+    );
+    let interval = segment(0xDD, &[0, 0, 0]);
+    let comment = [0xFF, 0xFE, 0, 1];
+    let unknown = segment(0xC8, &[0, 0]);
+    for bad in [
+        &kind[..],
+        &number,
+        &class,
+        &many,
+        &codes,
+        &interval,
+        &comment,
+        &p.frame,
+        &unknown,
+        &[0, 0, 7],
+    ] {
+        let why = unread(&between(&[bad])).unwrap();
+        assert!(why.contains("before a scan of it begins"), "{why}");
+    }
+    // a file that ends after its frame, with its end and without
+    let none = common::jpeg_of(&[&p.application, &p.quantization, &p.huffman, &p.frame]);
+    let why = unread(&none).unwrap();
+    assert!(why.contains("it ends before a scan"), "{why}");
+    assert!(unread(&none[..none.len() - 2]).is_some());
+    assert!(unread(&common::jpeg_head(64, 48, 0xC0, 8)).is_some());
+    // the same segments before the frame, for which the reader
+    // gives no picture
+    for bad in [&kind[..], &many, &interval, &unknown] {
+        let file = common::jpeg_of(&[
+            &p.application,
+            bad,
+            &p.quantization,
+            &p.huffman,
+            &p.frame,
+            &p.scan,
+        ]);
+        assert!(unread(&file).unwrap().contains("before its frame"));
+    }
+    // a number of lines that is another than the height, which the
+    // reader says
+    let lines = segment(0xDC, &[0, 47]);
+    assert_eq!(unread(&between(&[&lines])), None);
 }

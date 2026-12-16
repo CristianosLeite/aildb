@@ -207,6 +207,18 @@ impl Points {
         }
         let len = c_int::try_from(image.len())
             .map_err(|_| unread("it has more bytes than a picture is read of"))?;
+        // stb_image ends a file of JPEG without a failure at a
+        // segment that it does not take after the frame, as tables
+        // that are not as long as their segment says, and gives the
+        // points it has: before the first scan they are of no scan.
+        // The bytes say that, and no points are made of such a file
+        if image.starts_with(JPEG)
+            && let Some(why) = super::check::unread(image)
+        {
+            return Err(unread(&format!(
+                "its bytes are no picture that it reads: {why}"
+            )));
+        }
         let (mut x, mut y, mut channels): (c_int, c_int, c_int) = (0, 0, 0);
         // stb_image keeps the reason of the last picture it did not
         // read, and gives no picture without a reason when the

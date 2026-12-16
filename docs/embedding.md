@@ -231,6 +231,53 @@ scan; its first 200 bytes ended it with 3 too; and a picture of PNG
 of 16384 by 16384 points of four samples of 16 bits ended it with 3
 and `its points are more bytes than a reader lays out`.
 
+A file of JPEG is asked of its bytes before stb_image has it, since
+a later change of the same day, and not only when no picture came
+of it. stb_image takes the segments of a file one after the other.
+Before the frame, a segment that it does not take gives no picture:
+with a reason, or without one for tables of quantization or of
+Huffman codes that are longer or shorter than their segment says,
+which the reason `bad png sig` left over told, as above. After the
+frame the same segment ends the reading without a failure
+(`if (!stbi__process_marker(j, m)) return 1;` of
+`stbi__decode_jpeg_image`), and stb_image gives the points it has:
+when that is before the first scan they are of no scan, whatever
+the memory it was given had in it, and a vector was made of them.
+So did a file that ends after its frame. `embed::check::unread`
+walks a file of JPEG to the head of its first scan as stb_image
+does, by its source: the bytes of 0xFF before a marker, the tables
+of quantization of one byte a number or of two and several in a
+segment, the tables of Huffman codes with the count of their codes,
+the interval of a scan, the segments of an application and a
+comment, the number of lines, and the three kinds of frame that it
+reads. A segment that it does not take before the first scan, on
+either side of the frame, and the end of the file there, are an
+image that cannot be read, with the same words for both sides.
+Nothing after the head of the first scan is looked at. What
+stb_image does there is left as it is: it gives the picture of a
+scan that ends early and of a file without its end, which is meant
+(`stbi__skip_jpeg_junk_at_end` and the zeros it reads after the
+last byte); and a segment that it does not take after a scan ends
+the reading with the scans it has, which is the whole picture when
+the file has one scan and a part of it, the first of the passes or
+one colour, when it has several. Such a part is embedded as a file
+that was cut is. On 2026-12-16, with the two files above and the
+executable of `cargo build` of the commit that has this paragraph,
+a picture of 64 by 48 points that FFmpeg 8.0.1 made
+(`-f lavfi -i testsrc=size=64x48 -frames:v 1 -c:v mjpeg -threads
+1`) was written a second time with its two segments of tables after
+the frame, and each of the two files twice more, with the length
+that the segment of quantization says made 66 where it is 67 and
+the one of the Huffman codes 181 where it is 182, no other byte
+changed. `aildb embed --device cpu -t 4 --image` gave the two
+whole files the same vector and ended with status 3 and `a table of
+it has another length than its segment says` for the other four;
+`aildb index` of each three ended with status 0, one record and the
+two others in `skipped`, and embedded nothing at the next run. The
+executable of the commit before ended with status 0 and a vector,
+another for each, for the two files with the tables after the
+frame.
+
 `aildb embed` ends with
 status 3, as for an input that is not valid, and `aildb index` says
 the file and goes on ([index.md](index.md#a-picture)).
@@ -513,10 +560,19 @@ files above, on a processor. `tests/embed_check.rs` has what the
 bytes of a file say where the reader says nothing, with no model:
 the block of the kind 3 in one chunk and in several, the files that
 end early, a stream of another sum, the points that are not laid
-out, and the scan of a part that the frame has not. A third test of
+out, the scan of a part that the frame has not, and a picture of
+JPEG that the test writes, with its tables before the frame and
+after it: whole, with a length of one byte less or more, with every
+segment that a reader takes between the frame and the scan, and
+with those that it does not. `tests/index_image.rs` indexes the two
+whole pictures and the four of a byte less, of which the first have
+a record and the others are said. A third test of
 `tests/cli_embed.rs` that is run with a model of images gives the
 command the picture of the kind 3 and indexes a directory with it
-twice; it passed on 2026-12-16 with the two files above.
+twice; it passed on 2026-12-16 with the two files above. A fourth
+gives it those pictures of JPEG, and one with other segments
+between the frame and the scan, which has the vector of the two
+whole ones, and indexes them; it passed on the same day.
 `tests/embed_image_tokens.rs` has the
 points of a picture made fewer and the side made shorter, with no
 model, and a test that is run so with a model of images: it loads

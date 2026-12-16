@@ -15,22 +15,33 @@ use crate::index::extract::{JPEG, PNG};
 
 /// Why the bytes are no picture, for the files that the reader of
 /// pictures gives up without a reason or with the one of memory
-/// that was not given, or nothing: nothing says that the bytes are
+/// that was not given, and for those of which it gives points that
+/// it read of no scan, or nothing: nothing says that the bytes are
 /// a picture, only that none of those reasons was found.
 ///
 /// Of a file of PNG: its packed points, the chunks `IDAT` up to the
 /// chunk `IEND`, are no stream of DEFLATE that can be unpacked, as
 /// one with a block of the kind 3, which no stream has; they are
 /// 2 GiB or more; or its points, as the reader lays them out, are
-/// 2 GiB or more, which it asks no memory for. They are unpacked a piece at a time and what comes
-/// of them is not kept. Of a file of JPEG: its first scan names a
-/// part of the picture that its frame has not.
+/// 2 GiB or more, which it asks no memory for. They are unpacked a
+/// piece at a time and what comes of them is not kept.
 ///
-/// It says no more than the reader refuses, so that a picture which
-/// the reader makes with memory is never said to be none: a chunk
-/// that ends after the file, a stream that ends early and the sums
-/// of a stream are not looked at, which the reader says itself or
-/// does not mind.
+/// Of a file of JPEG: its first scan names a part of the picture
+/// that its frame has not; or, before its first scan, it has a
+/// segment that the reader does not take, as tables of quantization
+/// or of Huffman codes that are longer or shorter than their
+/// segment says, or it ends after its frame. Before the frame the
+/// reader gives no picture for such a segment. After it the reader
+/// ends there without a failure and gives the points of a picture
+/// of which it read no scan, so the engine asks this of every file
+/// of JPEG, before it has the reader make points.
+///
+/// It says no more than the reader refuses or cannot have read, so
+/// that a picture which the reader makes with memory is never said
+/// to be none: a chunk that ends after the file, a stream that ends
+/// early, the sums of a stream and whatever follows the beginning
+/// of the first scan of a file of JPEG are not looked at, which the
+/// reader says itself or does not mind.
 pub fn unread(image: &[u8]) -> Option<String> {
     if image.starts_with(PNG) {
         png(image)
@@ -138,56 +149,219 @@ fn png(image: &[u8]) -> Option<String> {
     None
 }
 
-fn jpeg(image: &[u8]) -> Option<String> {
-    let be16 =
-        |at: usize| Some(usize::from(*image.get(at)?) << 8 | usize::from(*image.get(at + 1)?));
-    // the names of the parts of the picture that the frame has
-    let mut parts: Option<&[u8]> = None;
-    let mut at = 2;
-    loop {
-        // a marker is 0xFF and a byte that is not 0xFF, with bytes of
-        // 0xFF before it at will
-        if *image.get(at)? != 0xFF {
-            return None;
+/// The bytes of a file as the reader of JPEG of stb_image reads
+/// them: a byte after the last one is 0, and nothing fails.
+struct Bytes<'a> {
+    image: &'a [u8],
+    at: usize,
+}
+
+/// What `stbi__get_marker` gives where no marker is.
+const NONE: u8 = 0xFF;
+
+impl Bytes<'_> {
+    fn byte(&mut self) -> u8 {
+        let byte = self.image.get(self.at).copied().unwrap_or(0);
+        self.at = self.at.saturating_add(1);
+        byte
+    }
+
+    fn two(&mut self) -> i64 {
+        let high = i64::from(self.byte());
+        (high << 8) + i64::from(self.byte())
+    }
+
+    fn ended(&self) -> bool {
+        self.at >= self.image.len()
+    }
+
+    /// The marker that is next (`stbi__get_marker`): a byte of 0xFF,
+    /// as many more of them as there are, and the byte after them.
+    fn marker(&mut self) -> u8 {
+        if self.byte() != 0xFF {
+            return NONE;
         }
-        while *image.get(at)? == 0xFF {
-            at += 1;
-        }
-        let marker = image[at];
-        at += 1;
-        let length = be16(at)?;
-        if length < 2 {
-            return None;
-        }
-        match marker {
-            // the frames that the reader takes: the samples, the
-            // height, the width, how many parts, and three bytes of
-            // each, of which the first is its name
-            0xC0..=0xC2 if parts.is_none() => {
-                let count = usize::from(*image.get(at + 7)?);
-                parts = Some(image.get(at + 8..at + 8 + count * 3)?);
+        loop {
+            let byte = self.byte();
+            if byte != 0xFF {
+                return byte;
             }
+        }
+    }
+
+    /// A segment that is no frame and no scan, read as
+    /// `stbi__process_marker` reads it: why the reader does not
+    /// take it, or nothing.
+    fn segment(&mut self, marker: u8) -> Result<(), &'static str> {
+        const SEGMENT: &str = "a segment of it is none that a reader takes";
+        const TABLE: &str = "a table of it has another length than its segment says";
+        match marker {
+            NONE => Err("it has bytes that are no segment where one is to begin"),
+            // the interval between two marks of a scan
+            0xDD => {
+                if self.two() != 4 {
+                    return Err(SEGMENT);
+                }
+                self.two();
+                Ok(())
+            }
+            // tables of quantization: of each its kind and number in
+            // a byte, and 64 numbers of one byte or of two
+            0xDB => {
+                let mut left = self.two() - 2;
+                while left > 0 {
+                    let head = self.byte();
+                    let wide = head >> 4;
+                    if wide > 1 || head & 15 > 3 {
+                        return Err(SEGMENT);
+                    }
+                    let numbers = if wide == 1 { 128 } else { 64 };
+                    self.at = self.at.saturating_add(numbers);
+                    left -= numbers as i64 + 1;
+                }
+                match left {
+                    0 => Ok(()),
+                    _ => Err(TABLE),
+                }
+            }
+            // tables of Huffman codes: of each its kind and number
+            // in a byte, how many codes there are of each of the 16
+            // lengths, and a byte for each code
+            0xC4 => {
+                let mut left = self.two() - 2;
+                while left > 0 {
+                    let head = self.byte();
+                    if head >> 4 > 1 || head & 15 > 3 {
+                        return Err(SEGMENT);
+                    }
+                    let mut codes = 0usize;
+                    // the codes of each length are numbered on from
+                    // those of the length before, and are no more
+                    // than the length has (`stbi__build_huffman`)
+                    let mut code = 0u64;
+                    let mut fit = true;
+                    for length in 1..=16u32 {
+                        let count = u64::from(self.byte());
+                        codes += count as usize;
+                        if count > 0 {
+                            code += count;
+                            fit &= code - 1 < 1 << length;
+                        }
+                        code <<= 1;
+                    }
+                    if codes > 256 || !fit {
+                        return Err(SEGMENT);
+                    }
+                    self.at = self.at.saturating_add(codes);
+                    left -= 17 + codes as i64;
+                }
+                match left {
+                    0 => Ok(()),
+                    _ => Err(TABLE),
+                }
+            }
+            // what an application wrote, and a comment, which are
+            // passed by their length
+            0xE0..=0xEF | 0xFE => {
+                let length = self.two();
+                if length < 2 {
+                    return Err(SEGMENT);
+                }
+                self.at = self.at.saturating_add(length as usize - 2);
+                Ok(())
+            }
+            _ => Err(SEGMENT),
+        }
+    }
+}
+
+/// A file of JPEG, walked as `stbi__decode_jpeg_image` of stb_image
+/// walks it up to its first scan. Before the frame the reader gives
+/// no picture for a segment that it does not take, with a reason or
+/// without. After the frame it ends there and gives the points it
+/// has, which before the first scan are of no scan at all. Both are
+/// said here, so that the two are one answer.
+fn jpeg(image: &[u8]) -> Option<String> {
+    let mut bytes = Bytes { image, at: 0 };
+    if bytes.marker() != 0xD8 {
+        return None;
+    }
+    let mut marker = bytes.marker();
+    // the frames that the reader takes
+    while !matches!(marker, 0xC0..=0xC2) {
+        if let Err(why) = bytes.segment(marker) {
+            return Some(format!("{why}, before its frame"));
+        }
+        marker = bytes.marker();
+        // bytes that are no segment after one are passed
+        while marker == NONE {
+            if bytes.ended() {
+                return None;
+            }
+            marker = bytes.marker();
+        }
+    }
+    // the frame: its length, the bits of a sample, the height, the
+    // width, how many parts, and three bytes of each, of which the
+    // first is its name. What is wrong in it the reader says
+    let length = bytes.two();
+    bytes.byte();
+    let height = bytes.two();
+    bytes.two();
+    let count = bytes.byte();
+    if !matches!(count, 1 | 3 | 4) || length != 8 + 3 * i64::from(count) {
+        return None;
+    }
+    let mut parts = [0u8; 4];
+    for part in parts.iter_mut().take(usize::from(count)) {
+        *part = bytes.byte();
+        bytes.two();
+    }
+    let parts = &parts[..usize::from(count)];
+    if bytes.at > image.len() {
+        return None;
+    }
+    loop {
+        match bytes.marker() {
             // the first scan: how many parts, and two bytes of each
             0xDA => {
-                let parts = parts?;
-                let count = usize::from(*image.get(at + 2)?);
-                for i in 0..count {
-                    let name = *image.get(at + 3 + i * 2)?;
-                    if !parts.chunks(3).any(|part| part[0] == name) {
+                let length = bytes.two();
+                let count = bytes.byte();
+                if count < 1 || usize::from(count) > parts.len() {
+                    return None;
+                }
+                if length != 6 + 2 * i64::from(count) {
+                    return None;
+                }
+                for _ in 0..count {
+                    let name = bytes.byte();
+                    let tables = bytes.byte();
+                    if !parts.contains(&name) {
                         return Some(
                             "a scan of it names a part of the picture that its frame has not"
                                 .to_string(),
                         );
                     }
+                    if tables >> 4 > 3 || tables & 15 > 3 {
+                        return None;
+                    }
                 }
                 return None;
             }
-            // the tables, the interval, what an application wrote and
-            // a comment, which the reader passes by their length
-            0xC4 | 0xDB | 0xDD | 0xE0..=0xEF | 0xFE => {}
-            // anything else the reader says, or ends the picture at
-            _ => return None,
+            // the end of the picture
+            0xD9 => return Some("it ends before a scan of it begins".to_string()),
+            // the number of lines, which the reader says if it is
+            // another than the height
+            0xDC => {
+                if bytes.two() != 4 || bytes.two() != height {
+                    return None;
+                }
+            }
+            marker => {
+                if let Err(why) = bytes.segment(marker) {
+                    return Some(format!("{why}, before a scan of it begins"));
+                }
+            }
         }
-        at += length;
     }
 }

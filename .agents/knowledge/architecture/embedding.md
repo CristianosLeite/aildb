@@ -363,6 +363,56 @@ feature `static-stdcxx` the first is linked in
   dependency more for what the three checks say.
   `tests/embed_check.rs`, `tests/index_image.rs` and, with a
   model, `tests/cli_embed.rs`. Waits for review.
+- **A file of JPEG is asked of its bytes before stb_image reads
+  it** (2026-12-16). The reason was looked at only when stb_image
+  gave no points. After the frame, `stbi__decode_jpeg_image`
+  answers a segment that `stbi__process_marker` does not take with
+  `return 1` (line 3440 of the source above), where before the
+  frame `stbi__decode_jpeg_header` returns 0 (line 3376): the
+  points come back, and before the first scan no scan was read
+  into them. They are what `stbi__malloc` gave, so two such files
+  had two vectors, and each was a record that a run kept. Every
+  failure of `stbi__process_marker` goes that way, not the length
+  of a table alone: no marker where one is to be, an interval of
+  another length than 4, a table of quantization of a kind or a
+  number that there is not, a table of Huffman codes of a kind
+  that there is not, of more than 256 codes or of more codes of a
+  length than fit (`stbi__build_huffman`), a segment of an
+  application or a comment of a length below 2, and a marker it
+  does not know, as a second frame; and the end of the picture
+  (`EOI`) or of the file right after the frame leaves the loop
+  with no scan too. `check::unread` walks the file as that code
+  does, with a byte of zero after the last one as `stbi__get8`
+  gives, and says any of them before the first scan, on either
+  side of the frame, since before the frame stb_image surely gives
+  no picture: one answer and one text for both. The engine asks
+  it of every file of JPEG before it calls stb_image, which costs
+  the head of the file. What is not said, so that no picture that
+  stb_image reads rightly is refused: a frame that it refuses,
+  which it says; a number of lines (`DNL`) of another height,
+  which it says; and everything after the head of the first scan.
+  After a scan the same `return 1` ends the reading with the scans
+  read so far: for a file of one scan that is the whole picture,
+  and what follows it is taken as stb_image means to take what
+  follows a picture (`stbi__skip_jpeg_junk_at_end`, and a scan
+  that ends early is read with zeros); for a file of several scans
+  it is a part, the first passes of a progressive picture or one
+  colour of three, the others as the memory was. That is left: to
+  refuse it the scans would have to be walked, which is the
+  reader written again, and a picture that was cut in a scan is a
+  part in the same way and is meant to be read. On 2026-12-16 the
+  walk said nothing against 160 files that Pillow wrote of three
+  kinds of colours, with and without several scans, tables of
+  their own, intervals, a profile of 70000 bytes and a comment,
+  three that FFmpeg wrote, and the 55 files of JPEG of the system
+  directories of the machine. The engine of the tests asks the
+  same walk, so the pictures of JPEG of the tests have the head of
+  a scan after their frame (`jpeg_begun`), and `jpeg_parts` of
+  `tests/common/mod.rs` is a picture of 64 by 48 points that the
+  test writes, which Pillow, FFmpeg and stb_image read. The number
+  of the reader of JPEG stays 2, which it has since the same day:
+  an index that a build of that day made of such a file keeps its
+  record until the file is another. Waits for review.
 - **The engine reads the points of a picture with stb_image
   itself** (2026-12-16). It called `MtmdBitmap::from_buffer`, which
   is `mtmd_helper_bitmap_init_from_buf` of llama.cpp
