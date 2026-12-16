@@ -877,7 +877,10 @@ file that was there has the bytes it had, none is there where none
 was, also through a symbolic link, and the directory has no other
 file; with room for the bytes the file that the link names is
 written, with the mode it had, and a pipe with a name is written
-where it is and is a pipe still. On Linux it names a file that is
+where it is and is a pipe still: it is read while the command
+writes it an original of more than twice the bytes that the pipe
+holds, which on Linux is what the system says of a pipe that was
+asked to hold 4096. On Linux it names a file that is
 not there through chains of 39, 40 and 41 symbolic links: the file
 is made behind 39 and behind 40, as the system makes one that is
 opened through them, and behind 41 the status is 4, the links are

@@ -688,20 +688,32 @@ fn a_write_that_fails_leaves_what_was_there() {
         std::thread::spawn(move || std::fs::read(pipe).unwrap())
     };
     let keep = std::fs::OpenOptions::new().write(true).open(&pipe).unwrap();
-    // where the system lets a pipe be made smaller, it holds less
-    // than the document, and the command ends only if it is read
+    // the pipe is asked to hold a page of 4096 bytes where the
+    // system lets one be made smaller, and the system says what it
+    // holds then, which is a page of its own at least. Elsewhere a
+    // pipe is taken to hold 65536 bytes at most, as one of macOS
     #[cfg(target_os = "linux")]
-    {
+    let room = {
         use std::os::fd::AsRawFd;
         // the call changes the pipe of a file that is open here
         let room = unsafe { libc::fcntl(keep.as_raw_fd(), libc::F_SETPIPE_SZ, 4096) };
-        assert!(room > 0 && (room as usize) < text.len(), "{room}");
-    }
-    let r = get(&dir, "doc.txt", &pipe);
+        assert!(room > 0, "{room}");
+        room as usize
+    };
+    #[cfg(not(target_os = "linux"))]
+    let room = 65536;
+    // a file of more than twice the bytes that the pipe holds, so
+    // the command ends only if the pipe is read while it writes
+    let long = "review data\n".repeat(2 * room / 12 + 1);
+    assert!(long.len() > 2 * room, "{room}");
+    std::fs::write(dir.join("long.txt"), &long).unwrap();
+    assert_eq!(index(&dir, &[]).code, Some(0));
+    let r = get(&dir, "long.txt", &pipe);
     drop(keep);
     let got = reader.join().unwrap();
     assert_eq!((r.code, r.err.as_str()), (Some(0), ""));
-    assert_eq!(got, text.as_bytes());
+    assert_eq!(got.len(), long.len());
+    assert!(got == long.as_bytes());
     use std::os::unix::fs::FileTypeExt;
     assert!(std::fs::metadata(&pipe).unwrap().file_type().is_fifo());
     assert_eq!(names(&out), ["named.txt", "out.txt", "pipe"]);
