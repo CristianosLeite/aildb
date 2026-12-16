@@ -231,9 +231,11 @@ as they follow any other. The chunk begins with two lines that every chunk of th
 the name of the sheet and the first row of the sheet that is not
 empty, which is taken for the headings of its columns, and has at
 most `--lines` rows after them and `--bytes` bytes in all. Where
-those two lines would be more than half of the bytes of a chunk the
-headings are a row as any other and the chunk begins with the name
-alone, and where the name alone would be half, with nothing. A row
+those two lines, with their line feeds, would be more than half of
+the bytes of a chunk the headings are a row as any other and the
+chunk begins with the name alone, and where the name alone, with
+its line feed, would be more than half, with nothing: what is half
+of a chunk to the byte is repeated still. A row
 of more bytes than a chunk has left is cut into pieces at
 characters, each a chunk of that one row. The record of such a
 chunk:
@@ -269,7 +271,9 @@ Every chunk of a table under such a heading begins with the
 headings of its columns, as under no heading: the bytes of a
 heading that is on no line are not counted against them, and they
 are a row as any other only where they alone, with their line
-feed, would be half of the bytes of a chunk. The record of a chunk
+feed, would be more than half of the bytes of a chunk: in a chunk
+of 64 bytes, headings of 31 bytes, 32 with their line feed, begin
+every chunk of the table, and headings of 32 are a row. The record of a chunk
 says the whole heading in `heading` whether its text has it or
 not. A heading, a paragraph or a row of more bytes than a chunk has left
 is cut at characters.
@@ -918,8 +922,11 @@ several chunks under such a heading, each of which begins with the
 headings of its columns as under no heading and says the whole
 heading in its place, two tables after paragraphs of the same
 section, the heading above the headings of the columns where the
-chunk is longer, and headings of columns of half of a chunk, which
-are a row as any other.
+chunk is longer, and headings of columns of more than half of a
+chunk, which are a row as any other; and the bound itself, headings
+of columns and a heading of 32 bytes and of 33 with their line feed
+in a chunk of 64, of which the first are repeated and the second
+are not.
 `tests/cli_index.rs` indexes a
 document beside a text of its name and compares the names, the
 fields and the data of its records. On 2026-12-15, on the

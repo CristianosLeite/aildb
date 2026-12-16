@@ -334,8 +334,8 @@ refused by the command itself.
   only where `--bytes` is very small. Waits for review.
 - **A heading that is not repeated takes no room of the headings
   of the columns** (2026-12-15). `chunk::under` repeats the first
-  row of a table where the name and that row are together less than
-  half of the bytes of a chunk, and it counted the name also where
+  row of a table where the name and that row are together, with
+  their line feeds, at most half of the bytes of a chunk, and it counted the name also where
   the name was too long to be on any line: under a heading of 42
   bytes, with `--bytes 64 --lines 1`, the chunks of a table were
   `Baixa | 7` without `Hotel | Nights`, and a search for a heading
@@ -346,7 +346,7 @@ refused by the command itself.
   place of a chunk says the whole heading as before. Rejected: the
   same in `chunk::under` itself, for every caller: `docs/index.md`
   says of a sheet that it begins with nothing where its name alone
-  would be half of a chunk, the name of a sheet has at most 31
+  would be more than half of a chunk, the name of a sheet has at most 31
   characters, and the chunks of a workbook would be other than they
   are; a sheet with such a name at a very small `--bytes` has
   chunks without the headings of its columns still. Waits for
@@ -630,3 +630,16 @@ refused by the command itself.
   embeds every PDF file of an index again; a field of the record
   for the reader, which the records that are there have not.
   Waits for review.
+- **What begins every chunk is at most half of it, to the byte**
+  (2026-12-15). `chunk::under` and `chunk::repeats` compare the
+  bytes without the last line feed with half of `--bytes` by `<`,
+  so a name, or a name and the headings of the columns, that are
+  with their line feeds half of a chunk are repeated, and a byte
+  more is not: with `--bytes 64`, headings of 32 bytes with their
+  line feed begin every chunk and those of 33 are a row. The guide
+  said of the headings of a table and of the name of a sheet "would
+  be half", and the comment of `under` "half or more", which is a
+  byte less than the code does; the code is the rule, since a chunk
+  of which half is its own text has room for a row, and the
+  documents say "more than half" now. `tests/index_docx.rs` has the
+  two lengths side by side. Waits for review.
