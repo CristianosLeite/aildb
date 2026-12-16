@@ -112,17 +112,41 @@ pub fn sheets(bytes: &[u8]) -> Option<Vec<Sheet>> {
 /// What is between two cells of a row in the text of a chunk.
 const BETWEEN: &str = " | ";
 
+/// The most cells that are empty one after another in a row and
+/// still written, each as nothing between two `BETWEEN`: a cell
+/// after more of them is named by its column.
+pub const GAP: u32 = 8;
+
 /// A row as a line of text: its cells from the column `first` of the
 /// sheet to the last it has, with nothing for one that is empty, so
-/// that a cell is under the heading of its column.
+/// that a cell is under the heading of its column. A cell that comes
+/// after more than `GAP` empty ones, from the cell before it or from
+/// the column `first`, is written with the letters of its column
+/// before it, as `XFD: Orange`, and the empty ones are not written:
+/// a row with a cell far away would be thousands of bytes of nothing,
+/// which are cut into chunks that say nothing. The cells after such
+/// a one follow it as they follow any other.
 pub fn line(row: &Row, first: u32) -> String {
     let mut out = String::new();
     let mut next = first;
+    let mut written = false;
     for (column, text) in &row.cells {
+        // the empty cells before this one: the column of the cell
+        // before it is none of them
+        let empty = column.saturating_sub(next + u32::from(written));
+        if empty > GAP {
+            if written {
+                out.push_str(BETWEEN);
+            }
+            out.push_str(&column_name(*column));
+            out.push_str(": ");
+            next = *column;
+        }
         while next < *column {
             out.push_str(BETWEEN);
             next += 1;
         }
+        written = true;
         // a cell of several lines is one line of the chunk
         for (i, part) in text
             .split(['\n', '\r'])

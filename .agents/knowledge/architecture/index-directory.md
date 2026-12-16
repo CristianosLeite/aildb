@@ -188,6 +188,24 @@ refused by the command itself.
   the workbook names, which few workbooks have. The date of a cell
   is written without the crate `chrono`, from the numbers that
   `calamine` gives. Waits for review.
+- **A cell far from the one before it is named by its column**
+  (2026-12-15). A row was written with ` | ` for every empty cell
+  up to its last, so that a cell is under its heading: a sheet of
+  the cells `A1` and `XFD2` was a line of three bytes of nothing
+  for each of 16383 columns before one word, cut into chunks
+  without a cell, each embedded and each a record that a search
+  may give. A cell after more than
+  8 empty ones (`xlsx::GAP`) is written as `XFD: Orange` and the
+  empty ones are left out; up to 8, which are 24 bytes, the line
+  is as it was, so the tables that people write, with a column or
+  two left empty, keep their cells under the headings. The range
+  of the record is that of the cells in the sheet, as before.
+  Rejected: to leave out the pieces of a line that have no cell
+  where the lines are cut (`chunk::under`), which keeps the bytes
+  of nothing in the pieces that do have one; and to name every
+  cell by its column, which is the line of pairs that was rejected
+  above. The number 8 was chosen and not measured. Waits for
+  review.
 - **A document of Word is blocks under their heading**
   (2026-12-15). `word/document.xml` is read with `quick-xml` 0.42
   as events, with no model of the document: a paragraph is the text

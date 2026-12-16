@@ -196,8 +196,14 @@ A chunk of a workbook is rows of one sheet that follow one another.
 A row is a line: its cells from the first column that the sheet has
 a cell in to the last that the row has, with ` | ` between two and
 nothing for a cell that is empty, so that a cell is under the
-heading of its column; a cell of several lines is one line. The
-chunk begins with two lines that every chunk of the sheet repeats,
+heading of its column; a cell of several lines is one line. A
+cell that comes after more than 8 empty ones, from the cell before
+it or from the first column of the sheet, is written with the
+letters of its column before it, as `XFD: Orange`, and those empty
+cells are not written: a row with a cell far away is then a line
+of its cells, and not thousands of bytes of nothing that are cut
+into chunks without a cell. The cells after such a one follow it
+as they follow any other. The chunk begins with two lines that every chunk of the sheet repeats,
 the name of the sheet and the first row of the sheet that is not
 empty, which is taken for the headings of its columns, and has at
 most `--lines` rows after them and `--bytes` bytes in all. Where
@@ -529,8 +535,11 @@ part: sheets with a row and a cell that are empty, one that begins
 at the cell C3, one without cells, numbers and texts; chunks cut by
 their rows and by their bytes, with the headings in each and every
 row in one of them; a row of more bytes than a chunk, whose pieces
-give it back; headings and a name too long to repeat; and the names
-of the columns up to `XFD`. `tests/cli_index.rs` indexes a workbook
+give it back; headings and a name too long to repeat; a sheet of
+the cells `A1` and `XFD2`, which is one chunk of the range
+`A1:XFD2` and whose pieces by few bytes each have a part of the
+cell, and rows with 8 and with 9 empty cells before one; and the
+names of the columns up to `XFD`. `tests/cli_index.rs` indexes a workbook
 beside a text of its name and a package that is none, compares the
 fields and the data of a record, and runs again after a row was
 added. On 2026-12-15, on the development machine, a run with the
