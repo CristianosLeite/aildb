@@ -367,6 +367,141 @@ fn what_is_no_document() {
     assert_eq!(docx::blocks(&docx_file("")).unwrap(), []);
 }
 
+/// A document with this body and these styles, each the identifier
+/// of a style and its name; with no styles, one without that part.
+fn styled(styles: Option<&[(&str, &str)]>, body: &str) -> Vec<u8> {
+    let document = format!("<w:document><w:body>{body}</w:body></w:document>");
+    let mut parts: Vec<(&str, &[u8])> = vec![("word/document.xml", document.as_bytes())];
+    let mut part = String::from("<w:styles>");
+    for (id, name) in styles.unwrap_or_default() {
+        part.push_str(&format!(
+            r#"<w:style w:type="paragraph" w:styleId="{id}"><w:name w:val="{name}"/><w:basedOn w:val="Normal"/></w:style>"#
+        ));
+    }
+    part.push_str("</w:styles>");
+    if styles.is_some() {
+        parts.push(("word/styles.xml", part.as_bytes()));
+    }
+    common::zip_file(&parts)
+}
+
+/// A paragraph in the style of this identifier.
+fn in_style(id: &str, text: &str) -> String {
+    format!(r#"<w:p><w:pPr><w:pStyle w:val="{id}"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#)
+}
+
+#[test]
+fn a_heading_is_a_style_of_one_of_the_names_of_a_heading() {
+    let styles: &[(&str, &str)] = &[
+        ("Normal", "Normal"),
+        ("Ttulo1", "heading 1"),
+        ("H9", "HEADING 9"),
+        ("Ttulo", "Title"),
+        ("T", "title"),
+        // names that begin as that of a heading and are none
+        ("HeadingNotes", "Heading Notes"),
+        ("H10", "heading 10"),
+        ("H0", "heading 0"),
+        ("H", "heading "),
+        ("H1Char", "heading 1 Char"),
+        ("Subtitle", "Subtitle"),
+        // and identifiers that say a heading, of styles named otherwise
+        ("HeadingNote", "Caption"),
+        ("Heading1", "List"),
+        ("Title", "Quote"),
+    ];
+    let body = [
+        in_style("Ttulo1", "Revenue"),
+        in_style("HeadingNotes", "Source: ledger"),
+        p("The forecast"),
+        in_style("H9", "The ninth"),
+        in_style("Ttulo", "A title"),
+        in_style("T", "Another title"),
+        in_style("H10", "ten"),
+        in_style("H0", "zero"),
+        in_style("H", "no number"),
+        in_style("H1Char", "of characters"),
+        in_style("Subtitle", "below a title"),
+        in_style("HeadingNote", "a caption"),
+        in_style("Heading1", "of a list"),
+        in_style("Title", "a quotation"),
+        // a style that the part does not have
+        in_style("Heading2", "unknown"),
+    ]
+    .concat();
+    let read = docx::blocks(&styled(Some(styles), &body)).unwrap();
+    assert_eq!(
+        read,
+        [
+            heading("Revenue"),
+            paragraph("Source: ledger"),
+            paragraph("The forecast"),
+            heading("The ninth"),
+            heading("A title"),
+            heading("Another title"),
+            paragraph("ten"),
+            paragraph("zero"),
+            paragraph("no number"),
+            paragraph("of characters"),
+            paragraph("below a title"),
+            paragraph("a caption"),
+            paragraph("of a list"),
+            paragraph("a quotation"),
+            paragraph("unknown"),
+        ]
+    );
+    // the forecast is under the heading still
+    let (chunks, places) = docx::cut(&read[..3], Limits::default());
+    assert_eq!(
+        said(&chunks, &places),
+        [(
+            "Revenue\nSource: ledger\nThe forecast\n",
+            1,
+            3,
+            "Revenue",
+            None
+        )]
+    );
+
+    // a part of styles that names no heading: the identifier of a
+    // style says nothing, and a level of the outline does
+    let body = [
+        in_style("HeadingNote", "a caption"),
+        in_style("Heading1", "no heading"),
+        in_style("Title", "no title"),
+        r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>By its level</w:t></w:r></w:p>"#.to_string(),
+    ]
+    .concat();
+    let named: &[(&str, &str)] = &[("HeadingNote", "Caption")];
+    for styles in [named, &[]] {
+        let read = docx::blocks(&styled(Some(styles), &body)).unwrap();
+        assert_eq!(
+            read,
+            [
+                paragraph("a caption"),
+                paragraph("no heading"),
+                paragraph("no title"),
+                heading("By its level"),
+            ],
+            "{styles:?}"
+        );
+    }
+
+    // a package without the part: by the identifier
+    let read = docx::blocks(&styled(None, &body)).unwrap();
+    assert_eq!(
+        read,
+        [
+            heading("a caption"),
+            heading("no heading"),
+            heading("no title"),
+            heading("By its level"),
+        ]
+    );
+    let read = docx::blocks(&styled(None, &in_style("Normal", "a text"))).unwrap();
+    assert_eq!(read, [paragraph("a text")]);
+}
+
 /// The table of a chunk that is rows of one: its number, and the
 /// first and the last row.
 type Rows = Option<(u64, u32, u32)>;

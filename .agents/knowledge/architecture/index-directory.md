@@ -244,6 +244,22 @@ refused by the command itself.
   a column that is gone above nothing. A cell that was inserted or
   merged while the changes are kept (`w:cellIns`, `w:cellMerge`) is
   read as any other. Waits for review.
+- **A heading is a style of one of ten names** (2026-12-15). The
+  name of a style was taken for that of a heading if it began with
+  `heading `, so `Heading Notes` and the `heading 1 Char` of the
+  characters of a heading were headings, and a note under a heading
+  took its place above what followed. The name is now compared
+  whole, in either case, with `heading 1` to `heading 9` and
+  `Title`. The identifier of a style was asked wherever the part of
+  the styles named no heading, also where it named the style
+  otherwise; it is asked only in a package that has no such part,
+  where nothing else says what a style is, and there as before: one
+  that begins with `Heading` or is `Title`. A part that is there
+  and cannot be read is as one that names no heading. A level of
+  the outline makes a heading as before, whatever the style.
+  Rejected: the identifiers `Heading1` to `Heading9` alone in a
+  package without the part, which no document was seen to need.
+  Waits for review.
 - **A heading that is not repeated is said once** (2026-12-15). A
   heading of more than half of the bytes of a chunk is left out of
   what the chunks under it begin with, so that the chunks have room

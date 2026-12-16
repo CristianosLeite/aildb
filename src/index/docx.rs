@@ -64,8 +64,20 @@ fn referred(name: &str) -> Option<String> {
     resolve_predefined_entity(name).map(str::to_string)
 }
 
-/// The names of the styles of a document that are headings: those
-/// that `word/styles.xml` names `heading 1` to `heading 9` or
+/// Whether the name of a style is that of a heading: `heading 1` to
+/// `heading 9` or `Title`, the whole of it, in either case. A style
+/// whose name begins so, as `Heading Notes` or the `heading 1 Char`
+/// of the characters of a heading, is none.
+fn heads(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name == "title"
+        || name
+            .strip_prefix("heading ")
+            .is_some_and(|level| matches!(level.as_bytes(), [b'1'..=b'9']))
+}
+
+/// The identifiers of the styles of a document that are headings:
+/// those that `word/styles.xml` names `heading 1` to `heading 9` or
 /// `Title`, whatever they are called in the language of the program
 /// that wrote the document.
 fn headings(styles: &str) -> BTreeSet<String> {
@@ -79,8 +91,8 @@ fn headings(styles: &str) -> BTreeSet<String> {
             }
             Ok(Event::End(e)) if e.local_name().as_ref() == "style" => style = None,
             Ok(Event::Start(e) | Event::Empty(e)) if e.local_name().as_ref() == "name" => {
-                let named = attribute(&e, "val").unwrap_or_default().to_lowercase();
-                if (named.starts_with("heading ") || named == "title")
+                let named = attribute(&e, "val").unwrap_or_default();
+                if heads(&named)
                     && let Some(id) = &style
                 {
                     out.insert(id.clone());
@@ -141,9 +153,18 @@ fn join(to: &mut String, text: &str) {
 pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
     let body = part(&mut archive, "word/document.xml")?;
-    let styled = part(&mut archive, "word/styles.xml")
-        .map(|s| headings(&s))
-        .unwrap_or_default();
+    // the styles that are headings, or nothing for a package without
+    // the part of the styles: only there is a style asked by its
+    // identifier. A part that is there and names no heading, or
+    // cannot be read, says that no style is one
+    let styled = archive
+        .index_for_name("word/styles.xml")
+        .is_some()
+        .then(|| {
+            part(&mut archive, "word/styles.xml")
+                .map(|s| headings(&s))
+                .unwrap_or_default()
+        });
     let mut out = Vec::new();
     let mut reader = Reader::from_str(&body);
     // the tables that are open, the innermost last
@@ -239,10 +260,13 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                 "t" if !empty => run = paragraphs > 0,
                 "pStyle" if paragraphs == 1 => {
                     let id = attribute(&e, "val").unwrap_or_default();
-                    let lower = id.to_lowercase();
-                    heading |= styled.contains(&id)
-                        || (styled.is_empty()
-                            && (lower.starts_with("heading") || lower == "title"));
+                    heading |= match &styled {
+                        Some(styled) => styled.contains(&id),
+                        None => {
+                            let lower = id.to_lowercase();
+                            lower.starts_with("heading") || lower == "title"
+                        }
+                    };
                 }
                 // a level of the outline below the ninth is that of
                 // the text of the body

@@ -89,11 +89,15 @@ A document of Word is read for the blocks of its body, the part
 are each one, numbered from 1. A paragraph is the text of its runs
 as one line, with a blank for a tab and for a line break, and one
 without text is no block. It is a heading if its style is one that
-`word/styles.xml` names `heading 1` to `heading 9` or `Title`,
-whatever the style is called in the language of the program that
-wrote the file, or if it has a level of the outline; in a package
-without that part, if the name of its style begins with `Heading`
-or is `Title`. It is one by the style and the level it has now:
+`word/styles.xml` names `heading 1` to `heading 9` or `Title`, the
+whole name in either case, whatever the style is called in the
+language of the program that wrote the file, or if it has a level
+of the outline. A style whose name only begins so, as
+`Heading Notes`, is none. Only in a package without that part is
+the style asked by its identifier, a heading if it begins with
+`Heading` or is `Title` in either case: where the part is there,
+what a style is called says nothing, also where the part names no
+heading. It is one by the style and the level it has now:
 the properties it had before a change that is kept
 (`w:pPrChange`) are not read, so a heading that was made text of
 the body is a paragraph. A table is its rows of cells: the paragraphs of a
@@ -597,7 +601,13 @@ which the files it names are embedded again, once.
 `tests/index_docx.rs` reads documents that the test writes part by
 part: headings in a style that is called `Ttulo1` and named
 `heading 1`, by a level of the outline and, without the part of the
-styles, by the name of a style; runs with a tab, a line break and
+styles, by the identifier of a style; styles named `HEADING 9`,
+`Title` and `title`, which are headings, and `Heading Notes`,
+`heading 10`, `heading 0` and `heading 1 Char`, which are none, with
+the paragraph of one of them under the heading before it; styles
+whose identifier says a heading and whose name another, and a part
+of the styles that names no heading, where a level of the outline
+alone makes one; runs with a tab, a line break and
 references; a heading that was made text of the body while the
 changes are kept, by its style and by a level of the outline, and
 a text that was made a heading; a text that was deleted, the code of a field, a text
