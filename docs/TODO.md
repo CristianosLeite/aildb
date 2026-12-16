@@ -22,58 +22,25 @@ kinds of content, including video. The items marked **v0.4.0** below
 are the work for this release. The implementation suggestions are
 open for review.
 
-## 2. The file and its store
-
-- [ ] **v0.4.0** Keep one copy of the original bytes per indexed
-  path, shared by all its chunks. Try a reference from the manifest
-  to a checksummed range of bytes, separate from the searchable text.
-  With `--store off`, keep neither the original nor the chunk data.
-- [ ] **v0.4.0** Publish replacements and removals with their records.
-  Have `check` verify the references and bytes and `compact` copy only
-  live attachments. Test interrupted writes and indexes from 0.3.x.
-- [ ] **v0.4.0** Read an original by its indexed path through the
-  library and a CLI command that writes to a chosen file. Compare
-  SHA-256 sums before and after moving the index and removing the
-  source directory. Report when the original was not stored.
-
 ## 5. Embeddings in the process
 
 - [ ] Metal on a card of Apple that is no virtual one: the feature
   was built and its test passed on a runner of GitHub, whose virtual
   card took three times what its processor took
   (`docs/embedding.md`).
-- [ ] **v0.4.0** Let `Embedder` and `aildb embed` take an image.
-  Use one model for both text and images in a mixed index. Include
-  the GGUF file and its projector in the model identity. Start with
-  the [experiment of 2026-12-09](../.agents/knowledge/architecture/embedding.md)
-  using Qwen3-VL-Embedding-2B and the `mtmd` feature of `llama-cpp-2`.
-  Each of four pictures was nearest to the text that described it.
+- [ ] The variant of Vulkan on a card of less than 4 GiB, as the
+  GeForce MX110 on which a person reported on 2026-12-15 that no
+  model ran: `aildb devices` and the run of each model there, with
+  what they print kept, and whether the error names the memory
+  (`docs/embedding.md`).
+- [ ] A text of Qwen3-VL-Embedding-2B embedded among others has the
+  cosine 0.9964 with the same text alone, where nomic-embed-text has
+  0.999999: find why (`docs/embedding.md`).
+- [ ] A model of images on a card: the projector and a picture were
+  run on the processor alone.
 
 ## 6. The index of a directory
 
-- [ ] **v0.4.0** Give each format a reader behind a common interface
-  such as `FileExtractor`. Have it yield text chunks or an image with
-  the path, format and location in the file. Preserve the existing
-  text and PDF results.
-- [ ] **v0.4.0** Choose a reader by extension and file signature.
-  For Word and Excel, inspect the contents of the ZIP package to
-  distinguish the two formats.
-- [ ] **v0.4.0** Make one record per PNG or JPEG image with the
-  embedder of step 5. With a text-only model, report skipped images
-  and continue indexing text.
-- [ ] **v0.4.0** Try `calamine` for Excel workbooks (`.xlsx`). Group
-  rows within the chunk limits, repeat column headings for context
-  and keep the sheet name and cell range with each chunk.
-- [ ] **v0.4.0** Try `zip` and `quick-xml` for Word documents (`.docx`).
-  Read headings, paragraphs and tables in document order. Keep the
-  section heading and paragraph or table position with each chunk.
-- [ ] **v0.4.0** Extend the manifest rules to revisit previously
-  skipped formats and files whose reader changed. Test that a second
-  run skips unchanged files and that editing or deleting a file
-  leaves no stale results.
-- [ ] **v0.4.0** Bound image decoding and archive expansion. Report
-  the path and reason for a corrupt, encrypted, unsupported or
-  oversized input and continue with the other files.
 
 ### After v0.4.0
 
@@ -88,14 +55,6 @@ open for review.
 - [ ] Index representative video frames and the audio transcript
   with timestamps so a result identifies a scene.
 
-## 7. The MCP server
-
-- [ ] **v0.4.0** Return the same source locations from the MCP
-  `search` tool and `aildb search --text`. Include the path and
-  format, plus the sheet and cell range or the position in the
-  document where applicable. Keep binary attachments out of text
-  results.
-
 ## 8. The desktop interface
 
 The window is the program `aildb-desktop`, in a repository of its
@@ -103,13 +62,14 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 
 ## 9. Measurements and evaluation
 
-- [ ] **v0.4.0** Test a directory with text, PDF, PNG, JPEG, Excel
-  and Word files on Linux, Windows and macOS with the test embedder.
-  Check the returned paths and locations through the CLI and MCP.
-- [ ] **v0.4.0** With a local multimodal model, measure the rank of
-  the expected picture, cell range, paragraph and table for queries
-  in words. Measure indexing time, peak memory, search latency and
-  index size with and without stored originals.
+- [ ] The least words of a chunk that a blank line ends, 16, are
+  not measured: every number from 10 to 18 cuts the directory of
+  `make eval-files` the same. A chunk of a few words is still what
+  the limits cut, what a text ends with and what a page of a PDF
+  file is cut into: to be measured on a directory that has such
+  texts, and with `make eval` (`docs/evaluation.md`).
+- [ ] `make eval-files` with photographs, scanned pages and a
+  directory of a size that measures a model, and on a card.
 
 - [ ] The latency target waits for review: a warm search of
   1,000,000 records of 768 dimensions at the 99th percentile within
@@ -127,3 +87,10 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   result of a search without it kept as it is.
 - [ ] The corpus `ail` with Qwen3-Embedding, and a file of Qwen3 of
   4 bits, which the comparison of 2026-12-15 did not measure.
+
+## 10. Distribution
+
+- [ ] The release of 0.4.0: the branches of the version merged into
+  `main`, the tag `v0.4.0` on the last merge and the five archives
+  of the workflow in its release, which are the owner's.
+  aildb-desktop 0.2.0 names the engine by that tag.
