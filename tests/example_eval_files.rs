@@ -136,10 +136,21 @@ fn a_run_of_eval_files_that_fails_leaves_the_report_before_it() {
     std::fs::write(&projector, b"").unwrap();
     let report = out.join("bad.gguf.txt");
     std::fs::write(&report, "the report of a run before\n").unwrap();
+    // the revision is asked before the index is made, and the sources
+    // may be those of an archive, which git knows nothing of: a git
+    // that names one, so that the step that fails is the index
+    let tools = top.path().join("tools");
+    std::fs::create_dir(&tools).unwrap();
+    script(
+        &tools.join("git"),
+        "echo 0123456789abcdef0123456789abcdef01234567\n",
+    );
+    let path = format!("{}:{}", tools.display(), std::env::var("PATH").unwrap());
     let done = Command::new("sh")
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/eval-files.sh"))
         .arg(&model)
         .arg(&projector)
+        .env("PATH", &path)
         .env("OUT", &out)
         .env(
             "BIN",
