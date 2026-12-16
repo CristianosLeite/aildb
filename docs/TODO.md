@@ -22,58 +22,30 @@ kinds of content, including video. The items marked **v0.4.0** below
 are the work for this release. The implementation suggestions are
 open for review.
 
-## 2. The file and its store
-
-- [ ] **v0.4.0** Keep one copy of the original bytes per indexed
-  path, shared by all its chunks. Try a reference from the manifest
-  to a checksummed range of bytes, separate from the searchable text.
-  With `--store off`, keep neither the original nor the chunk data.
-- [ ] **v0.4.0** Publish replacements and removals with their records.
-  Have `check` verify the references and bytes and `compact` copy only
-  live attachments. Test interrupted writes and indexes from 0.3.x.
-- [ ] **v0.4.0** Read an original by its indexed path through the
-  library and a CLI command that writes to a chosen file. Compare
-  SHA-256 sums before and after moving the index and removing the
-  source directory. Report when the original was not stored.
-
 ## 5. Embeddings in the process
 
 - [ ] Metal on a card of Apple that is no virtual one: the feature
   was built and its test passed on a runner of GitHub, whose virtual
   card took three times what its processor took
   (`docs/embedding.md`).
-- [ ] **v0.4.0** Let `Embedder` and `aildb embed` take an image.
-  Use one model for both text and images in a mixed index. Include
-  the GGUF file and its projector in the model identity. Start with
-  the [experiment of 2026-12-09](../.agents/knowledge/architecture/embedding.md)
-  using Qwen3-VL-Embedding-2B and the `mtmd` feature of `llama-cpp-2`.
-  Each of four pictures was nearest to the text that described it.
+- [ ] The variant of Vulkan on a card of less than 4 GiB, as the
+  GeForce MX110 on which a person reported on 2026-12-15 that no
+  model ran: `aildb devices` and the run of each model there, with
+  what they print kept, and whether the error names the memory
+  (`docs/embedding.md`).
+- [ ] A text of Qwen3-VL-Embedding-2B embedded among others has the
+  cosine 0.9964 with the same text alone, where nomic-embed-text has
+  0.999999: find why (`docs/embedding.md`).
+- [ ] A model of images on a card: the projector and a picture were
+  run on the processor alone.
 
 ## 6. The index of a directory
 
-- [ ] **v0.4.0** Give each format a reader behind a common interface
-  such as `FileExtractor`. Have it yield text chunks or an image with
-  the path, format and location in the file. Preserve the existing
-  text and PDF results.
-- [ ] **v0.4.0** Choose a reader by extension and file signature.
-  For Word and Excel, inspect the contents of the ZIP package to
-  distinguish the two formats.
-- [ ] **v0.4.0** Make one record per PNG or JPEG image with the
-  embedder of step 5. With a text-only model, report skipped images
-  and continue indexing text.
-- [ ] **v0.4.0** Try `calamine` for Excel workbooks (`.xlsx`). Group
-  rows within the chunk limits, repeat column headings for context
-  and keep the sheet name and cell range with each chunk.
-- [ ] **v0.4.0** Try `zip` and `quick-xml` for Word documents (`.docx`).
-  Read headings, paragraphs and tables in document order. Keep the
-  section heading and paragraph or table position with each chunk.
-- [ ] **v0.4.0** Extend the manifest rules to revisit previously
-  skipped formats and files whose reader changed. Test that a second
-  run skips unchanged files and that editing or deleting a file
-  leaves no stale results.
-- [ ] **v0.4.0** Bound image decoding and archive expansion. Report
-  the path and reason for a corrupt, encrypted, unsupported or
-  oversized input and continue with the other files.
+- [ ] A file that has the head of a picture and that the engine
+  cannot make one of ends the run, as a text the engine fails on
+  does: say it among `skipped` and go on, once the engine tells a
+  picture it cannot read from a failure of the model.
+- [ ] An option for the most tokens of a picture, which is 576.
 
 ### After v0.4.0
 
@@ -87,14 +59,6 @@ open for review.
   end times.
 - [ ] Index representative video frames and the audio transcript
   with timestamps so a result identifies a scene.
-
-## 7. The MCP server
-
-- [ ] **v0.4.0** Return the same source locations from the MCP
-  `search` tool and `aildb search --text`. Include the path and
-  format, plus the sheet and cell range or the position in the
-  document where applicable. Keep binary attachments out of text
-  results.
 
 ## 8. The desktop interface
 

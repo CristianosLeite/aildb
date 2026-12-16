@@ -16,7 +16,9 @@ leaves `.aildb.lock`, the lock of its writers
 a new file. None of the three is a file that is indexed. There is no
 other file and no directory of the index: the configuration and the
 list of the files that were indexed are sections of the root of the
-file, so the file copied elsewhere is the whole index.
+file, and the bytes of the files are in it
+([the original of a file](#the-original-of-a-file)), so the file
+copied elsewhere is the whole index.
 
 ## Which files
 
@@ -42,6 +44,101 @@ read twice, once for its SHA-256 and the number of its chunks and
 once when they are embedded; one that is no text is read up to the
 part that shows it.
 
+Each format has a reader (`src/index/extract.rs`, the trait
+`FileExtractor`), which says what names a file of the format, what
+its bytes begin with, whether it is read whole, and what the bytes
+of a file give. A run asks the reader that is chosen for a file,
+the first whose format the path names and the first 8 bytes begin,
+and the reader of a text for every other file; a file that the
+chosen reader cannot read as its format at all is given to the
+reader of a text. Since 2026-12-15 the text and the PDF file are
+read so, and give the chunks they gave.
+
+A file is of a format by its name and its bytes both:
+
+| Format | The name ends with, in either case | The bytes begin with | And |
+|---|---|---|---|
+| `pdf` | `.pdf` | `%PDF-` | |
+| `png` | `.png` | `89 50 4E 47 0D 0A 1A 0A` | |
+| `jpeg` | `.jpg`, `.jpeg` | `FF D8 FF` | |
+| `xlsx` | `.xlsx`, `.docx` | `50 4B 03 04`, a ZIP package | the package has the part `xl/workbook.xml` |
+| `docx` | `.xlsx`, `.docx` | `50 4B 03 04` | the package has the part `word/document.xml` |
+
+Which of the two a package of Word or of Excel is, is what its parts
+say, and not which of the two ends its name has: only the list of
+the parts of the package is read for it (the crate `zip`). A package
+that has neither part, bytes that begin as a package and are none,
+and a file that has the name of a format and not its bytes are read
+as a text is, and give nothing if they are none. A file of one of
+the five formats is read whole into memory. A file of `png` or of
+`jpeg` is [a record of its own](#a-picture), in an index whose model
+embeds an image.
+
+A workbook of Excel is read for the cells of its sheets (the crate
+`calamine`), those that are worksheets, hidden ones among them, in
+the order of the workbook. A cell is what it says as a text: a text
+without the blanks around it, a number as the file keeps it, a date
+as `2026-12-15`, with its time as `2026-12-15 08:30:00` where it has
+one, the value of a formula as the file keeps it and not the
+formula. The cells are read one by one as they come in the file,
+and a sheet is its rows that have a cell with something in it: no
+sheet is held as a rectangle of its cells. A workbook of which a
+sheet cannot be read gives no record.
+
+A document of Word is read for the blocks of its body, the part
+`word/document.xml` of its package (the crates `zip` and
+`quick-xml`), in their order: a heading, a paragraph and a table
+are each one, numbered from 1. A paragraph is the text of its runs
+as one line, with a blank for a tab and for a line break, and one
+without text is no block. Runs that follow one another are one
+word where the document has no blank between them, a hyphen at
+which no line is broken (`w:noBreakHyphen`) is a hyphen, as in
+`AC-245`, and one at which a line may be broken (`w:softHyphen`)
+is none. It is a heading if its style is one that
+`word/styles.xml` names `heading 1` to `heading 9` or `Title`, the
+whole name in either case, whatever the style is called in the
+language of the program that wrote the file, or if it has a level
+of the outline. A style whose name only begins so, as
+`Heading Notes`, is none. Only in a package without that part is
+the style asked by its identifier, a heading if it begins with
+`Heading` or is `Title` in either case: where the part is there,
+what a style is called says nothing, also where the part names no
+heading. It is one by the style and the level it has now:
+the properties it had before a change that is kept
+(`w:pPrChange`) are not read, so a heading that was made text of
+the body is a paragraph. A table is its rows of cells: the paragraphs of a
+cell are one text, and so is a table within a cell. The paragraphs
+of a text box are of the paragraph that has the box, once, with a
+blank before them and after them, so that the last word of a box
+and the word of the run after it are two. A table of a text box
+is of that paragraph too, the texts of its cells with a blank
+between two: those that are left of it, as of a table of the
+body, so a row and a cell that were deleted while the changes are
+kept give the paragraph no word. A text
+that was deleted while the changes are kept, with all that is in
+the runs that were deleted, the code of a field,
+the headers, the footers, the notes and the comments are not read.
+A row of a table that was deleted so, which its properties say
+(`<w:trPr><w:del/></w:trPr>`) while its cells keep their text as
+any other, is no row of its table: the rows that are left are
+numbered without it, and the first of them is the headings of the
+columns. A cell that was deleted so, which its own properties say
+(`<w:tcPr><w:cellDel/></w:tcPr>`), is no cell of its row, with all
+that is in it: a column that was deleted is in no row, and the
+cells after it are under the headings that are left. A row of
+which every cell was deleted is no row. The mark in the properties
+that a cell had before a change (`w:tcPrChange`) deletes nothing.
+A document whose XML does not end gives no record, and is said
+with the files that are not read: one in which an element is still
+open where the XML ends, also the document or its body after a
+paragraph or a table that is whole, and one that has no body in a
+document. What such a file has up to there is a part of what it
+had, and is not indexed in the place of the whole. A part of the
+package has no limit of its own: the limits are those of every
+package, below, 268435456 bytes for the file and 1073741824 for
+its parts together when they are expanded, so one part may be as
+much as that.
+
 A PDF file, one whose name ends with `.pdf` in either case and whose
 bytes begin with `%PDF-`, is read for the text of its pages. It is
 read whole into memory, whatever its length, since its reader takes
@@ -60,6 +157,40 @@ nothing to give. One that cannot be read as a PDF file at all gives no
 record, and one of that name that is text is cut as text: a file of
 that name whose bytes do not begin so is a text as any other, read
 in parts if it has more than 1048576 bytes.
+
+A file of a format that has a reader and that the reader cannot
+read stops no run: it gives no record, the run goes on with the
+other files, and the file is said with why
+([the line](#the-line-of-a-run)) for as long as the index has it
+so. The index keeps the path and the reason beside the list of its
+files (`"skipped"`). What is said:
+
+| The file | Is said to |
+|---|---|
+| has the name of a format, and neither its bytes nor those of a text | have the name of a file of that format and not begin as one. The format is the one that the end of the name says: `docx` for a name that ends with `.docx`, and `xlsx` for one that ends with `.xlsx` |
+| is named `.xlsx` or `.docx` and begins with `D0 CF 11 E0 A1 B1 1A E1` | be encrypted with a password, or of the format of Office before 2007: both are kept in such a file, which is no ZIP package |
+| is named so and begins as a ZIP package that cannot be opened, or that has neither part | begin as a ZIP package and not open as one; be a ZIP package that is neither a workbook nor a document |
+| is a workbook, a document or a PDF file that its reader cannot read | not be read as one |
+| is a package with a part that is encrypted, or whose bytes are not those its sum is of | have a part that is encrypted, or that cannot be expanded |
+| is a package whose parts are more than 1073741824 bytes together when they are expanded | have parts of more than that |
+| is a picture that ends before its head does, has no point, or more than 268435456 points, its width by its height | end before its head, or be a picture of that width by that height |
+| is a PNG file whose colours and bits are none that PNG has together, or a JPEG file whose frame is not the usual or the progressive one coded by Huffman, or has other samples than 8 bits | be of a kind that is not read |
+| is named `.xlsx` or `.docx`, begins as a ZIP package and has more than 268435456 bytes, or is a picture of more than 67108864 | have that many bytes, where at most so many are read of a package of Word or of Excel, or of a file of `png` or of `jpeg`. Such a package is not opened, so it is not said which of the two it is |
+
+The first two rows are said of a file of any length. One of more
+than 1048576 bytes that has the name of a format and does not begin
+as one that is read whole is read in parts as a text is, up to the
+part that shows it to be none, and is then said by the bytes it
+begins with, as a file of fewer bytes is by all of them. A file of
+the last row is not read at all: its length says it. The
+parts of a package are each expanded before the package is given to
+its reader, and their bytes counted and not kept, so that what the
+package says of their length is not believed; a package that holds
+far more than its length is given up at the limit and never held.
+The size of a picture is read from the head of its file, the first
+chunk of a PNG file and the frame of a JPEG file, and no point of
+the picture is made for it. A file that is no text and has the name
+of no format is passed over as before, and not said.
 
 ## How a file is cut
 
@@ -85,37 +216,205 @@ are both the number of the page, from 1, its `language` is `pdf`, and
 a page of more text than the limits allow is several chunks of that
 page. A page without text, as one that is a picture, gives none.
 
+A chunk of a workbook is rows of one sheet that follow one another.
+A row is a line: its cells from the first column that the sheet has
+a cell in to the last that the row has, with ` | ` between two and
+nothing for a cell that is empty, so that a cell is under the
+heading of its column; a cell of several lines is one line. A
+cell that comes after more than 8 empty ones, from the cell before
+it or from the first column of the sheet, is written with the
+letters of its column before it, as `XFD: Orange`, and those empty
+cells are not written: a row with a cell far away is then a line
+of its cells, and not thousands of bytes of nothing that are cut
+into chunks without a cell. The cells after such a one follow it
+as they follow any other. The chunk begins with two lines that every chunk of the sheet repeats,
+the name of the sheet and the first row of the sheet that is not
+empty, which is taken for the headings of its columns, and has at
+most `--lines` rows after them and `--bytes` bytes in all. Where
+those two lines would be more than half of the bytes of a chunk the
+headings are a row as any other and the chunk begins with the name
+alone, and where the name alone would be half, with nothing. A row
+of more bytes than a chunk has left is cut into pieces at
+characters, each a chunk of that one row. The record of such a
+chunk:
+
+| | Is |
+|---|---|
+| name | `PATH:SHEET!CELLS`, as `books/prices.xlsx:Prices!A2:F40` |
+| `path` | the path, a text |
+| `start`, `end` | the first and the last row of the chunk, from 1, integers |
+| `language` | `xlsx` |
+| `sheet` | the name of the sheet, a text |
+| `cells` | the range of the cells as Excel writes it, a text: from the first column of the sheet and the first row of the chunk to the last column of the sheet and the last row of the chunk. The first chunk of a sheet has the row of the headings in its range, and the others have not |
+| data | the text of the chunk, unless `--store off` |
+
+A chunk of a document is the paragraphs that follow one another
+under a heading, a line each, at most `--lines` of them and
+`--bytes` bytes with the line every such chunk begins with, the
+heading. A heading ends the chunk before it; one with nothing under
+it before the next is a chunk alone, and the paragraphs before the
+first heading begin with none. A table is cut by itself, as the
+rows of a sheet are: a row is a line with ` | ` between its cells,
+without the cells that are empty at its end, and every chunk of the
+table begins with the heading it is under and with its first row,
+the headings of its columns. A row without a text is no line, and
+the rows keep their numbers. A heading that is with its line feed
+more than half of the bytes of a chunk is left out of what the
+chunks begin with, and is said once all the same, so that a search
+for its words finds it: above paragraphs it is the first of their
+lines, one of the `--lines` of the first chunk, and above a table
+it is a chunk alone, as a heading with nothing under it is, and
+the first chunk of the table has the table alone in its range.
+Every chunk of a table under such a heading begins with the
+headings of its columns, as under no heading: the bytes of a
+heading that is on no line are not counted against them, and they
+are a row as any other only where they alone, with their line
+feed, would be half of the bytes of a chunk. The record of a chunk
+says the whole heading in `heading` whether its text has it or
+not. A heading, a paragraph or a row of more bytes than a chunk has left
+is cut at characters.
+The record of such a chunk:
+
+| | Is |
+|---|---|
+| name | `PATH:START-END`, and for rows of a table `PATH:START-END:FIRST-LAST`, as `letters/tools.docx:7-7:1-3` |
+| `path` | the path, a text |
+| `start`, `end` | the first and the last block of the chunk, from 1, integers. The heading is in the range of the first chunk under it, and a table is one block |
+| `language` | `docx` |
+| `heading` | the heading the blocks are under, a text; no field where they are under none |
+| `table` | for rows of a table, the number of the table among those of the document, from 1, an integer |
+| `first_row`, `last_row` | for rows of a table, the first and the last row of the chunk, from 1, integers. The first chunk of a table has the row of the headings in its range, and the others have not |
+| data | the text of the chunk, unless `--store off` |
+
+Only the nearest heading is kept, and not those above it.
+
+The first row is taken for the headings whatever it is: a sheet
+that begins with a title, or whose table begins further down, has
+that row repeated, or none where it is long. To find the headings
+of a table is not done.
+
 The text the model is given is the prefix of a document and the text
 of the chunk.
+
+## A picture
+
+A model that was given its projector embeds an image
+([embedding.md](embedding.md#a-model-of-images)), and in an index of
+such a model a file of PNG or of JPEG that can be read is one
+record: its vector is the one the model gives of the picture, in the
+space the chunks of the texts are in, so words find a picture by
+what it shows beside a passage by what it says. The name of the
+record is the path of the file, and it has no lines:
+
+| Field | Is |
+|---|---|
+| `path` | the path of the file |
+| `language` | `png` or `jpeg` |
+| `width`, `height` | the size of the picture in points, as the head of its file says it |
+
+The record has no data, since a picture has no text; the picture
+itself is [the original](#the-original-of-a-file) of its path. The
+prefix of a document is not put before a picture.
+
+A picture is given to the model alone, one run of it for each, and
+its bytes are read from the directory then: a picture that is
+written between the listing and its turn has no record of this run,
+and the next run reads it. A run publishes after 16 pictures, as
+after 512 chunks of text, a picture counting as 32 of them. A file
+that has the head of a picture and that llama.cpp cannot make one
+of ends the run with status 7 and the path, as a text the engine
+fails on does; what was published before it stays.
+
+In an index whose model embeds no image the pictures have no record
+and the run goes on with the texts: the line of the command counts
+them as `images_skipped`. To give the model its projector, or
+another, or none, is to name another model, and the index is made
+anew ([another configuration](#another-configuration)).
+
+A picture in a mixed index does not score as a passage does. On
+2026-12-15, with Qwen3-VL-Embedding-2B (Q4_K_M) and its projector
+(F16), no prefix, an index of four pictures drawn for it (a red
+circle, a blue square and a green triangle of 224 by 224 points, a
+red rectangle of 2000 by 1500) and two texts of one line, one about
+the sides of a triangle and one about an invoice: `a blue square`
+had the picture of it first, at 0.433; `a red circle` and `a green
+triangle` had the text about a triangle first, at 0.337 and 0.501,
+and the picture each names second, at 0.322 and 0.390; with `-f
+language=png` each of the three had its picture first. Six records
+are no evaluation: `make eval-files` is to say it of a directory
+that is one (`docs/TODO.md`, step 9).
+
+## The original of a file
+
+The index keeps the bytes of each file that has a record in it, as
+they were when its records were made: one copy for a path, however
+many chunks the file gave, as an attachment of the name of the path
+([format.md](format.md#attachments)). They are apart from the data
+of the records, the text of each chunk, which a search prints. So an
+index that is moved, or whose directory is gone, still has the file
+that a record is of: the picture, the workbook, the document.
+
+A file that gives no record has no original: a file that is no text,
+a blank one, a picture in an index whose model embeds no image, and
+a file that its reader could not read. With `--store off` the index keeps neither
+the data of a record nor the original of a file, and no byte of a
+file is in it.
+
+The bytes are copied from the file into the index when the records
+of the file are written, and are of the index in the root that gives
+it those records: a file that changed has its new bytes and its new
+records together, and one that went away, or gives no record now,
+loses both. They are kept only if they are the bytes the run read,
+of that length and that SHA-256: a file that was written between
+the two has no original until the next run, which finds it changed
+and reads it. None of it is held in memory: the file is read once
+more, in pieces, as it is written and summed.
+
+The bytes that the index keeps no longer stay in the file until it
+is compacted, as the records that were taken out do
+([what a run does again](#what-a-run-does-again)).
+
+`aildb original FILE PATH -o OUTPUT` writes them to a file
+([usage.md](usage.md#original)), and a program that calls the
+library asks `index::original` for them, with an index that is open
+and the path: it gives the bytes where the file of the index is
+mapped, copies none, and has summed them, by the CRC-32 of the root
+and by the SHA-256 and the length that the list of the files has.
+Of a path whose bytes the index has not it says why
+(`index::NotKept`): no such file, a file without a record, an index
+made with `--store off`, or records that an aildb before 0.4.0
+wrote and whose bytes the next run keeps.
 
 ## The command
 
 ```
-aildb index DIRECTORY [-m MODEL] [--document-prefix TEXT] [--query-prefix TEXT]
-                      [--lines N] [--bytes N] [--store on|off] [--groups on|off]
-                      [--int8 on|off] [-t N] [--gpu-layers N] [--device NAME]
+aildb index DIRECTORY [-m MODEL [--projector FILE]] [--document-prefix TEXT]
+                      [--query-prefix TEXT] [--lines N] [--bytes N] [--store on|off]
+                      [--groups on|off] [--int8 on|off] [-t N] [--gpu-layers N]
+                      [--device NAME]
 ```
 
 | Option | Is |
 |---|---|
 | `-m`, `--model FILE` | the model, a file of GGUF. It is needed for a directory that has no index |
+| `--projector FILE` | the projector of a model that embeds images, a file of GGUF: with it [the pictures](#a-picture) of the directory are indexed. It is of the model: a run that names a model and no projector has none, and a run that names neither has those of the index |
 | `--document-prefix TEXT` | what is put before the text of a chunk; nothing if it was never given |
 | `--query-prefix TEXT` | what is put before the words of a query |
 | `--lines N`, `--bytes N` | the most lines and the most bytes of a chunk, 1 or more and 64 to 65536 |
-| `--store on\|off` | whether the text of a chunk is kept as the data of its record; `on` in a new index |
+| `--store on\|off` | whether the text of a chunk is kept as the data of its record, and the bytes of a file as [its original](#the-original-of-a-file); `on` in a new index |
 | `--groups on\|off` | whether a segment of 1024 records or more is written in groups ([format.md](format.md)), as many as the square root of the records of the index with it, of 16 records a group at the least; `on` in a new index |
 | `--int8 on\|off` | whether the vectors are written as integers of 8 bits too; `off` in a new index |
 | `-t`, `--threads N`, `--gpu-layers N`, `--device NAME` | of the engine, as for `aildb embed`; they are not kept |
 
 What an option says is kept in the index, and a run without the
-option does as the run before it. The model is kept as it was named:
-a path that is not from the root is found from the directory a later
-command is started in.
+option does as the run before it. The model is kept as it was named,
+and so is its projector: a path that is not from the root is found
+from the directory a later command is started in.
 
 <a id="the-line-of-a-run"></a>The command prints one line:
 
 ```
-{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}]}
+{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"originals":198,"images_skipped":0,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}],"skipped":[{"path":"books/2019.xlsx","reason":"it is encrypted with a password, or of the format of Office before 2007"}]}
 ```
 
 | Member | Is |
@@ -124,11 +423,14 @@ command is started in.
 | `records` | the records of the index |
 | `added`, `changed`, `removed`, `unchanged` | the files that were new, that had other bytes, that went away, and that were as the index had them |
 | `embedded` | the chunks this run embedded |
-| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text or is blank |
+| `passed_over` | the names that gave no record: a link, a name that is not UTF-8, a file that is no text or is blank, and a file of `skipped` in the run that reads it |
 | `rebuilt` | whether the index was made anew for another configuration |
 | `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
+| `originals` | the files whose bytes the index keeps: those that have a record, unless `--store off` |
+| `images_skipped` | the pictures of the index that have no record because its model embeds no image: the files named as a picture that their reader read. As `partial` it is of the index and not of the run. It is 0 in an index whose model has its projector |
 | `partial` | the PDF files of the index of which pages could not be read, each with its `path` and the numbers of those `pages`, from 1 and in their order; an empty list for an index that has every page. It is of the index and not of the run: a file is in it for as long as the index has it so, also in the line of a run that read no file. The index has the records of the other pages, and a search finds them |
+| `skipped` | the files of a format that has a reader of which the reader could read nothing, each with its `path` and the `reason`, a line for a person: an empty list for an index that has none. As `partial` it is of the index and not of the run. The index has no record of such a file, and the run went on with the others |
 | `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped. It is read while the run has the lock, or is what the run wrote when it compacted: the length of the index whose files and records the line counts, also when another run writes the file next |
 
 ## What a run does again
@@ -153,8 +455,9 @@ A run that embeds much publishes part by part, after each 1024 chunks
 or so, each part a segment.
 
 A run that leaves more than 16 segments in the index, or more records
-that were taken out than records that are kept, compacts the file
-when it has published: the index is then one segment, in groups if
+that were taken out than records that are kept, or a file of which
+more than half is originals that the index keeps no longer, compacts
+the file when it has published: the index is then one segment, in groups if
 the index is to have them and has 1024 records or more, and
 `compacted` is true. So the segments of many small runs, none of
 which is large enough for groups of its own, become one that has
@@ -177,8 +480,30 @@ that is ended leaves the rest for the next.
 | Rules | Written by | What is read again when it is found |
 |---|---|---|
 | none named | aildb 0.3.0 | a file that was passed over for its length, which has no sum there, and every file named as a PDF file, since that version gave one up at the first page it could not read |
-| 1 | aildb 0.3.1 | every file named as a PDF file, for the pages of it that were not read, which that version did not keep. A file whose bytes are those the index has keeps its records and is not embedded again: it is counted in `unchanged` |
-| 2 | aildb 0.3.2 | |
+| 1 | aildb 0.3.1 | every file named as a PDF file, for the pages of it that were not read, which that version did not keep. A file whose bytes are those the index has keeps its records and is not embedded again: it is counted in `unchanged`. And what is read again for the rules 2 |
+| 2 | aildb 0.3.2 | every file whose name ends as a format that has a reader since (`.png`, `.jpg`, `.jpeg`, `.xlsx`, `.docx`), which that version read as a text and mostly passed over; and every file named as a PDF file of which the index has no record, for why it has none, which that version did not keep |
+| 3 | this version | |
+
+Since the rules 3 the list names the readers its files were read
+by, each by its format with a number (`"readers"`, as
+`{"docx":1,"jpeg":1,"pdf":1,"png":1,"xlsx":1}`). A reader that gives
+other chunks of the same bytes than it did has a greater number
+(`FileExtractor::version`), and a format that the list does not name
+had no reader. A run that finds a format without its reader, or with
+one of a smaller number, reads again every file whose name ends as
+that format does, as above: so the files of a format are indexed
+when the first aildb with a reader for it refreshes the index, and
+again when its reader changes, with no new number of the rules. A
+list of older rules is taken to name the reader of PDF files as it
+is, and says of no file why the index has no record of it
+(`"skipped"`): a file named as a PDF file that has none is read
+again, once, and is then said if it cannot be read as one or has
+the name alone, as an index that is made now says it. One whose
+pages were read and have no text is read for nothing and is not
+said, and one of which pages were not read keeps their numbers.
+Such a file is counted in `changed` by that run, and nothing of it
+is embedded. The two readers of a ZIP package each name both of its ends, so
+a file named `.docx` is read again with the workbooks.
 
 aildb 0.3.0 reads an index that this version wrote, and searches it.
 A run of it writes the list without the rules, and the next run of
@@ -186,15 +511,41 @@ this version reads those files again. aildb 0.3.1 does the same, and
 a run of it writes the list with the number it found and without the
 pages that were not read: a list of the rules 2 that names no such
 pages, not even that there are none, is taken for one of the rules 1.
+aildb 0.3.2 writes the list as of the rules 2 and without the
+readers, and a list of the rules 3 that names none is taken for one
+of the rules 2. A file of a workbook or of a document that one of
+those versions finds written again loses its records there, since
+it reads the file as a text, and the next run of this version reads
+it again.
+
+An index whose model has a projector says so in a configuration of
+the version 2, which an aildb before 0.4.0 refuses with status 3:
+it would embed a text without the projector, in another space than
+the records are in. An index of a model of texts has the
+configuration that such an aildb reads.
+
+An index that an aildb before 0.4.0 made has the original of no
+file. The first run of this version reads each file that has
+records, and keeps its bytes if they are those the index has the
+SHA-256 of; it embeds none of them for that. aildb 0.3 opens and
+searches an index that has originals, and does not keep them
+([format.md](format.md#attachments)): its `compact` leaves the list
+of them and none of their bytes, and a run of its `index` leaves the
+original of a file that it found changed as it was. So a run of this
+version keeps again every original the list names where the file
+has none, and, after a run of an older aildb, which the list of the
+files shows by its rules, the original of every file.
 
 ## Another configuration
 
 The vectors and the records of an index are of its model, by the
-SHA-256 of the file, of the prefix of a document, of the limits of a
+SHA-256 of the file and, for a model of images, that of its
+projector, of the prefix of a document, of the limits of a
 chunk and of `--store`. A run that names another of those makes the
 index anew: every file is embedded, and the new file takes the place
 of the old one at the first part that is published. The model file
-moved elsewhere or written again with the same bytes, another prefix
+or the projector moved elsewhere or written again with the same
+bytes, another prefix
 of a query, and `--groups` and `--int8`, which are of the segments
 written from then on, change no record.
 
@@ -275,16 +626,42 @@ The filters are of the fields above: `-f language=rust`,
 holds the lock, the search does not wait and searches what is
 published.
 
-The model is loaded for each search. A directory without an index
-ends the search with status 3; a model file that has other bytes than
-those the index was made with, too, and `aildb index` makes the index
-again. `aildb search DIRECTORY -x NUMBERS` searches the same file by
+The model is loaded for each search, with its projector if the
+index has one: the words are then embedded as the texts of the index
+were, and find its pictures. A directory without an index ends the
+search with status 3; a model file or a projector that has other
+bytes than those the index was made with, too, and `aildb index`
+makes the index again. `aildb search DIRECTORY -x NUMBERS` searches the same file by
 a vector.
+
+## The source of a result
+
+A result of a search of the index of a directory says where its
+record is in its file, as the object `source`: in a line of `aildb
+search`, by words or by a vector, and in a result of the tool of
+the MCP server ([mcp.md](mcp.md)), which give the same object for
+the same record. It is made from the fields of the record
+(`index::source::of`), so that whoever shows a result need not know
+which fields a format has:
+
+| Format | `source` |
+|---|---|
+| a text | `{"path":"src/a.rs","format":"text","lines":[41,80]}`, its first and last line |
+| a PDF file | `{"path":"manual.pdf","format":"pdf","page":7}` |
+| a workbook | `{"path":"prices.xlsx","format":"xlsx","sheet":"Prices","cells":"A2:F40","rows":[2,40]}` |
+| a document of Word | `{"path":"tools.docx","format":"docx","blocks":[3,7],"heading":"The tools"}`, without `heading` under none, and for rows of a table with `"table":{"number":1,"rows":[2,9]}` |
+| a picture | `{"path":"photos/sunset.png","format":"png","width":640,"height":480}`, or `jpeg` |
+
+`format` is the reader that gave the record, and `text` for every
+text whatever its `language` is. A record of an index that is of no
+directory has no `source`. The object has no byte of the file: the
+file itself is [the original](#the-original-of-a-file) of `path`.
 
 ## What is not done yet
 
-An image file gives no record, and a PDF file none for a page that is
-a picture of text.
+A PDF file gives no record for a page that is a picture of text, and
+a picture is not read for the letters it shows. A picture inside a
+workbook, a document or a PDF file is not embedded.
 
 ## The data are not compressed
 
@@ -320,6 +697,188 @@ kinds of data part, so the data stay as they are.
 
 ## What was checked
 
+`tests/index_image.rs` indexes pictures of PNG and of JPEG with the
+engine of the tests, whose model of images embeds the words that the
+bytes of a picture have: one record each with the path, the format
+and the size, found by words beside a text, with the bytes of the
+picture as its original; a picture that changed or went away; a
+model of texts that leaves the pictures out and counts them, also
+in a run that reads nothing, and the index made anew for a model of
+the other kind; a picture that is written while the run embeds the
+file before it, which has no record until the next run; and 40
+pictures of which a run that is told to end after 20 has published
+16. `tests/cli_index.rs` gives the command `--projector`: the
+records of the pictures and what `search --text` prints of one, the
+projector kept for a run that names nothing, other bytes in its
+file and the model named without it as another model, and a
+projector that is not there, status 7 with the index as it was.
+`tests/index_state.rs` has the configuration of the two versions.
+
+On 2026-12-15, on an Intel Core i7-12700H with 20 threads and
+`--device cpu`, the executable of `cargo build --release` of the
+commit that has this paragraph indexed the four pictures and two
+texts of [a picture](#a-picture) with Qwen3-VL-Embedding-2B (Q4_K_M)
+and its projector in 15.18 seconds and at most 3610700 KiB
+(`/usr/bin/time`, once), wrote an index of 75856 bytes of which
+`check` found nothing wrong, and `aildb original` wrote the picture
+of 2000 by 1500 points with the bytes of the file. A run that named
+the model without its projector made the index anew with the
+records of the two texts and `"images_skipped":4`.
+
+`tests/index_extract.rs` asks which reader is chosen for a name and
+the bytes a file begins with, and compares what the readers of a
+text and of a PDF file give with what `chunk::cut` and `chunk::pdf`
+give of the same bytes; the tests of the run and of the command were
+not changed for the readers, and pass. It has the beginning of a
+PNG and of a JPEG file under the name of each and of the other, and
+ZIP packages that the test writes with the part of a workbook, of a
+document and of neither, under both names.
+`tests/index_xlsx.rs` reads workbooks that the test writes part by
+part: sheets with a row and a cell that are empty, one that begins
+at the cell C3, one without cells, numbers and texts; chunks cut by
+their rows and by their bytes, with the headings in each and every
+row in one of them; a row of more bytes than a chunk, whose pieces
+give it back; headings and a name too long to repeat; a sheet of
+the cells `A1` and `XFD2`, which is one chunk of the range
+`A1:XFD2` and whose pieces by few bytes each have a part of the
+cell, and rows with 8 and with 9 empty cells before one; and the
+names of the columns up to `XFD`. `tests/cli_index.rs` indexes a workbook
+beside a text of its name and a package that is none, compares the
+fields and the data of a record, and runs again after a row was
+added. On 2026-12-15, on the development machine, a run with the
+engine of the tests of two workbooks that another program wrote,
+with texts that the cells share, dates and formulas, gave 20
+records and printed their rows with `search --data`; no figure of
+it is kept.
+`tests/index_original.rs` indexes a text of many chunks, a PDF
+file, a workbook and a document beside four files that give no
+record, and the index has the bytes of the four that do, which
+`check` sums; a second run writes nothing; a file that changed, one
+that went away, one that gives no record now and a new one leave
+the originals of the files that have records, with their new bytes.
+With `--store off` no byte of a file is in the index, and an index
+made anew for the other choice has them or has none. An index from
+which every original was taken, as one of aildb 0.3 has none, gets
+them at the next run, which embeds only the file that changed; so
+do one whose list names originals where the file has none, and one
+that has an original of other bytes under a list of the rules 2. A
+file that is written while its chunk is embedded, with another
+length or the same, has no original after that run and has it after
+the next. A text that is read in parts has its original, and a run
+that leaves more than half of the file as originals it keeps no
+longer compacts it. `tests/store_attachment.rs` has what a writer
+puts, takes away and takes back, what `check` refuses of an
+attachment, what a compaction keeps, and a reader written in the
+test with the codec alone, which knows no attachment and finds the
+root and the segments of a file that has them before, between and
+after its segments. On 2026-12-15 the executable of aildb 0.3.2
+that is installed on the development machine checked and searched
+an index of two files with originals that this version had made,
+with status 0, and compacted a copy of it, which `check` of this
+version then refused and the next run of `index` mended.
+`tests/cli_original.rs` indexes a workbook, a document and a text,
+writes each with `aildb original`, moves the file of the index
+elsewhere alone, removes the directory, and writes each again: the
+bytes and their SHA-256 are those of the files as they were. It has
+the line of each of the four cases of a file without bytes, of bytes
+that were changed in the file of the index, and of a file that is
+no index of a directory.
+`tests/index_skipped.rs` indexes a directory with a workbook, a
+document and a picture that are read beside eleven files that are
+not: a workbook and a document whose XML is cut, a package that is
+cut, one of another kind, a file that begins as an encrypted one
+does, a picture that ends, one of 70000 by 70000 points, one coded
+without loss, one that has the name alone, and a workbook and a
+picture of one byte more than is read, which are files of that
+length with nothing written in them. The run gives the records of
+the three, says each of the eleven with its reason, says them again
+when it reads no file, says no more those that were mended or went
+away, and says them again when the index is made anew. It expands
+a package of a million bytes at the limit of that many and one
+fewer, and one of which a byte of a part was changed. It indexes
+two documents whose package is whole and whose XML ends after a
+paragraph and after a table, beside one that is whole: the two
+give no record and are said. And it indexes files with nothing
+written after what they begin with, of 1048576 bytes and of one
+more, under the name of a document with the first bytes of a file
+of Office that is no package and under the name of a PDF file with
+bytes of nothing: the four are said, each pair with one reason, a
+run that reads no file says them again, and one that is written as
+a text is read and said no more. And it indexes files that are
+nothing under each of the two names of a package, one of them of
+more than 1048576 bytes, and files of more than 268435456 bytes
+that begin as a package under each: the first are said with the
+format that the end of their name says, the others as a package of
+Word or of Excel, and no reason of a file named `.docx` says
+`xlsx`. `tests/index_extract.rs` asks the two reasons of the
+library for a name of every format.
+`tests/index_picture.rs` reads the size of the head of a PNG and of
+a JPEG file, cut at every byte of it, of the kinds that are not
+read, and at the limit of the points.
+`tests/index_readers.rs` indexes a directory with a file of each
+format: a second run reads none and writes nothing, a workbook and a
+document that are written again leave no record of what they were,
+and neither does a file that went away or that is no workbook any
+more. It makes the index what aildb 0.3.2 would have left, the
+rules 2 with no reader named and no record of the two files, and a
+run gives their records and reads the text and the PDF file not at
+all; and it gives a reader of the list a smaller number, after
+which the files it names are embedded again, once.
+`tests/index_docx.rs` reads documents that the test writes part by
+part: headings in a style that is called `Ttulo1` and named
+`heading 1`, by a level of the outline and, without the part of the
+styles, by the identifier of a style; a hyphen at which no line is
+broken within a run and between two, runs that are one word, a
+hyphen at which a line may be broken, a text box between two runs,
+one of two paragraphs and one of nothing, and such a hyphen in a
+run that was deleted; styles named `HEADING 9`,
+`Title` and `title`, which are headings, and `Heading Notes`,
+`heading 10`, `heading 0` and `heading 1 Char`, which are none, with
+the paragraph of one of them under the heading before it; styles
+whose identifier says a heading and whose name another, and a part
+of the styles that names no heading, where a level of the outline
+alone makes one; runs with a tab, a line break and
+references; a heading that was made text of the body while the
+changes are kept, by its style and by a level of the outline, and
+a text that was made a heading; a text that was deleted, the code of a field, a text
+box with what is kept for an older program, a cell of two
+paragraphs, a table within a cell, a row and a table of nothing; a
+row of the data and a first row that were deleted while the changes
+are kept, a table of which every row was, and a row whose former
+properties alone say so; a column that was deleted so beside two
+that are kept, of which the text of no chunk has a word, a cell
+whose former properties alone have the mark, a table within a cell
+that was deleted, and a row and a table of which every cell was; a
+table in a text box with a cell and a row that were deleted, of
+which the paragraph and its chunk have no word, the same table in
+the body and in a box, a box whose table has nothing left and one
+with paragraphs around its table, a table within a cell of the
+table of a box, a box with such a table in a cell of a table of
+the body and in a cell that was deleted, and a heading beside a
+box whose cell has the style of one; a
+package that is no document, XML that does not end, within a
+paragraph, after one, after a table and after the body, and XML
+that ends and has another root or no body. It cuts them
+under their headings, a heading with nothing under it, a table
+under one and two tables that follow one another among them, by
+the lines and by the bytes of a chunk, and a paragraph of more than
+a chunk, whose pieces give it back; and a heading of more than half
+of a chunk above paragraphs, above a table and above both, which
+one chunk has and no other, repeated where the chunk is longer, and
+one of more than a chunk, whose pieces give it back; and a table of
+several chunks under such a heading, each of which begins with the
+headings of its columns as under no heading and says the whole
+heading in its place, two tables after paragraphs of the same
+section, the heading above the headings of the columns where the
+chunk is longer, and headings of columns of half of a chunk, which
+are a row as any other.
+`tests/cli_index.rs` indexes a
+document beside a text of its name and compares the names, the
+fields and the data of its records. On 2026-12-15, on the
+development machine, a run with the engine of the tests of two
+documents that another program wrote gave 45 records, with the
+headings of their sections and the rows of their tables in what
+`search --data` printed; no figure of it is kept.
 `tests/index_pdf.rs` cuts a PDF file that the test writes byte by
 byte, files of which a page cannot be read, draws a form within
 itself, names one there that it does not draw, or is its own
@@ -331,7 +890,14 @@ pages read is said no more, nor is one that went away, and an index
 made anew for another model says them again; a page without text is
 none of them. `tests/cli_index.rs` has them in the line of the
 command, and `tests/index_upgrade.rs` an index as aildb 0.3.1 wrote
-it, whose PDF files are read for them and not embedded.
+it, whose PDF files are read for them and not embedded. It makes an
+index what aildb 0.3.2 and 0.3.1 would have left of PDF files
+without a record, one whose page has no text, one with such a page
+and a page that is not read, one that cannot be read and one that
+has the name alone: the run reads the four again and embeds
+nothing, and what the index then says of its rules, its readers,
+those pages and the files that are not read is what the index said
+when it was made by this version.
 `tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
 a time and compares the chunks with those of the whole text, lines of
 more bytes than the limit and characters of several bytes among
