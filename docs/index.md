@@ -208,7 +208,7 @@ The record of a chunk:
 | name | `PATH:START-END`, the path from the directory and the first and the last line, from 1 |
 | `path` | the path, a text |
 | `start`, `end` | the two lines, integers |
-| `language` | what the end of the path names, such as `rust` for `.rs` and `markdown` for `.md`; `text` for one that names none |
+| `language` | what the end of the path names, such as `rust` for `.rs` and `markdown` for `.md`; `text` for one that names none, and for a text that has the name of a PDF file, since `pdf` is said of the pages of one |
 | data | the text of the chunk, unless `--store off` |
 
 A chunk of a PDF file is the text of a page. Its `start` and `end`
@@ -491,12 +491,12 @@ that is ended leaves the rest for the next.
 |---|---|---|
 | none named | aildb 0.3.0 | a file that was passed over for its length, which has no sum there, and every file named as a PDF file, since that version gave one up at the first page it could not read |
 | 1 | aildb 0.3.1 | every file named as a PDF file, for the pages of it that were not read, which that version did not keep. A file whose bytes are those the index has keeps its records and is not embedded again: it is counted in `unchanged`. And what is read again for the rules 2 |
-| 2 | aildb 0.3.2 | every file whose name ends as a format that has a reader since (`.png`, `.jpg`, `.jpeg`, `.xlsx`, `.docx`), which that version read as a text and mostly passed over; and every file named as a PDF file of which the index has no record, for why it has none, which that version did not keep |
+| 2 | aildb 0.3.2 | every file whose name ends as a format that has a reader since (`.png`, `.jpg`, `.jpeg`, `.xlsx`, `.docx`), which that version read as a text and mostly passed over; every file named as a PDF file of which the index has no record, for why it has none, which that version did not keep; and every file named as a PDF file that has records, of which one that is a text is embedded again, since that version said it as `pdf` |
 | 3 | this version | |
 
 Since the rules 3 the list names the readers its files were read
 by, each by its format with a number (`"readers"`, as
-`{"docx":1,"jpeg":1,"pdf":1,"png":1,"xlsx":1}`). A reader that gives
+`{"docx":1,"jpeg":1,"pdf":1,"png":1,"text":2,"xlsx":1}`). A reader that gives
 other chunks of the same bytes than it did has a greater number
 (`FileExtractor::version`), and a format that the list does not name
 had no reader. A run that finds a format without its reader, or with
@@ -514,6 +514,17 @@ said, and one of which pages were not read keeps their numbers.
 Such a file is counted in `changed` by that run, and nothing of it
 is embedded. The two readers of a ZIP package each name both of its ends, so
 a file named `.docx` is read again with the workbooks.
+
+The reader of texts has a number too, and names every file, so its
+number has a rule of its own. It is 2 since a text that has the name
+of a PDF file is said as a text in the `language` of its records,
+where it was said as `pdf` and [its source](#the-source-of-a-result)
+as a page. A run that finds a list without that reader, or with its
+number 1, as every list of an aildb before 0.4.0 is, reads every
+file named as a PDF file of which the index has records, once: one
+that the reader of texts gives the chunks of is embedded again and
+counted in `changed`, and one that the reader of PDF files reads
+keeps its records and is counted in `unchanged`.
 
 aildb 0.3.0 reads an index that this version wrote, and searches it.
 A run of it writes the list without the rules, and the next run of
@@ -663,7 +674,14 @@ which fields a format has:
 | a picture | `{"path":"photos/sunset.png","format":"png","width":640,"height":480}`, or `jpeg` |
 
 `format` is the reader that gave the record, and `text` for every
-text whatever its `language` is. A record of an index that is of no
+text whatever its `language` is: a file that has the name of a PDF
+file and is a text has its lines, as
+`{"path":"notes.pdf","format":"text","lines":[1,2]}`, and no page.
+An index that an aildb before 0.4.0 made says `pdf` as the
+`language` of such a text: until [a run reads the file
+again](#an-index-of-another-version), a record of several lines is
+said as the lines of a text all the same, and one of a single line
+as a page, from which it cannot be told. A record of an index that is of no
 directory has no `source`. The object has no byte of the file: the
 file itself is [the original](#the-original-of-a-file) of `path`.
 
@@ -927,7 +945,13 @@ and a page that is not read, one that cannot be read and one that
 has the name alone: the run reads the four again and embeds
 nothing, and what the index then says of its rules, its readers,
 those pages and the files that are not read is what the index said
-when it was made by this version.
+when it was made by this version. And it writes an index again as
+an aildb before 0.4.0 left it of two texts that have the name of a
+PDF file, of two lines and of one, beside a PDF file: the records
+of the texts say `pdf`, the source of the first is its lines and
+that of the second a page, and the run embeds the two again, keeps
+the records of the PDF file, and leaves the three sources as an
+index that is made now has them.
 `tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
 a time and compares the chunks with those of the whole text, lines of
 more bytes than the limit and characters of several bytes among

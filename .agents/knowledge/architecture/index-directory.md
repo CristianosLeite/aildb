@@ -608,3 +608,25 @@ refused by the command itself.
   anew. Rejected: to read the head of each such file in every run
   for the count, which reads files that a run otherwise does not
   open. Waits for review.
+- **A text that has the name of a PDF file is said as a text**
+  (2026-12-15). The `language` of a text is what the end of its path
+  names, so a text named `notes.pdf` had `language` `pdf`, and
+  `source::of` takes that word for the reader of PDF files: its
+  source was `{"format":"pdf","page":1}`, a page that is none, and
+  the last of its lines was lost. Such a text now has `language`
+  `text`: `pdf` is said only of what the reader of PDF files gave.
+  The records an index has are mended by a run: the reader of texts
+  has the number 2 and is named among the readers of the manifest,
+  and a list without it, or with 1, has every file named as a PDF
+  file that has records read once; one that the reader of texts
+  gives the chunks of is embedded again, the others keep their
+  records. The bytes alone do not say which reader that is, since
+  a PDF file may have no byte that a text has not, as those the
+  tests write, so the file is given to the readers; a PDF file is
+  read once and not embedded. Until that run, `source::of` says a
+  record of `pdf` whose two lines differ as the lines of a text,
+  since a page has its number twice, and one of a single line as a
+  page. Rejected: a greater number of the reader of PDF files, which
+  embeds every PDF file of an index again; a field of the record
+  for the reader, which the records that are there have not.
+  Waits for review.

@@ -619,11 +619,18 @@ fn weight(t: &Todo) -> usize {
     }
 }
 
-/// What a text is said to be in: what the end of its path names.
+/// What a text is said to be in: what the end of its path names,
+/// but the format of a reader. A text that has the name of a PDF
+/// file is said as a text, since `pdf` says that the reader of PDF
+/// files gave the record and that its place is a page
+/// (`source::of`).
 fn language_of(format: &'static str, path: &str) -> &'static str {
-    match format == extract::Text.format() {
-        true => chunk::language(path),
-        false => format,
+    if format != extract::Text.format() {
+        return format;
+    }
+    match chunk::language(path) {
+        named if named == extract::Pdf.format() => format,
+        named => named,
     }
 }
 
@@ -991,6 +998,21 @@ pub fn run_with(
             rules.stale.extend(again);
         }
     }
+    // a text that has the name of a PDF file was said as `pdf` by
+    // the reader of texts before its number 2: every file named so
+    // that has records is read, and one that the reader of texts
+    // gives the chunks of is embedded again, the others keep their
+    // records
+    let said_pdf = rules.readers.get(extract::Text.format()).copied() < Some(2);
+    let texts: BTreeSet<String> = match said_pdf {
+        true => manifest
+            .files
+            .iter()
+            .filter(|(path, f)| f.chunks > 0 && chunk::names_pdf(path))
+            .map(|(path, _)| path.clone())
+            .collect(),
+        false => BTreeSet::new(),
+    };
     let readers = extract::versions();
     touched |= old.is_some() && rules.readers != readers;
     rules.readers = readers;
@@ -1033,11 +1055,13 @@ pub fn run_with(
         // a file with the length and the time the index has of it is
         // not read, unless it was written as the last run began or
         // after: a change within the grain of the clock would be missed
-        let stale = rules.stale.contains(&entry.path);
+        let mut stale = rules.stale.contains(&entry.path);
         let look = look.contains(&entry.path);
+        let as_text = texts.contains(&entry.path);
         if let Some(k) = known
             && !stale
             && !look
+            && !as_text
             && !lacks(&entry.path, k)
             && k.bytes == entry.bytes
             && k.modified == entry.modified
@@ -1099,6 +1123,11 @@ pub fn run_with(
                 filed.bytes = read.bytes;
                 filed.sha256 = read.sha256;
                 counted = read.chunks;
+                if as_text {
+                    // until its records are published again
+                    stale = true;
+                    rules.stale.insert(entry.path.clone());
+                }
             } else if let Some(first) = &first {
                 // it has the name of a format and is neither that
                 // nor a text: it is said as one of fewer bytes is,
@@ -1121,6 +1150,18 @@ pub fn run_with(
             };
             filed.bytes = bytes.len() as u64;
             filed.sha256 = sha256(&bytes);
+            // a file that the reader of texts gives the chunks of:
+            // the bytes alone do not say it, since a PDF file may
+            // have no byte that a text has not
+            if as_text
+                && !stale
+                && extract::extract(&entry.path, &bytes, config.limits)
+                    .is_ok_and(|read| read.is_some_and(|r| r.format == extract::Text.format()))
+            {
+                // until its records are published again
+                stale = true;
+                rules.stale.insert(entry.path.clone());
+            }
             if stale || known.is_none_or(|k| k.sha256 != filed.sha256) {
                 match extract::extract(&entry.path, &bytes, config.limits) {
                     Ok(Some(read)) => {
