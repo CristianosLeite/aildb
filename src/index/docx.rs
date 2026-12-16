@@ -139,7 +139,8 @@ fn join(to: &mut String, text: &str) {
 /// body after a paragraph that is whole, or it has no body in a
 /// document. A
 /// paragraph without text is no block. What a paragraph has within
-/// it, as the paragraphs of a text box, is of its text, and what the
+/// it, as the paragraphs of a text box, is of its text, with a blank
+/// before it and after it, and what the
 /// document keeps for a program that cannot draw something
 /// (`Fallback`) and what was deleted are not read: a row of a table
 /// that was deleted while the changes are kept
@@ -232,6 +233,11 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                         t.deleted = true;
                     }
                 }
+                // the runs that were deleted while the changes are
+                // kept: their text is not that of a run
+                // (`w:delText`), and what else they have, as a
+                // hyphen, is deleted with it
+                "del" if !empty => skipped = 1,
                 "tcPr" => of_cell = !empty,
                 "cellDel" if of_cell => {
                     if let Some(t) = tables.last_mut() {
@@ -280,6 +286,10 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                 {
                     text.push(' ');
                 }
+                // a hyphen at which no line is broken is a hyphen of
+                // its word; one at which a line may be broken
+                // (`w:softHyphen`) is drawn only there, and is none
+                "noBreakHyphen" if paragraphs > 0 => text.push('-'),
                 _ => {}
             },
             Event::Text(t) if run => text.push_str(&t),
@@ -295,6 +305,12 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                 "p" if paragraphs > 0 => {
                     paragraphs -= 1;
                     if paragraphs > 0 {
+                        // the words of a paragraph within another,
+                        // as one of a text box, are apart from those
+                        // that follow it as from those before it
+                        if !text.is_empty() && !text.ends_with(' ') {
+                            text.push(' ');
+                        }
                         continue;
                     }
                     // a text of several lines is one line of a chunk

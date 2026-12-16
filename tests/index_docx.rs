@@ -107,6 +107,43 @@ fn what_a_paragraph_and_a_cell_are_made_of() {
     );
 }
 
+#[test]
+fn the_words_of_a_paragraph_are_those_of_the_document() {
+    let body = [
+        // a hyphen that no line is broken at is a hyphen, within a
+        // run and between two
+        r#"<w:p><w:r><w:t>AC</w:t><w:noBreakHyphen/><w:t>245</w:t></w:r><w:r><w:t xml:space="preserve"> and BD</w:t></w:r><w:r><w:noBreakHyphen/></w:r><w:r><w:t>7</w:t></w:r></w:p>"#,
+        // runs that follow one another are one word, as a word of
+        // which a part is in another type is
+        r#"<w:p><w:r><w:t>AC</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>245</w:t></w:r><w:r><w:t>x</w:t></w:r></w:p>"#,
+        // a hyphen where a line may be broken is none of the word
+        r#"<w:p><w:r><w:t>recon</w:t><w:softHyphen/><w:t>ciliation</w:t></w:r></w:p>"#,
+        // a text box between two runs: its words are apart from
+        // those before it and from those after it
+        r#"<w:p><w:r><w:t>Before</w:t></w:r><w:r><mc:AlternateContent><mc:Choice><w:txbxContent><w:p><w:r><w:t>Inside</w:t></w:r></w:p></w:txbxContent></mc:Choice></mc:AlternateContent></w:r><w:r><w:t>After</w:t></w:r></w:p>"#,
+        // a box of two paragraphs, and one of a paragraph of nothing
+        r#"<w:p><w:r><w:t>Before</w:t></w:r><w:r><w:txbxContent><w:p><w:r><w:t>one</w:t></w:r></w:p><w:p><w:r><w:t>two</w:t></w:r></w:p></w:txbxContent></w:r><w:r><w:t>After</w:t></w:r><w:r><w:txbxContent><w:p/></w:txbxContent></w:r><w:r><w:t>wards</w:t></w:r></w:p>"#,
+        // a hyphen of a run that was deleted is deleted with it
+        r#"<w:p><w:r><w:t>kept</w:t></w:r><w:del w:id="1" w:author="a"><w:r><w:delText>gone</w:delText><w:noBreakHyphen/><w:delText>too</w:delText></w:r></w:del><w:r><w:t>on</w:t></w:r></w:p>"#,
+    ]
+    .concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(
+        read,
+        [
+            paragraph("AC-245 and BD-7"),
+            paragraph("AC245x"),
+            paragraph("reconciliation"),
+            paragraph("Before Inside After"),
+            paragraph("Before one two Afterwards"),
+            paragraph("kepton"),
+        ]
+    );
+    // and so is the text of a chunk
+    let (chunks, _) = docx::cut(&read[..1], Limits::default());
+    assert_eq!(chunks[0].text, "AC-245 and BD-7\n");
+}
+
 /// A row of a table that has these cells, and that was deleted while
 /// the changes are kept if `deleted` says so.
 fn table_row(cells: &[&str], deleted: bool) -> String {

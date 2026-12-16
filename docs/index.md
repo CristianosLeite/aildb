@@ -88,7 +88,11 @@ A document of Word is read for the blocks of its body, the part
 `quick-xml`), in their order: a heading, a paragraph and a table
 are each one, numbered from 1. A paragraph is the text of its runs
 as one line, with a blank for a tab and for a line break, and one
-without text is no block. It is a heading if its style is one that
+without text is no block. Runs that follow one another are one
+word where the document has no blank between them, a hyphen at
+which no line is broken (`w:noBreakHyphen`) is a hyphen, as in
+`AC-245`, and one at which a line may be broken (`w:softHyphen`)
+is none. It is a heading if its style is one that
 `word/styles.xml` names `heading 1` to `heading 9` or `Title`, the
 whole name in either case, whatever the style is called in the
 language of the program that wrote the file, or if it has a level
@@ -102,8 +106,11 @@ the properties it had before a change that is kept
 (`w:pPrChange`) are not read, so a heading that was made text of
 the body is a paragraph. A table is its rows of cells: the paragraphs of a
 cell are one text, and so is a table within a cell. The paragraphs
-of a text box are of the paragraph that has the box, once. A text
-that was deleted while the changes are kept, the code of a field,
+of a text box are of the paragraph that has the box, once, with a
+blank before them and after them, so that the last word of a box
+and the word of the run after it are two. A text
+that was deleted while the changes are kept, with all that is in
+the runs that were deleted, the code of a field,
 the headers, the footers, the notes and the comments are not read.
 A row of a table that was deleted so, which its properties say
 (`<w:trPr><w:del/></w:trPr>`) while its cells keep their text as
@@ -601,7 +608,11 @@ which the files it names are embedded again, once.
 `tests/index_docx.rs` reads documents that the test writes part by
 part: headings in a style that is called `Ttulo1` and named
 `heading 1`, by a level of the outline and, without the part of the
-styles, by the identifier of a style; styles named `HEADING 9`,
+styles, by the identifier of a style; a hyphen at which no line is
+broken within a run and between two, runs that are one word, a
+hyphen at which a line may be broken, a text box between two runs,
+one of two paragraphs and one of nothing, and such a hyphen in a
+run that was deleted; styles named `HEADING 9`,
 `Title` and `title`, which are headings, and `Heading Notes`,
 `heading 10`, `heading 0` and `heading 1 Char`, which are none, with
 the paragraph of one of them under the heading before it; styles

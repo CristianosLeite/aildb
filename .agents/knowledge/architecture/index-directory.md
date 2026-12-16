@@ -260,6 +260,25 @@ refused by the command itself.
   Rejected: the identifiers `Heading1` to `Heading9` alone in a
   package without the part, which no document was seen to need.
   Waits for review.
+- **The words of a paragraph of Word are those of the document**
+  (2026-12-15). The text of a paragraph is that of its `w:t`, one
+  after another with nothing between, since a word may be in
+  several runs. Two things made other words of it: a hyphen at
+  which no line is broken is an element of its own
+  (`w:noBreakHyphen`) and was left out, so `AC-245` was `AC245`;
+  and a paragraph within a paragraph, as one of a text box, had a
+  blank before it and none after it, so its last word and the word
+  of the next run were one. The hyphen is written as `-`, the
+  character that a search for the word is typed with, and not as
+  U+2011; a blank is put where a paragraph within another ends. A
+  hyphen at which a line may be broken (`w:softHyphen`) stays out,
+  since it is drawn only where a line is broken. So that the hyphen
+  of a run that was deleted is not read, what is within `w:del`
+  that has something in it is not read at all; before, only its
+  text was not, by its name `w:delText`. A text that was moved
+  while the changes are kept is in `w:t` at the place it was moved
+  from too (`w:moveFrom`), and is read at both: that is as it was,
+  and is not done. Waits for review.
 - **A heading that is not repeated is said once** (2026-12-15). A
   heading of more than half of the bytes of a chunk is left out of
   what the chunks under it begin with, so that the chunks have room
