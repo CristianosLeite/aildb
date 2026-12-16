@@ -496,6 +496,22 @@ refused by the command itself.
   names are as they were. Rejected: to remove the file that a write
   through the link left, which removes a file that another process
   made there meanwhile. Waits for review.
+- **A line that is not printed is said of a file that is written**
+  (2026-12-16). `aildb original` prints its line when the file has
+  its name, so a command whose output takes no byte ends with 4
+  after the file of before is gone, and `docs/usage.md` promised
+  that file to every command that fails. The page promises it now
+  to a command that fails before the rename, and the error of the
+  line says that the file is written (`OUTPUT is written, and the
+  line that says so cannot be printed`), where it was `cannot write
+  the output`, three words from the `cannot write OUTPUT` of a file
+  that is not written. The command flushes its output itself, so
+  that an error of a line that was held has those words too.
+  Rejected: to print the line before the rename, which says of a
+  file that it is written when a rename may still fail; and another
+  status for it, since the statuses are those of every command and
+  4 is what an output that cannot be written ends each with. Waits
+  for review.
 - **What a reader cannot read is said, and a run goes on**
   (2026-12-15). A reader gives its chunks or a line that says why
   not, and the run keeps the path and the line beside the manifest

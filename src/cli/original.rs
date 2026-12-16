@@ -44,14 +44,26 @@ pub fn run(file: &Path, path: &str, output: &Path, out: &mut dyn Write) -> Resul
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    super::line(
-        out,
-        &json!({
-            "path": path,
-            "bytes": bytes.len(),
-            "sha256": sum,
-        }),
-    )
+    // the file has its name from here on, and an error is of the
+    // line alone: it says so, and is not the line of a file that was
+    // not written. The output is flushed here for the error of a
+    // line that was held to be said so too
+    let line = json!({
+        "path": path,
+        "bytes": bytes.len(),
+        "sha256": sum,
+    });
+    writeln!(out, "{line}")
+        .and_then(|()| out.flush())
+        .map_err(|e| {
+            Error::io(
+                format!(
+                    "{} is written, and the line that says so cannot be printed",
+                    output.display()
+                ),
+                e,
+            )
+        })
 }
 
 /// Whether `output` is the file `index`, under whatever name: the

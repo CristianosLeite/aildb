@@ -274,6 +274,53 @@ fn a_hard_link_to_the_index_is_not_written() {
     assert_eq!(std::fs::read(&to).unwrap(), b"a zebra has stripes\n");
 }
 
+/// The line of the command is printed when the file has its name:
+/// a command that cannot print it ends with an error of I/O, as one
+/// that cannot write the file does, and says which of the two it
+/// is. The output is the device of Linux that takes no byte.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_line_that_is_not_printed_is_said_of_a_file_that_is_written() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("doc.txt"), b"a zebra has stripes\n").unwrap();
+    assert_eq!(index(&dir, &["-m", "fake:16"]).code, Some(0));
+    let to = top.path().join("out.txt");
+    std::fs::write(&to, b"prior contents").unwrap();
+    let full = std::fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .unwrap();
+    let o = std::process::Command::new(env!("CARGO_BIN_EXE_aildb"))
+        .args([
+            "original".as_ref(),
+            dir.as_os_str(),
+            "doc.txt".as_ref(),
+            "-o".as_ref(),
+            to.as_os_str(),
+        ])
+        .env_remove("AILDB_DEVICE")
+        .stdout(full)
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(4));
+    let err = String::from_utf8(o.stderr).unwrap();
+    let start = format!(
+        "aildb: {} is written, and the line that says so cannot be printed: ",
+        to.display()
+    );
+    assert!(err.starts_with(&start), "{err}");
+    assert_eq!(err.lines().count(), 1, "{err}");
+    // the file is the new one, whole, and nothing is beside it
+    assert_eq!(std::fs::read(&to).unwrap(), b"a zebra has stripes\n");
+    assert_eq!(names(top.path()), ["d", "out.txt"]);
+    // a file that is not written is said in other words
+    let r = get(&dir, "doc.txt", &top.path().join("none").join("x"));
+    assert_eq!(r.code, Some(4));
+    assert!(r.err.starts_with("aildb: cannot write "), "{}", r.err);
+}
+
 /// `aildb original FILE PATH -o TO` in a process that has at most
 /// `most` files open at a time, the three it starts with among them.
 #[cfg(unix)]

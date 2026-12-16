@@ -310,13 +310,28 @@ with the number of the bytes it wrote and their SHA-256, the whole
 64 digits. `OUTPUT` is made, or takes the place of the file that is
 there, and only whole: the bytes are written to a new file beside
 it, `.aildb-original.<process>.<number>.tmp` in its directory, which
-is synced and then given the name `OUTPUT`. When the command fails,
-also while it writes, as on a disk that is full, that file is
-removed: a file that was `OUTPUT` has the bytes it had, and where
-none was there is none. A command that is killed while it writes
-may leave the file of that name beside `OUTPUT`, which is of no
-use. So the directory of `OUTPUT` is one that a file can be made
-in. The file that takes the place of another has its mode; through
+is synced and then given the name `OUTPUT`. When the command fails
+before it gives that name, also while it writes, as on a disk that
+is full, that file is removed: a file that was `OUTPUT` has the
+bytes it had, and where none was there is none. A command that is
+killed while it writes may leave the file of that name beside
+`OUTPUT`, which is of no use. So the directory of `OUTPUT` is one
+that a file can be made in.
+
+The line is printed when `OUTPUT` has its name, and a command that
+cannot print it, to an output that is closed or on a disk that is
+full, ends with 4 too: `OUTPUT` is then the new file, whole, and
+the file of before is gone. The status alone does not say which of
+the two it was, and the line of the error does, for an `OUTPUT`
+that is a regular file or none:
+
+| The line starts with | `OUTPUT` |
+|---|---|
+| `aildb: cannot write OUTPUT:` | as it was before the command |
+| `aildb: cannot tell whether OUTPUT is the index:` | as it was before the command |
+| `aildb: OUTPUT is written, and the line that says so cannot be printed:` | the new file, whole |
+
+The file that takes the place of another has its mode; through
 a symbolic link the file that the link names is the one written,
 and the link stays. A link that names a file that is not there has
 that file made as a new one is, beside where the link names it and
