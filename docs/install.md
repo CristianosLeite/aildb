@@ -150,6 +150,9 @@ members. What is new and changes no program:
   more for it. `embed::Embedder::image_tokens` says the number an
   engine was opened with, and has a body, and the engine of the
   tests is given another number by `Fake::with_image_tokens`.
+  `embed::llama::Llama::tokens_of_image` says how many tokens a
+  picture is made, and `embed::points` has what the engine does to
+  the points of one that would be more than were asked for.
 
 aildb-desktop at its branch `card-memory-limit`, which was written
 for 0.3.2, was compiled against this version on 2026-12-15 (`cargo

@@ -92,7 +92,28 @@ those of a model: llama.cpp takes the number in the place of the
 greatest that the projector of a model has of its own, and the
 projector has a least number too, which is 8 for the one that was
 run; what a number below the least of a projector gives was not
-looked at. The time and the memory of a picture
+looked at.
+
+llama.cpp makes a picture of too many points smaller with its sides
+in the ratio they had, and keeps each side at one row of the patches
+of the model at least. A picture that is much longer than it is
+high, or the other way, is then more tokens than the number: one of
+3200 by 32 points was 80 tokens of Qwen3-VL-Embedding-2B with
+`--image-tokens 64`, and was embedded so before 2026-12-16. The
+engine counts the tokens of a picture after llama.cpp made them and
+before the model is asked. A picture of more than the number is made
+shorter along its longer side alone, by the square of the number
+over its tokens, each point of the result the mean of the points it
+covers, and counted again, at most eight times; the shorter side is
+as it was, so the picture is no longer in the ratio of its sides.
+One that is still more tokens is not embedded: it is an image that
+the engine cannot read (`Error::Image`, status 3), with its size and
+its tokens, and the model is given no picture of more tokens than
+were asked for. A picture that llama.cpp makes within the number is
+given to the model as before, and has the vector it had. The
+picture of 3200 by 32 points is made 2048 by 32 and 64 tokens.
+
+The time and the memory of a picture
 grow with its tokens, and a picture is a run of the model of its
 own, in a context of its tokens. On 2026-12-15, on an Intel Core
 i7-12700H with 20 threads and no card (`--device cpu`), the
@@ -445,7 +466,20 @@ write a line when they are started, and once with a `PATH` that has
 nothing: the whole picture has the same line both times, the other
 ends the command with status 3 and the same words both times, and
 neither program was started. It passed on 2026-12-16 with the two
-files above, on a processor. By hand on that day, with FFmpeg 8 of
+files above, on a processor. `tests/embed_image_tokens.rs` has the
+points of a picture made fewer and the side made shorter, with no
+model, and a test that is run so with a model of images: it loads
+the engine with 64 tokens, counts those of a picture of 3200 by 32
+points, of the same one upright and of one of 256 by 256
+(`Llama::tokens_of_image`), embeds the three, and loads it again
+with no number for pictures of 24000 by 32 and of 32 by 24000
+points. On 2026-12-16, with the two files above on a processor, it
+counted 64, 64 and 64, and then 576, 576 and 64 for the square.
+With the engine made to count once and make nothing shorter,
+`aildb embed --image-tokens 64` said 80 tokens for each of the two
+long pictures of that test's sizes and ended with status 3; as it
+is, it gave each a vector, and the square picture the line that the
+executable of before the change gave it, byte for byte. By hand on that day, with FFmpeg 8 of
 the machine on the `PATH`, the file without its last bytes ended
 the command with status 3 where the engine of before gave it a
 vector, and the whole picture had the line it had before, byte for

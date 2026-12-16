@@ -1,7 +1,7 @@
 ---
 title: The embedding engine
 last-verified: 2026-12-16
-sources: docs/embedding.md, src/embed/, tests/cli_embed.rs
+sources: docs/embedding.md, src/embed/, tests/cli_embed.rs, tests/embed_image_tokens.rs, tests/index_image.rs
 status: current
 ---
 
@@ -224,6 +224,48 @@ feature `static-stdcxx` the first is linked in
   words, so nothing of their bytes could say it otherwise. Rejected:
   a member of the error that is already there, which every caller
   would have to read a text for. Waits for review.
+- **The tokens of a picture are counted before the model has them,
+  and a picture of too many is made shorter** (2026-12-16). The
+  number of `--image-tokens` is given to llama.cpp when the
+  projector is loaded (`image_max_tokens`), and the engine took
+  what came of it. For a projector that cuts a picture to its size
+  (`mtmd_image_preprocessor_dyn_size`, which Qwen3-VL has),
+  `calc_size_preserved_ratio` of `tools/mtmd/mtmd-image.cpp` makes
+  both sides smaller by the square root of the points over the
+  most points, each to a multiple of the side of a patch group
+  below it, and no side less than one group: a picture of 3200 by
+  32 points with 64 tokens, whose groups are 32 points a side, is
+  made 2560 by 32, which is 80 tokens, and the model was given
+  them. `Images::fitted` counts the tokens of the chunks of the
+  kind of an image (`mtmd_input_chunk_get_n_tokens`) after
+  `mtmd_tokenize`, which cuts the picture and asks the model for
+  nothing. A picture of more is made shorter along its longer side
+  alone and counted again, up to 8 times. The shorter side is
+  already one row, so nothing is gained by it, and the tokens of
+  one row go with the square root of the longer side, so the side
+  is multiplied by the square of the number over the tokens
+  (`points::shorter`): 3200 by 64² over 80² is 2048, which is 64
+  tokens at the first try. The points are made fewer from the
+  picture as it was read, each the mean of those it covers by
+  sums of integers (`points::shrink`), in `points.rs`, which calls
+  nothing of llama.cpp and is tested without a model. One that is
+  still over is `Error::Image`: a run says it among `skipped`, and
+  the model never has a picture of more tokens than the index
+  says. It is of the bytes and the number alone, so the same file
+  gives it again, and another number makes the index anew. Nothing
+  is other for a picture that llama.cpp makes within the number:
+  its points are given as they were read. The cost is that such a
+  picture is no longer in the ratio of its sides, which llama.cpp
+  had given up already when it kept the shorter side. Rejected: to
+  refuse every picture that is over, which leaves a panorama out
+  of an index for a few tokens; to cut the picture and not press
+  it, which leaves part of it out; and to make the picture smaller
+  before llama.cpp has it by the patch of the model, which the
+  library gives no function to ask for. `Llama::tokens_of_image`
+  is public for the test with a model
+  (`tests/embed_image_tokens.rs`), which counted 64 for 3200 by
+  32 and for 32 by 3200 points of 64, and 576 for 24000 by 32 and
+  32 by 24000 of 576. Waits for review.
 - **A picture that is not read for what the machine lacked is no
   image that cannot be read** (2026-12-16). `Error::Image` makes a
   run of the index take the record and the bytes of the file of

@@ -14,9 +14,11 @@ use llama_cpp_2::llama_backend::LlamaBackend;
 use llama_cpp_2::llama_batch::LlamaBatch;
 use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::model::{LlamaChatMessage, LlamaModel};
-use llama_cpp_2::mtmd::{MtmdBitmap, MtmdContext, MtmdContextParams, MtmdInputText};
+use llama_cpp_2::mtmd::{
+    MtmdBitmap, MtmdContext, MtmdContextParams, MtmdInputChunkType, MtmdInputChunks, MtmdInputText,
+};
 
-use super::{Embedder, Kind, Options, TOGETHER};
+use super::{Embedder, Kind, Options, TOGETHER, points};
 use crate::error::{Error, Result};
 use crate::index::extract::{JPEG, PNG};
 
@@ -315,7 +317,126 @@ struct Images {
     after: String,
 }
 
+/// A picture as a model is given it: the bitmap, the tokens of the
+/// form of the chat with the picture in the place of the input, and
+/// how many of them are of the picture.
+struct Tokenized {
+    /// Kept until the tokens are evaluated.
+    _bitmap: MtmdBitmap,
+    chunks: MtmdInputChunks,
+    of_picture: usize,
+}
+
+/// The most times that a picture is made shorter along its longer
+/// side for the tokens a model makes it.
+const SHORTER: usize = 8;
+
+impl Images {
+    /// The points of a picture made the tokens of the model, in the
+    /// place the form of the chat has for an input.
+    fn tokens(&self, width: u32, height: u32, points: &[u8]) -> Result<Tokenized> {
+        let failed = |what: &str, e: &dyn std::fmt::Display| {
+            Error::Embedding(format!("llama.cpp could not {what}: {e}"))
+        };
+        let bitmap = MtmdBitmap::from_image_data(width, height, points)
+            .map_err(|e| failed("take the points of an image", &e))?;
+        let text = MtmdInputText {
+            text: format!(
+                "{}{}{}",
+                self.before,
+                llama_cpp_2::mtmd::mtmd_default_marker(),
+                self.after
+            ),
+            add_special: true,
+            parse_special: true,
+        };
+        let chunks = self
+            .projector
+            .tokenize(text, &[&bitmap])
+            .map_err(|e| failed("make an image the tokens of the model", &e))?;
+        let of_picture = (0..chunks.len())
+            .filter_map(|i| chunks.get(i))
+            .filter(|chunk| chunk.chunk_type() == MtmdInputChunkType::Image)
+            .map(|chunk| chunk.n_tokens())
+            .sum();
+        Ok(Tokenized {
+            _bitmap: bitmap,
+            chunks,
+            of_picture,
+        })
+    }
+
+    /// The picture that `image` is the file of, made at most `most`
+    /// tokens of the model. llama.cpp is told the number when the
+    /// projector is loaded and makes a picture of more points
+    /// smaller for it, with its sides in the ratio they had; it
+    /// keeps each side at one row of patches at least, so a picture
+    /// that is much longer than it is high, or the other way, is
+    /// more tokens than the number (`calc_size_preserved_ratio` of
+    /// `tools/mtmd/mtmd-image.cpp`). The tokens are counted before
+    /// the model is asked, and such a picture is made shorter along
+    /// its longer side alone and counted again, until it is within
+    /// the number. One that is not within it after `SHORTER` times
+    /// is not embedded: the model is given no picture of more
+    /// tokens than were asked for.
+    fn fitted(&self, image: &[u8], most: u32) -> Result<Tokenized> {
+        let read = Points::read(image)?;
+        let limit = most as usize;
+        let mut made = self.tokens(read.width, read.height, read.bytes())?;
+        let (mut width, mut height) = (read.width, read.height);
+        for _ in 0..SHORTER {
+            if made.of_picture <= limit {
+                return Ok(made);
+            }
+            let wide = width >= height;
+            let side = if wide { width } else { height };
+            let Some(side) = points::shorter(side, made.of_picture, most) else {
+                break;
+            };
+            if wide {
+                width = side;
+            } else {
+                height = side;
+            }
+            // from the picture as it was read, so that its points
+            // are made fewer once
+            let fewer = points::shrink(
+                read.bytes(),
+                read.width as usize,
+                read.height as usize,
+                width as usize,
+                height as usize,
+            )
+            .ok_or_else(|| Error::Embedding("an image was not made shorter".into()))?;
+            made = self.tokens(width, height, &fewer)?;
+        }
+        if made.of_picture <= limit {
+            return Ok(made);
+        }
+        Err(Error::Image(format!(
+            "llama.cpp could not make an image at most {most} tokens of the model: it is {} by {} points, and {} tokens when it is made {width} by {height}",
+            read.width, read.height, made.of_picture
+        )))
+    }
+}
+
 impl Llama {
+    /// How many tokens of the model the picture that `image` is the
+    /// file of is made, as `embed_images` gives it to the model:
+    /// those of the picture alone, without the form of the chat
+    /// around it, and at most the number the engine was loaded
+    /// with (`Options::image_tokens`). The model is not asked. It
+    /// is public for the test of that limit, which needs a model of
+    /// images.
+    pub fn tokens_of_image(&mut self, image: &[u8]) -> Result<usize> {
+        let Some(with) = &self.images else {
+            return Err(Error::Embedding(
+                "the model embeds no image: one that does is a model with its projector".into(),
+            ));
+        };
+        Ok(with.fitted(image, self.image_tokens)?.of_picture)
+    }
+
     pub fn load(path: &Path, options: &Options) -> Result<Llama> {
         let name = path.display();
         // llama.cpp ends the process for some files it cannot read:
@@ -638,29 +759,14 @@ impl Embedder for Llama {
         let mut out = Vec::with_capacity(images.len());
         for image in images {
             // the picture is read and made the tokens of the model,
-            // in the place the form of the chat has for an input.
-            // The reader gives nothing for bytes that it cannot make
-            // the points of a picture of: the model is not asked
-            // before it has them, so this is of the image and no
-            // failure of the model
-            let points = Points::read(image)?;
-            let bitmap = MtmdBitmap::from_image_data(points.width, points.height, points.bytes())
-                .map_err(|e| failed("take the points of an image", &e))?;
-            drop(points);
-            let text = MtmdInputText {
-                text: format!(
-                    "{}{}{}",
-                    with.before,
-                    llama_cpp_2::mtmd::mtmd_default_marker(),
-                    with.after
-                ),
-                add_special: true,
-                parse_special: true,
-            };
-            let chunks = with
-                .projector
-                .tokenize(text, &[&bitmap])
-                .map_err(|e| failed("make an image the tokens of the model", &e))?;
+            // in the place the form of the chat has for an input, at
+            // most as many as were asked for. The reader gives
+            // nothing for bytes that it cannot make the points of a
+            // picture of: the model is not asked before it has
+            // them, so this is of the image and no failure of the
+            // model
+            let made = with.fitted(image, self.image_tokens)?;
+            let chunks = &made.chunks;
             let size = chunks.total_tokens().max(1);
             // an image is a run of its own, in a context of its tokens
             let mut context =

@@ -5,6 +5,7 @@
 pub mod fake;
 #[cfg(feature = "llama")]
 pub mod llama;
+pub mod points;
 
 use std::fs::File;
 use std::io::Read;
