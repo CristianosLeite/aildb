@@ -445,6 +445,23 @@ refused by the command itself.
   write is not opened to be looked at. Rejected: the numbers read
   with `std` on Unix alone, which leaves Windows with the paths.
   Waits for review.
+- **A comparison that fails is an error, and not two files**
+  (2026-12-16). The crate opens the two files to compare them, and
+  the command took an error of it for the answer that they are two:
+  a process that could open one file and no second, as with a limit
+  of four open files and the three it starts with, was let write,
+  had the file open again once the first was closed, and renamed
+  the original over its own index with the status 0. The error is
+  returned now, as an error of I/O (the status 4, `cannot tell
+  whether OUTPUT is the index`), and nothing is written. A path that
+  names no file is not the index and is written as before; any
+  other error of the question of what is there is returned too.
+  `tests/cli_original.rs` runs the command with a limit of five
+  open files, which is refused as the index is, and of four, and
+  compares the index byte for byte and has `check` read it after
+  each. Rejected: to go on when the comparison fails and the paths
+  made canonical differ, which is the answer that a hard link got
+  wrong. Waits for review.
 - **An original is written beside the file and takes its name
   when it is whole** (2026-12-16). `aildb original` wrote into the
   file it was given, which cut what was there before the first

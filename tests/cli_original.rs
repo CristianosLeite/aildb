@@ -274,6 +274,102 @@ fn a_hard_link_to_the_index_is_not_written() {
     assert_eq!(std::fs::read(&to).unwrap(), b"a zebra has stripes\n");
 }
 
+/// `aildb original FILE PATH -o TO` in a process that has at most
+/// `most` files open at a time, the three it starts with among them.
+#[cfg(unix)]
+fn get_with_files(file: &Path, path: &str, to: &Path, most: u64) -> Ran {
+    use std::os::unix::process::CommandExt;
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_aildb"));
+    command
+        .args([
+            "original".as_ref(),
+            file.as_os_str(),
+            path.as_ref(),
+            "-o".as_ref(),
+            to.as_os_str(),
+        ])
+        .env_remove("AILDB_DEVICE");
+    // what is run between the fork and the exec is of the child
+    // alone, and is calls of the system that a handler of a signal
+    // may make: they change what the system keeps for that process
+    // and touch no memory but a value of the stack. A file that the
+    // process of the test was given open, and that an exec would
+    // not close, is closed, so that the command starts with its
+    // three and the limit counts what it opens itself
+    unsafe {
+        command.pre_exec(move || {
+            for fd in 3..256 {
+                let flags = libc::fcntl(fd, libc::F_GETFD);
+                if flags != -1 && flags & libc::FD_CLOEXEC == 0 {
+                    libc::close(fd);
+                }
+            }
+            let mut now = std::mem::zeroed::<libc::rlimit>();
+            if libc::getrlimit(libc::RLIMIT_NOFILE, &mut now) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            now.rlim_cur = (most as libc::rlim_t).min(now.rlim_max);
+            if libc::setrlimit(libc::RLIMIT_NOFILE, &now) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let o = command.output().unwrap();
+    Ran {
+        code: o.status.code(),
+        out: String::from_utf8(o.stdout).unwrap(),
+        err: String::from_utf8(o.stderr).unwrap(),
+    }
+}
+
+/// Whether the file to write is the index is the system's to say,
+/// and a system that does not say it has not said that it is
+/// another: the two are opened to be compared, and a process that
+/// may open one file and no second writes nothing. With room for
+/// both, the same command is refused as the index is.
+#[cfg(unix)]
+#[test]
+fn an_index_that_cannot_be_told_from_the_file_is_not_written() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "a zebra has stripes\n".repeat(600);
+    std::fs::write(dir.join("doc.txt"), &text).unwrap();
+    assert_eq!(index(&dir, &["-m", "fake:16"]).code, Some(0));
+    let before = std::fs::read(dir.join(".aildb")).unwrap();
+    for (most, code, says) in [
+        (5, 2, "is the index, and no file to write an original to\n"),
+        (4, 4, "is the index: "),
+    ] {
+        // a copy of the index for each, named as the index and as
+        // the file to write
+        let copy = top.path().join(format!("copy-{most}"));
+        std::fs::write(&copy, &before).unwrap();
+        let r = get_with_files(&copy, "doc.txt", &copy, most);
+        assert_eq!(r.code, Some(code), "{most}: {}", r.err);
+        assert_eq!(r.out, "", "{most}");
+        let start = match code {
+            2 => format!("aildb: {} ", copy.display()),
+            _ => format!("aildb: cannot tell whether {} ", copy.display()),
+        };
+        assert!(r.err.starts_with(&start), "{most}: {}", r.err);
+        assert!(r.err.contains(says), "{most}: {}", r.err);
+        // the index is as it was, byte for byte, and one still
+        assert_eq!(std::fs::read(&copy).unwrap(), before, "{most}");
+        let check = common::on("check", &copy);
+        assert_eq!(check.code, Some(0), "{most}: {}", check.err);
+    }
+    // and no file was left beside them
+    assert_eq!(names(top.path()), ["copy-4", "copy-5", "d"]);
+    // the limit is what refused the second: the command writes the
+    // file with it when the file is another
+    let to = top.path().join("out");
+    let r = get_with_files(&top.path().join("copy-4"), "doc.txt", &to, 4);
+    assert_eq!((r.code, r.err.as_str()), (Some(0), ""));
+    assert_eq!(std::fs::read(&to).unwrap(), text.as_bytes());
+}
+
 /// `aildb original FILE PATH -o TO` in a process that writes no file
 /// beyond `most` bytes: a write that would go further is ended with
 /// an error where it is, and not with the signal that ends the

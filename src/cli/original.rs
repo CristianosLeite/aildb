@@ -27,7 +27,13 @@ pub fn run(file: &Path, path: &str, output: &Path, out: &mut dyn Write) -> Resul
     };
     // the index is mapped, and a file that is written over it would
     // be read as it is written
-    if is_index(&file, output) {
+    let same = is_index(&file, output).map_err(|e| {
+        Error::io(
+            format!("cannot tell whether {} is the index", output.display()),
+            e,
+        )
+    })?;
+    if same {
         return Err(Error::Usage(format!(
             "{} is the index, and no file to write an original to",
             output.display()
@@ -54,9 +60,19 @@ pub fn run(file: &Path, path: &str, output: &Path, out: &mut dyn Write) -> Resul
 /// How a system says it is the crate `same-file`'s to know. Only a
 /// regular file is asked, which is all an index is, so that nothing
 /// else is opened to be looked at.
-fn is_index(index: &Path, output: &Path) -> bool {
-    std::fs::metadata(output).is_ok_and(|m| m.is_file())
-        && same_file::is_same_file(index, output).unwrap_or(false)
+///
+/// A path that names no file is not the index. Of a file that is
+/// there the answer is the system's or an error, and never a guess:
+/// the crate opens the two to ask, and a system that refuses to
+/// open one, as a process that has every file open it may have,
+/// has not said that they are two.
+fn is_index(index: &Path, output: &Path) -> std::io::Result<bool> {
+    match std::fs::metadata(output) {
+        Ok(m) if m.is_file() => same_file::is_same_file(index, output),
+        Ok(_) => Ok(false),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 /// `bytes` as the file `output`, whole or not at all: they are

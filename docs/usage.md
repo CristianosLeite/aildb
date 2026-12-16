@@ -340,3 +340,7 @@ whatever name: its path, a symbolic link to it, or another hard link
 of it, which has a path of its own. The index is mapped while its
 bytes are written, so the command asks the system whether the two
 are one file before it opens `OUTPUT`, and the index is as it was.
+A system that does not answer has not said that they are two: when
+a file is at `OUTPUT` and the two cannot be compared, as in a
+process that may open no file more, the command ends with 4 and a
+line `cannot tell whether OUTPUT is the index`, and writes nothing.
