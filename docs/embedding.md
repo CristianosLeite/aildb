@@ -258,7 +258,13 @@ comment, the number of lines, and the three kinds of frame that it
 reads. A segment that it does not take before the first scan, on
 either side of the frame, and the end of the file there, are an
 image that cannot be read, with the same words for both sides.
-Nothing after the head of the first scan is looked at. What
+Nothing after the head of the first scan is looked at: a file
+whose first scan has its whole head and not one byte after it, at
+the end of the file or before the marker that ends a picture, is
+taken, and stb_image gives points for it, of a scan of no bytes, so
+it has a vector and `aildb index` a record of it
+(`tests/embed_check.rs`); with one byte less of that head it is no
+picture. What
 stb_image does there is left as it is: it gives the picture of a
 scan that ends early and of a file without its end, which is meant
 (`stbi__skip_jpeg_junk_at_end` and the zeros it reads after the

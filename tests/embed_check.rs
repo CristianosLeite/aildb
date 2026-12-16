@@ -352,6 +352,30 @@ fn a_file_that_the_reader_ends_before_any_scan_is_no_picture() {
         let why = unread(&begun[..begun.len() - less]).unwrap();
         assert!(why.contains("the head of its first scan"), "{less}: {why}");
     }
+    // a scan with its whole head and none of its bytes, at the end
+    // of the file and before the marker that ends a picture: the
+    // walk ends at the head, so it is a picture here, and the
+    // reader gives the points of a scan of no bytes, as it does of
+    // a scan that ends early. With one byte less of the head it is
+    // none, whatever follows
+    let headed = common::jpeg_of(&[
+        &p.application,
+        &p.quantization,
+        &p.huffman,
+        &p.frame,
+        &p.scan[..10],
+    ]);
+    assert_eq!(unread(&headed), None);
+    assert_eq!(unread(&headed[..headed.len() - 2]), None);
+    let less = common::jpeg_of(&[
+        &p.application,
+        &p.quantization,
+        &p.huffman,
+        &p.frame,
+        &p.scan[..9],
+    ]);
+    let why = unread(&less[..less.len() - 2]).unwrap();
+    assert!(why.contains("the head of its first scan"), "{why}");
     // the same segments before the frame, for which the reader
     // gives no picture
     for bad in [&kind[..], &many, &interval, &unknown] {
