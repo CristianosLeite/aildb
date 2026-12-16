@@ -125,7 +125,9 @@ fn join(to: &mut String, text: &str) {
 /// (`Fallback`) and what was deleted are not read: a row of a table
 /// that was deleted while the changes are kept
 /// (`<w:trPr><w:del/></w:trPr>`) is no row of its table, though its
-/// cells have their text as any other. The headers, the footers and
+/// cells have their text as any other. Neither are the properties
+/// that something had before a change that is kept: a paragraph is
+/// a heading by the style and the level it has now. The headers, the footers and
 /// the notes are other parts of the package, and are not read.
 pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
@@ -178,9 +180,12 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
                 // and one of nothing is a body
                 "body" if rooted && open == 1 + usize::from(!empty) => bodied = true,
                 "Fallback" if !empty => skipped = 1,
-                // the properties a row had before a change that is
-                // kept: what they say of the row is so no more
-                "trPrChange" if !empty => skipped = 1,
+                // the properties a paragraph, a row or anything
+                // else had before a change that is kept
+                // (`w:pPrChange`, `w:trPrChange`): what they say is
+                // so no more, and a paragraph that was a heading
+                // then is none
+                former if !empty && former.ends_with("PrChange") => skipped = 1,
                 "tbl" if !empty => tables.push(Table::default()),
                 "tr" if !empty => {
                     if let Some(t) = tables.last_mut() {

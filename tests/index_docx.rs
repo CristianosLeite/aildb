@@ -170,6 +170,39 @@ fn a_row_that_was_deleted_is_no_row_of_its_table() {
 }
 
 #[test]
+fn the_former_properties_of_a_paragraph_are_not_its_properties() {
+    let body = [
+        // a heading that was made text of the body: by its style,
+        // and by a level of the outline
+        r#"<w:p><w:pPr><w:pStyle w:val="Normal"/><w:pPrChange w:id="1" w:author="a"><w:pPr><w:pStyle w:val="Ttulo1"/></w:pPr></w:pPrChange></w:pPr><w:r><w:t>Once a heading</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:pPrChange w:id="2" w:author="a"><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:pPrChange></w:pPr><w:r><w:t>Once of the outline</w:t></w:r></w:p>"#,
+        // and a text of the body that was made a heading
+        r#"<w:p><w:pPr><w:pStyle w:val="Ttulo1"/><w:pPrChange w:id="3" w:author="a"><w:pPr><w:pStyle w:val="Normal"/></w:pPr></w:pPrChange></w:pPr><w:r><w:t>A heading now</w:t></w:r></w:p>"#,
+        r#"<w:p><w:r><w:t>Under it.</w:t></w:r></w:p>"#,
+    ]
+    .concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    assert_eq!(
+        read,
+        [
+            paragraph("Once a heading"),
+            paragraph("Once of the outline"),
+            heading("A heading now"),
+            paragraph("Under it."),
+        ]
+    );
+    // no chunk begins with what is no heading any more
+    let (chunks, places) = docx::cut(&read, Limits::default());
+    assert_eq!(
+        said(&chunks, &places),
+        [
+            ("Once a heading\nOnce of the outline\n", 1, 2, "", None),
+            ("A heading now\nUnder it.\n", 3, 4, "A heading now", None),
+        ]
+    );
+}
+
+#[test]
 fn what_is_no_document() {
     assert_eq!(docx::blocks(b""), None);
     assert_eq!(docx::blocks(b"PK\x03\x04 nothing"), None);

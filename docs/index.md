@@ -93,7 +93,10 @@ without text is no block. It is a heading if its style is one that
 whatever the style is called in the language of the program that
 wrote the file, or if it has a level of the outline; in a package
 without that part, if the name of its style begins with `Heading`
-or is `Title`. A table is its rows of cells: the paragraphs of a
+or is `Title`. It is one by the style and the level it has now:
+the properties it had before a change that is kept
+(`w:pPrChange`) are not read, so a heading that was made text of
+the body is a paragraph. A table is its rows of cells: the paragraphs of a
 cell are one text, and so is a table within a cell. The paragraphs
 of a text box are of the paragraph that has the box, once. A text
 that was deleted while the changes are kept, the code of a field,
@@ -555,7 +558,9 @@ which the files it names are embedded again, once.
 part: headings in a style that is called `Ttulo1` and named
 `heading 1`, by a level of the outline and, without the part of the
 styles, by the name of a style; runs with a tab, a line break and
-references; a text that was deleted, the code of a field, a text
+references; a heading that was made text of the body while the
+changes are kept, by its style and by a level of the outline, and
+a text that was made a heading; a text that was deleted, the code of a field, a text
 box with what is kept for an older program, a cell of two
 paragraphs, a table within a cell, a row and a table of nothing; a
 row of the data and a first row that were deleted while the changes
