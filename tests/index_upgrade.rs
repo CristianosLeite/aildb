@@ -597,3 +597,201 @@ fn a_text_that_was_cut_at_a_blank_line_after_a_few_words_is_cut_again() {
     assert_eq!((done.unchanged, done.embedded), (7, 0));
     assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
 }
+
+/// The index of `dir` written again as an aildb whose readers of
+/// pictures had the number 1 made it: the manifest names them so,
+/// and the record `name` has the vector that the engine gives of
+/// `words`, as a picture that was given to the model otherwise than
+/// it is now has another vector than the one of now. The index has
+/// one segment without data and keeps the bytes of no file.
+fn as_of_pictures_embedded_otherwise(dir: &Path, name: &str, words: &str) {
+    use aildb::embed::{Embedder, Kind};
+    let path = dir.join(".aildb");
+    let (header, vectors, records, sections) = {
+        let index = Index::open(&path).unwrap();
+        let [s] = index.segments() else {
+            panic!("the index has not one segment");
+        };
+        assert!(index.data(s).unwrap().is_none());
+        let header = index.header();
+        let width = header.dimension as usize * 4;
+        let mut engine =
+            aildb::embed::fake::Fake::new(&header.dimension.to_string(), false).unwrap();
+        let read = index.records(s).unwrap();
+        let mut vectors: Vec<u8> = Vec::new();
+        let mut records: Vec<Record> = Vec::new();
+        let mut found = false;
+        for i in 0..read.len() {
+            let r = read.get(i).unwrap().to_owned();
+            if r.name == name {
+                let mut vector = engine.embed(&[words], Kind::Document).unwrap().remove(0);
+                aildb::search::score::normalize(&mut vector).unwrap();
+                aildb::format::bytes::put_f32s(&mut vectors, &vector);
+                found = true;
+            } else {
+                vectors.extend_from_slice(&index.vectors(s)[i * width..(i + 1) * width]);
+            }
+            records.push(r);
+        }
+        assert!(found, "no record {name}");
+        let mut sections = index.root().sections.clone();
+        let mut v: Json = serde_json::from_slice(&sections[MANIFEST]).unwrap();
+        v["readers"]["png"] = json!(1);
+        v["readers"]["jpeg"] = json!(1);
+        sections.insert(MANIFEST.to_string(), v.to_string().into_bytes());
+        (header, vectors, records, sections)
+    };
+    let mut w = Writer::create(&path, header).unwrap();
+    w.add(&NewSegment {
+        vectors: &[&vectors],
+        records: &records,
+        data: None,
+        integers: false,
+        groups: None,
+    })
+    .unwrap();
+    *w.sections() = sections;
+    w.publish().unwrap();
+}
+
+/// The score of the record `name` of the index of `dir` for the
+/// words.
+fn score(dir: &Path, words: &str, name: &str) -> f32 {
+    use aildb::search::{Query, search};
+    let mut texts = aildb::index::Texts::open(dir, &Default::default()).unwrap();
+    let vector = texts.query(words).unwrap();
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    let hits = search(
+        &index,
+        &Query {
+            vector: &vector,
+            limit: 10,
+            filters: &[],
+            integers: false,
+            probes: None,
+            recall: None,
+            threads: 0,
+        },
+    )
+    .unwrap();
+    for hit in &hits {
+        let s = &index.segments()[hit.segment];
+        let records = index.records(s).unwrap();
+        if records.get(hit.record as usize).unwrap().name == name {
+            return hit.score;
+        }
+    }
+    panic!("no record {name}");
+}
+
+/// The readers of pictures have the number 2 since the engine gives
+/// a model no picture of more tokens than were asked for: an index
+/// of the number 1 has, of a picture that is given otherwise now,
+/// the vector of before, and a file with the same bytes that is new
+/// would have another. Every picture of such an index is embedded
+/// again, once, so the two have the vector that an index made now
+/// has of them, and the run after that one does nothing.
+#[test]
+fn a_picture_of_an_index_of_older_readers_of_pictures_is_embedded_again_once() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let wide = |words: &str| {
+        let mut bytes = common::png_head(24000, 32);
+        bytes.extend_from_slice(format!(" {words} ").as_bytes());
+        bytes
+    };
+    let stripes = wide("red blue stripes");
+    std::fs::write(dir.join("a.png"), &stripes).unwrap();
+    let mut nail = common::jpeg_head(1024, 768, 0xC0, 8);
+    nail.extend_from_slice(b" hammer nail workshop ");
+    std::fs::write(dir.join("nail.jpg"), &nail).unwrap();
+    std::fs::write(dir.join("notes.txt"), b"a giraffe is tall\n").unwrap();
+    // a picture that the engine does not read, which has no record
+    let mut none = common::png_head(64, 48);
+    none.extend_from_slice(b" unreadable-picture ");
+    std::fs::write(dir.join("none.png"), &none).unwrap();
+    let options = Options {
+        model: Some("fake-images:32".into()),
+        store: Some(false),
+        ..Default::default()
+    };
+    let words = "red blue stripes";
+
+    // what an index that is made now has of the picture and of a
+    // file with its bytes
+    let fresh = top.path().join("fresh");
+    std::fs::create_dir(&fresh).unwrap();
+    std::fs::write(fresh.join("a.png"), &stripes).unwrap();
+    std::fs::write(fresh.join("b.png"), &stripes).unwrap();
+    run(&fresh, &options, &mut |_| {}).unwrap();
+    let now = score(&fresh, words, "a.png");
+    assert_eq!(score(&fresh, words, "b.png"), now);
+
+    run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!(score(&dir, words, "a.png"), now);
+    aildb::store::compact_as(&dir.join(".aildb"), Some(false)).unwrap();
+    as_of_pictures_embedded_otherwise(&dir, "a.png", "red blue stripes of before");
+    let before = score(&dir, words, "a.png");
+    assert_ne!(before, now);
+    let (_, rules) = manifest(&dir);
+    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (1, 1));
+
+    // the file with the same bytes, and the run of this aildb: the
+    // three pictures of the index are read and the two that the
+    // engine reads are embedded, with the new one; the text is as
+    // it was
+    std::fs::write(dir.join("b.png"), &stripes).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert!(!done.rebuilt);
+    assert_eq!((done.added, done.changed, done.unchanged), (1, 3, 1));
+    assert_eq!((done.embedded, done.records, done.skipped.len()), (3, 4, 1));
+    assert_eq!(done.skipped[0].path, "none.png");
+    assert_eq!(score(&dir, words, "a.png"), now);
+    assert_eq!(score(&dir, words, "b.png"), now);
+    assert_eq!(
+        names(&dir),
+        ["a.png", "b.png", "nail.jpg", "notes.txt:1-1"].map(String::from)
+    );
+    let (_, rules) = manifest(&dir);
+    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 2));
+    assert_eq!(rules.stale.len(), 0);
+
+    // and then every file is as the index has it
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((done.unchanged, done.embedded), (5, 0));
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+}
+
+/// In an index whose model embeds no image the pictures of older
+/// readers are read again too, which asks the engine for nothing:
+/// they are counted as they were.
+#[test]
+fn a_picture_of_older_readers_in_an_index_of_texts_asks_for_no_vector() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let mut picture = common::png_head(640, 480);
+    picture.extend_from_slice(b" zebra stripes savanna ");
+    std::fs::write(dir.join("zebra.png"), &picture).unwrap();
+    std::fs::write(dir.join("notes.txt"), b"a giraffe is tall\n").unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        store: Some(false),
+        ..Default::default()
+    };
+    let first = run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!((first.records, first.images_skipped), (1, 1));
+    aildb::store::compact_as(&dir.join(".aildb"), Some(false)).unwrap();
+    as_of_pictures_embedded_otherwise(&dir, "notes.txt:1-1", "a giraffe is tall\n");
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((done.changed, done.unchanged, done.embedded), (1, 1, 0));
+    assert_eq!((done.records, done.images_skipped), (1, 1));
+    let (_, rules) = manifest(&dir);
+    assert_eq!((rules.readers["png"], rules.stale.len()), (2, 0));
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((done.unchanged, done.embedded), (2, 0));
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+}

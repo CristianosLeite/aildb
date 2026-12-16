@@ -546,8 +546,9 @@ that is ended leaves the rest for the next.
 
 Since the rules 3 the list names the readers its files were read
 by, each by its format with a number (`"readers"`, as
-`{"docx":1,"jpeg":1,"pdf":1,"png":1,"text":3,"xlsx":1}`). A reader that gives
-other chunks of the same bytes than it did has a greater number
+`{"docx":1,"jpeg":2,"pdf":1,"png":2,"text":3,"xlsx":1}`). A reader that gives
+other chunks of the same bytes than it did, or whose chunks the
+engine embeds otherwise than it did, has a greater number
 (`FileExtractor::version`), and a format that the list does not name
 had no reader. A run that finds a format without its reader, or with
 one of a smaller number, reads again every file whose name ends as
@@ -580,6 +581,37 @@ file: such a text is cut again as any other, and a PDF file keeps
 its records. A text of more than 1048576 bytes is read in parts
 for each of the two cuts, and their chunks are compared by their
 lines and lengths, of which none is held.
+
+The readers of `png` and of `jpeg` have the number 2 since
+2026-12-16. What they say of a file is what they said; what the
+engine does with a picture is not: it gives the model no picture of
+more tokens than the index asks for, where a picture much longer
+than it is high was given whole, and it reads the points itself
+([embedding.md](embedding.md#a-model-of-images)). So the vector of
+a picture in an index of the number 1 may be another than a file of
+the same bytes gets now, and a picture that was said among
+`"skipped"` may be read now. A run that finds the number 1 for a
+reader of pictures reads again every file that its format names and
+embeds again every picture that the engine reads, once, counted in
+`changed`: which pictures have another vector only the model says,
+by the tokens it makes of each, so none is left as it was. In an
+index whose model embeds no image the pictures are read for their
+size and nothing is asked of the engine. An index has the number 1
+only if a build of this version before that day made it, since
+aildb 0.3.2 had no reader of pictures. On 2026-12-16, on the
+machine of [embedding.md](embedding.md#a-model-of-images) with the
+model and the projector named there, a picture of PNG of 24000 by
+32 points, stripes of red and of blue 100 points wide, was indexed
+with the executable of `cargo build` of the commit `341a76c`
+(`--device cpu -t 6`), the file was copied beside it under another
+name, and `aildb index` of the commit that has this paragraph
+embedded both; `aildb search --text 'red and blue stripes' --stale`
+then gave the two the score 0.33345157, which is what an index of
+the two files made anew gave of each, and the next run embedded
+nothing and left the file of the index byte for byte. With the
+executable of the commit before this one the same run embedded the
+copy alone, and the search gave it 0.33345157 and the picture of
+before 0.310062.
 
 The reader of texts has a number too, and names every file, so its
 number has a rule of its own. It is 2 since a text that has the name
@@ -1133,7 +1165,14 @@ texts of the number 2 left it, of a text with headings, two texts
 without, a text of more than 1 MiB with headings at its beginning,
 one without, and a PDF file: the run embeds again the two texts
 that are cut otherwise and nothing else, leaves the records that an
-index made now has, and the run after it reads nothing.
+index made now has, and the run after it reads nothing. It also
+writes an index again as the readers of pictures of the number 1
+left it, with another vector for a picture, and puts a file of the
+same bytes beside it: the run embeds every picture that the engine
+reads, the two have the score that an index made now gives them,
+and the run after it does nothing; and in an index whose model
+embeds no image the picture is read and the engine is asked for
+nothing.
 `tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
 a time and compares the chunks with those of the whole text, lines of
 more bytes than the limit and characters of several bytes among

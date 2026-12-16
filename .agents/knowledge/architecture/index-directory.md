@@ -367,6 +367,35 @@ refused by the command itself.
   binary file of a repository at each such change; and the number
   of a reader kept with each file, which a manifest of 0.3.0 has no
   place for. Waits for review.
+- **The readers of pictures have the number 2, and every picture
+  of an older index is embedded once** (2026-12-16). The number of
+  a reader said how a file is cut into chunks. The engine now makes
+  a picture smaller that the model would make more tokens than the
+  index asks for, and reads its points with stb_image itself
+  (`embedding.md`), so the same bytes may have another vector, and
+  a picture that was skipped may be read, or the other way. An
+  index that a build of before made kept the vector of before for
+  a picture whose file did not change, while a file of the same
+  bytes that was new got the other: with the model
+  Qwen3-VL-Embedding-2B a picture of 24000 by 32 points had the
+  score 0.310062 for a query and its copy 0.33345157. No number of
+  the rules and no key of the manifest is new: the readers `png`
+  and `jpeg` are 2, the number says since then what is done with
+  the chunks of a reader too, and the run names stale every file
+  that the two formats name, as for any reader of a greater
+  number. Every picture is embedded again, not only those the rule
+  changed: which those are is the number of tokens that the model
+  makes of each, which costs the points of every picture and the
+  model loaded to know, and the rule of the sides that holds for
+  one model (`embedding.md`) is not one to keep in a run; a picture
+  that was skipped, for memory or for a program of the machine, is
+  to be tried again as well. Only builds of the version 0.4.0
+  before this day wrote such an index: one of 0.3.2 names no
+  reader of pictures, and its pictures are read for that already.
+  Rejected: a number of the rule in the configuration, which is a
+  version of it that older builds refuse, for what one run mends.
+  `tests/index_upgrade.rs` writes the index of before with another
+  vector for a picture. Waits for review.
 - **The original of a file is copied from the file, and only if it
   is what was read** (2026-12-15). The bytes are read once more
   from the directory when the records of the file are written, in

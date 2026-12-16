@@ -156,6 +156,10 @@ members. What is new and changes no program:
   `embed::check::unread` says why the bytes of a file of PNG or of
   JPEG are no picture, for the files that the reader of llama.cpp
   gives up without a reason.
+- `index::extract::versions` gives 2 for `png` and for `jpeg`, where
+  a build of this version before 2026-12-16 gave 1: a run on an
+  index of such a build embeds every picture of it again, once
+  ([index.md](index.md#an-index-of-another-version)).
 
 aildb-desktop at its branch `card-memory-limit`, which was written
 for 0.3.2, was compiled against this version on 2026-12-15 (`cargo

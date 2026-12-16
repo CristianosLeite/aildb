@@ -62,7 +62,8 @@ pub trait FileExtractor: Sync {
     fn format(&self) -> &'static str;
 
     /// The number of what the reader gives: a reader that gives other
-    /// chunks of the same bytes than it did has a greater one, and a
+    /// chunks of the same bytes than it did, or whose chunks the
+    /// engine embeds otherwise than it did, has a greater one, and a
     /// run then reads again the files that the format names, once
     /// (`docs/index.md`, "An index of another version").
     fn version(&self) -> u64 {
@@ -261,6 +262,17 @@ impl FileExtractor for Png {
         "png"
     }
 
+    /// 2 since the engine gives a model no picture of more tokens
+    /// than were asked for and reads the points of one itself
+    /// (`docs/embedding.md`, "A model of images"): the reader says
+    /// of a file what it said, and the vector of the same bytes may
+    /// be another, or the file one that is read now or is not. Which
+    /// pictures those are only the model says, so every file that
+    /// the format names is given to it again, once.
+    fn version(&self) -> u64 {
+        2
+    }
+
     fn names(&self, path: &str) -> bool {
         ends(path, &[".png"])
     }
@@ -294,6 +306,11 @@ pub struct Jpeg;
 impl FileExtractor for Jpeg {
     fn format(&self) -> &'static str {
         "jpeg"
+    }
+
+    /// 2 since the same day and for the same as the reader of PNG.
+    fn version(&self) -> u64 {
+        2
     }
 
     fn names(&self, path: &str) -> bool {
