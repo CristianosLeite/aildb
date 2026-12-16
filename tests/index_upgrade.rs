@@ -541,6 +541,11 @@ fn a_text_that_was_cut_at_a_blank_line_after_a_few_words_is_cut_again() {
     // and what is no text
     let pdf = common::pdf_file(&[&["The giraffe is tall."], &["A hammer drives a nail."]]);
     std::fs::write(dir.join("manual.pdf"), &pdf).unwrap();
+    // a text that has the name of a PDF file and begins as one: it
+    // is not read as a PDF file, and the reader of texts gives its
+    // chunks, which were cut as those of any text
+    let notes = format!("%PDF-notes\n\n## Night shift\n\n{paragraph}{paragraph}");
+    std::fs::write(dir.join("notes.pdf"), &notes).unwrap();
     let options = Options {
         model: Some("fake:8".into()),
         store: Some(false),
@@ -563,19 +568,24 @@ fn a_text_that_was_cut_at_a_blank_line_after_a_few_words_is_cut_again() {
     let before = names(&dir);
     assert!(before.contains(&"headed.md:1-4".to_string()));
     assert_ne!(of(&before, "headed.md"), of(&now, "headed.md"));
+    assert!(before.contains(&"notes.pdf:1-4".to_string()));
+    assert_ne!(of(&before, "notes.pdf"), of(&now, "notes.pdf"));
+    assert_eq!(of(&before, "manual.pdf"), of(&now, "manual.pdf"));
     assert_ne!(of(&before, "long-headed.txt"), 0);
     let (_, rules) = manifest(&dir);
     assert_eq!(rules.readers["text"], 2);
 
-    // the texts are read, the two that are cut otherwise are
-    // embedded again, and the others keep their records, as the PDF
-    // file does
+    // the texts are read, the three that are cut otherwise are
+    // embedded again, the one named as a PDF file among them, and
+    // the others keep their records, as the PDF file does, which is
+    // read and of which nothing is embedded: the records are those
+    // of an index that is made now
     let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
     assert!(!done.rebuilt);
-    assert_eq!((done.changed, done.unchanged), (2, 4));
+    assert_eq!((done.changed, done.unchanged), (3, 4));
     assert_eq!(
         done.embedded,
-        of(&now, "headed.md") + of(&now, "long-headed.txt")
+        of(&now, "headed.md") + of(&now, "long-headed.txt") + of(&now, "notes.pdf")
     );
     assert_eq!(names(&dir), now);
     let (_, rules) = manifest(&dir);
@@ -584,6 +594,6 @@ fn a_text_that_was_cut_at_a_blank_line_after_a_few_words_is_cut_again() {
     // and then every file is as the index has it
     let bytes = std::fs::read(dir.join(".aildb")).unwrap();
     let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
-    assert_eq!((done.unchanged, done.embedded), (6, 0));
+    assert_eq!((done.unchanged, done.embedded), (7, 0));
     assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
 }

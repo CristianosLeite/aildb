@@ -1075,9 +1075,9 @@ pub fn run_with(
     // a text was cut at every blank line that found a chunk half
     // full by the reader of texts before its number 3, and is cut
     // there now only if the chunk has a least number of words: every
-    // file that has records and that no other reader is chosen for
-    // is read, and one that is cut otherwise than it was is embedded
-    // again, the others keep their records
+    // file that has records and that may be one the reader of texts
+    // gave the chunks of is read, and one that is cut otherwise than
+    // it was is embedded again, the others keep their records
     let recut = rules.readers.get(extract::Text.format()).copied() < Some(3);
     let readers = extract::versions();
     touched |= old.is_some() && rules.readers != readers;
@@ -1138,13 +1138,18 @@ pub fn run_with(
         let file = dir.join(&entry.path);
         // whether it is read for how the reader of texts cuts it
         // now: not one that begins as a file of another reader does,
-        // which is not read whole to find that it is none
+        // which is not read whole to find that it is none. But one
+        // that begins as a PDF file: what it begins with is a text
+        // too, and the reader of texts gave its chunks if it could
+        // not be read as a PDF file, so it is read, and embedded
+        // again only if that reader gives its chunks now
         let recut = recut
             && !stale
             && known.is_some_and(|k| k.chunks > 0)
-            && (!extract::named(&entry.path)
-                || extract::reader(&entry.path, &extract::first(&file)).format()
-                    == extract::Text.format());
+            && (!extract::named(&entry.path) || {
+                let format = extract::reader(&entry.path, &extract::first(&file)).format();
+                format == extract::Text.format() || format == extract::Pdf.format()
+            });
         if let Some(k) = known
             && !stale
             && !look

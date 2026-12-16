@@ -746,15 +746,26 @@ refused by the command itself.
   every file, so a run that finds a smaller number does not read
   again the files it names, which would embed the whole index: it
   reads each file that has records, but one that is named as a
-  file of another format and begins as one, cuts a text both ways
-  and embeds again only one whose chunks are others, which with
-  the limits of an index that names none is few of them. A text
-  that is read in parts is read twice more for it, and the lines
-  and lengths of the chunks of the two cuts are summed, not held.
-  Not covered: a file named as a PDF file that begins as one, is
-  not read as one and is a text all the same is not read for it,
-  and keeps the chunks of the cut of before until it is written
-  again. Rejected: the heading kept with the lines under it by
+  workbook, a document or a picture and begins as one, cuts a text
+  both ways and embeds again only one whose chunks are others,
+  which with the limits of an index that names none is few of
+  them. A text that is read in parts is read twice more for it,
+  and the lines and lengths of the chunks of the two cuts are
+  summed, not held. A file that is named as a PDF file and begins
+  as one is read too, since 2026-12-16: `%PDF-` is what a text may
+  begin with, and `extract` gives such a file to the reader of
+  texts when it is not read as a PDF file, so its chunks were cut
+  as those of a text and it kept the cut of before while the list
+  named the number 3; the records of an index then were others for
+  how it was made. It is embedded again only if its bytes are a
+  text, the two cuts differ and the reader of texts is the one
+  that gives its chunks, so a PDF file is read once, for its sum,
+  and keeps its records (`tests/index_upgrade.rs`). The first
+  bytes of a workbook, a document and a picture have a byte that
+  no text has, so none of them is such a file. Rejected: the
+  `language` of the records of a file asked for which reader gave
+  them, which reads the records of the index where the file is
+  read anyway for the two cuts. Rejected: the heading kept with the lines under it by
   the sign of a heading, which is of one format of text; a chunk
   of a few words joined to the one before it, which makes a chunk
   of more than the limits or moves every cut after it. Waits for

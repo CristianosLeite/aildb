@@ -563,11 +563,14 @@ takes, so it is not asked which files it names. Its number is 3
 since a blank line ends no chunk of a few words
 ([how a file is cut](#how-a-file-is-cut)). A run that finds a list
 with a smaller number for it, or none, reads once every file that
-has records, but one that is named as a file of another format and
-begins as one: a text is cut as it was and as it is now, and only
-one whose chunks are others is embedded again and counted in
-`changed`; the others keep their records and are counted in
-`unchanged`. A text of more than 1048576 bytes is read in parts
+has records, but one that is named as a workbook, a document or a
+picture and begins as one: a text is cut as it was and as it is now,
+and only one whose chunks are others is embedded again and counted
+in `changed`; the others keep their records and are counted in
+`unchanged`. A file that is named as a PDF file and begins as one is
+read too, since it is a text all the same if it is not read as a PDF
+file: such a text is cut again as any other, and a PDF file keeps
+its records. A text of more than 1048576 bytes is read in parts
 for each of the two cuts, and their chunks are compared by their
 lines and lengths, of which none is held.
 
