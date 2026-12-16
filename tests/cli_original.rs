@@ -567,24 +567,37 @@ fn a_write_that_fails_leaves_what_was_there() {
     std::fs::remove_file(out.join("back.txt")).unwrap();
 
     // what is no regular file is written where it is, and stays
-    // what it was: a pipe with a name, which is read here
+    // what it was: a pipe with a name, which is read here while the
+    // command writes it. A pipe holds so many bytes and no more, and
+    // the command waits in its write when the pipe is full, so one
+    // that is read only when the command has ended is never read
     let pipe = out.join("pipe");
     let c = std::ffi::CString::new(pipe.as_os_str().as_encoded_bytes()).unwrap();
     // the call reads the path, which ends with a zero
     assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
-    // opened so that neither the open nor a read waits for a writer
-    let mut from = {
-        use std::os::unix::fs::OpenOptionsExt;
-        std::fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_NONBLOCK)
-            .open(&pipe)
-            .unwrap()
+    // the open of each end waits for the other, so the two are
+    // opened at once. The end for writing that the test keeps has
+    // the reader wait for the command, where it would otherwise
+    // read the end of a pipe that nothing has open yet, and has it
+    // read that end when the command is gone, whatever it did
+    let reader = {
+        let pipe = pipe.clone();
+        std::thread::spawn(move || std::fs::read(pipe).unwrap())
     };
+    let keep = std::fs::OpenOptions::new().write(true).open(&pipe).unwrap();
+    // where the system lets a pipe be made smaller, it holds less
+    // than the document, and the command ends only if it is read
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::AsRawFd;
+        // the call changes the pipe of a file that is open here
+        let room = unsafe { libc::fcntl(keep.as_raw_fd(), libc::F_SETPIPE_SZ, 4096) };
+        assert!(room > 0 && (room as usize) < text.len(), "{room}");
+    }
     let r = get(&dir, "doc.txt", &pipe);
+    drop(keep);
+    let got = reader.join().unwrap();
     assert_eq!((r.code, r.err.as_str()), (Some(0), ""));
-    let mut got = Vec::new();
-    std::io::Read::read_to_end(&mut from, &mut got).unwrap();
     assert_eq!(got, text.as_bytes());
     use std::os::unix::fs::FileTypeExt;
     assert!(std::fs::metadata(&pipe).unwrap().file_type().is_fifo());
