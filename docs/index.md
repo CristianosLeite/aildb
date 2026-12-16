@@ -241,9 +241,15 @@ rows of a sheet are: a row is a line with ` | ` between its cells,
 without the cells that are empty at its end, and every chunk of the
 table begins with the heading it is under and with its first row,
 the headings of its columns. A row without a text is no line, and
-the rows keep their numbers. A heading of half the bytes of a chunk
-or more is left out of what the chunks begin with, and a paragraph
-or a row of more bytes than a chunk has left is cut at characters.
+the rows keep their numbers. A heading that is with its line feed
+more than half of the bytes of a chunk is left out of what the
+chunks begin with, and is said once all the same, so that a search
+for its words finds it: above paragraphs it is the first of their
+lines, one of the `--lines` of the first chunk, and above a table
+it is a chunk alone, as a heading with nothing under it is, and
+the first chunk of the table has the table alone in its range. A
+heading, a paragraph or a row of more bytes than a chunk has left
+is cut at characters.
 The record of such a chunk:
 
 | | Is |
@@ -609,7 +615,11 @@ that ends and has another root or no body. It cuts them
 under their headings, a heading with nothing under it, a table
 under one and two tables that follow one another among them, by
 the lines and by the bytes of a chunk, and a paragraph of more than
-a chunk, whose pieces give it back. `tests/cli_index.rs` indexes a
+a chunk, whose pieces give it back; and a heading of more than half
+of a chunk above paragraphs, above a table and above both, which
+one chunk has and no other, repeated where the chunk is longer, and
+one of more than a chunk, whose pieces give it back.
+`tests/cli_index.rs` indexes a
 document beside a text of its name and compares the names, the
 fields and the data of its records. On 2026-12-15, on the
 development machine, a run with the engine of the tests of two

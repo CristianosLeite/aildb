@@ -521,6 +521,125 @@ fn many_paragraphs_and_many_rows_are_several_chunks() {
 }
 
 #[test]
+fn a_heading_too_long_to_repeat_is_in_one_chunk_under_it() {
+    // 42 bytes with its line feed: more than half of a chunk of 64
+    // bytes, and less than half of one of 128
+    let long = "Fiscal reconciliation of hotels in Lisbon";
+    let small = Limits {
+        lines: 40,
+        bytes: 64,
+    };
+
+    // above paragraphs: the heading is the first line of the first
+    // chunk, and of no other
+    let body = [
+        h(long),
+        p("First paragraph"),
+        p("A second paragraph of the section"),
+        p("And a third paragraph of it"),
+    ]
+    .concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let (chunks, places) = docx::cut(&read, small);
+    assert_eq!(
+        said(&chunks, &places),
+        [
+            (
+                "Fiscal reconciliation of hotels in Lisbon\nFirst paragraph\n",
+                1,
+                2,
+                long,
+                None
+            ),
+            (
+                "A second paragraph of the section\nAnd a third paragraph of it\n",
+                3,
+                4,
+                long,
+                None
+            ),
+        ]
+    );
+    // in a chunk that it is less than half of, it is repeated
+    let wide = Limits {
+        lines: 2,
+        bytes: 128,
+    };
+    let (chunks, _) = docx::cut(&read, wide);
+    assert_eq!(chunks.len(), 2);
+    assert!(chunks.iter().all(|c| c.text.starts_with(long)));
+
+    // above a table: the heading is a chunk alone before the chunks
+    // of the table, whose rows keep their numbers
+    let body = [
+        h(long),
+        table(&[&["Hotel", "Nights"], &["Avenida", "12"], &["Baixa", "7"]]),
+        p("After the table"),
+    ]
+    .concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let (chunks, places) = docx::cut(&read, small);
+    assert_eq!(
+        said(&chunks, &places),
+        [
+            (
+                "Fiscal reconciliation of hotels in Lisbon\n",
+                1,
+                1,
+                long,
+                None
+            ),
+            (
+                "Hotel | Nights\nAvenida | 12\nBaixa | 7\n",
+                2,
+                2,
+                long,
+                Some((1, 1, 3))
+            ),
+            // and it is said once: not again above what follows
+            ("After the table\n", 3, 3, long, None),
+        ]
+    );
+
+    // paragraphs, then a table: once, above the paragraphs
+    let body = [
+        h(long),
+        p("First paragraph"),
+        table(&[&["Hotel", "Nights"], &["Avenida", "12"]]),
+    ]
+    .concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let (chunks, _) = docx::cut(&read, small);
+    let all: Vec<&str> = chunks.iter().map(|c| c.text.as_str()).collect();
+    assert_eq!(
+        all,
+        [
+            "Fiscal reconciliation of hotels in Lisbon\nFirst paragraph\n",
+            "Hotel | Nights\nAvenida | 12\n"
+        ]
+    );
+
+    // one of more bytes than a chunk is cut as a paragraph is, and
+    // its pieces give it back
+    let longer = "heading ".repeat(20);
+    let body = [h(&longer), p("under it")].concat();
+    let read = docx::blocks(&docx_file(&body)).unwrap();
+    let (chunks, places) = docx::cut(&read, small);
+    assert!(chunks.iter().all(|c| c.text.len() <= 64), "{chunks:?}");
+    let all = said(&chunks, &places);
+    assert_eq!(
+        *all.last().unwrap(),
+        ("under it\n", 2, 2, longer.trim_end(), None)
+    );
+    assert!(all[..all.len() - 1].iter().all(|s| (s.1, s.2) == (1, 1)));
+    let again: String = all[..all.len() - 1]
+        .iter()
+        .map(|s| s.0.trim_end_matches('\n'))
+        .collect();
+    assert_eq!(again, longer.trim_end());
+}
+
+#[test]
 fn the_reader_of_a_document() {
     let bytes = docx_file(&letter());
     let read = extract::extract("a/letter.docx", &bytes, Limits::default())

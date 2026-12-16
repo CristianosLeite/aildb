@@ -244,6 +244,23 @@ refused by the command itself.
   a column that is gone above nothing. A cell that was inserted or
   merged while the changes are kept (`w:cellIns`, `w:cellMerge`) is
   read as any other. Waits for review.
+- **A heading that is not repeated is said once** (2026-12-15). A
+  heading of more than half of the bytes of a chunk is left out of
+  what the chunks under it begin with, so that the chunks have room
+  for what is under it; it was then in no chunk at all, while the
+  record of the first chunk had its block in its range and its text
+  in the field `heading`, which no model is given: with `--bytes 64`
+  a search for a word of the heading found nothing. `docx::cut`
+  asks `chunk::repeats` whether a heading is repeated, and one that
+  is not is the first line of the paragraphs under it, or a chunk
+  alone before a table that follows it, since the lines of a table
+  are its rows and have their numbers. Rejected: to repeat a long
+  heading cut short, which is a rule for what a heading means; and
+  the heading as a line of the first chunk of a table, which would
+  make its first row another than the first of the table. The name
+  of a sheet of a workbook that is as long is still in no chunk
+  (`xlsx::cut`): it has at most 31 characters, so it is left out
+  only where `--bytes` is very small. Waits for review.
 - **The manifest names its readers, each with a number**
   (2026-12-15). Until the rules 2 a change of how a file is read
   was a new number of the rules, with a branch in the run that knew

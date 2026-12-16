@@ -176,6 +176,15 @@ fn beginning(text: &str, bytes: usize) -> &str {
     &text[..end]
 }
 
+/// Whether every chunk of the lines under `name` begins with it
+/// (`under`): a name that is with its line feed more than half of the
+/// bytes of a chunk is on no line, and neither is one that is empty.
+/// Who gives the lines says such a name in another way, if it is to
+/// be said.
+pub fn repeats(name: &str, limits: Limits) -> bool {
+    !name.is_empty() && name.len() < limits.bytes / 2
+}
+
 /// Lines that follow one another cut into chunks under what they are
 /// of: the rows of a sheet or of a table, the paragraphs of a
 /// section. Each line has its number, and a chunk is given as its
@@ -207,7 +216,7 @@ pub fn under(
     };
     let (begins, headed) = if headed && named.len() + headings.len() < half {
         (format!("{named}{headings}\n"), true)
-    } else if named.len() <= half {
+    } else if repeats(name, limits) {
         (named, false)
     } else {
         (String::new(), false)

@@ -9,7 +9,7 @@ use quick_xml::Reader;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesStart, Event};
 
-use super::chunk::{Chunk, Limits, under};
+use super::chunk::{Chunk, Limits, repeats, under};
 use super::extract::Place;
 
 /// A part of the body of a document, as it comes in it.
@@ -363,6 +363,11 @@ const BETWEEN: &str = " | ";
 /// with ` | ` between its cells, and every chunk of the table begins
 /// with the heading it is under and with its first row, the headings
 /// of its columns.
+///
+/// A heading that is too long for every chunk to begin with
+/// (`chunk::repeats`) is said once all the same: it is the first of
+/// the paragraphs under it, a line as they are, and a chunk alone
+/// before a table that follows it.
 pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
     let mut chunks = Vec::new();
     let mut places = Vec::new();
@@ -379,6 +384,15 @@ pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
                  pending: &mut Option<u32>,
                  chunks: &mut Vec<Chunk>,
                  places: &mut Vec<Place>| {
+        // a heading that no chunk begins with is the first of the
+        // lines under it, so that one chunk has its words
+        if !lines.is_empty()
+            && !heading.is_empty()
+            && !repeats(heading, limits)
+            && let Some(at) = *pending
+        {
+            lines.insert(0, (at, heading.to_string()));
+        }
         for (text, of) in under(heading, lines, false, limits) {
             // the heading is in the range of the first chunk under it
             let first = pending.take().unwrap_or(of.0);
@@ -394,24 +408,28 @@ pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
         }
         lines.clear();
     };
+    // a heading as chunks of itself, the block `at`
+    let alone = |at: u32, heading: &str, chunks: &mut Vec<Chunk>, places: &mut Vec<Place>| {
+        for (text, _) in under("", &[(at, heading.to_string())], false, limits) {
+            chunks.push(Chunk {
+                start: at as usize,
+                end: at as usize,
+                text,
+            });
+            places.push(Place::Blocks {
+                heading: heading.to_string(),
+                table: None,
+            });
+        }
+    };
     for (i, block) in blocks.iter().enumerate() {
         let number = u32::try_from(i + 1).unwrap_or(u32::MAX);
         match block {
             Block::Heading(text) => {
                 flush(&mut lines, &heading, &mut pending, &mut chunks, &mut places);
-                if let Some(alone) = pending.take() {
+                if let Some(at) = pending.take() {
                     // nothing was under the heading before this one
-                    for (text, _) in under("", &[(alone, heading.clone())], false, limits) {
-                        chunks.push(Chunk {
-                            start: alone as usize,
-                            end: alone as usize,
-                            text,
-                        });
-                        places.push(Place::Blocks {
-                            heading: heading.clone(),
-                            table: None,
-                        });
-                    }
+                    alone(at, &heading, &mut chunks, &mut places);
                 }
                 heading = text.clone();
                 pending = Some(number);
@@ -439,6 +457,13 @@ pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
                         )
                     })
                     .collect();
+                // a heading that no chunk of the table begins with
+                // is a chunk before them
+                if !repeats(&heading, limits)
+                    && let Some(at) = pending.take()
+                {
+                    alone(at, &heading, &mut chunks, &mut places);
+                }
                 let first = pending.take().unwrap_or(number);
                 for (n, (text, of)) in under(&heading, &rows, true, limits).into_iter().enumerate()
                 {
@@ -456,18 +481,8 @@ pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
         }
     }
     flush(&mut lines, &heading, &mut pending, &mut chunks, &mut places);
-    if let Some(alone) = pending.take() {
-        for (text, _) in under("", &[(alone, heading.clone())], false, limits) {
-            chunks.push(Chunk {
-                start: alone as usize,
-                end: alone as usize,
-                text,
-            });
-            places.push(Place::Blocks {
-                heading: heading.clone(),
-                table: None,
-            });
-        }
+    if let Some(at) = pending.take() {
+        alone(at, &heading, &mut chunks, &mut places);
     }
     (chunks, places)
 }
