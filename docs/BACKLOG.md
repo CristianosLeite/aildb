@@ -591,6 +591,13 @@ What is done, under the step of `TODO.md` it was an item of.
   Qwen3-4B, seven questions of seven were as expected in two runs
   and six in a third; a search took 15.1 ms at the median and a
   generation 29.1 s (`docs/evaluation.md`, 2026-12-15).
+- [x] A directory of the six formats, with the engine of the tests,
+  on the three systems of the workflow: `tests/mixed_directory.rs`
+  indexes a text, a PDF file, a workbook, a document of Word and two
+  pictures, compares the path and the place that `aildb search
+  --text` and the tool of the MCP server give of each, and writes
+  each file again from the index when it was compacted and moved
+  and its directory is gone (`docs/index.md`, 2026-12-15).
 
 ## 10. Distribution
 

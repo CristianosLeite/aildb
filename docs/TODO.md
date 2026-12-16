@@ -67,9 +67,6 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 
 ## 9. Measurements and evaluation
 
-- [ ] **v0.4.0** Test a directory with text, PDF, PNG, JPEG, Excel
-  and Word files on Linux, Windows and macOS with the test embedder.
-  Check the returned paths and locations through the CLI and MCP.
 - [ ] **v0.4.0** With a local multimodal model, measure the rank of
   the expected picture, cell range, paragraph and table for queries
   in words. Measure indexing time, peak memory, search latency and
