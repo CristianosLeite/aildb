@@ -779,8 +779,24 @@ refused by the command itself.
   makes the index anew, as for another model, and a model of texts
   keeps the number and no record is made again. It is written only
   when it is not 576: the configuration of an index of 576 is byte
-  for byte what it was, an index made before the option reads as
-  576 without a run, and no version of the configuration is added.
+  for byte what it was, and an index made before the option reads
+  as 576 without a run. Another number with a model that embeds
+  images is the version 3 of the configuration, since 2026-12-16:
+  it was written as the version 2, which a build of 0.4.0 from
+  before the option reads (the revision `341a76c`, which a branch
+  of the desktop client names as its engine): that build took the
+  index, embedded
+  its next picture as 576 tokens and wrote the configuration
+  without the number, so the index had pictures of two kinds and
+  said 576. Its `Config::decode` refuses every version but 1 and 2,
+  so the version 3 is refused there with status 3. The version 2
+  with the number, which the builds of that one day wrote, is read
+  with it: such a build wrote the number in every root, so an
+  index that has it has no picture of another kind. A model of
+  texts has the version 1 whatever the number, which every aildb
+  reads: the number is of none of its records. The engine of the
+  tests that embeds images without a projector has the version 3
+  with a projector of no name (`tests/index_state.rs`).
   A run that names no number has the one of the index
   (`Options::engine.image_tokens` is `None`), a refresh of `Texts`
   never asks for one, and an engine that was loaded with another

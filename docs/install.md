@@ -118,7 +118,7 @@ written for 0.3.2 is changed in these places for 0.4.0:
 | makes an `index::state::Rules` | it has `readers`, the number of each reader the files were read by, and `skipped`, the files a reader could not read with the reason, and `pictures`, the pictures that a model of texts left out |
 | makes an `index::Summary` or a `store::Report` | the first has `skipped`, `originals` and `images_skipped`, the second `attachments`, `attached` and `detached` |
 | takes every record of the index of a directory to have `start` and `end` | the record of a picture has neither: it has `width` and `height`, and `index::source::of` says the place of any record |
-| reads the member `"version"` of the section `config` as 1 | it is 2 in an index whose model has a projector |
+| reads the member `"version"` of the section `config` as 1 | it is 2 in an index whose model has a projector, and 3 if the most tokens of a picture are another number than 576 too |
 | names every kind of `error::Error`, as in a `match` without `_` | it has the kind `Image` too, an image that the engine could not read as a picture, whose status is 3 |
 | cuts a text with `index::chunk::cut`, `Cutter::new` or `stream` | nothing, and the chunks are others where a blank line found a chunk of fewer than 16 words (`LEAST_WORDS`): `cut_with`, `Cutter::with_least` and `stream_with` take the least number, and 0 is the cut of before |
 | implements `embed::Embedder` | nothing: `images` and `embed_images` have bodies, which say that the model embeds no image |

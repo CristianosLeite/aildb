@@ -35,7 +35,9 @@ pub struct Config {
     /// The most tokens of the model that a picture is made
     /// (`embed::Options::image_tokens`): 576 in an index that says
     /// nothing of it, as every index made before the number could be
-    /// asked for.
+    /// asked for. Another number with a model that embeds images is
+    /// written as the version 3 of the configuration, which a build
+    /// that knows no such number refuses.
     pub image_tokens: u32,
     pub document_prefix: String,
     pub query_prefix: String,
@@ -71,10 +73,14 @@ impl Config {
 
     pub fn encode(&self) -> Vec<u8> {
         let mut v = self.encode_text();
+        // a number for the most tokens of a picture that is not the
+        // one of every index before it, with a model that embeds
+        // images: the version 3
+        let limited = self.images() && self.image_tokens != IMAGE_TOKENS;
         // an aildb before 0.4.0 knows no projector, and would embed
         // the texts of the model without it into the index: the
         // version 2 is one it refuses
-        if !self.projector.is_empty() {
+        if !self.projector.is_empty() || limited {
             v["version"] = json!(2);
             v["projector"] = json!(self.projector);
             v["projector_bytes"] = json!(self.projector_bytes);
@@ -84,6 +90,15 @@ impl Config {
         // made before the number could be asked for
         if self.image_tokens != IMAGE_TOKENS {
             v["image_tokens"] = json!(self.image_tokens);
+        }
+        // a build of 0.4.0 from before the number could be asked for
+        // reads the version 2, embeds a picture as 576 tokens into
+        // the index and writes the configuration without the number:
+        // the version 3 is one it refuses, as it refuses every
+        // version but 1 and 2. A model of texts keeps the version 1
+        // with any number, which is of none of its records
+        if limited {
+            v["version"] = json!(3);
         }
         v.to_string().into_bytes()
     }
@@ -108,7 +123,9 @@ impl Config {
     pub fn decode(bytes: &[u8]) -> Result<Config> {
         let bad = || Error::invalid("the configuration of the index is not one this aildb wrote");
         let v: Json = serde_json::from_slice(bytes).map_err(|_| bad())?;
-        let with = v["version"] == json!(2);
+        // the versions 2 and 3 name a projector, which the engine
+        // of the tests that embeds images without one leaves empty
+        let with = v["version"] == json!(2) || v["version"] == json!(3);
         if v["version"] != json!(1) && !with {
             return Err(bad());
         }

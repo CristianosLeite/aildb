@@ -608,7 +608,16 @@ The most tokens of a picture are in the configuration only when
 they are another number than 576 (`"image_tokens"`): an index that
 says nothing of them, as every index that was made before the
 number could be asked for, is one of 576, which is what its pictures
-were embedded with, and no run makes it again for that.
+were embedded with, and no run makes it again for that. With a model
+that embeds images such a configuration is of the version 3, and one
+of 576 is of the version 2 as before: a build of 0.4.0 from before
+2026-12-16, which knows no such number, reads the versions 1 and 2
+alone and refuses the index with status 3, where it would embed its
+next picture as 576 tokens and write the configuration without the
+number. A configuration of the version 2 that has the number, which
+a build of that day wrote, is read with it and written as the
+version 3 at the next root. A model of texts has the version 1
+whatever the number is, which is of none of its records.
 
 An index that an aildb before 0.4.0 made has the original of no
 file. The first run of this version reads each file that has
