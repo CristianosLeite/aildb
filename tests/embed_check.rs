@@ -338,6 +338,20 @@ fn a_file_that_the_reader_ends_before_any_scan_is_no_picture() {
     assert!(why.contains("it ends before a scan"), "{why}");
     assert!(unread(&none[..none.len() - 2]).is_some());
     assert!(unread(&common::jpeg_head(64, 48, 0xC0, 8)).is_some());
+    // a file that ends in its frame, of which the reader reads the
+    // byte that is not there as 0 and gives the points of no scan,
+    // and one that ends at each byte of the head of its first scan
+    let head = common::jpeg_head(64, 48, 0xC0, 8);
+    for less in 1..=6 {
+        let why = unread(&head[..head.len() - less]).unwrap();
+        assert!(why.contains("it ends in its frame"), "{less}: {why}");
+    }
+    let begun = common::jpeg_begun(64, 48, 0xC0, 8);
+    assert_eq!(unread(&begun), None);
+    for less in 1..=9 {
+        let why = unread(&begun[..begun.len() - less]).unwrap();
+        assert!(why.contains("the head of its first scan"), "{less}: {why}");
+    }
     // the same segments before the frame, for which the reader
     // gives no picture
     for bad in [&kind[..], &many, &interval, &unknown] {

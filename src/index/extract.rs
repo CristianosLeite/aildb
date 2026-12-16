@@ -314,9 +314,12 @@ impl FileExtractor for Jpeg {
     /// scan (`embed::check`): an index of the number 2 may have the
     /// record of such a file, with a vector of points that were not
     /// read, so every file that the format names is tried again,
+    /// once. 4 since it makes none of a file that ends in its frame
+    /// or in the head of its first scan, of which an index of the
+    /// number 3 may have such a record: every file is tried again,
     /// once.
     fn version(&self) -> u64 {
-        3
+        4
     }
 
     fn names(&self, path: &str) -> bool {

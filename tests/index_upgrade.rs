@@ -764,7 +764,7 @@ fn a_picture_of_an_index_of_older_readers_of_pictures_is_embedded_again_once() {
         ["a.png", "b.png", "nail.jpg", "notes.txt:1-1"].map(String::from)
     );
     let (_, rules) = manifest(&dir);
-    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 3));
+    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 4));
     assert_eq!(rules.stale.len(), 0);
 
     // and then every file is as the index has it
@@ -817,6 +817,34 @@ fn a_picture_of_older_readers_in_an_index_of_texts_asks_for_no_vector() {
 /// of PNG, whose reader has the number it had, is not read.
 #[test]
 fn a_file_of_jpeg_of_an_index_of_the_reader_2_is_tried_again_once() {
+    let p = common::jpeg_parts();
+    let short = common::jpeg_of(&[
+        &p.application,
+        &p.frame,
+        &common::jpeg_shorter(&p.quantization, 1),
+        &p.huffman,
+        &p.scan,
+    ]);
+    tried_again(2, &short, "another length than its segment says");
+}
+
+/// The reader of JPEG has the number 4 since the engine makes no
+/// points of a file that ends in its frame, of which the reader of
+/// pictures reads the byte that is not there as 0 and gives the
+/// points of no scan. An index of the number 3 may have the record
+/// of such a file, which is tried again as the one above is.
+#[test]
+fn a_file_of_jpeg_of_an_index_of_the_reader_3_is_tried_again_once() {
+    let mut cut = common::jpeg_head(64, 48, 0xC0, 8);
+    cut.pop();
+    tried_again(3, &cut, "it ends in its frame");
+}
+
+/// An index that a reader of JPEG of the number `reader` left with
+/// the record of the file `none`, which is no picture for `reason`,
+/// and the runs after it.
+fn tried_again(reader: u64, none: &[u8], reason: &str) {
+    let short = none;
     let top = tempfile::tempdir().unwrap();
     let dir = top.path().join("d");
     std::fs::create_dir(&dir).unwrap();
@@ -828,15 +856,7 @@ fn a_file_of_jpeg_of_an_index_of_the_reader_2_is_tried_again_once() {
         &p.huffman,
         &p.scan,
     ]);
-    let short = common::jpeg_of(&[
-        &p.application,
-        &p.frame,
-        &common::jpeg_shorter(&p.quantization, 1),
-        &p.huffman,
-        &p.scan,
-    ]);
-    assert_eq!(whole.len(), short.len());
-    assert!(aildb::embed::check::unread(&short).is_some());
+    assert!(aildb::embed::check::unread(short).is_some());
     // a picture with words, which the engine of the tests embeds
     let mut nail = common::jpeg_begun(1024, 768, 0xC0, 8);
     nail.extend_from_slice(b" hammer nail workshop ");
@@ -857,15 +877,15 @@ fn a_file_of_jpeg_of_an_index_of_the_reader_2_is_tried_again_once() {
     let now = score(&dir, "hammer nail workshop", "nail.jpg");
     aildb::store::compact_as(&dir.join(".aildb"), Some(false)).unwrap();
 
-    // the file with the length of its table of one byte less, and
-    // the index as a reader of the number 2 left it: the record of
+    // the file that is no picture, and the index as a reader of
+    // that number left it: the record of
     // the file, and the entry of the bytes that the file has; the
     // other picture of JPEG with another vector than it has now
-    std::fs::write(dir.join("short.jpg"), &short).unwrap();
+    std::fs::write(dir.join("short.jpg"), short).unwrap();
     let modified = aildb::index::tree::modified(&std::fs::metadata(dir.join("short.jpg")).unwrap());
     let sum = aildb::embed::file_sha256(&dir.join("short.jpg")).unwrap();
     as_of_other_readers(&dir, "nail.jpg", "the nail of before", |v| {
-        v["readers"]["jpeg"] = json!(2);
+        v["readers"]["jpeg"] = json!(reader);
         let files = v["files"].as_array_mut().unwrap();
         let entry = files
             .iter_mut()
@@ -877,7 +897,7 @@ fn a_file_of_jpeg_of_an_index_of_the_reader_2_is_tried_again_once() {
     assert_ne!(score(&dir, "hammer nail workshop", "nail.jpg"), now);
     assert!(names(&dir).contains(&"short.jpg".to_string()));
     let (_, rules) = manifest(&dir);
-    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 2));
+    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, reader));
 
     // the two files of JPEG are read: one is embedded, the other
     // has no record and is said. The picture of PNG and the text
@@ -887,18 +907,15 @@ fn a_file_of_jpeg_of_an_index_of_the_reader_2_is_tried_again_once() {
     assert_eq!((done.added, done.changed, done.unchanged), (0, 2, 2));
     assert_eq!((done.embedded, done.records, done.skipped.len()), (1, 3, 1));
     assert_eq!(done.skipped[0].path, "short.jpg");
-    let reason = &done.skipped[0].reason;
-    assert!(
-        reason.contains("another length than its segment says"),
-        "{reason}"
-    );
+    let said = &done.skipped[0].reason;
+    assert!(said.contains(reason), "{said}");
     assert_eq!(
         names(&dir),
         ["nail.jpg", "notes.txt:1-1", "zebra.png"].map(String::from)
     );
     assert_eq!(score(&dir, "hammer nail workshop", "nail.jpg"), now);
     let (_, rules) = manifest(&dir);
-    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 3));
+    assert_eq!((rules.readers["png"], rules.readers["jpeg"]), (2, 4));
     assert_eq!(rules.stale.len(), 0);
 
     // and then every file is as the index has it

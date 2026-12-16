@@ -30,7 +30,8 @@ use crate::index::extract::{JPEG, PNG};
 /// that its frame has not; or, before its first scan, it has a
 /// segment that the reader does not take, as tables of quantization
 /// or of Huffman codes that are longer or shorter than their
-/// segment says, or it ends after its frame. Before the frame the
+/// segment says, or it ends in its frame, after it, or in the head
+/// of its first scan. Before the frame the
 /// reader gives no picture for such a segment. After it the reader
 /// ends there without a failure and gives the points of a picture
 /// of which it read no scan, so the engine asks this of every file
@@ -318,8 +319,11 @@ fn jpeg(image: &[u8]) -> Option<String> {
         bytes.two();
     }
     let parts = &parts[..usize::from(count)];
+    // a file that ends in its frame has no scan. The reader reads
+    // each byte after the last one as 0, which the last byte of a
+    // frame may be, and then gives the points of no scan
     if bytes.at > image.len() {
-        return None;
+        return Some("it ends in its frame, before a scan of it begins".to_string());
     }
     loop {
         match bytes.marker() {
@@ -332,6 +336,13 @@ fn jpeg(image: &[u8]) -> Option<String> {
                 }
                 if length != 6 + 2 * i64::from(count) {
                     return None;
+                }
+                // a file that ends in the head of its first scan,
+                // which is the parts and three bytes after them, has
+                // no bytes of a scan: the reader reads what is not
+                // there as 0 and may make points of it
+                if bytes.at + 2 * usize::from(count) + 3 > image.len() {
+                    return Some("it ends in the head of its first scan".to_string());
                 }
                 for _ in 0..count {
                     let name = bytes.byte();

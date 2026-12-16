@@ -243,7 +243,12 @@ frame the same segment ends the reading without a failure
 `stbi__decode_jpeg_image`), and stb_image gives the points it has:
 when that is before the first scan they are of no scan, whatever
 the memory it was given had in it, and a vector was made of them.
-So did a file that ends after its frame. `embed::check::unread`
+So did a file that ends after its frame, and one that ends in it:
+stb_image reads a byte after the last one as 0 and fails at
+nothing, and 0 is what the last byte of a frame, the table of
+quantization of its last part, may be. A file that ends in the head
+of its first scan is read so too, as a scan of no bytes. Both are
+no picture: no scan of them is in the file. `embed::check::unread`
 walks a file of JPEG to the head of its first scan as stb_image
 does, by its source: the bytes of 0xFF before a marker, the tables
 of quantization of one byte a number or of two and several in a

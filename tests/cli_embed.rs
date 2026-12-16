@@ -174,6 +174,27 @@ fn the_devices_of_the_engine() {
     assert_eq!(listed.out.lines().count(), devices.len());
 }
 
+/// A file of JPEG that ends after its frame, and one that ends a
+/// byte before, are no pictures: the command has status 3 and
+/// prints no vector of either.
+#[cfg(feature = "fake-embedder")]
+#[test]
+fn a_file_of_jpeg_that_ends_in_its_frame_is_status_3() {
+    let dir = tempfile::tempdir().unwrap();
+    let frame = common::jpeg_head(64, 48, 0xC0, 8);
+    let mut cut = frame.clone();
+    cut.pop();
+    for (name, bytes, why) in [
+        ("frame.jpg", &frame, "before a scan of it begins"),
+        ("cut.jpg", &cut, "it ends in its frame"),
+    ] {
+        let at = common::write(dir.path(), name, bytes);
+        let r = embed(&["-m", "fake-images:16", "--image", at.to_str().unwrap()]);
+        assert_eq!((r.code, r.out.as_str()), (Some(3), ""), "{name}: {}", r.err);
+        assert!(r.err.contains(why), "{}", r.err);
+    }
+}
+
 #[cfg(feature = "fake-embedder")]
 #[test]
 fn a_line_for_each_image_after_the_texts() {
@@ -805,6 +826,21 @@ fn a_picture_of_jpeg_with_tables_of_another_length_is_no_picture_in_either_order
                 r.err
             );
         }
+    }
+    // a file that ends after its frame, and one that ends a byte
+    // before: the reader reads the byte that is not there as 0 and
+    // gives the points of no scan for both
+    let frame = common::jpeg_head(64, 48, 0xC0, 8);
+    let mut cut = frame.clone();
+    cut.pop();
+    for (name, bytes, why) in [
+        ("frame.jpg", &frame, "before a scan of it begins"),
+        ("cut.jpg", &cut, "it ends in its frame"),
+    ] {
+        let r = image(&common::write(top.path(), name, bytes));
+        assert_eq!(r.code, Some(3), "{name}: {}", r.err);
+        assert_eq!(r.out, "", "{name}");
+        assert!(r.err.contains(why), "{}", r.err);
     }
     common::write(&dir, "notes.txt", b"a giraffe is tall\n");
     for run in 0..2 {

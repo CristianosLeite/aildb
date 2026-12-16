@@ -583,8 +583,8 @@ for each of the two cuts, and their chunks are compared by their
 lines and lengths, of which none is held.
 
 The readers of `png` and of `jpeg` have the number 2 since
-2026-12-16, and the one of `jpeg` the number 3 since a later change
-of that day, which is said after this. What they say of a file is what they said; what the
+2026-12-16, and the one of `jpeg` the number 4 since later changes
+of that day, which are said after this. What they say of a file is what they said; what the
 engine does with a picture is not: it gives the model no picture of
 more tokens than the index asks for, where a picture much longer
 than it is high was given whole, and it reads the points itself
@@ -637,6 +637,21 @@ left two records and said the file of the shorter length among
 `"skipped"`; a search found the two pictures and no other record,
 and the next run embedded nothing and left the file of the index
 byte for byte.
+
+The reader of `jpeg` has the number 4 since the engine makes no
+points of a file of JPEG that ends in its frame or in the head of
+its first scan: the reader of pictures reads a byte after the last
+one as 0, which the last byte of a frame may be, and gave the
+points of no scan. An index of the number 3 may have the record of
+such a file, and a run that finds a smaller number than 4 does as
+is said of the number 3: every file of JPEG is tried again, once.
+On 2026-12-16, on the same machine and with the same model, the
+executable of `cargo build` of the commit that has this paragraph
+(`--device cpu -t 4`) ended `aildb embed --image` with status 3 and
+no vector for a file of 50 bytes that ends after a frame of 64 by 48
+points and for the same file without its last byte, and `aildb
+index` of the two made no record and said both among `"skipped"`,
+as the next run did.
 
 The reader of texts has a number too, and names every file, so its
 number has a rule of its own. It is 2 since a text that has the name

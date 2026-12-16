@@ -682,6 +682,45 @@ fn a_picture_of_jpeg_with_tables_of_another_length_has_no_record() {
     );
 }
 
+/// A file of JPEG that ends after its frame and one that ends a
+/// byte before, in the frame, are no pictures: the reader of
+/// llama.cpp reads the byte that is not there as 0 and gives the
+/// points of no scan for both. Neither has a record or its bytes in
+/// the index, both are said, and a run after that one keeps it so.
+#[test]
+fn a_file_of_jpeg_that_ends_in_its_frame_has_no_record() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    let frame = common::jpeg_head(64, 48, 0xC0, 8);
+    let mut cut = frame.clone();
+    cut.pop();
+    std::fs::write(dir.join("frame.jpg"), &frame).unwrap();
+    std::fs::write(dir.join("cut.jpg"), &cut).unwrap();
+    std::fs::write(dir.join("notes.txt"), b"a giraffe is tall\n").unwrap();
+
+    let done = run(&dir, &options("fake-images:32"), &mut |_| {}).unwrap();
+    assert_eq!((done.files, done.records, done.embedded), (3, 1, 1));
+    assert_eq!((done.originals, done.passed_over), (1, 2));
+    let said: Vec<(&str, &str)> = done
+        .skipped
+        .iter()
+        .map(|s| (s.path.as_str(), s.reason.as_str()))
+        .collect();
+    assert_eq!(said.len(), 2);
+    assert_eq!((said[0].0, said[1].0), ("cut.jpg", "frame.jpg"));
+    assert!(said[0].1.contains("it ends in its frame"), "{}", said[0].1);
+    assert!(said[1].1.contains("before a scan of it"), "{}", said[1].1);
+    let published = |dir: &Path| -> Vec<String> { records(dir).into_iter().map(|r| r.0).collect() };
+    assert_eq!(published(&dir), ["notes.txt:1-1"]);
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let same = again(&dir);
+    assert_eq!((same.unchanged, same.embedded, same.records), (3, 0, 1));
+    assert_eq!((same.originals, &same.skipped), (1, &done.skipped));
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+    assert_eq!(published(&dir), ["notes.txt:1-1"]);
+}
+
 /// The score of the record `name` for the words, which is 0 for a
 /// record that has none of them.
 fn score(dir: &Path, words: &str, name: &str) -> f32 {

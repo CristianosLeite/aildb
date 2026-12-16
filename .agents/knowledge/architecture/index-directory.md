@@ -396,6 +396,14 @@ refused by the command itself.
   version of it that older builds refuse, for what one run mends.
   `tests/index_upgrade.rs` writes the index of before with another
   vector for a picture. Waits for review.
+- **The reader of JPEG has the number 4** (2026-12-16). The walk
+  of `embed::check` took a file that ends in its frame for one the
+  reader refuses, and the reader reads a byte after the last one
+  as 0: without the last byte of its frame alone such a file gave
+  the points of no scan, and a vector. The walk says it now, and
+  a file that ends in the head of its first scan, and an index of
+  the number 3 has its files of JPEG tried again once, for the
+  reason of the number 3 below. Waits for review.
 - **The reader of JPEG has the number 3** (2026-12-16). Since the
   same day the engine makes no points of a file of JPEG that has a
   segment which cannot be read before its first scan, or no scan
