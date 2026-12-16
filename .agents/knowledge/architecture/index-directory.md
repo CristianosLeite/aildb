@@ -496,6 +496,20 @@ refused by the command itself.
   names are as they were. Rejected: to remove the file that a write
   through the link left, which removes a file that another process
   made there meanwhile. Waits for review.
+- **A file is made behind as many links as the system follows**
+  (2026-12-16). The command followed 40 links and then refused
+  without a look at the path that the last of them names, so a file
+  that is not there behind exactly 40 links was refused, which Linux
+  itself makes when it is opened through them; behind 39 it was
+  made and behind 41 the system refuses before the command counts.
+  The path that is reached is looked at now after every link, the
+  last too: a file behind 40 links is made, and a link there is one
+  too many. The bound is of the command where a system follows
+  more; one that follows fewer, as macOS, refuses a shorter chain
+  itself when the command asks what the link names, and the command
+  ends with 4. `tests/cli_original.rs` has chains of 39, 40 and 41
+  links on Linux, each beside what the system does of a file that
+  is made through the same chain. Waits for review.
 - **A line that is not printed is said of a file that is written**
   (2026-12-16). `aildb original` prints its line when the file has
   its name, so a command whose output takes no byte ends with 4

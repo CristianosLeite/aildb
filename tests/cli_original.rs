@@ -474,6 +474,62 @@ fn names(at: &Path) -> Vec<String> {
     names
 }
 
+/// A file that is not there is made behind as many symbolic links
+/// as the system follows in one path, and behind one more nothing
+/// is made. The test is of Linux, which follows 40: another system
+/// follows fewer, and refuses the chains that are written here.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_is_made_behind_as_many_links_as_the_system_follows() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "review data\n".repeat(1024);
+    std::fs::write(dir.join("doc.txt"), &text).unwrap();
+    assert_eq!(index(&dir, &["-m", "fake:16"]).code, Some(0));
+    // a directory of links, each named for its place and naming the
+    // next, and the last naming a file that is not there
+    let chain = |name: String, links: usize| {
+        let out = top.path().join(name);
+        std::fs::create_dir(&out).unwrap();
+        for n in 0..links {
+            std::os::unix::fs::symlink((n + 1).to_string(), out.join(n.to_string())).unwrap();
+        }
+        out
+    };
+    for (links, made) in [(39, true), (40, true), (41, false)] {
+        // what the system does of a file that is made through them
+        let system = chain(format!("system{links}"), links);
+        assert_eq!(
+            std::fs::File::create(system.join("0")).is_ok(),
+            made,
+            "{links}"
+        );
+        // and the command does the same
+        let out = chain(format!("chain{links}"), links);
+        let end = out.join(links.to_string());
+        let r = get(&dir, "doc.txt", &out.join("0"));
+        if made {
+            assert_eq!((r.code, r.err.as_str()), (Some(0), ""), "{links}");
+            assert_eq!(std::fs::read(&end).unwrap(), text.as_bytes(), "{links}");
+        } else {
+            assert_eq!(r.code, Some(4), "{links}: {}", r.err);
+            assert_eq!(r.out, "", "{links}");
+            assert!(std::fs::symlink_metadata(&end).is_err(), "{links}");
+        }
+        // the links are as they were, and the directory has them
+        // and the file that was made, and no other
+        for n in 0..links {
+            assert_eq!(
+                std::fs::read_link(out.join(n.to_string())).unwrap(),
+                Path::new(&(n + 1).to_string()),
+                "{links}"
+            );
+        }
+        assert_eq!(names(&out).len(), links + usize::from(made), "{links}");
+    }
+}
+
 /// A write that is not whole leaves the file that was there as it
 /// was, and none where none was. The write is ended by the limit of
 /// the length of a file, which is set for the command alone.

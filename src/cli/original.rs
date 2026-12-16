@@ -141,18 +141,29 @@ fn write(output: &Path, bytes: &[u8]) -> std::io::Result<()> {
     written
 }
 
+/// The links that are followed from the one that is named to a file
+/// that is not there: as many as Linux follows in one path, and
+/// more than any path that is no loop has.
+const LINKS: usize = 40;
+
 /// The path of the file that the symbolic link `link` names and that
 /// is not there: what the link says, from the directory of the link
 /// when it is no path from the root, and so on while that is a link
 /// too. The system is not asked for it, since it makes a path
-/// canonical only when a file is at its end.
+/// canonical only when a file is at its end. What the last link
+/// that is followed names is looked at as every path before it, so
+/// a file behind `LINKS` links is made, and one link more is
+/// refused.
 fn named(link: &Path) -> std::io::Result<PathBuf> {
     let mut at = link.to_path_buf();
-    // as many links as a system follows in one path, and more than
-    // any path that is no loop has
-    for _ in 0..40 {
+    let mut followed = 0;
+    loop {
         match std::fs::symlink_metadata(&at) {
             Ok(m) if m.file_type().is_symlink() => {
+                if followed == LINKS {
+                    return Err(std::io::Error::other("too many symbolic links"));
+                }
+                followed += 1;
                 let to = std::fs::read_link(&at)?;
                 at = match at.parent() {
                     Some(dir) => dir.join(to),
@@ -164,7 +175,6 @@ fn named(link: &Path) -> std::io::Result<PathBuf> {
             Err(e) => return Err(e),
         }
     }
-    Err(std::io::Error::other("too many symbolic links"))
 }
 
 /// A new file of `dir` under a name that no file of it has, open to

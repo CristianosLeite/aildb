@@ -335,8 +335,10 @@ The file that takes the place of another has its mode; through
 a symbolic link the file that the link names is the one written,
 and the link stays. A link that names a file that is not there has
 that file made as a new one is, beside where the link names it and
-only whole; a link whose file cannot be found, in a directory that
-is not there or through links that name each other, ends the
+only whole, through as many links as the system follows in one
+path and 40 at most, which is what Linux follows; a link whose file
+cannot be found, in a directory that is not there, through links
+that name each other or through more links than those, ends the
 command with 4, and nothing is made. What is there and is no
 regular file, a pipe or a device as `/dev/stdout`, is written where
 it is.

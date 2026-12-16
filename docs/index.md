@@ -877,7 +877,11 @@ file that was there has the bytes it had, none is there where none
 was, also through a symbolic link, and the directory has no other
 file; with room for the bytes the file that the link names is
 written, with the mode it had, and a pipe with a name is written
-where it is and is a pipe still.
+where it is and is a pipe still. On Linux it names a file that is
+not there through chains of 39, 40 and 41 symbolic links: the file
+is made behind 39 and behind 40, as the system makes one that is
+opened through them, and behind 41 the status is 4, the links are
+as they were and no file is made.
 `tests/index_skipped.rs` indexes a directory with a workbook, a
 document and a picture that are read beside eleven files that are
 not: a workbook and a document whose XML is cut, a package that is
