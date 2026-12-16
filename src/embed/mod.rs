@@ -126,8 +126,12 @@ pub fn devices() -> Result<Vec<Device>> {
 pub fn open(model: &str, options: &Options) -> Result<Box<dyn Embedder>> {
     #[cfg(feature = "fake-embedder")]
     if let Some(dimension) = model.strip_prefix("fake:") {
-        let _ = options;
-        return Ok(Box::new(fake::Fake::new(dimension, false)?));
+        // with a projector, which is any file, it embeds an image,
+        // as a model of llama.cpp does
+        return Ok(Box::new(fake::Fake::new(
+            dimension,
+            options.projector.is_some(),
+        )?));
     }
     #[cfg(feature = "fake-embedder")]
     if let Some(dimension) = model.strip_prefix("fake-images:") {

@@ -292,6 +292,15 @@ What is done, under the step of `TODO.md` it was an item of.
   Qwen3-VL-Embedding-2B three pictures drawn by a test were each
   nearest the text that names them (`docs/embedding.md`,
   2026-12-15).
+- [x] One model for the texts and the pictures of an index: the
+  configuration keeps the projector as it was named, and the
+  identity of the model is the SHA-256 of the two files, so another
+  projector, or none, is another model and the index is made anew.
+  `search --text` and the MCP server of a directory load the
+  projector of the index; `aildb mcp -s FILE -m MODEL` takes
+  `--projector`. A configuration with a projector is of the version
+  2, which an aildb before 0.4.0 refuses (`docs/index.md`,
+  2026-12-15).
 
 ## 6. The index of a directory
 
@@ -417,6 +426,14 @@ What is done, under the step of `TODO.md` it was an item of.
   parts are expanded, and counted, up to 1 GiB; a picture is read
   up to 64 MiB and 2^28 points, which its head says before any
   point is made (`docs/index.md`, 2026-12-15).
+- [x] One record for a picture of PNG or of JPEG, in an index whose
+  model was given its projector (`aildb index --projector FILE`):
+  the vector of the picture, the path, the format and the size, no
+  data, and the picture as the original of its path. A picture is
+  read from the directory when it is embedded, alone, and a run
+  publishes after 16 of them. An index whose model embeds no image
+  leaves the pictures out, counts them (`images_skipped`) and
+  indexes the texts (`docs/index.md`, 2026-12-15).
 
 ## 7. The MCP server
 

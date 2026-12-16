@@ -210,8 +210,9 @@ pass.
 ## index
 
 `aildb index DIRECTORY` makes or refreshes the index of a directory,
-the file `.aildb` in it, with the embedding engine in the executable.
-Its options, its line and what a run does again are in
+the file `.aildb` in it, with the embedding engine in the executable;
+with `--projector FILE`, of a model that embeds images, its pictures
+too. Its options, its line and what a run does again are in
 [index.md](index.md).
 
 ## mcp

@@ -33,9 +33,6 @@ open for review.
   model ran: `aildb devices` and the run of each model there, with
   what they print kept, and whether the error names the memory
   (`docs/embedding.md`).
-- [ ] **v0.4.0** Use one model for both text and images in a mixed
-  index. Include the GGUF file and its projector in the model
-  identity.
 - [ ] A text of Qwen3-VL-Embedding-2B embedded among others has the
   cosine 0.9964 with the same text alone, where nomic-embed-text has
   0.999999: find why (`docs/embedding.md`).
@@ -44,9 +41,11 @@ open for review.
 
 ## 6. The index of a directory
 
-- [ ] **v0.4.0** Make one record per PNG or JPEG image with the
-  embedder of step 5. With a text-only model, report skipped images
-  and continue indexing text.
+- [ ] A file that has the head of a picture and that the engine
+  cannot make one of ends the run, as a text the engine fails on
+  does: say it among `skipped` and go on, once the engine tells a
+  picture it cannot read from a failure of the model.
+- [ ] An option for the most tokens of a picture, which is 576.
 
 ### After v0.4.0
 

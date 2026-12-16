@@ -547,3 +547,33 @@ refused by the command itself.
 - **The records of a language are not kept together**
   (2026-12-07): an index of one language alone was not searched
   faster than the whole index with the filter.
+- **A picture is one record of a model with its projector, and the
+  two files are one model** (2026-12-15). The identity of a model in
+  the configuration is the SHA-256 of the model file, a `+` and that
+  of the projector, in the one field that was there, so everything
+  that compares models compares both; the projector's path, length
+  and time are beside those of the model, so its file is not read
+  again by every run. A configuration with a projector is written as
+  the version 2: aildb 0.3 would otherwise open the index, load the
+  model alone and embed queries and changed files in another space
+  without a word; a model of texts is still written as the version
+  1. The projector is of the model and not an option that stays by
+  itself: `-m` without `--projector` names a model that has none,
+  since the projector of one model is of no use to another. A
+  picture is a chunk without a text whose place says its size, so
+  the run, the batches, the manifest and the originals treat it as
+  any file; it is read from the directory when its turn comes and
+  not held from the listing, compared by its SHA-256, so the memory
+  of a run is one picture. It counts as 32 chunks of a batch, a
+  guess from the 2 to 9 seconds a picture took on a processor. Its
+  record has no `start` and `end`, which would say nothing, and the
+  name of its path alone. With a model of texts the pictures are
+  counted (`images_skipped`) and not listed: they are not failures,
+  and a directory of photographs would make the line of the command
+  thousands of paths. The count is made from the manifest, the
+  names of pictures without records that no reader refused. A file
+  the engine cannot make a picture of ends the run, as an engine
+  that fails on a text does: the engine does not yet tell the two
+  apart (`docs/TODO.md`). Rejected: a second index or a second
+  model for the pictures, which is two files or two spaces. Waits
+  for review.
