@@ -508,13 +508,14 @@ cannot say the sum of the model or of the projector, or the
 revision, as one in sources without their history, ends there with
 the report of before as it was.
 
-On 2026-12-16, on an Intel Core i7-12700H with 20 threads, on the
+On 2026-12-15, on an Intel Core i7-12700H with 20 threads, on the
 processor (`AILDB_DEVICE=cpu`), at `68b2019`, with
 `Qwen3-VL-Embedding-2B-Q4_K_M.gguf`
 (`feec6d40b22cacd3860863fb2e2fa2c3d20e4842dd6a65f290a3d501ab44ed1e`)
 and `mmproj-Qwen3-VL-Embedding-2B-F16.gguf`
 (`d35b24beca8f743ed2ebd56fb357881b90457d2509fea5521cd71a28378f790a`),
-one run printed:
+one run printed what follows. Its report says the day as the script
+does, in UTC, where it was 2026-12-16 by then:
 
 | | |
 |---|---|
