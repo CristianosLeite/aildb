@@ -1042,6 +1042,17 @@ pub fn run_with(
             .collect(),
         Held::New(_) => BTreeMap::new(),
     };
+    // the originals of files of which the list has no record: a run
+    // of an aildb before 0.4.0 takes the records of a file that went
+    // away, or that gives no chunk now, and leaves the bytes that the
+    // index kept of it. They leave with the first root of this run,
+    // which is written for them alone if for nothing else
+    let orphans: Vec<String> = originals
+        .keys()
+        .filter(|path| manifest.files.get(*path).is_none_or(|f| f.chunks == 0))
+        .cloned()
+        .collect();
+    touched |= !orphans.is_empty();
     let lacks = |path: &str, known: &Filed| {
         // bytes of another length are not those of its records
         config.store && known.chunks > 0 && (older || originals.get(path) != Some(&known.bytes))
@@ -1341,6 +1352,9 @@ pub fn run_with(
         rules.partial.remove(p);
         rules.skipped.remove(p);
         rules.pictures.remove(p);
+        writer.detach(p);
+    }
+    for p in &orphans {
         writer.detach(p);
     }
     let mut published = false;

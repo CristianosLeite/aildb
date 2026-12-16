@@ -1,7 +1,7 @@
 ---
 title: The index of a directory
 last-verified: 2026-12-15
-sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs
+sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs, tests/index_original.rs
 status: current
 ---
 
@@ -384,6 +384,25 @@ refused by the command itself.
   as with pictures and documents, that is when the dead are more
   than the living, as for records; for texts the rule of the records
   comes first. Waits for review.
+- **A run sets the originals of the root beside its list of the
+  files** (2026-12-15). A run of aildb 0.3.2 on an index that has
+  originals takes the records of a file that went away, or that
+  gives no chunk now, writes the list without it, or with no chunk
+  of it, and keeps the section of the attachments as it found it.
+  The next run of this version saw no such file: what went away is
+  what the list has and the directory has not, and a file without a
+  chunk is not asked whether its original is there. The root named
+  the bytes still, and a compaction copied them. So a run that
+  appends takes, before it reads a file, every attachment whose
+  path the list has not, or has with no chunk, and leaves it out of
+  its first root; with one such it publishes also when it has
+  nothing else to write. It is done whatever the rules of the list,
+  since it costs a look at two maps and no version of the list has
+  an original for such a path. Rejected: to do it in `compact`,
+  which knows the sections of an index of a directory no more than
+  those of another, and would leave the bytes named until then; and
+  to count them in `removed`, which is the files that went away
+  since the list was written. Waits for review.
 - **What a reader cannot read is said, and a run goes on**
   (2026-12-15). A reader gives its chunks or a line that says why
   not, and the run keeps the path and the line beside the manifest

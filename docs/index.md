@@ -559,7 +559,16 @@ of them and none of their bytes, and a run of its `index` leaves the
 original of a file that it found changed as it was. So a run of this
 version keeps again every original the list names where the file
 has none, and, after a run of an older aildb, which the list of the
-files shows by its rules, the original of every file.
+files shows by its rules, the original of every file. Such a run of
+aildb 0.3 also takes the records of a file that went away, or that
+gives no chunk now, and leaves the original that the index kept of
+it. So a run of this version sets the originals of the root beside
+the list of the files as the index has it, before it reads a file:
+the original of a path that the list has not, or has without a
+record, leaves the index with the first root the run writes, which
+it writes for that alone if for nothing else. Its bytes are in the
+file until it is written again, as those of a file that this version
+found gone ([`compact`](usage.md#compact)).
 
 ## Another configuration
 
@@ -813,7 +822,12 @@ made anew for the other choice has them or has none. An index from
 which every original was taken, as one of aildb 0.3 has none, gets
 them at the next run, which embeds only the file that changed; so
 do one whose list names originals where the file has none, and one
-that has an original of other bytes under a list of the rules 2. A
+that has an original of other bytes under a list of the rules 2. An
+index as a run of aildb 0.3.2 leaves it that found one of three
+files gone, or written with no byte, written by the test with the
+library, names two originals after the next run, and after `compact`
+its file has the bytes of those two and not the words of the third;
+so does one that has bytes under a name its list has not. A
 file that is written while its chunk is embedded, with another
 length or the same, has no original after that run and has it after
 the next. A text that is read in parts has its original, and a run
