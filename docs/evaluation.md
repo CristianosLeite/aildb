@@ -496,7 +496,13 @@ picture. The place of a query is the rank, among all the records,
 of the first whose source ([index.md](index.md#the-source-of-a-result))
 is that path and has that place. The index is made with `--lines 6
 --bytes 400`, so that a sheet and a section are several records, and
-with no prefix.
+with no prefix. `AILDB_DEVICE` names the device of the report: the
+two runs of the index are computed on it, and so are the queries,
+which the example embeds on the device that the variable names, as
+`aildb search --text` does. The example of the run below opened the
+model with no device named; the executable of that run was built
+for the processor alone, without `FEATURES`, and `aildb devices` of
+such a build names no other device.
 
 On 2026-12-16, on an Intel Core i7-12700H with 20 threads, on the
 processor (`AILDB_DEVICE=cpu`), at `68b2019`, with

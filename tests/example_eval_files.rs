@@ -163,3 +163,79 @@ fn a_run_of_eval_files_that_fails_leaves_the_report_before_it() {
     let left: Vec<_> = std::fs::read_dir(&out).unwrap().collect();
     assert_eq!(left.len(), 1);
 }
+
+/// The queries are embedded on the device that `AILDB_DEVICE` names,
+/// as `aildb search --text` embeds them: a device that is not there
+/// is refused by both, before the model is read. The index is one of
+/// the engine of the tests whose configuration is written again to
+/// name a file, which llama.cpp would be given.
+#[cfg(feature = "llama")]
+#[test]
+fn the_queries_are_embedded_on_the_device_that_is_named() {
+    use aildb::index::state::{CONFIG, Config};
+    use aildb::index::tree;
+    use aildb::store::Writer;
+
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"first zebra\n").unwrap();
+    let ceiling = [("GIT_CEILING_DIRECTORIES", top.path().to_str().unwrap())];
+    let made = common::aildb_env(
+        &[
+            "index".as_ref(),
+            dir.as_os_str(),
+            "-m".as_ref(),
+            "fake:32".as_ref(),
+        ],
+        &ceiling,
+    );
+    assert_eq!(made.code, Some(0), "{}", made.err);
+    let model = common::write(top.path(), "cut.gguf", b"GGUF\x03\x00\x00\x00");
+    let meta = std::fs::metadata(&model).unwrap();
+    let mut w = Writer::append(&dir.join(".aildb")).unwrap();
+    let mut config = Config::decode(&w.sections()[CONFIG]).unwrap();
+    config.model = model.to_str().unwrap().to_string();
+    config.model_sha256 = aildb::embed::file_sha256(&model).unwrap();
+    config.model_bytes = meta.len();
+    config.model_modified = tree::modified(&meta);
+    w.sections().insert(CONFIG.to_string(), config.encode());
+    w.publish().unwrap();
+    drop(w);
+
+    let queries = common::write(top.path(), "check.tsv", b"text\tzebra\ta.txt\tline=1\n");
+    let example = example("eval_files");
+    let asked = |device: &str| {
+        let named = [ceiling[0], ("AILDB_DEVICE", device)];
+        let searched = common::aildb_env(
+            &[
+                "search".as_ref(),
+                dir.as_os_str(),
+                "--stale".as_ref(),
+                "--text".as_ref(),
+                "zebra".as_ref(),
+            ],
+            &named,
+        );
+        let ran = Command::new(&example)
+            .arg("run")
+            .arg(&dir)
+            .arg(&queries)
+            .env("AILDB_DEVICE", device)
+            .output()
+            .unwrap();
+        (searched, ran.status.code(), text(&ran.stderr))
+    };
+    // a device that this aildb has not: neither reads the model
+    let (searched, code, said) = asked("Warp9");
+    assert_eq!((searched.code, code), (Some(7), Some(7)), "{said}");
+    let refused = "this aildb has no device Warp9; it has ";
+    assert!(searched.err.contains(refused), "{}", searched.err);
+    assert!(said.contains(refused), "{said}");
+    // one that it has: the file that is no model is what fails
+    let (searched, code, said) = asked("cpu");
+    assert_eq!((searched.code, code), (Some(7), Some(7)), "{said}");
+    let unread = format!("cannot load the model {}: ", model.display());
+    assert!(searched.err.contains(&unread), "{}", searched.err);
+    assert!(said.contains(&unread), "{said}");
+}
