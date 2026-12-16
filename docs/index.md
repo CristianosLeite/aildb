@@ -111,9 +111,11 @@ with the files that are not read: one in which an element is still
 open where the XML ends, also the document or its body after a
 paragraph or a table that is whole, and one that has no body in a
 document. What such a file has up to there is a part of what it
-had, and is not indexed in the place of the whole. Neither does a
-document of which a part has more than
-268435456 bytes.
+had, and is not indexed in the place of the whole. A part of the
+package has no limit of its own: the limits are those of every
+package, below, 268435456 bytes for the file and 1073741824 for
+its parts together when they are expanded, so one part may be as
+much as that.
 
 A PDF file, one whose name ends with `.pdf` in either case and whose
 bytes begin with `%PDF-`, is read for the text of its pages. It is

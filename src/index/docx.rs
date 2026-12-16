@@ -27,7 +27,9 @@ pub enum Block {
 }
 
 /// The bytes of a part of a package that are read: no more than the
-/// parts of a package may be together.
+/// parts of a package may be together (`extract::MAX_EXPANDED`),
+/// which is asked of a package before it is read here. A part has
+/// no smaller limit of its own.
 pub const MAX_PART: u64 = super::extract::MAX_EXPANDED;
 
 /// The text of a part of the package, or nothing where the package
