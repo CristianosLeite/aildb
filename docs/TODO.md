@@ -33,12 +33,14 @@ open for review.
   model ran: `aildb devices` and the run of each model there, with
   what they print kept, and whether the error names the memory
   (`docs/embedding.md`).
-- [ ] **v0.4.0** Let `Embedder` and `aildb embed` take an image.
-  Use one model for both text and images in a mixed index. Include
-  the GGUF file and its projector in the model identity. Start with
-  the [experiment of 2026-12-09](../.agents/knowledge/architecture/embedding.md)
-  using Qwen3-VL-Embedding-2B and the `mtmd` feature of `llama-cpp-2`.
-  Each of four pictures was nearest to the text that described it.
+- [ ] **v0.4.0** Use one model for both text and images in a mixed
+  index. Include the GGUF file and its projector in the model
+  identity.
+- [ ] A text of Qwen3-VL-Embedding-2B embedded among others has the
+  cosine 0.9964 with the same text alone, where nomic-embed-text has
+  0.999999: find why (`docs/embedding.md`).
+- [ ] A model of images on a card: the projector and a picture were
+  run on the processor alone.
 
 ## 6. The index of a directory
 

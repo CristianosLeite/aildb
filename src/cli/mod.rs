@@ -74,7 +74,16 @@ enum Command {
         /// devices`, or `cpu`, `gpu` or `igpu` for the first of its kind
         #[arg(long, value_name = "NAME", env = "AILDB_DEVICE")]
         device: Option<String>,
-        /// The texts; without one, each line of the standard input
+        /// The projector of a model that embeds images, a file of GGUF
+        #[arg(long, value_name = "FILE")]
+        projector: Option<PathBuf>,
+        /// An image to embed, a file of PNG or of JPEG; the option
+        /// may be given more than once, and no text is then read
+        /// from the standard input
+        #[arg(long, value_name = "FILE")]
+        image: Vec<PathBuf>,
+        /// The texts; without one, and without an image, each line of
+        /// the standard input
         texts: Vec<String>,
     },
     /// List the devices the embedding engine can compute on
@@ -288,6 +297,8 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             threads,
             gpu_layers,
             device,
+            projector,
+            image,
             texts,
         } => embed::run(
             &embed::Args {
@@ -298,7 +309,9 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                     threads,
                     gpu_layers,
                     device,
+                    projector,
                 },
+                images: &image,
                 texts: &texts,
             },
             out,
@@ -332,6 +345,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                     threads,
                     gpu_layers,
                     device,
+                    projector: None,
                 },
                 limit,
                 filters: &filter,
@@ -372,6 +386,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                     threads,
                     gpu_layers,
                     device,
+                    projector: None,
                 },
                 stop: None,
             },
@@ -391,6 +406,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
                 threads,
                 gpu_layers,
                 device,
+                projector: None,
             };
             let target = match (directory, snapshot) {
                 (Some(dir), None) => Ok(aildb::mcp::Target::Directory { dir, stale }),

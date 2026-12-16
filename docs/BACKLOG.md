@@ -282,6 +282,16 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] The prefixes of Qwen3-Embedding in `docs/embedding.md`: none
   before a document, and a line of instruction, a line end and
   `Query:` before a query (2026-12-14).
+- [x] An image embedded: `Embedder::embed_images` takes the bytes of
+  a picture of PNG or of JPEG, for a model that was given its
+  projector (`--projector FILE`, `embed::Options::projector`), by the
+  library `mtmd` of llama.cpp, which the feature `llama` now links.
+  The inputs of such a model are put in the form of its chat and
+  the vector is that of the last token; a picture is at most 576
+  tokens. `aildb embed --image FILE` prints the vector. With
+  Qwen3-VL-Embedding-2B three pictures drawn by a test were each
+  nearest the text that names them (`docs/embedding.md`,
+  2026-12-15).
 
 ## 6. The index of a directory
 
