@@ -689,8 +689,11 @@ pub fn run_with(
         // one that is named as a file of another format and does not
         // begin as one is a text as any other, and is not read whole
         // for its name
-        let chosen = (entry.bytes > MAX_FILE && extract::named(&entry.path))
-            .then(|| extract::reader(&entry.path, &extract::first(&file)))
+        let first =
+            (entry.bytes > MAX_FILE && extract::named(&entry.path)).then(|| extract::first(&file));
+        let chosen = first
+            .as_ref()
+            .map(|first| extract::reader(&entry.path, first))
             .filter(|reader| reader.whole());
         let long = entry.bytes > MAX_FILE && chosen.is_none();
         // a file of a format that is read whole, and of more bytes
@@ -726,6 +729,11 @@ pub fn run_with(
                 filed.bytes = read.bytes;
                 filed.sha256 = read.sha256;
                 counted = read.chunks;
+            } else if let Some(first) = &first {
+                // it has the name of a format and is neither that
+                // nor a text: it is said as one of fewer bytes is,
+                // by what it begins with
+                skipped = Some(extract::unlike(&entry.path, first));
             }
         } else {
             let bytes = match std::fs::read(&file) {

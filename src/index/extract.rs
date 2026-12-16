@@ -479,8 +479,11 @@ pub fn first(file: &Path) -> Vec<u8> {
 }
 
 /// Why a file that has the name of a format and neither its bytes nor
-/// those of a text gives nothing.
-fn unlike(path: &str, bytes: &[u8]) -> String {
+/// those of a text gives nothing. `bytes` is the whole of the file,
+/// or what it begins with (`first`) for one that is read in parts,
+/// which does not begin as a format that is read whole: a ZIP
+/// package is asked for its parts, and is always given whole.
+pub fn unlike(path: &str, bytes: &[u8]) -> String {
     let Some(named) = READERS.iter().find(|r| r.names(path)) else {
         return "it is no text".to_string();
     };

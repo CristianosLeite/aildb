@@ -153,7 +153,12 @@ files (`"skipped"`). What is said:
 | is a PNG file whose colours and bits are none that PNG has together, or a JPEG file whose frame is not the usual or the progressive one coded by Huffman, or has other samples than 8 bits | be of a kind that is not read |
 | is a workbook or a document of more than 268435456 bytes, or a picture of more than 67108864 | have that many bytes, where at most so many are read |
 
-A file of the last row is not read at all: its length says it. The
+The first two rows are said of a file of any length. One of more
+than 1048576 bytes that has the name of a format and does not begin
+as one that is read whole is read in parts as a text is, up to the
+part that shows it to be none, and is then said by the bytes it
+begins with, as a file of fewer bytes is by all of them. A file of
+the last row is not read at all: its length says it. The
 parts of a package are each expanded before the package is given to
 its reader, and their bytes counted and not kept, so that what the
 package says of their length is not believed; a package that holds
@@ -541,7 +546,13 @@ a package of a million bytes at the limit of that many and one
 fewer, and one of which a byte of a part was changed. It indexes
 two documents whose package is whole and whose XML ends after a
 paragraph and after a table, beside one that is whole: the two
-give no record and are said.
+give no record and are said. And it indexes files with nothing
+written after what they begin with, of 1048576 bytes and of one
+more, under the name of a document with the first bytes of a file
+of Office that is no package and under the name of a PDF file with
+bytes of nothing: the four are said, each pair with one reason, a
+run that reads no file says them again, and one that is written as
+a text is read and said no more.
 `tests/index_picture.rs` reads the size of the head of a PNG and of
 a JPEG file, cut at every byte of it, of the kinds that are not
 read, and at the limit of the points.

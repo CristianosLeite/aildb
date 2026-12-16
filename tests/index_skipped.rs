@@ -9,7 +9,7 @@ mod common;
 
 use std::path::Path;
 
-use aildb::index::chunk::Limits;
+use aildb::index::chunk::{Limits, MAX_FILE};
 use aildb::index::extract::{self, MAX_PACKAGE, MAX_PICTURE};
 use aildb::index::{Options, Skipped, run, skipped};
 use aildb::store::Index;
@@ -188,6 +188,64 @@ fn a_run_says_what_it_could_not_read_and_goes_on() {
     let anew = run(&dir, &options, &mut |_| {}).unwrap();
     assert!(anew.rebuilt);
     assert_eq!(anew.skipped, done.skipped);
+}
+
+#[test]
+fn a_file_of_any_length_that_has_the_name_alone_is_said() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    // at the most bytes that are read at once and one byte more,
+    // which is read in parts: a file of Office that is no package,
+    // and what is nothing under the name of a PDF file
+    long(&dir.join("at.docx"), COMPOUND, MAX_FILE);
+    long(&dir.join("over.docx"), COMPOUND, MAX_FILE + 1);
+    long(&dir.join("at.pdf"), b"\0\x01", MAX_FILE);
+    long(&dir.join("over.pdf"), b"\0\x01", MAX_FILE + 1);
+    // what has the name of no format is passed over at any length
+    long(&dir.join("over.bin"), b"\0\x01", MAX_FILE + 1);
+    std::fs::write(dir.join("a.txt"), b"a zebra has stripes\n").unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        ..Default::default()
+    };
+    let done = run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!((done.files, done.records, done.passed_over), (6, 1, 5));
+    let office = "it is encrypted with a password, or of the format of Office before 2007";
+    let pdf = "it has the name of a file of pdf and does not begin as one";
+    let both = [
+        ("at.docx", office),
+        ("at.pdf", pdf),
+        ("over.docx", office),
+        ("over.pdf", pdf),
+    ];
+    assert_eq!(reasons(&done.skipped), both);
+    assert_eq!(said(&dir), done.skipped);
+
+    // a run that reads no file says them again, and writes nothing
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let again = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((again.unchanged, again.passed_over), (6, 5));
+    assert_eq!(reasons(&again.skipped), both);
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+
+    // one that is written as a text is read, and said no more
+    let mut text = String::new();
+    while text.len() as u64 <= MAX_FILE {
+        text.push_str("a line of a long text\n");
+    }
+    std::fs::write(dir.join("over.docx"), &text).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!(done.changed, 1);
+    assert!(done.records > 1);
+    assert_eq!(
+        reasons(&done.skipped),
+        both[..2]
+            .iter()
+            .chain(&both[3..])
+            .copied()
+            .collect::<Vec<_>>()
+    );
 }
 
 #[test]
