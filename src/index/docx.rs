@@ -431,6 +431,19 @@ pub fn blocks(bytes: &[u8]) -> Option<Vec<Block>> {
 /// that of a workbook.
 const BETWEEN: &str = " | ";
 
+/// What every chunk under a heading begins with: the heading, or
+/// nothing for one that is too long to repeat (`chunk::repeats`).
+/// `chunk::under` is given this and not the heading, so that the
+/// bytes of a heading that is on no line are not counted where it
+/// decides whether the headings of the columns of a table are
+/// repeated.
+fn begun(heading: &str, limits: Limits) -> &str {
+    match repeats(heading, limits) {
+        true => heading,
+        false => "",
+    }
+}
+
 /// The chunks of the blocks of a document, each with its place. The
 /// blocks are numbered from 1 in their order, a heading, a paragraph
 /// and a table each one, and `start` and `end` of a chunk are the
@@ -448,7 +461,10 @@ const BETWEEN: &str = " | ";
 /// A heading that is too long for every chunk to begin with
 /// (`chunk::repeats`) is said once all the same: it is the first of
 /// the paragraphs under it, a line as they are, and a chunk alone
-/// before a table that follows it.
+/// before a table that follows it. The chunks of a table under it
+/// begin with the headings of its columns alone, as those of a table
+/// under no heading do, and the place of every chunk under it says
+/// the whole heading still.
 pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
     let mut chunks = Vec::new();
     let mut places = Vec::new();
@@ -474,7 +490,7 @@ pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
         {
             lines.insert(0, (at, heading.to_string()));
         }
-        for (text, of) in under(heading, lines, false, limits) {
+        for (text, of) in under(begun(heading, limits), lines, false, limits) {
             // the heading is in the range of the first chunk under it
             let first = pending.take().unwrap_or(of.0);
             chunks.push(Chunk {
@@ -546,8 +562,8 @@ pub fn cut(blocks: &[Block], limits: Limits) -> (Vec<Chunk>, Vec<Place>) {
                     alone(at, &heading, &mut chunks, &mut places);
                 }
                 let first = pending.take().unwrap_or(number);
-                for (n, (text, of)) in under(&heading, &rows, true, limits).into_iter().enumerate()
-                {
+                let begins = begun(&heading, limits);
+                for (n, (text, of)) in under(begins, &rows, true, limits).into_iter().enumerate() {
                     chunks.push(Chunk {
                         start: if n == 0 { first } else { number } as usize,
                         end: number as usize,

@@ -953,6 +953,120 @@ fn a_heading_too_long_to_repeat_is_in_one_chunk_under_it() {
 }
 
 #[test]
+fn a_table_under_a_heading_too_long_to_repeat_has_the_headings_of_its_columns() {
+    // 42 bytes with its line feed: more than half of a chunk of 64
+    // bytes, so no chunk begins with it
+    let long = "Fiscal reconciliation of hotels in Lisbon";
+    let small = Limits {
+        lines: 1,
+        bytes: 64,
+    };
+    let hotels = rows(&[&["Hotel", "Nights"], &["Avenida", "12"], &["Baixa", "7"]]);
+
+    // a table of several chunks: the heading is a chunk alone, and
+    // every chunk of the table begins with its first row, as those of
+    // a table under no heading do
+    let blocks = [heading(long), hotels.clone()];
+    let (chunks, places) = docx::cut(&blocks, small);
+    assert_eq!(
+        said(&chunks, &places),
+        [
+            (
+                "Fiscal reconciliation of hotels in Lisbon\n",
+                1,
+                1,
+                long,
+                None
+            ),
+            // the record of a chunk says the whole heading still
+            (
+                "Hotel | Nights\nAvenida | 12\n",
+                2,
+                2,
+                long,
+                Some((1, 1, 2))
+            ),
+            ("Hotel | Nights\nBaixa | 7\n", 2, 2, long, Some((1, 3, 3))),
+        ]
+    );
+    let (bare, _) = docx::cut(&blocks[1..], small);
+    let under_none: Vec<&str> = bare.iter().map(|c| c.text.as_str()).collect();
+    let under_long: Vec<&str> = chunks[1..].iter().map(|c| c.text.as_str()).collect();
+    assert_eq!(under_long, under_none);
+
+    // tables after a paragraph of the same section, where the heading
+    // was said above the paragraph
+    let blocks = [
+        heading(long),
+        paragraph("First paragraph"),
+        hotels.clone(),
+        paragraph("Between the two"),
+        rows(&[&["City", "Rooms"], &["Porto", "40"], &["Faro", "9"]]),
+    ];
+    let (chunks, places) = docx::cut(&blocks, small);
+    assert_eq!(
+        said(&chunks, &places),
+        [
+            (
+                "Fiscal reconciliation of hotels in Lisbon\n",
+                1,
+                1,
+                long,
+                None
+            ),
+            ("First paragraph\n", 2, 2, long, None),
+            (
+                "Hotel | Nights\nAvenida | 12\n",
+                3,
+                3,
+                long,
+                Some((1, 1, 2))
+            ),
+            ("Hotel | Nights\nBaixa | 7\n", 3, 3, long, Some((1, 3, 3))),
+            ("Between the two\n", 4, 4, long, None),
+            ("City | Rooms\nPorto | 40\n", 5, 5, long, Some((2, 1, 2))),
+            ("City | Rooms\nFaro | 9\n", 5, 5, long, Some((2, 3, 3))),
+        ]
+    );
+
+    // a heading that is repeated is above the headings of the columns
+    // in every chunk, as before
+    let wide = Limits {
+        lines: 1,
+        bytes: 128,
+    };
+    let (chunks, _) = docx::cut(&blocks[..3], wide);
+    let all: Vec<&str> = chunks.iter().map(|c| c.text.as_str()).collect();
+    assert_eq!(
+        all,
+        [
+            "Fiscal reconciliation of hotels in Lisbon\nFirst paragraph\n",
+            "Fiscal reconciliation of hotels in Lisbon\nHotel | Nights\nAvenida | 12\n",
+            "Fiscal reconciliation of hotels in Lisbon\nHotel | Nights\nBaixa | 7\n",
+        ]
+    );
+
+    // and headings of columns that are themselves half of a chunk are
+    // a row as any other, under such a heading as under none
+    let broad = rows(&[
+        &["The name of the hotel", "The nights"],
+        &["Avenida", "12"],
+        &["Baixa", "7"],
+    ]);
+    let (chunks, _) = docx::cut(&[heading(long), broad], small);
+    let all: Vec<&str> = chunks.iter().map(|c| c.text.as_str()).collect();
+    assert_eq!(
+        all,
+        [
+            "Fiscal reconciliation of hotels in Lisbon\n",
+            "The name of the hotel | The nights\n",
+            "Avenida | 12\n",
+            "Baixa | 7\n",
+        ]
+    );
+}
+
+#[test]
 fn the_reader_of_a_document() {
     let bytes = docx_file(&letter());
     let read = extract::extract("a/letter.docx", &bytes, Limits::default())

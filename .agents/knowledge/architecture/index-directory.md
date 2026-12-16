@@ -332,6 +332,25 @@ refused by the command itself.
   of a sheet of a workbook that is as long is still in no chunk
   (`xlsx::cut`): it has at most 31 characters, so it is left out
   only where `--bytes` is very small. Waits for review.
+- **A heading that is not repeated takes no room of the headings
+  of the columns** (2026-12-15). `chunk::under` repeats the first
+  row of a table where the name and that row are together less than
+  half of the bytes of a chunk, and it counted the name also where
+  the name was too long to be on any line: under a heading of 42
+  bytes, with `--bytes 64 --lines 1`, the chunks of a table were
+  `Baixa | 7` without `Hotel | Nights`, and a search for a heading
+  of a column found the first row alone. `docx::cut` gives `under`
+  nothing in the place of a heading that is not repeated
+  (`docx::begun`), above a table and above paragraphs, so the
+  chunks of a table are those of a table under no heading; the
+  place of a chunk says the whole heading as before. Rejected: the
+  same in `chunk::under` itself, for every caller: `docs/index.md`
+  says of a sheet that it begins with nothing where its name alone
+  would be half of a chunk, the name of a sheet has at most 31
+  characters, and the chunks of a workbook would be other than they
+  are; a sheet with such a name at a very small `--bytes` has
+  chunks without the headings of its columns still. Waits for
+  review.
 - **The manifest names its readers, each with a number**
   (2026-12-15). Until the rules 2 a change of how a file is read
   was a new number of the rules, with a branch in the run that knew

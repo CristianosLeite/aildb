@@ -262,8 +262,14 @@ chunks begin with, and is said once all the same, so that a search
 for its words finds it: above paragraphs it is the first of their
 lines, one of the `--lines` of the first chunk, and above a table
 it is a chunk alone, as a heading with nothing under it is, and
-the first chunk of the table has the table alone in its range. A
-heading, a paragraph or a row of more bytes than a chunk has left
+the first chunk of the table has the table alone in its range.
+Every chunk of a table under such a heading begins with the
+headings of its columns, as under no heading: the bytes of a
+heading that is on no line are not counted against them, and they
+are a row as any other only where they alone, with their line
+feed, would be half of the bytes of a chunk. The record of a chunk
+says the whole heading in `heading` whether its text has it or
+not. A heading, a paragraph or a row of more bytes than a chunk has left
 is cut at characters.
 The record of such a chunk:
 
@@ -657,7 +663,13 @@ the lines and by the bytes of a chunk, and a paragraph of more than
 a chunk, whose pieces give it back; and a heading of more than half
 of a chunk above paragraphs, above a table and above both, which
 one chunk has and no other, repeated where the chunk is longer, and
-one of more than a chunk, whose pieces give it back.
+one of more than a chunk, whose pieces give it back; and a table of
+several chunks under such a heading, each of which begins with the
+headings of its columns as under no heading and says the whole
+heading in its place, two tables after paragraphs of the same
+section, the heading above the headings of the columns where the
+chunk is longer, and headings of columns of half of a chunk, which
+are a row as any other.
 `tests/cli_index.rs` indexes a
 document beside a text of its name and compares the names, the
 fields and the data of its records. On 2026-12-15, on the
