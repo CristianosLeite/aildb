@@ -10,6 +10,9 @@ fn config() -> Config {
         model_sha256: "ab".repeat(32),
         model_bytes: 1 << 33,
         model_modified: 1_800_000_000_123_456_789,
+        projector: String::new(),
+        projector_bytes: 0,
+        projector_modified: 0,
         document_prefix: "search_document: ".into(),
         query_prefix: "search_query: ".into(),
         limits: Limits {
@@ -26,6 +29,48 @@ fn config() -> Config {
 fn a_configuration_reads_back() {
     let c = config();
     assert_eq!(Config::decode(&c.encode()).unwrap(), c);
+    // a model of texts is written as the version 1, which an aildb
+    // before 0.4.0 reads, and names no projector
+    let v: serde_json::Value = serde_json::from_slice(&c.encode()).unwrap();
+    assert_eq!(v["version"], 1);
+    assert!(v.get("projector").is_none());
+    assert!(!c.images());
+    // a model with its projector is the version 2, which such an
+    // aildb refuses
+    let with = Config {
+        model_sha256: format!("{}+{}", "ab".repeat(32), "cd".repeat(32)),
+        projector: "models/projector é.gguf".into(),
+        projector_bytes: 819_395_200,
+        projector_modified: -5,
+        ..config()
+    };
+    assert_eq!(Config::decode(&with.encode()).unwrap(), with);
+    let v: serde_json::Value = serde_json::from_slice(&with.encode()).unwrap();
+    assert_eq!(v["version"], 2);
+    assert!(with.images());
+    assert_eq!(
+        with.engine(&Default::default()).projector,
+        Some("models/projector é.gguf".into())
+    );
+    assert_eq!(c.engine(&Default::default()).projector, None);
+    // the version 2 without its projector, and a version that is
+    // not known
+    let mut cut = v.clone();
+    cut.as_object_mut().unwrap().remove("projector_bytes");
+    assert_eq!(
+        Config::decode(cut.to_string().as_bytes())
+            .unwrap_err()
+            .status(),
+        3
+    );
+    let mut other = v;
+    other["version"] = 3.into();
+    assert_eq!(
+        Config::decode(other.to_string().as_bytes())
+            .unwrap_err()
+            .status(),
+        3
+    );
     assert_eq!(Config::decode(b"{}").unwrap_err().status(), 3);
     assert_eq!(Config::decode(b"not json").unwrap_err().status(), 3);
     let other = String::from_utf8(c.encode())
@@ -163,4 +208,35 @@ fn the_pages_of_a_pdf_file_that_were_not_read() {
     // read for them
     let kept = br#"{"version":1,"run":"5","rules":2,"files":[]}"#;
     assert_eq!(Rules::decode(kept).unwrap(), before);
+}
+
+#[test]
+fn the_pictures_that_a_model_of_texts_left_out() {
+    let m = Manifest {
+        run: 5,
+        files: Default::default(),
+    };
+    // a manifest that has none does not name them
+    let mut rules = Rules {
+        number: 3,
+        ..Default::default()
+    };
+    let written = String::from_utf8(m.encode_with(&rules)).unwrap();
+    assert!(!written.contains("pictures"), "{written}");
+    assert_eq!(Rules::decode(written.as_bytes()).unwrap(), rules);
+    rules.pictures.insert("b/ç.png".into());
+    rules.pictures.insert("a.jpeg".into());
+    let written = String::from_utf8(m.encode_with(&rules)).unwrap();
+    assert!(
+        written.contains(r#""pictures":["a.jpeg","b/ç.png"]"#),
+        "{written}"
+    );
+    assert_eq!(Rules::decode(written.as_bytes()).unwrap(), rules);
+    assert_eq!(Manifest::decode(written.as_bytes()).unwrap(), m);
+    for bad in [
+        &br#"{"version":1,"run":"5","rules":3,"partial":[],"readers":{},"pictures":"a","files":[]}"#[..],
+        br#"{"version":1,"run":"5","rules":3,"partial":[],"readers":{},"pictures":[1],"files":[]}"#,
+    ] {
+        assert_eq!(Rules::decode(bad).unwrap_err().status(), 3);
+    }
 }
