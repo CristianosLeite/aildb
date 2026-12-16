@@ -330,7 +330,11 @@ fails on does; what was published before it stays.
 
 In an index whose model embeds no image the pictures have no record
 and the run goes on with the texts: the line of the command counts
-them as `images_skipped`. To give the model its projector, or
+them as `images_skipped`. The list of the files names them
+(`"pictures"`), each from the run that reads it as a picture until
+one finds it with other bytes that are none, or gone: the name of a
+file is not asked, since an empty file or one of blank lines may
+have the name of a picture. To give the model its projector, or
 another, or none, is to name another model, and the index is made
 anew ([another configuration](#another-configuration)).
 
@@ -431,7 +435,7 @@ from the directory a later command is started in.
 | `compacted` | whether the run wrote the file again as one segment |
 | `git` | whether git listed the files |
 | `originals` | the files whose bytes the index keeps: those that have a record, unless `--store off` |
-| `images_skipped` | the pictures of the index that have no record because its model embeds no image: the files named as a picture that their reader read. As `partial` it is of the index and not of the run. It is 0 in an index whose model has its projector |
+| `images_skipped` | the pictures of the index that have no record because its model embeds no image: the files that the reader of a picture read as one, which the list of the files names (`"pictures"`). A file that has the name of a picture and is a text without a chunk, an empty one or one of blank lines, is none of them. As `partial` it is of the index and not of the run. It is 0 in an index whose model has its projector |
 | `partial` | the PDF files of the index of which pages could not be read, each with its `path` and the numbers of those `pages`, from 1 and in their order; an empty list for an index that has every page. It is of the index and not of the run: a file is in it for as long as the index has it so, also in the line of a run that read no file. The index has the records of the other pages, and a search finds them |
 | `skipped` | the files of a format that has a reader of which the reader could read nothing, each with its `path` and the `reason`, a line for a person: an empty list for an index that has none. As `partial` it is of the index and not of the run. The index has no record of such a file, and the run went on with the others |
 | `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped. It is read while the run has the lock, or is what the run wrote when it compacted: the length of the index whose files and records the line counts, also when another run writes the file next |
@@ -721,7 +725,9 @@ and the size, found by words beside a text, with the bytes of the
 picture as its original; a picture that changed or went away; a
 model of texts that leaves the pictures out and counts them, also
 in a run that reads nothing, and the index made anew for a model of
-the other kind; a picture that is written while the run embeds the
+the other kind; an empty file and one of blank lines that have the
+name of a picture, which are not counted, as a picture that is
+written as a text or goes away is not any more; a picture that is written while the run embeds the
 file before it, which has no record until the next run, one that
 goes away then and is there again with the same bytes, which the
 next run embeds and keeps the bytes of, with `--store off` too, and
@@ -732,7 +738,8 @@ records of the pictures and what `search --text` prints of one, the
 projector kept for a run that names nothing, other bytes in its
 file and the model named without it as another model, and a
 projector that is not there, status 7 with the index as it was.
-`tests/index_state.rs` has the configuration of the two versions.
+`tests/index_state.rs` has the configuration of the two versions
+and the pictures that a list of the files names.
 
 On 2026-12-15, on an Intel Core i7-12700H with 20 threads and
 `--device cpu`, the executable of `cargo build --release` of the

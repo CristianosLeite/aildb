@@ -570,8 +570,8 @@ refused by the command itself.
   name of its path alone. With a model of texts the pictures are
   counted (`images_skipped`) and not listed: they are not failures,
   and a directory of photographs would make the line of the command
-  thousands of paths. The count is made from the manifest, the
-  names of pictures without records that no reader refused. A file
+  thousands of paths. The count is made from the manifest, which
+  names them (the decision below on the set `pictures`). A file
   the engine cannot make a picture of ends the run, as an engine
   that fails on a text does: the engine does not yet tell the two
   apart (`docs/TODO.md`). Rejected: a second index or a second
@@ -591,3 +591,20 @@ refused by the command itself.
   second reading. Rejected: an entry without a sum, which a run
   takes for a file that was not read to its end and counts
   otherwise. Waits for review.
+- **The pictures that a model of texts leaves out are named by the
+  manifest** (2026-12-15). `images_skipped` was counted from the
+  names: a file named as a picture with no chunk that no reader
+  refused. An empty file and one of blank lines named `.jpg` or
+  `.png` are read as texts, have no chunk and were counted, so a
+  directory without a picture said that it had two. The rules of
+  the manifest now have the set `pictures`, the paths that the
+  reader of a picture read as one in an index whose model embeds no
+  image; a path leaves it when a run reads the file as another
+  thing or finds it gone, and the count is the paths of the set that
+  the manifest has. The number of the rules is as it was: a
+  manifest without the set names none, and an index that a revision
+  between 0.3.2 and this one made with a model of texts counts 0
+  until its pictures are read again, so such an index is to be made
+  anew. Rejected: to read the head of each such file in every run
+  for the count, which reads files that a run otherwise does not
+  open. Waits for review.

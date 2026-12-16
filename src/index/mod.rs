@@ -515,6 +515,9 @@ struct Todo {
     unread: Vec<u64>,
     /// Why a reader could read nothing of it.
     skipped: Option<String>,
+    /// Whether it is a picture that the model of the index does not
+    /// embed.
+    picture: bool,
     new: bool,
     /// Whether it is read in parts when it is embedded: `chunks` is
     /// empty then.
@@ -589,17 +592,17 @@ struct Of<'a> {
 }
 
 /// The pictures of a list of files that have no record because the
-/// model of the index embeds no image: the files with the name of a
-/// picture and no chunk that no reader refused.
+/// model of the index embeds no image: those a reader read as a
+/// picture, which the list names. The name of a file alone says
+/// nothing: a text without a chunk may have the name of a picture.
 fn without_image(manifest: &Manifest, rules: &Rules, config: &Config) -> u64 {
     if config.images() {
         return 0;
     }
-    let picture = |path: &str| extract::Png.names(path) || extract::Jpeg.names(path);
-    manifest
-        .files
+    rules
+        .pictures
         .iter()
-        .filter(|(path, f)| f.chunks == 0 && picture(path) && !rules.skipped.contains_key(*path))
+        .filter(|path| manifest.files.contains_key(*path))
         .count() as u64
 }
 
@@ -1075,6 +1078,7 @@ pub fn run_with(
             .filter(|(_, most)| entry.bytes > *most)
             .map(|(reader, most)| extract::over(reader, entry.bytes, most));
         let mut counted = 0;
+        let mut picture = false;
         if skipped.is_some() {
             // it has no sum, so the next run that finds it with
             // another length or time reads its first bytes again
@@ -1126,18 +1130,22 @@ pub fn run_with(
                         unread = read.unread;
                         // a picture is one chunk without a text, for
                         // a model that embeds one
-                        if let Some(size) = read.picture
-                            && config.images()
-                        {
-                            chunks = vec![Chunk {
-                                start: 1,
-                                end: 1,
-                                text: String::new(),
-                            }];
-                            places = vec![Place::Picture {
-                                width: size.width,
-                                height: size.height,
-                            }];
+                        match read.picture {
+                            Some(size) if config.images() => {
+                                chunks = vec![Chunk {
+                                    start: 1,
+                                    end: 1,
+                                    text: String::new(),
+                                }];
+                                places = vec![Place::Picture {
+                                    width: size.width,
+                                    height: size.height,
+                                }];
+                            }
+                            // one that is counted, and not by its
+                            // name
+                            Some(_) => picture = true,
+                            None => {}
                         }
                     }
                     Ok(None) => {}
@@ -1188,6 +1196,7 @@ pub fn run_with(
             places,
             unread,
             skipped,
+            picture,
             new: known.is_none(),
             long: long && counted > 0,
         });
@@ -1290,6 +1299,7 @@ pub fn run_with(
         rules.stale.remove(p);
         rules.partial.remove(p);
         rules.skipped.remove(p);
+        rules.pictures.remove(p);
         writer.detach(p);
     }
     let mut published = false;
@@ -1468,6 +1478,10 @@ pub fn run_with(
             match &t.skipped {
                 None => rules.skipped.remove(&t.path),
                 Some(why) => rules.skipped.insert(t.path.clone(), why.clone()),
+            };
+            match t.picture {
+                true => rules.pictures.insert(t.path.clone()),
+                false => rules.pictures.remove(&t.path),
             };
         }
         writer

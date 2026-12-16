@@ -192,6 +192,38 @@ fn a_picture_is_one_record_of_a_model_that_embeds_images() {
 }
 
 #[test]
+fn a_text_with_the_name_of_a_picture_is_not_counted_as_one() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    // two files that have the name of a picture and are texts
+    // without a chunk, and one picture
+    std::fs::write(dir.join("empty.jpg"), b"").unwrap();
+    std::fs::write(dir.join("space.png"), b"\n   \n").unwrap();
+    std::fs::write(dir.join("a.png"), picture(png_head(64, 64), "zebra")).unwrap();
+    let done = run(&dir, &options("fake:32"), &mut |_| {}).unwrap();
+    assert_eq!((done.files, done.records), (3, 0));
+    assert_eq!((done.images_skipped, done.skipped.len()), (1, 0));
+    // a run that reads nothing says the same
+    let same = again(&dir);
+    assert_eq!((same.unchanged, same.images_skipped), (3, 1));
+
+    // the picture written as a text is none any more, and the text
+    // written as a picture is one
+    std::fs::write(dir.join("a.png"), b"a zebra has stripes\n").unwrap();
+    let done = again(&dir);
+    assert_eq!((done.changed, done.records, done.images_skipped), (1, 1, 0));
+    std::fs::write(dir.join("space.png"), picture(png_head(8, 8), "nail")).unwrap();
+    let done = again(&dir);
+    assert_eq!((done.changed, done.records, done.images_skipped), (1, 1, 1));
+    // and one that went away is not counted
+    std::fs::remove_file(dir.join("space.png")).unwrap();
+    let done = again(&dir);
+    assert_eq!((done.removed, done.images_skipped), (1, 0));
+    assert_eq!(again(&dir).images_skipped, 0);
+}
+
+#[test]
 fn a_model_of_texts_leaves_the_pictures_out_and_counts_them() {
     let top = tempfile::tempdir().unwrap();
     let dir = top.path().join("d");
