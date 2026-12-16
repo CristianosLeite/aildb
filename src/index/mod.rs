@@ -616,8 +616,19 @@ pub fn run_with(
     let mut touched = rules.number < RULES && old.is_some();
     // an index of older rules names no reader: its PDF files were
     // read by the reader as it is, or are read again by the rules
-    // above, and no other format had one
+    // above, and no other format had one. It says of no file why
+    // the index has no record of it: a file named as a PDF file that
+    // has none is read again for it, since it may be one that cannot
+    // be read, one that has the name alone, or one whose pages have
+    // no text, which is not said
     if rules.number < 3 {
+        let unsaid: Vec<String> = manifest
+            .files
+            .iter()
+            .filter(|(path, f)| f.chunks == 0 && chunk::names_pdf(path))
+            .map(|(path, _)| path.clone())
+            .collect();
+        rules.stale.extend(unsaid);
         rules.readers = [(extract::Pdf.format().to_string(), 1)].into();
     }
     rules.number = RULES;

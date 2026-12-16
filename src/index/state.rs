@@ -117,7 +117,10 @@ pub struct Filed {
 /// says which pages of a PDF file were not read. 3 names the readers
 /// the files were read by, each with its number
 /// (`FileExtractor::version`): a format whose reader is new or gives
-/// other chunks than it did has its files read again.
+/// other chunks than it did has its files read again. It also says
+/// the files that a reader could not read (`skipped`), which older
+/// rules did not: a PDF file of which a manifest of older rules has
+/// no record is read again for it.
 pub const RULES: u64 = 3;
 
 /// What a manifest says of the rules its files were read by. It is

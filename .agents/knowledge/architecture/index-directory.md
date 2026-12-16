@@ -250,6 +250,25 @@ refused by the command itself.
   does not read them. Rejected: a limit that an option sets, which
   is one more thing to keep with an index, until someone has a file
   the limits refuse. Waits for review.
+- **An index of older rules has its PDF files without a record
+  read again** (2026-12-15). A manifest of the rules below 3 says
+  of no file why the index has no record of it, and a PDF file that
+  aildb 0.3.2 could not read is there with a sum and no chunk, as
+  one whose pages have no text is: a run that took it for unchanged
+  never said it, where an index that is made now does. The run that
+  finds such a manifest puts every file named as a PDF file that
+  has no chunk in `stale`, so it is read once more and the manifest
+  then says what a new one says: a reason for a file that cannot be
+  read or has the name alone, the pages that were not read, and
+  nothing for pages without text. It is done by the step from the
+  rules below 3 and not by a greater number of the reader of PDF
+  files, which would read and embed again every PDF file of every
+  index, those of this version too, for a reader that gives the
+  chunks it gave. The files are counted in `changed`, as every file
+  of `stale` is, though nothing of them is embedded. Rejected: to
+  read them as the PDF files of the rules 1 are, counted in
+  `unchanged`, which is a second path that must say the same as the
+  first and is not kept by a run that is ended. Waits for review.
 - **A file is read page by page** (2026-12-13). The crate gives the
   pages by a loop that a panic at any page ends, so one page lost
   the file: a manual of 409 pages gave nothing. The file is opened

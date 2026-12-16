@@ -344,8 +344,8 @@ that is ended leaves the rest for the next.
 | Rules | Written by | What is read again when it is found |
 |---|---|---|
 | none named | aildb 0.3.0 | a file that was passed over for its length, which has no sum there, and every file named as a PDF file, since that version gave one up at the first page it could not read |
-| 1 | aildb 0.3.1 | every file named as a PDF file, for the pages of it that were not read, which that version did not keep. A file whose bytes are those the index has keeps its records and is not embedded again: it is counted in `unchanged` |
-| 2 | aildb 0.3.2 | every file whose name ends as a format that has a reader since (`.png`, `.jpg`, `.jpeg`, `.xlsx`, `.docx`), which that version read as a text and mostly passed over |
+| 1 | aildb 0.3.1 | every file named as a PDF file, for the pages of it that were not read, which that version did not keep. A file whose bytes are those the index has keeps its records and is not embedded again: it is counted in `unchanged`. And what is read again for the rules 2 |
+| 2 | aildb 0.3.2 | every file whose name ends as a format that has a reader since (`.png`, `.jpg`, `.jpeg`, `.xlsx`, `.docx`), which that version read as a text and mostly passed over; and every file named as a PDF file of which the index has no record, for why it has none, which that version did not keep |
 | 3 | this version | |
 
 Since the rules 3 the list names the readers its files were read
@@ -359,7 +359,14 @@ that format does, as above: so the files of a format are indexed
 when the first aildb with a reader for it refreshes the index, and
 again when its reader changes, with no new number of the rules. A
 list of older rules is taken to name the reader of PDF files as it
-is. The two readers of a ZIP package each name both of its ends, so
+is, and says of no file why the index has no record of it
+(`"skipped"`): a file named as a PDF file that has none is read
+again, once, and is then said if it cannot be read as one or has
+the name alone, as an index that is made now says it. One whose
+pages were read and have no text is read for nothing and is not
+said, and one of which pages were not read keeps their numbers.
+Such a file is counted in `changed` by that run, and nothing of it
+is embedded. The two readers of a ZIP package each name both of its ends, so
 a file named `.docx` is read again with the workbooks.
 
 aildb 0.3.0 reads an index that this version wrote, and searches it.
@@ -601,7 +608,14 @@ pages read is said no more, nor is one that went away, and an index
 made anew for another model says them again; a page without text is
 none of them. `tests/cli_index.rs` has them in the line of the
 command, and `tests/index_upgrade.rs` an index as aildb 0.3.1 wrote
-it, whose PDF files are read for them and not embedded.
+it, whose PDF files are read for them and not embedded. It makes an
+index what aildb 0.3.2 and 0.3.1 would have left of PDF files
+without a record, one whose page has no text, one with such a page
+and a page that is not read, one that cannot be read and one that
+has the name alone: the run reads the four again and embeds
+nothing, and what the index then says of its rules, its readers,
+those pages and the files that are not read is what the index said
+when it was made by this version.
 `tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
 a time and compares the chunks with those of the whole text, lines of
 more bytes than the limit and characters of several bytes among
