@@ -1,6 +1,6 @@
 ---
 title: The embedding engine
-last-verified: 2026-12-15
+last-verified: 2026-12-16
 sources: docs/embedding.md, src/embed/, tests/cli_embed.rs
 status: current
 ---
@@ -178,6 +178,27 @@ feature `static-stdcxx` the first is linked in
   optimized and 256 took 15, with the same nearest text; the figure
   is a guess between a photograph, for which 256 is enough, and a
   page of text, and no option sets it yet. Waits for review.
+- **An image that cannot be read is an error of its own kind**
+  (2026-12-16). `Embedder::embed_images` gives `Error::Image` for
+  bytes that the engine makes no picture of, and `Error::Embedding`
+  for everything else, so a caller can leave the image and go on
+  with the model. In `llama.rs` it is the one call that gives the
+  bitmap (`MtmdBitmap::from_buffer`, `mtmd_helper_bitmap_init_from_buf`
+  of llama.cpp): by its source it gives nothing when `stb_image`
+  decodes no picture from the bytes, and when the bytes begin as a
+  file of sound and the model takes none, and it is done before the
+  model is asked for anything. What comes after it, the tokens and
+  the evaluation, is of the model and stays `Error::Embedding`.
+  llama.cpp does not say why a picture was not decoded, so the text
+  of the error says only that it was not. Its exit status is 3, an
+  input that is not valid, and not 7: `aildb embed --image` of a
+  file that is no picture ended with 7 before. The engine of the
+  tests takes an image whose bytes have `unreadable-picture` for one
+  it cannot read and one whose bytes have `fail-embedding` for a
+  failure of the model: the pictures of the tests are a head and
+  words, so nothing of their bytes could say it otherwise. Rejected:
+  a member of the error that is already there, which every caller
+  would have to read a text for. Waits for review.
 - **llama.cpp gives the embedding of an image in the space of the
   texts of a model** (2026-12-09). The experiment that step 5 began
   with was made on the development machine, with a program that is

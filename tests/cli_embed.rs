@@ -219,6 +219,36 @@ fn a_line_for_each_image_after_the_texts() {
     assert_eq!(r.code, Some(4), "{}", r.err);
     assert!(r.err.contains("none.png"), "{}", r.err);
     assert_eq!(r.out, "");
+    // an image that the engine cannot read is an input that is not
+    // valid, said by its file after the lines of what was embedded
+    // before it; one that the model fails on is of the engine
+    let mut bad = common::png_head(8, 8);
+    bad.extend_from_slice(b" unreadable-picture ");
+    let bad_at = common::write(dir.path(), "bad.png", &bad);
+    let r = embed(&[
+        "-m",
+        "fake-images:16",
+        "--image",
+        zebra_at,
+        "--image",
+        bad_at.to_str().unwrap(),
+        "--image",
+        nail_at,
+    ]);
+    assert_eq!(r.code, Some(3), "{}", r.err);
+    assert_eq!(r.out.lines().count(), 1);
+    assert!(r.err.contains("bad.png: "), "{}", r.err);
+    assert!(r.err.contains("cannot read the image"), "{}", r.err);
+    let mut failing = common::png_head(8, 8);
+    failing.extend_from_slice(b" fail-embedding ");
+    let failing_at = common::write(dir.path(), "failing.png", &failing);
+    let r = embed(&[
+        "-m",
+        "fake-images:16",
+        "--image",
+        failing_at.to_str().unwrap(),
+    ]);
+    assert_eq!(r.code, Some(7), "{}", r.err);
 }
 
 /// With a model of images and its projector:
@@ -332,7 +362,24 @@ fn a_model_of_images() {
         "--image",
         bad.to_str().unwrap(),
     ]);
-    assert_eq!(r.code, Some(7));
+    // which is an input that is not valid, and no failure of the model
+    assert_eq!(r.code, Some(3));
+    assert!(r.err.contains("bad.png: "), "{}", r.err);
+    assert!(r.err.contains("could not read an image"), "{}", r.err);
+    // nor is a file that has the head of a picture and none of its
+    // points
+    let cut = common::write(dir.path(), "cut.png", &common::png_head(224, 224));
+    let r = embed(&[
+        "-m",
+        &model,
+        "--projector",
+        &projector,
+        "--device",
+        "cpu",
+        "--image",
+        cut.to_str().unwrap(),
+    ]);
+    assert_eq!(r.code, Some(3));
     assert!(r.err.contains("could not read an image"), "{}", r.err);
     let r = embed(&["-m", &model, "--device", "cpu", "--image", &files[0]]);
     assert_eq!(r.code, Some(7));

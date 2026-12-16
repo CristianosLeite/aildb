@@ -75,7 +75,10 @@ impl Embedder for Fake {
     /// The vector of an image is that of the words its bytes have:
     /// the runs of letters and digits of ASCII, of three or more. So
     /// a test writes a word after the head of a picture, and a text
-    /// with that word is near it.
+    /// with that word is near it. An image whose bytes have
+    /// `unreadable-picture` is one the engine cannot read, and one
+    /// whose bytes have `fail-embedding` is one the model fails on,
+    /// for the tests of the two.
     fn embed_images(&mut self, images: &[&[u8]]) -> Result<Vec<Vec<f32>>> {
         if !self.images {
             return Err(Error::Embedding(
@@ -83,7 +86,16 @@ impl Embedder for Fake {
             ));
         }
         let mut texts = Vec::with_capacity(images.len());
+        let has = |image: &[u8], word: &[u8]| image.windows(word.len()).any(|w| w == word);
         for image in images {
+            if has(image, b"unreadable-picture") {
+                return Err(Error::Image(
+                    "the fake engine cannot read the image as a picture".into(),
+                ));
+            }
+            if has(image, b"fail-embedding") {
+                return Err(Error::Embedding("the fake engine was asked to fail".into()));
+            }
             let words: Vec<&str> = image
                 .split(|b| !b.is_ascii_alphanumeric())
                 .filter(|w| w.len() >= 3)

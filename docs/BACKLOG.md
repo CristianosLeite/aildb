@@ -434,6 +434,15 @@ What is done, under the step of `TODO.md` it was an item of.
   publishes after 16 of them. An index whose model embeds no image
   leaves the pictures out, counts them (`images_skipped`) and
   indexes the texts (`docs/index.md`, 2026-12-15).
+- [x] A file that has the head of a picture and that the engine
+  cannot make one of ended the run, as a text the engine fails on
+  does. The engine says an image that it cannot read as an error of
+  its own kind, `Error::Image`, which is no failure of the model:
+  a run says the file among `skipped` with the reason, keeps it
+  beside the list of its files and goes on, and `aildb embed` ends
+  with status 3. A failure of the model on a picture still ends a
+  run with status 7 (`docs/index.md`, `docs/embedding.md`,
+  2026-12-16).
 
 ## 7. The MCP server
 

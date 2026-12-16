@@ -714,11 +714,28 @@ refused by the command itself.
   and a directory of photographs would make the line of the command
   thousands of paths. The count is made from the manifest, which
   names them (the decision below on the set `pictures`). A file
-  the engine cannot make a picture of ends the run, as an engine
-  that fails on a text does: the engine does not yet tell the two
-  apart (`docs/TODO.md`). Rejected: a second index or a second
+  the engine cannot make a picture of ended the run, as an engine
+  that fails on a text does, until the engine told the two apart
+  (the decision below, 2026-12-16). Rejected: a second index or a second
   model for the pictures, which is two files or two spaces. Waits
   for review.
+- **A picture that the engine cannot read is one of `skipped`**
+  (2026-12-16). The head of a file says a picture and its size, and
+  only the engine finds that the rest is none: the run then has the
+  file among those it embeds. It takes `Error::Image` of the engine
+  for the file and anything else for the model: the picture has no
+  record, its entry has the sum of its bytes and no chunk, and its
+  path and what the engine said are in the set `skipped` of the
+  rules, as for a file that a reader could not read, so every run
+  says it and no number of the rules or of a reader
+  changes. It is counted in `passed_over` by the run that finds it
+  so, as the others of `skipped` are. Unlike a picture that went
+  away at its turn it is not in `stale`: the same bytes give the
+  same failure, and the model is asked again when the file is
+  another. Rejected: to draw the picture in the reader, before the
+  run embeds, which needs a crate that draws pictures and would say
+  of a file what the reader of llama.cpp may still read otherwise.
+  Waits for review.
 - **A picture that was not embedded is read by the next run whatever
   its sum says** (2026-12-15). A picture is read twice, at the
   listing and at its turn, and one that went away or had other bytes

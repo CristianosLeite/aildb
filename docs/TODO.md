@@ -41,10 +41,6 @@ open for review.
 
 ## 6. The index of a directory
 
-- [ ] A file that has the head of a picture and that the engine
-  cannot make one of ends the run, as a text the engine fails on
-  does: say it among `skipped` and go on, once the engine tells a
-  picture it cannot read from a failure of the model.
 - [ ] An option for the most tokens of a picture, which is 576.
 
 ### After v0.4.0

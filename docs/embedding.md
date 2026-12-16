@@ -104,11 +104,20 @@ the one of a red rectangle 0.276, 0.398 and 0.311. Before the limit
 was set, the picture of 2000 by 1500 points took 2 minutes 24
 seconds and 7951352 KiB in a build that was not optimized.
 
-A file that is no picture, a model that is given an image without
-its projector, and a projector that llama.cpp does not load, each
-end a command with status 7 and the reason. The projector is
-computed where the model is: on the processor with `--device cpu` or
-no layer on a card.
+A model that is given an image without its projector, and a
+projector that llama.cpp does not load, each end a command with
+status 7 and the reason. The projector is computed where the model
+is: on the processor with `--device cpu` or no layer on a card.
+
+An image that the engine cannot read is no failure of the model,
+and the engine says it as an error of its own kind (`Error::Image`):
+bytes that are no picture, and a file that begins as a picture and
+has not its points. The reader of pictures of llama.cpp is asked for
+the points before the model is asked for anything, and gives none
+for such bytes and for nothing else; it does not say why. The model
+is as it was, and embeds the next image. `aildb embed` ends with
+status 3, as for an input that is not valid, and `aildb index` says
+the file and goes on ([index.md](index.md#a-picture)).
 
 The vector of a text of this model among others is further from the
 one of the text alone than for a model of texts: on the same day
@@ -143,8 +152,11 @@ order, and then that of each image:
 | `--image FILE` | a picture of PNG or of JPEG to embed; it may be given more than once, and needs the projector |
 
 Without a `TEXT` and without an image each line of the standard
-input is a text. A file of an image that cannot be read ends the
-command with 4 before the model is loaded. The
+input is a text. A file of an image that the system does not give
+ends the command with 4 before the model is loaded. An image that
+the engine cannot read as a picture ends it with 3 and the name of
+the file, after the lines of the texts and of the images before it;
+any other failure of the engine is 7. The
 vectors are as the model gives them, not divided by their lengths;
 `build` does that for the measure `cosine`. A number is written with
 the fewest digits that read back as the same binary32, so the lines
@@ -350,13 +362,21 @@ too, as it is in the archive of a release for Linux.
 the tests, whose model `fake-images:N` embeds the words that the
 bytes of an image have and whose `fake:N` embeds none: a line for
 each after those of the texts, the status 7 of a model without
-images, and the status 4 of a file that is not there. A test that is
+images, the status 4 of a file that is not there, the status 3 and
+the name of an image that the engine cannot read, after the line of
+the image before it, and the status 7 of one that the model fails
+on: the engine of the tests takes an image whose bytes have
+`unreadable-picture` for the first and one whose bytes have
+`fail-embedding` for the second. A test that is
 run by hand with a model of images, `make test-model MODEL=FILE
 PROJECTOR=FILE`, draws a red circle, a blue square and a green
 triangle as files of PNG and has each nearer the text that names it
 than the two other texts, by more than 0.05 of the cosine, with
 nothing on the standard error; it passed on 2026-12-15 with the two
-files above.
+files above. On 2026-12-16 it passed with them again, and with a
+file of the words `no picture` and a file that is the head of a
+picture of PNG and nothing after it, each of which ends the command
+with status 3, the name of the file and `could not read an image`.
 
 `tests/cli_embed.rs` runs `aildb embed` with the engine of the tests,
 which makes a vector from the words of a text and is compiled only

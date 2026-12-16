@@ -174,6 +174,7 @@ files (`"skipped"`). What is said:
 | is a package with a part that is encrypted, or whose bytes are not those its sum is of | have a part that is encrypted, or that cannot be expanded |
 | is a package whose parts are more than 1073741824 bytes together when they are expanded | have parts of more than that |
 | is a picture that ends before its head does, has no point, or more than 268435456 points, its width by its height | end before its head, or be a picture of that width by that height |
+| has the head of a picture that is read, in an index whose model embeds images, and the engine cannot make a picture of its bytes | begin as a picture and not be read as one, with what the engine said |
 | is a PNG file whose colours and bits are none that PNG has together, or a JPEG file whose frame is not the usual or the progressive one coded by Huffman, or has other samples than 8 bits | be of a kind that is not read |
 | is named `.xlsx` or `.docx`, begins as a ZIP package and has more than 268435456 bytes, or is a picture of more than 67108864 | have that many bytes, where at most so many are read of a package of Word or of Excel, or of a file of `png` or of `jpeg`. Such a package is not opened, so it is not said which of the two it is |
 
@@ -330,10 +331,19 @@ embedded then, and one that stayed away leaves the index. A run
 publishes after 16 pictures, as after 1024 chunks of text, a
 picture counting as 64 of them: a part of pictures and texts takes
 files for as long as the chunks of its texts and 64 for each of its
-pictures are within 1024. A file
-that has the head of a picture and that llama.cpp cannot make one
-of ends the run with status 7 and the path, as a text the engine
-fails on does; what was published before it stays.
+pictures are within 1024.
+
+A file that has the head of a picture and that the engine cannot
+make one of, as one that ends after its head or whose points are
+not those of a picture, stops no run: the engine says that it could
+not read the image, which is another thing than a failure of the
+model ([embedding.md](embedding.md#a-model-of-images)), the file
+gives no record, and the run goes on with the files after it. It is
+said among the files that were not read (`"skipped"`), with what the
+engine said of it, for as long as the index has it so, and the model
+is not asked for it again until the file is another. A failure of
+the model on a picture ends the run with status 7 and the path, as
+one on a text does; what was published before it stays.
 
 In an index whose model embeds no image the pictures have no record
 and the run goes on with the texts: the line of the command counts
@@ -780,7 +790,13 @@ goes away then and is there again with the same bytes, which the
 next run embeds and keeps the bytes of, with `--store off` too, and
 one that stays away, which leaves the index; and 40
 pictures of which a run that is told to end after 20 has published
-16. `tests/cli_index.rs` gives the command `--projector`: the
+16; a picture that the engine cannot read between a text and a
+picture that it reads, which is said with its reason while the two
+have their records, said again by a run that reads no file and asks
+the engine for nothing, embedded when it is written as a picture
+that is read, and out of the index when it is written as before;
+and a picture that the model fails on, which ends the run with
+status 7 and its path. `tests/cli_index.rs` gives the command `--projector`: the
 records of the pictures and what `search --text` prints of one, the
 projector kept for a run that names nothing, other bytes in its
 file and the model named without it as another model, and a
@@ -798,6 +814,17 @@ and its projector in 15.18 seconds and at most 3610700 KiB
 of 2000 by 1500 points with the bytes of the file. A run that named
 the model without its projector made the index anew with the
 records of the two texts and `"images_skipped":4`.
+
+On 2026-12-16, on the same machine and with the same two files and
+`--device cpu`, the executable of `cargo build` of the commit that
+has this paragraph indexed a directory of a text of one line, a
+picture of PNG of 224 by 224 points, the first 33 bytes of that
+picture, its head, and the first half of its bytes: the run ended
+with status 0 and two records, said the two files that are cut in
+`skipped`, each as `it begins as a picture and is not read as one:
+llama.cpp could not read an image: its bytes are no picture that it
+reads`, and counted them in `passed_over`; a second run read no
+file, embedded nothing and said the same two.
 
 `tests/index_extract.rs` asks which reader is chosen for a name and
 the bytes a file begins with, and compares what the readers of a

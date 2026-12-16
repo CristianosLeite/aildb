@@ -194,7 +194,8 @@ pub struct Rules {
     pub readers: BTreeMap<String, u64>,
     /// The files of a format that has a reader of which the reader
     /// could read nothing, each with why: the index has no record of
-    /// them.
+    /// them. A picture whose head was read and that the engine could
+    /// not read as one is among them.
     pub skipped: BTreeMap<String, String>,
     /// The pictures that their reader read and that have no record
     /// because the model of the index embeds no image. A file with

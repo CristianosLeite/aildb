@@ -111,7 +111,8 @@ pub struct Summary {
     /// The files of the index of a format that has a reader of which
     /// the reader could read nothing, by their path, whichever run
     /// read them: the index has no record of them, and they are
-    /// counted in `passed_over` by the run that reads them.
+    /// counted in `passed_over` by the run that reads them. A
+    /// picture that the engine could not read is one of them.
     pub skipped: Vec<Skipped>,
 }
 
@@ -606,6 +607,13 @@ fn without_image(manifest: &Manifest, rules: &Rules, config: &Config) -> u64 {
         .count() as u64
 }
 
+/// Why a file is said among those that were not read when the
+/// engine could not read it as a picture: what the engine said, as
+/// a line for a person that follows the path.
+fn unread_picture(why: &str) -> String {
+    format!("it begins as a picture and is not read as one: {why}")
+}
+
 /// What a picture counts as among the chunks of a batch: a run
 /// publishes after 16 pictures or so, since a picture takes a model
 /// as long as many chunks of text.
@@ -648,6 +656,10 @@ struct Part<'a, 'e> {
     /// bytes the run had read, which have no record.
     dir: &'a Path,
     missed: Vec<String>,
+    /// The paths of the pictures that the engine could not read,
+    /// each with why: they have no record, and the model was not
+    /// asked for them.
+    unread: Vec<(String, String)>,
 }
 
 impl Part<'_, '_> {
@@ -760,11 +772,20 @@ impl Part<'_, '_> {
                         }
                     };
                     at += 1;
-                    match bytes {
-                        Some(bytes) => engine.embed_images(&[&bytes]).map_err(|e| match e {
-                            Error::Embedding(why) => Error::Embedding(format!("{path}: {why}")),
-                            other => other,
-                        })?,
+                    match bytes.map(|bytes| engine.embed_images(&[&bytes])) {
+                        Some(Ok(got)) => got,
+                        // the head of the file said a picture, and
+                        // the engine makes none of its bytes: the
+                        // file is said and the run goes on
+                        Some(Err(Error::Image(why))) => {
+                            kept[at - 1] = false;
+                            self.unread.push((path.to_string(), unread_picture(&why)));
+                            continue;
+                        }
+                        Some(Err(Error::Embedding(why))) => {
+                            return Err(Error::Embedding(format!("{path}: {why}")));
+                        }
+                        Some(Err(other)) => return Err(other),
                         None => {
                             kept[at - 1] = false;
                             self.missed.push(path.to_string());
@@ -1438,6 +1459,7 @@ pub fn run_with(
             files,
             dir,
             missed: Vec::new(),
+            unread: Vec::new(),
         };
         let mut read_again = None;
         if end == at && at < todo.len() {
@@ -1522,6 +1544,8 @@ pub fn run_with(
             }
         }
         let lost = std::mem::take(&mut part.missed);
+        let unread: BTreeMap<String, String> =
+            std::mem::take(&mut part.unread).into_iter().collect();
         let batch = &todo[at..end];
         // the records these files had leave the index in the root that
         // gives it their new ones
@@ -1536,8 +1560,16 @@ pub fn run_with(
             // whatever its length, its time and its sum say, since it
             // may have those bytes again
             let missed = lost.contains(&t.path);
-            if missed {
+            // a picture that the engine could not read has no record
+            // either, and is said with the files that a reader could
+            // not read: its entry has the sum of its bytes, so it is
+            // read again when it is another file
+            let unread = unread.get(&t.path);
+            if missed || unread.is_some() {
                 filed.chunks = 0;
+            }
+            if unread.is_some() {
+                summary.passed_over += 1;
             }
             // the bytes of a file that has records are kept with
             // them, in the place of those the index kept of it
@@ -1554,7 +1586,7 @@ pub fn run_with(
                 true => rules.partial.remove(&t.path),
                 false => rules.partial.insert(t.path.clone(), t.unread.clone()),
             };
-            match &t.skipped {
+            match t.skipped.as_ref().or(unread) {
                 None => rules.skipped.remove(&t.path),
                 Some(why) => rules.skipped.insert(t.path.clone(), why.clone()),
             };

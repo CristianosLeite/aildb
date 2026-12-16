@@ -119,6 +119,7 @@ written for 0.3.2 is changed in these places for 0.4.0:
 | makes an `index::Summary` or a `store::Report` | the first has `skipped`, `originals` and `images_skipped`, the second `attachments`, `attached` and `detached` |
 | takes every record of the index of a directory to have `start` and `end` | the record of a picture has neither: it has `width` and `height`, and `index::source::of` says the place of any record |
 | reads the member `"version"` of the section `config` as 1 | it is 2 in an index whose model has a projector |
+| names every kind of `error::Error`, as in a `match` without `_` | it has the kind `Image` too, an image that the engine could not read as a picture, whose status is 3 |
 | implements `embed::Embedder` | nothing: `images` and `embed_images` have bodies, which say that the model embeds no image |
 | makes the engine of the tests for tests of its own, `embed::fake::Fake::new("32")`, with the feature `fake-embedder` | the constructor has a second argument, whether the engine embeds images: `Fake::new("32", false)` is the engine of texts that it was, and `Fake::new("32", true)` embeds a picture too, as the model `fake-images:32` does. Only a build of tests has that feature, and a program that names the model, as `embed::open("fake:32", ..)`, is changed in nothing |
 

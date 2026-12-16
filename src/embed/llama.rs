@@ -472,9 +472,17 @@ impl Embedder for Llama {
         let mut out = Vec::with_capacity(images.len());
         for image in images {
             // the picture is read and made the tokens of the model,
-            // in the place the form of the chat has for an input
-            let bitmap = MtmdBitmap::from_buffer(&with.projector, image, false)
-                .map_err(|e| failed("read an image", &e))?;
+            // in the place the form of the chat has for an input.
+            // The reader gives nothing for bytes that it cannot make
+            // the points of a picture of, and for nothing else: the
+            // model is not asked before it has them, so this is of
+            // the image and no failure of the model
+            let bitmap = MtmdBitmap::from_buffer(&with.projector, image, false).map_err(|_| {
+                Error::Image(
+                    "llama.cpp could not read an image: its bytes are no picture that it reads"
+                        .into(),
+                )
+            })?;
             let text = MtmdInputText {
                 text: format!(
                     "{}{}{}",

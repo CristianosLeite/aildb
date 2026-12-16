@@ -39,7 +39,10 @@ pub trait Embedder: Send {
 
     /// The vector of each image, in their order, as the model gives
     /// them. An image is the bytes of its file, of PNG or of JPEG. A
-    /// model that embeds none refuses.
+    /// model that embeds none refuses. Bytes that the engine cannot
+    /// make a picture of are `Error::Image`, which is of that image
+    /// alone: the engine embeds another after it. Any other error is
+    /// a failure of the model.
     fn embed_images(&mut self, images: &[&[u8]]) -> Result<Vec<Vec<f32>>> {
         let _ = images;
         Err(Error::Embedding(

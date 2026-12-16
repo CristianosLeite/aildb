@@ -392,3 +392,75 @@ fn many_pictures_are_published_a_few_at_a_time() {
     let done = again(&dir);
     assert_eq!((done.records, done.embedded, done.originals), (40, 24, 40));
 }
+
+#[test]
+fn a_picture_that_the_engine_cannot_read_is_said_and_the_run_goes_on() {
+    use aildb::index::{NotKept, Original, original, skipped};
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"a giraffe is tall\n").unwrap();
+    // its head says a picture, and the engine makes none of it
+    let bad = picture(png_head(64, 64), "unreadable-picture");
+    std::fs::write(dir.join("b.png"), &bad).unwrap();
+    std::fs::write(dir.join("c.png"), picture(png_head(64, 64), "zebra")).unwrap();
+    std::fs::write(dir.join("d.txt"), b"an okapi has stripes too\n").unwrap();
+
+    let done = run(&dir, &options("fake-images:32"), &mut |_| {}).unwrap();
+    // the files after it were embedded
+    assert_eq!((done.files, done.records, done.embedded), (4, 3, 3));
+    assert_eq!((done.added, done.passed_over, done.originals), (4, 1, 3));
+    assert_eq!(done.skipped.len(), 1);
+    assert_eq!(done.skipped[0].path, "b.png");
+    let reason = done.skipped[0].reason.clone();
+    assert!(
+        reason.starts_with("it begins as a picture and is not read as one: "),
+        "{reason}"
+    );
+    let names: Vec<String> = records(&dir).into_iter().map(|r| r.0).collect();
+    assert_eq!(names, ["a.txt:1-1", "c.png", "d.txt:1-1"]);
+    assert_eq!(nearest(&dir, "zebra").0, "c.png");
+    // the index keeps it beside the list of its files, and no bytes
+    // of a file that has no record
+    {
+        let index = Index::open(&dir.join(".aildb")).unwrap();
+        assert_eq!(skipped(&index.root().sections).unwrap(), done.skipped);
+        assert_eq!(
+            original(&index, "b.png").unwrap(),
+            Original::NotKept(NotKept::NoRecord)
+        );
+    }
+    // a run that reads no file says it again, and asks the engine
+    // for nothing
+    let same = again(&dir);
+    assert_eq!((same.unchanged, same.embedded, same.records), (4, 0, 3));
+    assert_eq!((same.passed_over, &same.skipped), (1, &done.skipped));
+    // the file written as a picture that is read has its record
+    std::fs::write(dir.join("b.png"), picture(png_head(64, 64), "heron")).unwrap();
+    let mended = again(&dir);
+    assert_eq!((mended.changed, mended.embedded), (1, 1));
+    assert_eq!((mended.records, mended.originals), (4, 4));
+    assert_eq!((mended.passed_over, mended.skipped.len()), (0, 0));
+    assert_eq!(nearest(&dir, "heron").0, "b.png");
+    // and written as one that is not read again, it leaves the index
+    std::fs::write(dir.join("b.png"), &bad).unwrap();
+    let broken = again(&dir);
+    assert_eq!((broken.changed, broken.records), (1, 3));
+    assert_eq!((broken.originals, &broken.skipped), (3, &done.skipped));
+}
+
+#[test]
+fn a_picture_that_the_model_fails_on_ends_the_run() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"a giraffe is tall\n").unwrap();
+    std::fs::write(
+        dir.join("b.png"),
+        picture(png_head(64, 64), "fail-embedding"),
+    )
+    .unwrap();
+    let failed = run(&dir, &options("fake-images:32"), &mut |_| {}).unwrap_err();
+    assert_eq!(failed.status(), 7);
+    assert!(failed.to_string().starts_with("b.png: "), "{failed}");
+}

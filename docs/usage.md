@@ -227,7 +227,8 @@ or the file of an index: [mcp.md](mcp.md).
 `aildb embed -m MODEL` prints the embedding of each text, and with
 the projector of a model of images that of each image, computed by
 the engine in the executable from a model file. Its options, its lines
-and its failures, which are status 7, are in
+and its failures, which are status 7, and status 3 for an image that
+the engine cannot read as a picture, are in
 [embedding.md](embedding.md#aildb-embed).
 
 ## check
