@@ -6,8 +6,10 @@
 #                  executable is distributed and once with the engine
 #                  and the stop points of the tests, and the scores in a
 #                  release build; no model file and no network
-# make test-model MODEL=FILE
-#                  the tests that need a model file of GGUF
+# make test-model MODEL=FILE [PROJECTOR=FILE]
+#                  the tests that need a model file of GGUF; with the
+#                  projector of a model of images, those of an image
+#                  too, which without it do nothing
 # make bench [N=100000] [D=768] [CENTRES=256] [QUERIES=200] [MEASURE=cosine] [RECALL=0.95] [SEGMENTS=16]
 #                  the measurements of docs/performance.md, on
 #                  vectors that are generated
@@ -20,6 +22,13 @@
 #                  texts of example/eval-pt and queries in their words,
 #                  in other words, by a code and without an answer; it
 #                  needs a model file and no network
+# make eval-files MODEL=FILE PROJECTOR=FILE [FEATURES=cuda]
+#                  the evaluation of a directory of several formats of
+#                  docs/evaluation.md: the files of example/eval-files,
+#                  a text, a PDF file, a workbook, a document of Word
+#                  and pictures, indexed with a model that embeds
+#                  images and searched in words; it needs the two
+#                  files of such a model and no network
 # make answer MODEL=FILE GENERATOR=FILE LLAMA=PROGRAM [FEATURES=cuda]
 #                  from a search to an answer, of docs/evaluation.md:
 #                  the texts of example/eval-pt searched for the
@@ -76,7 +85,7 @@ test:
 	$(CARGO) test --release --test oracle_search --test search_threads --test search_int8 --test search_groups
 
 test-model:
-	AILDB_TEST_MODEL=$(abspath $(MODEL)) $(CARGO) test -- --ignored
+	AILDB_TEST_MODEL=$(abspath $(MODEL)) $(if $(PROJECTOR),AILDB_TEST_PROJECTOR=$(abspath $(PROJECTOR))) $(CARGO) test -- --ignored
 
 bench:
 	N=$(N) D=$(D) CENTRES=$(CENTRES) QUERIES=$(QUERIES) MEASURE=$(MEASURE) RECALL=$(RECALL) SEGMENTS=$(SEGMENTS) $(CARGO) bench --bench search
@@ -86,6 +95,9 @@ eval:
 
 eval-pt:
 	tools/eval-pt.sh $(MODEL)
+
+eval-files:
+	tools/eval-files.sh $(MODEL) $(PROJECTOR)
 
 answer:
 	tools/answer.sh $(MODEL) $(GENERATOR) $(LLAMA)
@@ -114,4 +126,4 @@ image:
 image-check:
 	MODEL=$(MODEL) tools/image-check.sh
 
-.PHONY: all test test-model bench eval eval-pt answer eval-large eval-text parts pdfs dist dist-check image image-check
+.PHONY: all test test-model bench eval eval-pt eval-files answer eval-large eval-text parts pdfs dist dist-check image image-check
