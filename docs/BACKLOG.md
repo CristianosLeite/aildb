@@ -598,6 +598,15 @@ What is done, under the step of `TODO.md` it was an item of.
   --text` and the tool of the MCP server give of each, and writes
   each file again from the index when it was compacted and moved
   and its directory is gone (`docs/index.md`, 2026-12-15).
+- [x] A directory of several formats with a model of images: `make
+  eval-files` makes a text, a PDF file, a workbook, a document of
+  Word and eight pictures from sources of the repository, indexes
+  them and says the place of what each of 24 queries names. With
+  Qwen3-VL-Embedding-2B on a processor, 14 were first and 22 within
+  three, the four pages first; the index was made in 36.81 s with at
+  most 4409404 KiB, a search took 0.041 ms, and the index is 5086432
+  bytes with the originals and 251496 without (`docs/evaluation.md`,
+  2026-12-16).
 
 ## 10. Distribution
 
