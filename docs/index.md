@@ -161,7 +161,7 @@ files (`"skipped"`). What is said:
 
 | The file | Is said to |
 |---|---|
-| has the name of a format, and neither its bytes nor those of a text | have the name of a file of that format and not begin as one |
+| has the name of a format, and neither its bytes nor those of a text | have the name of a file of that format and not begin as one. The format is the one that the end of the name says: `docx` for a name that ends with `.docx`, and `xlsx` for one that ends with `.xlsx` |
 | is named `.xlsx` or `.docx` and begins with `D0 CF 11 E0 A1 B1 1A E1` | be encrypted with a password, or of the format of Office before 2007: both are kept in such a file, which is no ZIP package |
 | is named so and begins as a ZIP package that cannot be opened, or that has neither part | begin as a ZIP package and not open as one; be a ZIP package that is neither a workbook nor a document |
 | is a workbook, a document or a PDF file that its reader cannot read | not be read as one |
@@ -169,7 +169,7 @@ files (`"skipped"`). What is said:
 | is a package whose parts are more than 1073741824 bytes together when they are expanded | have parts of more than that |
 | is a picture that ends before its head does, has no point, or more than 268435456 points, its width by its height | end before its head, or be a picture of that width by that height |
 | is a PNG file whose colours and bits are none that PNG has together, or a JPEG file whose frame is not the usual or the progressive one coded by Huffman, or has other samples than 8 bits | be of a kind that is not read |
-| is a workbook or a document of more than 268435456 bytes, or a picture of more than 67108864 | have that many bytes, where at most so many are read |
+| is named `.xlsx` or `.docx`, begins as a ZIP package and has more than 268435456 bytes, or is a picture of more than 67108864 | have that many bytes, where at most so many are read of a package of Word or of Excel, or of a file of `png` or of `jpeg`. Such a package is not opened, so it is not said which of the two it is |
 
 The first two rows are said of a file of any length. One of more
 than 1048576 bytes that has the name of a format and does not begin
@@ -592,7 +592,14 @@ more, under the name of a document with the first bytes of a file
 of Office that is no package and under the name of a PDF file with
 bytes of nothing: the four are said, each pair with one reason, a
 run that reads no file says them again, and one that is written as
-a text is read and said no more.
+a text is read and said no more. And it indexes files that are
+nothing under each of the two names of a package, one of them of
+more than 1048576 bytes, and files of more than 268435456 bytes
+that begin as a package under each: the first are said with the
+format that the end of their name says, the others as a package of
+Word or of Excel, and no reason of a file named `.docx` says
+`xlsx`. `tests/index_extract.rs` asks the two reasons of the
+library for a name of every format.
 `tests/index_picture.rs` reads the size of the head of a PNG and of
 a JPEG file, cut at every byte of it, of the kinds that are not
 read, and at the limit of the points.

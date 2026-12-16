@@ -34,6 +34,47 @@ fn the_reader_of_a_file_is_chosen_by_its_name_and_its_first_bytes() {
     assert_eq!(names.len(), all);
 }
 
+#[test]
+fn a_file_that_has_the_name_alone_is_said_by_the_end_of_its_name() {
+    let none = b"\0\x01\x02 nothing";
+    for (path, format) in [
+        ("a.docx", "docx"),
+        ("a/B.DOCX", "docx"),
+        ("a.xlsx", "xlsx"),
+        ("a.pdf", "pdf"),
+        ("a.png", "png"),
+        ("a.jpg", "jpeg"),
+        ("a.jpeg", "jpeg"),
+    ] {
+        assert_eq!(
+            extract::unlike(path, none),
+            format!("it has the name of a file of {format} and does not begin as one"),
+            "{path}"
+        );
+        assert_eq!(
+            extract::extract(path, none, Limits::default()),
+            Err(extract::unlike(path, none)),
+            "{path}"
+        );
+    }
+    assert_eq!(extract::unlike("a.txt", none), "it is no text");
+
+    // a file of more bytes than are read of its format: a package is
+    // not said to be of the one of the two that is asked first
+    assert_eq!(
+        extract::over(extract::reader("a.docx", extract::ZIP), 300, 200),
+        "it has 300 bytes, and a package of Word or of Excel of at most 200 is read"
+    );
+    assert_eq!(
+        extract::over(extract::reader("a.xlsx", extract::ZIP), 300, 200),
+        "it has 300 bytes, and a package of Word or of Excel of at most 200 is read"
+    );
+    assert_eq!(
+        extract::over(extract::reader("a.png", extract::PNG), 300, 200),
+        "it has 300 bytes, and a file of png of at most 200 is read"
+    );
+}
+
 /// The beginning of a PNG file and of a JPEG file, and no more of
 /// either.
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR";

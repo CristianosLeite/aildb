@@ -712,13 +712,7 @@ pub fn run_with(
         let mut skipped = chosen
             .and_then(|reader| Some((reader, reader.most()?)))
             .filter(|(_, most)| entry.bytes > *most)
-            .map(|(reader, most)| {
-                format!(
-                    "it has {} bytes, and a file of {} of at most {most} is read",
-                    entry.bytes,
-                    reader.format()
-                )
-            });
+            .map(|(reader, most)| extract::over(reader, entry.bytes, most));
         let mut counted = 0;
         if skipped.is_some() {
             // it has no sum, so the next run that finds it with

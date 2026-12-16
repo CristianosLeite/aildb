@@ -167,6 +167,22 @@ refused by the command itself.
   the one `calamine` asks for, in the same version, with the
   feature for deflate by `zlib-rs`, which is Rust alone. Waits for
   review.
+- **A reason names the format that the name of the file says**
+  (2026-12-15). The readers of a workbook and of a document both
+  name `.xlsx` and `.docx`, and the one of a workbook is asked
+  first: the two reasons that are given before the parts of a
+  package are looked at took their format from that reader, so a
+  file named `.docx` that was nothing, or too long, was said as
+  `xlsx`. A file that has the name alone is now said with the
+  format that the end of its name says (`extract::unlike`), and one
+  that begins as a package and has more bytes than are read as a
+  package of Word or of Excel (`extract::over`), since it is not
+  opened and may be either under either name. The order of the
+  readers and what each names are as they were. Rejected: to say a
+  long package by the end of its name too, which says a document
+  of what may be a workbook that was renamed; and readers that
+  each name one end, with which a package under the other name
+  would be read as a text. Waits for review.
 - **A workbook is rows under their headings** (2026-12-15). The
   crate `calamine` 0.40 reads a workbook, and it is asked for the
   cells one by one (`worksheet_cells_reader`) and not for the range

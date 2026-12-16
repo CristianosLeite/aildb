@@ -478,13 +478,38 @@ pub fn first(file: &Path) -> Vec<u8> {
     }
 }
 
+/// The format that the name of a file says, by its end, or nothing
+/// for a name of no format: that of the first reader that the path
+/// names, and that of a document for a name that ends as one, which
+/// the reader of a workbook names too and is asked before.
+fn called(path: &str) -> Option<&'static str> {
+    if ends(path, &[".docx"]) {
+        return Some(Docx.format());
+    }
+    READERS.iter().find(|r| r.names(path)).map(|r| r.format())
+}
+
+/// Why a file of `bytes` bytes gives nothing, of which the reader
+/// that its name and its first bytes chose reads at most `most`. A
+/// package is said as one of either kind: which of the two it is,
+/// is what its parts say, and they were not looked at.
+pub fn over(reader: &dyn FileExtractor, bytes: u64, most: u64) -> String {
+    let format = reader.format();
+    let what = match format == Xlsx.format() || format == Docx.format() {
+        true => "a package of Word or of Excel".to_string(),
+        false => format!("a file of {format}"),
+    };
+    format!("it has {bytes} bytes, and {what} of at most {most} is read")
+}
+
 /// Why a file that has the name of a format and neither its bytes nor
-/// those of a text gives nothing. `bytes` is the whole of the file,
+/// those of a text gives nothing. The format is the one that the end
+/// of the name says, `docx` for a name that ends so. `bytes` is the whole of the file,
 /// or what it begins with (`first`) for one that is read in parts,
 /// which does not begin as a format that is read whole: a ZIP
 /// package is asked for its parts, and is always given whole.
 pub fn unlike(path: &str, bytes: &[u8]) -> String {
-    let Some(named) = READERS.iter().find(|r| r.names(path)) else {
+    let Some(named) = called(path) else {
         return "it is no text".to_string();
     };
     let package = ends(path, PACKAGES);
@@ -498,10 +523,7 @@ pub fn unlike(path: &str, bytes: &[u8]) -> String {
             Some(_) => "it is a ZIP package that is neither a workbook nor a document".to_string(),
         };
     }
-    format!(
-        "it has the name of a file of {} and does not begin as one",
-        named.format()
-    )
+    format!("it has the name of a file of {named} and does not begin as one")
 }
 
 /// What a file gives: what the reader that is chosen for it gives,

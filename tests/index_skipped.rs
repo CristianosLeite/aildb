@@ -92,7 +92,7 @@ fn a_run_says_what_it_could_not_read_and_goes_on() {
     // of no format
     assert_eq!(done.passed_over, 13);
     let package = format!(
-        "it has {} bytes, and a file of xlsx of at most {MAX_PACKAGE} is read",
+        "it has {} bytes, and a package of Word or of Excel of at most {MAX_PACKAGE} is read",
         MAX_PACKAGE + 1
     );
     let picture = format!(
@@ -246,6 +246,53 @@ fn a_file_of_any_length_that_has_the_name_alone_is_said() {
             .copied()
             .collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn a_file_named_as_a_document_is_not_said_as_a_workbook() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    // what is nothing under each of the two names of a package, of
+    // few bytes and of more than are read at once
+    std::fs::write(dir.join("binary.docx"), b"\0\x01\x02 nothing").unwrap();
+    std::fs::write(dir.join("binary.xlsx"), b"\0\x01\x02 nothing").unwrap();
+    long(&dir.join("over.docx"), b"\0\x01", MAX_FILE + 1);
+    // and what begins as a package and has more bytes than are read
+    // of one: which of the two it is was not looked at
+    long(&dir.join("large.docx"), b"PK\x03\x04", MAX_PACKAGE + 1);
+    long(&dir.join("large.xlsx"), b"PK\x03\x04", MAX_PACKAGE + 1);
+    std::fs::write(dir.join("a.txt"), b"a zebra has stripes\n").unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        ..Default::default()
+    };
+    let done = run(&dir, &options, &mut |_| {}).unwrap();
+    assert_eq!((done.files, done.records, done.passed_over), (6, 1, 5));
+    let docx = "it has the name of a file of docx and does not begin as one";
+    let xlsx = "it has the name of a file of xlsx and does not begin as one";
+    let package = format!(
+        "it has {} bytes, and a package of Word or of Excel of at most {MAX_PACKAGE} is read",
+        MAX_PACKAGE + 1
+    );
+    assert_eq!(
+        reasons(&done.skipped),
+        [
+            ("binary.docx", docx),
+            ("binary.xlsx", xlsx),
+            ("large.docx", package.as_str()),
+            ("large.xlsx", package.as_str()),
+            ("over.docx", docx),
+        ]
+    );
+    assert_eq!(said(&dir), done.skipped);
+    for line in &done.skipped {
+        let other = match line.path.to_lowercase().ends_with(".docx") {
+            true => "xlsx",
+            false => "docx",
+        };
+        assert!(!line.reason.contains(other), "{line:?}");
+    }
 }
 
 #[test]
