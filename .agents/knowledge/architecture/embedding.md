@@ -224,6 +224,46 @@ feature `static-stdcxx` the first is linked in
   words, so nothing of their bytes could say it otherwise. Rejected:
   a member of the error that is already there, which every caller
   would have to read a text for. Waits for review.
+- **A picture that is not read for what the machine lacked is no
+  image that cannot be read** (2026-12-16). `Error::Image` makes a
+  run of the index take the record and the bytes of the file of
+  before out, write its entry with the sum of the new bytes and no
+  chunk, and say it among `skipped`: every run after it finds the
+  sum and does not ask again. That is right only for what the
+  bytes say. The engine gave it for every picture that the reader
+  gave nothing for, and the reader gives nothing without memory
+  too: a picture of 10000 by 10000 points written over one that
+  was indexed, in a run under `ulimit -v 2990000`, left the index
+  with no record and no bytes of the file, and a run with memory
+  found it unchanged. `Points::read` now tells the two by the
+  reason of `stbi_failure_reason`: `outofmem`, which stb_image
+  says for memory that `malloc` did not give, is
+  `Error::Embedding`, and so is a picture that was not read with
+  no reason said. The second is found by a call before each
+  picture with one byte that is no picture, whose reason, that the
+  bytes are of no kind it knows, is a text at one place of the
+  library: the reason is a variable that keeps what the last
+  failure said, and `stbi_zlib_decode_malloc_guesssize_headerflag`
+  gives nothing and says nothing when its first `malloc` fails, so
+  a reason that is still that text after a picture of PNG or of
+  JPEG was not read was said by nothing; no such file has it of
+  its own, since the test of its kind passes by its first bytes,
+  but when the memory for the test of JPEG is not given. A run
+  ends with status 7 for both and publishes nothing of the file.
+  Not closed: a path of stb_image that says nothing for bytes that
+  are no picture, of which none is known, would end every run at
+  that file; and it says `outofmem` for a size that it does not
+  compute in an `int`, which within the limits of the index is,
+  as far as its source was read, a picture of PNG of 16 bits with
+  transparency and exactly 268435456 points. Memory that llama.cpp is not given after the
+  points are read is `std::bad_alloc` in C++, which ends the
+  process. Rejected: to say such a picture among `skipped` and
+  name it in `stale`, so that the next run reads it: the run would
+  go on, and would take the record of before out while it has
+  none to put in its place. `tests/index_image.rs` has an engine
+  that fails once on a picture and embeds the same bytes at the
+  next run, with the record and the bytes of before kept between
+  the two. Waits for review.
 - **The engine reads the points of a picture with stb_image
   itself** (2026-12-16). It called `MtmdBitmap::from_buffer`, which
   is `mtmd_helper_bitmap_init_from_buf` of llama.cpp

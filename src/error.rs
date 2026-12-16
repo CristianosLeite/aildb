@@ -22,7 +22,9 @@ pub enum Error {
     Embedding(String),
     /// The embedding engine could not read an image it was given:
     /// its bytes are no picture that it makes one of. It is of the
-    /// image and not of the model, which embeds the next one.
+    /// image and not of the model, which embeds the next one, and
+    /// of the bytes alone: what the machine lacked at that moment,
+    /// as memory, is `Embedding`.
     Image(String),
 }
 

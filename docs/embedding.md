@@ -137,7 +137,37 @@ its last chunk was embedded on a machine with FFmpeg and refused on
 one without. Nothing is started for a picture now, and the same
 bytes are the same picture, or none, on every machine; the points of
 a picture that was read before are the same, and so is its vector.
-The model is as it was, and embeds the next image. `aildb embed` ends with
+The model is as it was, and embeds the next image.
+
+`Error::Image` is of the bytes alone: the same bytes give it on any
+machine and at any time, and a run of the index keeps no record of
+such a file and does not ask again until the file is another. What
+the machine lacked is no such error. stb_image says `outofmem` when
+the system gives it no memory for the points, and for one of its
+requests it gives no picture and says nothing: the engine gives it
+a byte that is no picture before each picture, so that the reason
+of before is a known one, and takes a picture that was not read
+with `outofmem`, or with nothing said, for a failure of the engine
+(`Error::Embedding`, status 7), which ends a run and leaves the
+index as it was. A reason that stb_image leaves unsaid for bytes
+that are no picture would end every run at that file; none is
+known. On 2026-12-16, on the machine above and with the executable
+of `cargo build` of the commit that has this paragraph, a directory
+with a picture of PNG of 256 by 256 points was indexed with
+`--image-tokens 64 -t 2 --device cpu`, the picture was written
+again as one of 10000 by 10000 points, and `aildb index` was run
+with `MALLOC_ARENA_MAX=1 RAYON_NUM_THREADS=1` under `ulimit -v` of
+2800000, 2900000 and 2990000 KiB, which ended with status 7 and
+`its reader gave no picture and no reason`, of 3100000 and 3300000,
+which ended with status 7 and `there was no memory for its points`,
+and of 3600000, which embedded it; after the run of 2990000 the
+index was byte for byte the one of before, and a run without a
+limit embedded the picture and kept its bytes. The executable of
+before the change ended the runs of 2990000 and 3300000 with status
+0, no record and the picture in `skipped`. Memory that llama.cpp
+itself is not given, for the bitmap or the tokens of a picture, is
+an exception of C++ that ends the process, which publishes nothing
+either. `aildb embed` ends with
 status 3, as for an input that is not valid, and `aildb index` says
 the file and goes on ([index.md](index.md#a-picture)).
 

@@ -820,10 +820,15 @@ refused by the command itself.
   so, as the others of `skipped` are. Unlike a picture that went
   away at its turn it is not in `stale`: the same bytes give the
   same failure, and the model is asked again when the file is
-  another. Rejected: to draw the picture in the reader, before the
-  run embeds, which needs a crate that draws pictures and would say
-  of a file what the reader of llama.cpp may still read otherwise.
-  Waits for review.
+  another. Since the same day the engine gives `Error::Image` only
+  for what the bytes say: a picture that it did not read for
+  memory is `Error::Embedding`, which ends the run before anything
+  of the file is published, so its record and its bytes of before
+  stay and the next run reads it
+  ([embedding](embedding.md)). Rejected: to draw the picture in the
+  reader, before the run embeds, which needs a crate that draws
+  pictures and would say of a file what the reader of llama.cpp may
+  still read otherwise. Waits for review.
 - **A picture that was not embedded is read by the next run whatever
   its sum says** (2026-12-15). A picture is read twice, at the
   listing and at its turn, and one that went away or had other bytes

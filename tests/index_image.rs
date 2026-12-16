@@ -465,6 +465,106 @@ fn a_picture_that_the_model_fails_on_ends_the_run() {
     assert!(failed.to_string().starts_with("b.png: "), "{failed}");
 }
 
+/// An engine that fails on the first image it is given, as one that
+/// the system gives no memory for the points of a picture, and
+/// embeds the same bytes when it is asked again.
+struct FailsOnce {
+    engine: Box<dyn aildb::embed::Embedder>,
+    failed: bool,
+}
+
+impl aildb::embed::Embedder for FailsOnce {
+    fn dimension(&self) -> usize {
+        self.engine.dimension()
+    }
+
+    fn embed(
+        &mut self,
+        texts: &[&str],
+        kind: aildb::embed::Kind,
+    ) -> aildb::error::Result<Vec<Vec<f32>>> {
+        self.engine.embed(texts, kind)
+    }
+
+    fn images(&self) -> bool {
+        true
+    }
+
+    fn embed_images(&mut self, images: &[&[u8]]) -> aildb::error::Result<Vec<Vec<f32>>> {
+        if !self.failed {
+            self.failed = true;
+            return Err(aildb::error::Error::Embedding(
+                "there was no memory for the points of an image".into(),
+            ));
+        }
+        self.engine.embed_images(images)
+    }
+}
+
+/// A picture that the engine fails on for what the machine lacks,
+/// and not for its bytes, is no picture that cannot be read: the run
+/// ends, the index keeps the record and the bytes it had of the
+/// file, and the next run embeds the same bytes. Were it taken for
+/// one that cannot be read, the record and the bytes of before
+/// would leave the index and the file, with the sum of its bytes in
+/// the list, would be found unchanged by every run after it.
+#[test]
+fn a_picture_that_the_engine_fails_on_once_keeps_its_record_and_is_embedded_next() {
+    use aildb::index::{Loaded, Original, original, run_with, skipped};
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"a giraffe is tall\n").unwrap();
+    let before = picture(png_head(64, 64), "zebra");
+    std::fs::write(dir.join("b.png"), &before).unwrap();
+    let done = run(&dir, &options("fake-images:32"), &mut |_| {}).unwrap();
+    assert_eq!((done.records, done.originals), (2, 2));
+
+    // the picture is another, and a text is new
+    let after = picture(png_head(64, 64), "heron");
+    std::fs::write(dir.join("b.png"), &after).unwrap();
+    std::fs::write(dir.join("c.txt"), b"an okapi has stripes too\n").unwrap();
+    let mut engine = FailsOnce {
+        engine: aildb::embed::open("fake-images:32", &Default::default()).unwrap(),
+        failed: false,
+    };
+    let given = |engine: &mut FailsOnce| {
+        let loaded = Loaded {
+            model_sha256: "fake-images:32",
+            engine,
+        };
+        run_with(&dir, &Options::default(), Some(loaded), &mut |_| {})
+    };
+    let failed = given(&mut engine).unwrap_err();
+    assert_eq!(failed.status(), 7);
+    assert!(failed.to_string().starts_with("b.png: "), "{failed}");
+    assert!(engine.failed);
+    // the index has of the picture what it had
+    {
+        let names: Vec<String> = records(&dir).into_iter().map(|r| r.0).collect();
+        assert_eq!(names, ["a.txt:1-1", "b.png"]);
+        let index = Index::open(&dir.join(".aildb")).unwrap();
+        assert_eq!(original(&index, "b.png").unwrap(), Original::Kept(&before));
+        assert_eq!(skipped(&index.root().sections).unwrap(), []);
+    }
+    assert_eq!(nearest(&dir, "zebra").0, "b.png");
+
+    // the same bytes, which the engine embeds now
+    assert_eq!(std::fs::read(dir.join("b.png")).unwrap(), after);
+    let done = given(&mut engine).unwrap();
+    assert_eq!((done.changed, done.added, done.embedded), (1, 1, 2));
+    assert_eq!((done.records, done.originals), (3, 3));
+    assert_eq!((done.passed_over, done.skipped.len()), (0, 0));
+    assert_eq!(nearest(&dir, "heron").0, "b.png");
+    {
+        let index = Index::open(&dir.join(".aildb")).unwrap();
+        assert_eq!(original(&index, "b.png").unwrap(), Original::Kept(&after));
+    }
+    // and nothing is left to do
+    let same = again(&dir);
+    assert_eq!((same.unchanged, same.embedded, same.records), (3, 0, 3));
+}
+
 /// The score of the record `name` for the words, which is 0 for a
 /// record that has none of them.
 fn score(dir: &Path, words: &str, name: &str) -> f32 {

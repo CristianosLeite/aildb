@@ -193,7 +193,9 @@ impl Points {
     /// The points of the picture that `image` is the file of, of PNG
     /// or of JPEG. Nothing is started and nothing but the bytes is
     /// read, so the same bytes give the same points, or the same
-    /// reason, on every machine.
+    /// reason, on every machine. `Error::Image` is for bytes that
+    /// are no picture whatever the machine has; memory that was not
+    /// given is a failure of the engine.
     fn read(image: &[u8]) -> Result<Points> {
         let unread = |why: &str| Error::Image(format!("llama.cpp could not read an image: {why}"));
         // stb_image reads other formats too, and takes for one of
@@ -204,6 +206,26 @@ impl Points {
         let len = c_int::try_from(image.len())
             .map_err(|_| unread("it has more bytes than a picture is read of"))?;
         let (mut x, mut y, mut channels): (c_int, c_int, c_int) = (0, 0, 0);
+        // stb_image keeps the reason of the last picture it did not
+        // read, and gives no picture without a reason when the
+        // system gives it no memory for what it unpacks
+        // (`stbi_zlib_decode_malloc_guesssize_headerflag`). So it is
+        // first given a byte that is no picture, whose reason is
+        // that it is of no kind it knows: no file that begins as
+        // one of PNG or of JPEG has that reason but one for which
+        // the memory to look at it was not given, and the reason
+        // that is still that one after the picture was said by
+        // nothing that failed
+        let none = [0u8];
+        // SAFETY: the buffer is one byte that lives through the
+        // call, and the three numbers are written to places that do
+        let unsaid = unsafe {
+            let no = stbi_load_from_memory(none.as_ptr(), 1, &mut x, &mut y, &mut channels, 3);
+            if !no.is_null() {
+                stbi_image_free(no.cast());
+            }
+            stbi_failure_reason()
+        };
         // SAFETY: the buffer is `len` bytes that live through the
         // call, and the three numbers are written to places that do
         let data =
@@ -213,13 +235,33 @@ impl Points {
             // that ends with a zero and is never freed; it is the one
             // of this thread, or of the last picture that was not
             // read where the compiler has no such variable
-            let reason = unsafe {
+            let (reason, said) = unsafe {
                 let reason = stbi_failure_reason();
                 match reason.is_null() {
-                    true => None,
-                    false => Some(std::ffi::CStr::from_ptr(reason).to_string_lossy()),
+                    true => (None, false),
+                    false => (
+                        Some(std::ffi::CStr::from_ptr(reason).to_string_lossy()),
+                        reason != unsaid,
+                    ),
                 }
             };
+            // what stb_image says when the system gave it no memory
+            // for the points, and what it leaves unsaid: nothing
+            // that the bytes alone say. The same file may be a
+            // picture when there is memory, so it is no image that
+            // cannot be read, and whoever asked is not to take it
+            // for one
+            if reason.as_deref() == Some("outofmem") {
+                return Err(Error::Embedding(
+                    "llama.cpp could not read an image: there was no memory for its points".into(),
+                ));
+            }
+            if !said {
+                return Err(Error::Embedding(
+                    "llama.cpp could not read an image: its reader gave no picture and no reason, as it does without memory"
+                        .into(),
+                ));
+            }
             // a few words of stb_image, as `bad png sig`. The reason
             // of a chunk of PNG that it does not know begins with the
             // four bytes of its name, which are of the file: one

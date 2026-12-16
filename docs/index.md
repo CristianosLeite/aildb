@@ -371,7 +371,14 @@ said among the files that were not read (`"skipped"`), with what the
 engine said of it, for as long as the index has it so, and the model
 is not asked for it again until the file is another. A failure of
 the model on a picture ends the run with status 7 and the path, as
-one on a text does; what was published before it stays.
+one on a text does; what was published before it stays. So does a
+picture that was not read for what the machine lacked and not for
+its bytes, as memory that the system did not give for its points:
+the engine says it as a failure of its own and not as an image that
+it cannot read, the run ends with status 7, and the index keeps the
+record and the bytes it had of the file, which the next run reads
+again. Such a picture was said among `"skipped"` before 2026-12-16,
+without its record, and found unchanged by every run after it.
 
 In an index whose model embeds no image the pictures have no record
 and the run goes on with the texts: the line of the command counts
