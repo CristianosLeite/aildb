@@ -719,6 +719,46 @@ refused by the command itself.
   (the decision below, 2026-12-16). Rejected: a second index or a second
   model for the pictures, which is two files or two spaces. Waits
   for review.
+- **A blank line ends no chunk of a text of fewer than 16 words**
+  (2026-12-16). With `--lines 6` the two headings a note begins
+  with were half of a chunk at the blank line under them, and a
+  chunk of their nine words was first for seven of the 24 queries
+  of `make eval-files`. Of the two things that were to be tried,
+  the least number of words is the one that needs no reading of a
+  format: a heading of Markdown is known by its sign, and a text is
+  of any language or none; a chunk of a few words goes on with the
+  lines under it, which keeps a heading with them whatever marks
+  it. A word has a letter or a digit, so a rule of dashes and the
+  signs of a heading count for nothing. The limits end such a
+  chunk as any other, so no chunk is longer than it could be
+  before. With it 19 queries were first where 14 were, and none
+  had a worse place; `make eval-pt` had the same 24 of 56 first
+  (`docs/evaluation.md`). The number 16 is a guess: 10 to 18 cut
+  that directory the same, and it is a sentence or so. It is a
+  constant, `chunk::LEAST_WORDS`, and no option and no part of the
+  configuration: an option would be one more thing that makes an
+  index anew, for a number nobody has a reason to change yet. It
+  is of the reader of texts alone: a page of a PDF file is cut as
+  before (`cut_with` with 0), since a greater number of the reader
+  of PDF files embeds every PDF file of an index again, and the
+  chunks of a workbook and of a document begin with what they are
+  under already. The reader of texts has the number 3. It names
+  every file, so a run that finds a smaller number does not read
+  again the files it names, which would embed the whole index: it
+  reads each file that has records, but one that is named as a
+  file of another format and begins as one, cuts a text both ways
+  and embeds again only one whose chunks are others, which with
+  the limits of an index that names none is few of them. A text
+  that is read in parts is read twice more for it, and the lines
+  and lengths of the chunks of the two cuts are summed, not held.
+  Not covered: a file named as a PDF file that begins as one, is
+  not read as one and is a text all the same is not read for it,
+  and keeps the chunks of the cut of before until it is written
+  again. Rejected: the heading kept with the lines under it by
+  the sign of a heading, which is of one format of text; a chunk
+  of a few words joined to the one before it, which makes a chunk
+  of more than the limits or moves every cut after it. Waits for
+  review.
 - **The most tokens of a picture are of the configuration**
   (2026-12-16). A picture of more points than the number has
   another vector for another number, so an index of pictures

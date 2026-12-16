@@ -62,10 +62,12 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 
 ## 9. Measurements and evaluation
 
-- [ ] A chunk of a few words that says nothing, as the headings a
-  text begins with, came first for seven of 24 queries of `make
-  eval-files` with Qwen3-VL-Embedding-2B: try a least number of
-  words for a chunk, or the heading kept with the lines under it.
+- [ ] The least words of a chunk that a blank line ends, 16, are
+  not measured: every number from 10 to 18 cuts the directory of
+  `make eval-files` the same. A chunk of a few words is still what
+  the limits cut, what a text ends with and what a page of a PDF
+  file is cut into: to be measured on a directory that has such
+  texts, and with `make eval` (`docs/evaluation.md`).
 - [ ] `make eval-files` with photographs, scanned pages and a
   directory of a size that measures a model, and on a card.
 

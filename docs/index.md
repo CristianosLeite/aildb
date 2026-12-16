@@ -202,6 +202,23 @@ paragraph or a function is seldom cut. A line of more bytes than the
 limit is cut into pieces at characters, each a chunk of that one
 line. A chunk of nothing but blank lines is not kept.
 
+A blank line ends no chunk of fewer than 16 words: the chunk goes
+on with the lines under it, up to the limits, which end it as they
+end any other. So the headings that a text begins with are in the
+chunk of the first paragraph, and no chunk of their own: a chunk of
+a few words that says nothing is near to much, and came before the
+passage that answers a query
+([evaluation.md](evaluation.md#a-directory-of-several-formats)). A
+word is what stands between blanks and has a letter or a digit, so
+the signs of a heading and a rule of dashes are none. The number is
+not an option, and it is of a text alone: a page of a PDF file is
+cut as before, and the chunks of a workbook and of a document of
+Word begin with what they are under. With the limits that an index
+has if none are named, a chunk is half full at 20 lines or 750
+bytes, which seldom have fewer words, so few texts are cut
+otherwise for it; with limits of a few lines, as `--lines 6`, the
+first chunk of a text that has headings is.
+
 The record of a chunk:
 
 | | Is |
@@ -522,7 +539,7 @@ that is ended leaves the rest for the next.
 
 Since the rules 3 the list names the readers its files were read
 by, each by its format with a number (`"readers"`, as
-`{"docx":1,"jpeg":1,"pdf":1,"png":1,"text":2,"xlsx":1}`). A reader that gives
+`{"docx":1,"jpeg":1,"pdf":1,"png":1,"text":3,"xlsx":1}`). A reader that gives
 other chunks of the same bytes than it did has a greater number
 (`FileExtractor::version`), and a format that the list does not name
 had no reader. A run that finds a format without its reader, or with
@@ -540,6 +557,19 @@ said, and one of which pages were not read keeps their numbers.
 Such a file is counted in `changed` by that run, and nothing of it
 is embedded. The two readers of a ZIP package each name both of its ends, so
 a file named `.docx` is read again with the workbooks.
+
+The reader of texts is chosen for every file that no other reader
+takes, so it is not asked which files it names. Its number is 3
+since a blank line ends no chunk of a few words
+([how a file is cut](#how-a-file-is-cut)). A run that finds a list
+with a smaller number for it, or none, reads once every file that
+has records, but one that is named as a file of another format and
+begins as one: a text is cut as it was and as it is now, and only
+one whose chunks are others is embedded again and counted in
+`changed`; the others keep their records and are counted in
+`unchanged`. A text of more than 1048576 bytes is read in parts
+for each of the two cuts, and their chunks are compared by their
+lines and lengths, of which none is held.
 
 The reader of texts has a number too, and names every file, so its
 number has a rule of its own. It is 2 since a text that has the name
@@ -1069,6 +1099,16 @@ of the texts say `pdf`, the source of the first is its lines and
 that of the second a page, and the run embeds the two again, keeps
 the records of the PDF file, and leaves the three sources as an
 index that is made now has them.
+`tests/index_chunk.rs` has two headings kept with the paragraph
+under them where six lines are a chunk, the same text cut as before
+with no least number, 15 words and signs that are not enough and 16
+that are, and a text of single words that the limits cut.
+`tests/index_upgrade.rs` writes an index again as the reader of
+texts of the number 2 left it, of a text with headings, two texts
+without, a text of more than 1 MiB with headings at its beginning,
+one without, and a PDF file: the run embeds again the two texts
+that are cut otherwise and nothing else, leaves the records that an
+index made now has, and the run after it reads nothing.
 `tests/index_chunk.rs` cuts texts that are read 1, 7 and 64 bytes at
 a time and compares the chunks with those of the whole text, lines of
 more bytes than the limit and characters of several bytes among

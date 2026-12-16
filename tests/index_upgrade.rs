@@ -11,7 +11,7 @@ mod common;
 use std::path::Path;
 
 use aildb::format::record::{Record, Value};
-use aildb::index::chunk::{Limits, cut};
+use aildb::index::chunk::{Limits, cut, cut_with};
 use aildb::index::source::{self, Place};
 use aildb::index::state::{MANIFEST, Manifest, Rules};
 use aildb::index::{Options, run, tree};
@@ -432,11 +432,158 @@ fn a_text_that_was_said_as_a_pdf_file_is_read_again_as_a_text() {
     assert_eq!((done.files, done.records), (4, 5));
     assert_eq!(sources(&dir), now);
     let (_, rules) = manifest(&dir);
-    assert_eq!((rules.readers["text"], rules.stale.len()), (2, 0));
+    assert_eq!((rules.readers["text"], rules.stale.len()), (3, 0));
 
     // and then every file is as the index has it
     let bytes = std::fs::read(dir.join(".aildb")).unwrap();
     let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
     assert_eq!((done.unchanged, done.embedded), (4, 0));
+    assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
+}
+
+/// The index of `dir` written again as an aildb whose reader of texts
+/// had the number 2 made it: every text is cut at each blank line
+/// that finds a chunk half full, whatever words the chunk has, and
+/// the manifest names that reader. The records of a file that is no
+/// text are kept. The index has one segment without data, of the
+/// engine of the tests and no prefix.
+fn as_of_texts_cut_at_every_blank_line(dir: &Path, limits: Limits) {
+    use aildb::embed::{Embedder, Kind};
+    let path = dir.join(".aildb");
+    let (header, vectors, records, sections) = {
+        let index = Index::open(&path).unwrap();
+        let [s] = index.segments() else {
+            panic!("the index has not one segment");
+        };
+        assert!(index.data(s).unwrap().is_none());
+        let header = index.header();
+        let width = header.dimension as usize * 4;
+        let mut engine =
+            aildb::embed::fake::Fake::new(&header.dimension.to_string(), false).unwrap();
+        let read = index.records(s).unwrap();
+        let mut vectors: Vec<u8> = Vec::new();
+        let mut records: Vec<Record> = Vec::new();
+        // the texts, each with what its records say it is in
+        let mut texts: Vec<(String, Value)> = Vec::new();
+        for i in 0..read.len() {
+            let r = read.get(i).unwrap().to_owned();
+            let Some(Value::Text(p)) = r.fields.get("path") else {
+                panic!("a record has no path");
+            };
+            if r.fields.get("language") == Some(&Value::Text("pdf".into())) {
+                vectors.extend_from_slice(&index.vectors(s)[i * width..(i + 1) * width]);
+                records.push(r);
+            } else if texts.iter().all(|(path, _)| path != p) {
+                texts.push((p.clone(), r.fields["language"].clone()));
+            }
+        }
+        let mut sections = index.root().sections.clone();
+        let mut v: Json = serde_json::from_slice(&sections[MANIFEST]).unwrap();
+        for (p, language) in texts {
+            let text = std::fs::read_to_string(dir.join(&p)).unwrap();
+            let chunks = cut_with(&text, limits, 0);
+            for c in &chunks {
+                let mut vector = engine.embed(&[&c.text], Kind::Document).unwrap().remove(0);
+                aildb::search::score::normalize(&mut vector).unwrap();
+                aildb::format::bytes::put_f32s(&mut vectors, &vector);
+                records.push(
+                    Record::new(format!("{p}:{}-{}", c.start, c.end))
+                        .with("path", Value::Text(p.clone()))
+                        .with("start", Value::Integer(c.start as i64))
+                        .with("end", Value::Integer(c.end as i64))
+                        .with("language", language.clone()),
+                );
+            }
+            let files = v["files"].as_array_mut().unwrap();
+            let entry = files.iter_mut().find(|f| f[0] == json!(p)).unwrap();
+            entry[4] = json!(chunks.len());
+        }
+        v["readers"]["text"] = json!(2);
+        sections.insert(MANIFEST.to_string(), v.to_string().into_bytes());
+        (header, vectors, records, sections)
+    };
+    let mut w = Writer::create(&path, header).unwrap();
+    w.add(&NewSegment {
+        vectors: &[&vectors],
+        records: &records,
+        data: None,
+        integers: false,
+        groups: None,
+    })
+    .unwrap();
+    *w.sections() = sections;
+    w.publish().unwrap();
+}
+
+#[test]
+fn a_text_that_was_cut_at_a_blank_line_after_a_few_words_is_cut_again() {
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let limits = Limits {
+        lines: 6,
+        bytes: 400,
+    };
+    // a text that begins with two headings, which were a chunk
+    let paragraph = "The shrink wrapper on line 2 stopped twice with a film break. The\n\
+        roll was changed at 03:40 and the tension set back to 4.\n\n";
+    let headed = format!("# Shift handover\n\n## Night shift\n\n{paragraph}{paragraph}");
+    std::fs::write(dir.join("headed.md"), &headed).unwrap();
+    // one whose chunks have their words at every blank line, and one
+    // without a blank line
+    std::fs::write(dir.join("same.md"), paragraph.repeat(4)).unwrap();
+    std::fs::write(dir.join("plain.txt"), b"a zebra has stripes\n").unwrap();
+    // two texts that are read in parts: one of paragraphs alone, and
+    // one that has the headings at its beginning
+    let many = paragraph.repeat((1 << 20) / paragraph.len() + 8);
+    std::fs::write(dir.join("long-same.txt"), &many).unwrap();
+    std::fs::write(dir.join("long-headed.txt"), format!("{headed}{many}")).unwrap();
+    // and what is no text
+    let pdf = common::pdf_file(&[&["The giraffe is tall."], &["A hammer drives a nail."]]);
+    std::fs::write(dir.join("manual.pdf"), &pdf).unwrap();
+    let options = Options {
+        model: Some("fake:8".into()),
+        store: Some(false),
+        lines: Some(limits.lines),
+        bytes: Some(limits.bytes),
+        ..Default::default()
+    };
+    run(&dir, &options, &mut |_| {}).unwrap();
+    let now = names(&dir);
+    assert!(now.contains(&"headed.md:1-6".to_string()));
+    let of = |all: &[String], path: &str| {
+        all.iter()
+            .filter(|n| n.starts_with(&format!("{path}:")))
+            .count() as u64
+    };
+
+    // one segment, as the index of before is written from
+    aildb::store::compact_as(&dir.join(".aildb"), Some(false)).unwrap();
+    as_of_texts_cut_at_every_blank_line(&dir, limits);
+    let before = names(&dir);
+    assert!(before.contains(&"headed.md:1-4".to_string()));
+    assert_ne!(of(&before, "headed.md"), of(&now, "headed.md"));
+    assert_ne!(of(&before, "long-headed.txt"), 0);
+    let (_, rules) = manifest(&dir);
+    assert_eq!(rules.readers["text"], 2);
+
+    // the texts are read, the two that are cut otherwise are
+    // embedded again, and the others keep their records, as the PDF
+    // file does
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert!(!done.rebuilt);
+    assert_eq!((done.changed, done.unchanged), (2, 4));
+    assert_eq!(
+        done.embedded,
+        of(&now, "headed.md") + of(&now, "long-headed.txt")
+    );
+    assert_eq!(names(&dir), now);
+    let (_, rules) = manifest(&dir);
+    assert_eq!((rules.readers["text"], rules.stale.len()), (3, 0));
+
+    // and then every file is as the index has it
+    let bytes = std::fs::read(dir.join(".aildb")).unwrap();
+    let done = run(&dir, &Options::default(), &mut |_| {}).unwrap();
+    assert_eq!((done.unchanged, done.embedded), (6, 0));
     assert_eq!(std::fs::read(dir.join(".aildb")).unwrap(), bytes);
 }

@@ -117,9 +117,12 @@ impl FileExtractor for Text {
     /// 2 since a text that has the name of a PDF file is said as a
     /// text (`language`), where it was said as `pdf`: only the files
     /// named so are read again for it, and only those that are texts
-    /// are embedded again.
+    /// are embedded again. 3 since a chunk that a blank line ends has
+    /// a least number of words (`chunk::LEAST_WORDS`): the texts are
+    /// read again for it, and only those that are cut otherwise than
+    /// they were are embedded again.
     fn version(&self) -> u64 {
-        2
+        3
     }
 
     fn names(&self, _: &str) -> bool {

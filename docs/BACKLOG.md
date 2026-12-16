@@ -624,6 +624,19 @@ What is done, under the step of `TODO.md` it was an item of.
   most 4409404 KiB, a search took 0.041 ms, and the index is 5086432
   bytes with the originals and 251496 without (`docs/evaluation.md`,
   2026-12-15).
+- [x] A chunk of a few words that says nothing, as the headings a
+  text begins with, came first for seven of 24 queries of `make
+  eval-files` with Qwen3-VL-Embedding-2B. A blank line ends no
+  chunk of a text of fewer than 16 words, so the headings are in
+  the chunk of the paragraph under them: 19 of the 24 queries were
+  first where 14 were, 22 within three as before, the mean of
+  1/place 0.867 where it was 0.754, and no query had a worse place.
+  `make eval-pt` with nomic-embed-text had 24 of 56 first before
+  and after and a mean reciprocal rank of 0.5647 where it was
+  0.5641. The reader of texts has the number 3, and an index of
+  before has its texts read once and those that are cut otherwise
+  embedded again (`docs/evaluation.md`, `docs/index.md`,
+  2026-12-16).
 
 ## 10. Distribution
 

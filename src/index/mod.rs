@@ -620,6 +620,35 @@ fn unread_picture(why: &str) -> String {
     format!("it begins as a picture and is not read as one: {why}")
 }
 
+/// Whether a text that is read in parts, and that was read with the
+/// sum `sha256`, is cut otherwise than the reader of texts cut it
+/// before its number 3: the file is read for the chunks of each of
+/// the two cuts, of which none is held, and their lines and lengths
+/// are summed and compared. A file that is another by then is said to be cut
+/// otherwise, and is read again by the run that embeds it.
+fn recut_long(file: &Path, limits: Limits, sha256: &str) -> Result<bool> {
+    let lines = |least: usize| -> Result<Option<(chunk::Streamed, String)>> {
+        let from = match std::fs::File::open(file) {
+            Ok(from) => from,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
+        };
+        let mut sum = Sha256::new();
+        let read = chunk::stream_with(from, file, limits, least, &mut |c| {
+            sum.update((c.start as u64).to_le_bytes());
+            sum.update((c.end as u64).to_le_bytes());
+            sum.update((c.text.len() as u64).to_le_bytes());
+            Ok(true)
+        })?;
+        let sum = sum.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        Ok(Some((read, sum)))
+    };
+    let (Some(now), Some(before)) = (lines(chunk::LEAST_WORDS)?, lines(0)?) else {
+        return Ok(true);
+    };
+    Ok(now.0.sha256 != sha256 || before.0.sha256 != sha256 || now.1 != before.1)
+}
+
 /// What a picture counts as among the chunks of a batch: a run
 /// publishes after 16 pictures or so, since a picture takes a model
 /// as long as many chunks of text.
@@ -1043,6 +1072,13 @@ pub fn run_with(
             .collect(),
         false => BTreeSet::new(),
     };
+    // a text was cut at every blank line that found a chunk half
+    // full by the reader of texts before its number 3, and is cut
+    // there now only if the chunk has a least number of words: every
+    // file that has records and that no other reader is chosen for
+    // is read, and one that is cut otherwise than it was is embedded
+    // again, the others keep their records
+    let recut = rules.readers.get(extract::Text.format()).copied() < Some(3);
     let readers = extract::versions();
     touched |= old.is_some() && rules.readers != readers;
     rules.readers = readers;
@@ -1099,10 +1135,21 @@ pub fn run_with(
         let mut stale = rules.stale.contains(&entry.path);
         let look = look.contains(&entry.path);
         let as_text = texts.contains(&entry.path);
+        let file = dir.join(&entry.path);
+        // whether it is read for how the reader of texts cuts it
+        // now: not one that begins as a file of another reader does,
+        // which is not read whole to find that it is none
+        let recut = recut
+            && !stale
+            && known.is_some_and(|k| k.chunks > 0)
+            && (!extract::named(&entry.path)
+                || extract::reader(&entry.path, &extract::first(&file)).format()
+                    == extract::Text.format());
         if let Some(k) = known
             && !stale
             && !look
             && !as_text
+            && !recut
             && !lacks(&entry.path, k)
             && k.bytes == entry.bytes
             && k.modified == entry.modified
@@ -1122,7 +1169,6 @@ pub fn run_with(
         let mut places = Vec::new();
         let mut unread = Vec::new();
         let mut format = extract::Text.format();
-        let file = dir.join(&entry.path);
         // a text of more bytes than are read at once is read in
         // parts, here for its sum and the number of its chunks, and
         // once more when its turn to be embedded comes
@@ -1164,7 +1210,11 @@ pub fn run_with(
                 filed.bytes = read.bytes;
                 filed.sha256 = read.sha256;
                 counted = read.chunks;
-                if as_text {
+                // read once more as it was cut before, if the first
+                // reading does not say already that it is embedded
+                // again: the chunks of the two are compared by their
+                // lines, of which none is held
+                if as_text || (recut && recut_long(&file, config.limits, &filed.sha256)?) {
                     // until its records are published again
                     stale = true;
                     rules.stale.insert(entry.path.clone());
@@ -1194,7 +1244,14 @@ pub fn run_with(
             // a file that the reader of texts gives the chunks of:
             // the bytes alone do not say it, since a PDF file may
             // have no byte that a text has not
-            if as_text
+            // and a text that is cut otherwise than it was: the two
+            // cuts are compared before the reader is asked, which
+            // for a file of another format is its whole reading
+            let cut_again = recut
+                && chunk::text(&bytes).is_some_and(|text| {
+                    chunk::cut_with(text, config.limits, 0) != chunk::cut(text, config.limits)
+                });
+            if (as_text || cut_again)
                 && !stale
                 && extract::extract(&entry.path, &bytes, config.limits)
                     .is_ok_and(|read| read.is_some_and(|r| r.format == extract::Text.format()))
