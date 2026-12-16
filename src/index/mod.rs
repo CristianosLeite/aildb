@@ -896,12 +896,15 @@ pub fn run_with(
     // file: no other run writes between what this one read and what
     // it publishes
     let lock = lock(&path)?;
-    // the records the index has before this run publishes
+    // the records and the originals the index has before this run
+    // publishes
     let mut had_records = 0;
+    let mut had_originals = 0;
     let old = match std::fs::symlink_metadata(&path) {
         Ok(m) if m.is_file() => {
             let index = Index::open(&path)?;
             had_records = index.root().live();
+            had_originals = index.attachments().len() as u64;
             let sections = &index.root().sections;
             let (config, manifest) = state(sections, &path)?;
             // `state` found the manifest
@@ -1325,15 +1328,19 @@ pub fn run_with(
 
     // what the index has until this run publishes, which is what a
     // run that is stopped leaves: the files and the records of the
-    // index that is published, as the pages that were not read are,
-    // also when the run makes the index anew and its writer has none
+    // index that is published, as the originals and the pages that
+    // were not read are, also when the run makes the index anew and
+    // its writer has none
     let mut kept = match &old {
         Some((_, had, _)) if summary.rebuilt => (had.files.len() as u64, had_records),
         _ => (manifest.files.len() as u64, writer.root().live()),
     };
     let mut kept_partial = old.as_ref().map_or(Vec::new(), |(_, _, r)| partial_of(r));
     let mut kept_skipped = old.as_ref().map_or(Vec::new(), |(_, _, r)| skipped_of(r));
-    let mut kept_originals = originals.len() as u64;
+    let mut kept_originals = match summary.rebuilt {
+        true => had_originals,
+        false => originals.len() as u64,
+    };
     let mut kept_images = old
         .as_ref()
         .map_or(0, |(c, had, r)| without_image(had, r, c));

@@ -433,7 +433,7 @@ from the directory a later command is started in.
 
 | Member | Is |
 |---|---|
-| `files` | the files the index knows, with those that gave no record. In the line of a run that was ended, those of the index that is published, as `records` and `partial` are: the index of before, whole, if the run was to make it anew and published nothing |
+| `files` | the files the index knows, with those that gave no record. In the line of a run that was ended, those of the index that is published, as `records`, `originals` and `partial` are: the index of before, whole, if the run was to make it anew and published nothing |
 | `records` | the records of the index |
 | `added`, `changed`, `removed`, `unchanged` | the files that were new, that had other bytes, that went away, and that were as the index had them |
 | `embedded` | the chunks this run embedded |
@@ -957,7 +957,10 @@ the index of a directory with such files: a run says the pages, a
 run that reads no file says them still, a file written with those
 pages read is said no more, nor is one that went away, and an index
 made anew for another model says them again; a page without text is
-none of them. `tests/cli_index.rs` has them in the line of the
+none of them. A run that is ended while it makes the index anew
+says the files, the records, the originals and those pages of the
+index that is published, the one of before until its first batch.
+`tests/cli_index.rs` has them in the line of the
 command, and `tests/index_upgrade.rs` an index as aildb 0.3.1 wrote
 it, whose PDF files are read for them and not embedded. It makes an
 index what aildb 0.3.2 and 0.3.1 would have left of PDF files
