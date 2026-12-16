@@ -153,6 +153,9 @@ members. What is new and changes no program:
   `embed::llama::Llama::tokens_of_image` says how many tokens a
   picture is made, and `embed::points` has what the engine does to
   the points of one that would be more than were asked for.
+  `embed::check::unread` says why the bytes of a file of PNG or of
+  JPEG are no picture, for the files that the reader of llama.cpp
+  gives up without a reason.
 
 aildb-desktop at its branch `card-memory-limit`, which was written
 for 0.3.2, was compiled against this version on 2026-12-15 (`cargo

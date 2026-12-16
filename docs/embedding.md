@@ -170,9 +170,7 @@ a byte that is no picture before each picture, so that the reason
 of before is a known one, and takes a picture that was not read
 with `outofmem`, or with nothing said, for a failure of the engine
 (`Error::Embedding`, status 7), which ends a run and leaves the
-index as it was. A reason that stb_image leaves unsaid for bytes
-that are no picture would end every run at that file; none is
-known. On 2026-12-16, on the machine above and with the executable
+index as it was. On 2026-12-16, on the machine above and with the executable
 of `cargo build` of the commit that has this paragraph, a directory
 with a picture of PNG of 256 by 256 points was indexed with
 `--image-tokens 64 -t 2 --device cpu`, the picture was written
@@ -188,7 +186,52 @@ before the change ended the runs of 2990000 and 3300000 with status
 0, no record and the picture in `skipped`. Memory that llama.cpp
 itself is not given, for the bitmap or the tokens of a picture, is
 an exception of C++ that ends the process, which publishes nothing
-either. `aildb embed` ends with
+either.
+
+stb_image gives no picture and no reason for a few files that are no
+picture whatever the machine has, too, and such a file ended every
+run of its directory with status 7 until the change after that one,
+of the same day. The engine now asks the bytes which of the two it
+was (`embed::check::unread`, which calls nothing of llama.cpp).
+For a file of PNG it unpacks the packed points, the chunks `IDAT`,
+a piece at a time with the DEFLATE of the crate `flate2`, which the
+executable has for its packages of ZIP, and keeps nothing of what
+comes of them: a stream that cannot be unpacked, as one with a
+block of the kind 3, which there is not, is an image that cannot be
+read, and so is one whose packed points are 2 GiB or more, and one
+whose points are 2 GiB or more as stb_image lays them out, for
+which it says `outofmem` without asking the system. When nothing of
+the kind is found the bytes are taken to be a picture and the
+failure one of memory, as before. A file of JPEG is first tried as
+one of PNG, which leaves the reason `bad png sig`, and the reader of
+JPEG says `outofmem` for each of its requests of memory, by its
+source: a file of JPEG that is not read with that reason left is an
+image that cannot be read, as one whose tables end at another byte
+than their length says, and the text says that its first scan names
+a part of the picture that its frame has not when that is so. What
+is left: a file of PNG whose packed points unpack to 4 GiB or more
+is said as memory, at the end of what the system gives; and a
+stream that stb_image unpacks and `flate2` refuses, of which none
+is known, would be an image that cannot be read when it is not read
+for memory. On 2026-12-16, with the two files above and the
+executable of `cargo build` of the commit that has this paragraph,
+a picture of PNG of 64 by 48 points whose stream was given the kind
+3 for its first block (the third byte of the chunk `IDAT` with its
+bits 1 and 2 set, and the sum of the chunk computed again) ended
+`aildb embed --device cpu -t 4 --image` with status 3 and `its
+packed points are no stream of DEFLATE that can be unpacked`, where
+the picture before the change of that byte had a vector; `aildb
+index` of a directory with it and a text of one line ended with
+status 0, one record and the picture in `skipped`, twice. The runs
+of 2990000 and 3300000 KiB above ended with status 7 as before and
+left the index byte for byte. A picture of JPEG of 64 by 48 points
+that FFmpeg made, with the name of the first part of its scan
+changed to 9, ended the command with status 3 and the words of the
+scan; its first 200 bytes ended it with 3 too; and a picture of PNG
+of 16384 by 16384 points of four samples of 16 bits ended it with 3
+and `its points are more bytes than a reader lays out`.
+
+`aildb embed` ends with
 status 3, as for an input that is not valid, and `aildb index` says
 the file and goes on ([index.md](index.md#a-picture)).
 
@@ -466,7 +509,15 @@ write a line when they are started, and once with a `PATH` that has
 nothing: the whole picture has the same line both times, the other
 ends the command with status 3 and the same words both times, and
 neither program was started. It passed on 2026-12-16 with the two
-files above, on a processor. `tests/embed_image_tokens.rs` has the
+files above, on a processor. `tests/embed_check.rs` has what the
+bytes of a file say where the reader says nothing, with no model:
+the block of the kind 3 in one chunk and in several, the files that
+end early, a stream of another sum, the points that are not laid
+out, and the scan of a part that the frame has not. A third test of
+`tests/cli_embed.rs` that is run with a model of images gives the
+command the picture of the kind 3 and indexes a directory with it
+twice; it passed on 2026-12-16 with the two files above.
+`tests/embed_image_tokens.rs` has the
 points of a picture made fewer and the side made shorter, with no
 model, and a test that is run so with a model of images: it loads
 the engine with 64 tokens, counts those of a picture of 3200 by 32

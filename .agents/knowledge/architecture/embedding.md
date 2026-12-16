@@ -1,7 +1,7 @@
 ---
 title: The embedding engine
 last-verified: 2026-12-16
-sources: docs/embedding.md, src/embed/, tests/cli_embed.rs, tests/embed_image_tokens.rs, tests/index_image.rs
+sources: docs/embedding.md, src/embed/, tests/cli_embed.rs, tests/embed_check.rs, tests/embed_image_tokens.rs, tests/index_image.rs
 status: current
 ---
 
@@ -292,12 +292,10 @@ feature `static-stdcxx` the first is linked in
   its own, since the test of its kind passes by its first bytes,
   but when the memory for the test of JPEG is not given. A run
   ends with status 7 for both and publishes nothing of the file.
-  Not closed: a path of stb_image that says nothing for bytes that
-  are no picture, of which none is known, would end every run at
-  that file; and it says `outofmem` for a size that it does not
-  compute in an `int`, which within the limits of the index is,
-  as far as its source was read, a picture of PNG of 16 bits with
-  transparency and exactly 268435456 points. Memory that llama.cpp is not given after the
+  What stb_image leaves unsaid for bytes that are no picture, and
+  the `outofmem` that it says for a size that it does not compute
+  in an `int`, are told from memory by the bytes, in the decision
+  under this one. Memory that llama.cpp is not given after the
   points are read is `std::bad_alloc` in C++, which ends the
   process. Rejected: to say such a picture among `skipped` and
   name it in `stale`, so that the next run reads it: the run would
@@ -306,6 +304,65 @@ feature `static-stdcxx` the first is linked in
   that fails once on a picture and embeds the same bytes at the
   next run, with the record and the bytes of before kept between
   the two. Waits for review.
+- **The bytes say whether a picture without a reason is none**
+  (2026-12-16). A picture that stb_image did not read and gave no
+  reason for was taken for one without memory, and a run ended
+  with status 7. It gives up some files that are no picture
+  without a reason too: `stbi__parse_zlib` returns 0 for a block
+  of DEFLATE of the kind 3 and says nothing
+  (`vendor/stb/stb_image.h` of the crate `llama-cpp-sys-2`
+  0.1.161, line 4495). A file of PNG of 64 by 48 points with that
+  block ended every run of its directory with status 7, and no
+  index was published. The source was read for every return of
+  the readers of PNG, of zlib and of JPEG that fails and calls no
+  `stbi__err`. Of PNG and zlib: that block; the chunks `IDAT`
+  that are 2 GiB together (`(int)(ioff + c.length) < (int)ioff`);
+  and the two requests of memory of `stbi_zlib_decode_malloc*`,
+  which are of the machine. Of JPEG: a scan that names a part
+  that the frame has not (`return 0; // no match` of
+  `stbi__process_scan_header`), and the tables of Huffman codes
+  and of quantization that end at another byte than their length
+  says (`return L==0` of `stbi__process_marker`); its five
+  requests of memory all say `outofmem`. And `outofmem` is said
+  for a size that `stbi__malloc_mad3` does not compute in an
+  `int`, with no request: the points of a PNG of 16 bits, or with
+  a colour that is clear, of 2 GiB or more as they are laid out.
+  `embed::check::unread` is asked when stb_image says nothing or
+  `outofmem`. For PNG it walks the chunks to `IEND`, unpacks the
+  `IDAT` as a raw stream of DEFLATE with `flate2::Decompress`
+  into one buffer of 64 KiB that is written over, without the
+  two bytes that begin a stream of zlib unless the file has a
+  chunk `CgBI`, as stb_image does, and says the three things
+  above. What it says nothing of is taken for memory. It is no
+  stricter than stb_image where that is known: the sums of the
+  chunks and of the stream, a stream that ends early and a chunk
+  that ends after the file are not looked at. `flate2` was in
+  the executable already, for the packages of ZIP (the crate
+  `zip`) and for `lopdf`; it is named in `Cargo.toml` now, with
+  no feature of its own, and `Cargo.lock` names no crate more.
+  For JPEG the rule is the other way: stb_image tries every file
+  as PNG first, which leaves the reason `bad png sig`, and that
+  reason still there after a file of JPEG was not read says that
+  the reader of JPEG gave up without a word, which by its source
+  it does for bytes alone; so it is `Error::Image`, with the
+  words of `check::unread` when the scan is what it found. The
+  call of one byte before each picture is still what tells
+  nothing said, for PNG. The engine of the tests asks
+  `check::unread` of every image, so a test of the index has the
+  file without a model. Left: a stream of PNG that unpacks to 4
+  GiB or more, for which stb_image says `outofmem` when it can
+  count no further (`stbi__zexpand`), is a failure of the engine
+  at the end of what the system gives; a stream that stb_image
+  unpacks and `flate2` refuses, of which none is known, would be
+  said as no picture when the cause was memory; and another
+  version of stb_image may give up other files without a reason,
+  so the source is read again when the crate is another.
+  Rejected: to take everything without a reason for bytes, which
+  is the loss of a record that the decision above closed; and a
+  reader of PNG in Rust for the whole file, which is a
+  dependency more for what the three checks say.
+  `tests/embed_check.rs`, `tests/index_image.rs` and, with a
+  model, `tests/cli_embed.rs`. Waits for review.
 - **The engine reads the points of a picture with stb_image
   itself** (2026-12-16). It called `MtmdBitmap::from_buffer`, which
   is `mtmd_helper_bitmap_init_from_buf` of llama.cpp

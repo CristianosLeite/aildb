@@ -1,6 +1,7 @@
 //! The embedding engine: texts in, vectors out, computed in this
 //! process from a model file (`docs/embedding.md`).
 
+pub mod check;
 #[cfg(feature = "fake-embedder")]
 pub mod fake;
 #[cfg(feature = "llama")]
@@ -48,7 +49,9 @@ pub trait Embedder: Send {
     /// record of such a file and does not read it again until it is
     /// another. Any other error is a failure of the engine, also
     /// one that may not come again, as memory that the system did
-    /// not give for the points of a picture.
+    /// not give for the points of a picture. An engine whose reader
+    /// of pictures gives up without saying why asks `check::unread`
+    /// which of the two it was.
     fn embed_images(&mut self, images: &[&[u8]]) -> Result<Vec<Vec<f32>>> {
         let _ = images;
         Err(Error::Embedding(

@@ -662,3 +662,53 @@ fn a_picture_is_read_without_the_programs_of_the_machine() {
     assert!(with.out.starts_with("{\"vector\":["), "{}", with.out);
     assert!(!started.exists(), "{:?}", std::fs::read_to_string(&started));
 }
+
+/// A picture of PNG whose packed points begin with a block of a kind
+/// that there is not: the reader of pictures of llama.cpp gives no
+/// picture and no reason for it, as it does when it has no memory,
+/// and the engine asks the bytes which it was. The command ends with
+/// status 3, as for any image that cannot be read, and a run of the
+/// index says the file among `skipped` and has the record of the
+/// text beside it; the picture as it was before is embedded. It
+/// needs the two files of a model of images, as `a_model_of_images`.
+#[cfg(feature = "llama")]
+#[test]
+#[ignore = "needs a model of images and its projector, named by AILDB_TEST_MODEL and AILDB_TEST_PROJECTOR"]
+fn a_picture_that_the_reader_gives_up_without_a_reason_is_no_failure_of_the_engine() {
+    let model = std::env::var("AILDB_TEST_MODEL").expect("AILDB_TEST_MODEL names no model file");
+    let Ok(projector) = std::env::var("AILDB_TEST_PROJECTOR") else {
+        return;
+    };
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir(&dir).unwrap();
+    let whole = common::png_file(64, 48, |x, y| [x as u8 * 4, y as u8 * 5, 90]);
+    let whole = common::write(top.path(), "whole.png", &whole);
+    let bad = common::png_of_no_block(&std::fs::read(&whole).unwrap());
+    let card = common::write(&dir, "card.png", &bad);
+    common::write(&dir, "notes.txt", b"a giraffe is tall\n");
+    let with = ["-m", &model, "--projector", &projector, "--device", "cpu"];
+    let image = |file: &std::path::Path| {
+        let mut args = with.to_vec();
+        args.extend(["--image", file.to_str().unwrap()]);
+        embed(&args)
+    };
+    let r = image(&whole);
+    assert_eq!((r.err.as_str(), r.code), ("", Some(0)));
+    let r = image(&card);
+    assert_eq!(r.code, Some(3), "{}", r.err);
+    assert!(r.err.contains("card.png: "), "{}", r.err);
+    assert!(r.err.contains("no stream of DEFLATE"), "{}", r.err);
+    // a run of the index, and the one after it
+    for _ in 0..2 {
+        let mut args: Vec<&std::ffi::OsStr> = vec!["index".as_ref(), dir.as_os_str()];
+        args.extend(with.iter().map(std::ffi::OsStr::new));
+        let ceiling = top.path().to_str().unwrap();
+        let r = common::aildb_env(&args, &[("GIT_CEILING_DIRECTORIES", ceiling)]);
+        assert_eq!(r.code, Some(0), "{}", r.err);
+        let line: serde_json::Value = serde_json::from_str(r.out.lines().last().unwrap()).unwrap();
+        assert_eq!((&line["records"], &line["files"]), (&1.into(), &2.into()));
+        assert_eq!(line["skipped"][0]["path"], "card.png");
+        assert_eq!(line["skipped"].as_array().unwrap().len(), 1);
+    }
+}

@@ -97,7 +97,8 @@ impl Embedder for Fake {
     /// image. So
     /// a test writes a word after the head of a picture, and a text
     /// with that word is near it. An image whose bytes have
-    /// `unreadable-picture` is one the engine cannot read, and one
+    /// `unreadable-picture` is one the engine cannot read, as is one
+    /// that `check::unread` says is no picture, and one
     /// whose bytes have `fail-embedding` is one the model fails on,
     /// for the tests of the two.
     fn embed_images(&mut self, images: &[&[u8]]) -> Result<Vec<Vec<f32>>> {
@@ -113,6 +114,14 @@ impl Embedder for Fake {
                 return Err(Error::Image(
                     "the fake engine cannot read the image as a picture".into(),
                 ));
+            }
+            // a file that the reader of pictures of llama.cpp gives
+            // up without a reason, for its bytes: the engine of the
+            // tests asks what that engine asks then, of every image
+            if let Some(why) = super::check::unread(image) {
+                return Err(Error::Image(format!(
+                    "the fake engine cannot read the image as a picture: {why}"
+                )));
             }
             if has(image, b"fail-embedding") {
                 return Err(Error::Embedding("the fake engine was asked to fail".into()));

@@ -446,3 +446,22 @@ pub fn png_file(width: u32, height: u32, point: impl Fn(u32, u32) -> [u8; 3]) ->
     chunk(&mut out, b"IEND", &[]);
     out
 }
+
+/// A picture of PNG that is none: `png`, a file as `png_file` makes
+/// it, whose packed points begin with a block of the kind 3, which
+/// no stream of DEFLATE has. The byte after the two that begin the
+/// stream of zlib says the kind of the first block, and the sum of
+/// the chunk is computed again, so nothing but the stream is wrong.
+#[allow(dead_code)]
+pub fn png_of_no_block(png: &[u8]) -> Vec<u8> {
+    let mut out = png.to_vec();
+    // the head of 8 bytes, the chunk `IHDR` of 25, and the length
+    // and the name of the chunk `IDAT`
+    let at = 8 + 25;
+    assert_eq!(&out[at + 4..at + 8], b"IDAT");
+    let length = u32::from_be_bytes([out[at], out[at + 1], out[at + 2], out[at + 3]]) as usize;
+    out[at + 8 + 2] |= 6;
+    let sum = aildb::format::bytes::crc(&out[at + 4..at + 8 + length]);
+    out[at + 8 + length..at + 12 + length].copy_from_slice(&sum.to_be_bytes());
+    out
+}

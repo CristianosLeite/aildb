@@ -565,6 +565,45 @@ fn a_picture_that_the_engine_fails_on_once_keeps_its_record_and_is_embedded_next
     assert_eq!((same.unchanged, same.embedded, same.records), (3, 0, 3));
 }
 
+/// A picture whose bytes are no picture, of the kind for which the
+/// reader of pictures of llama.cpp gives no reason, stops no run:
+/// the engine asks the bytes, which say it (`embed::check`), and it
+/// is an image that cannot be read, as the engine of the tests has
+/// it too. Were it taken for a picture that there was no memory
+/// for, as every picture without a reason was, every run of the
+/// directory would end with status 7 and publish nothing.
+#[test]
+fn a_picture_whose_packed_points_cannot_be_unpacked_is_said_and_the_run_goes_on() {
+    use aildb::index::skipped;
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    let whole = common::png_file(64, 48, |x, y| [x as u8 * 4, y as u8 * 5, 90]);
+    std::fs::write(dir.join("card.png"), common::png_of_no_block(&whole)).unwrap();
+    std::fs::write(dir.join("notes.txt"), b"a giraffe is tall\n").unwrap();
+    let done = run(&dir, &options("fake-images:32"), &mut |_| {}).unwrap();
+    assert_eq!((done.files, done.records, done.embedded), (2, 1, 1));
+    assert_eq!((done.passed_over, done.skipped.len()), (1, 1));
+    assert_eq!(done.skipped[0].path, "card.png");
+    let reason = &done.skipped[0].reason;
+    assert!(reason.contains("no stream of DEFLATE"), "{reason}");
+    let names: Vec<String> = records(&dir).into_iter().map(|r| r.0).collect();
+    assert_eq!(names, ["notes.txt:1-1"]);
+    {
+        let index = Index::open(&dir.join(".aildb")).unwrap();
+        assert_eq!(skipped(&index.root().sections).unwrap(), done.skipped);
+    }
+    // the next run says it again and asks for nothing
+    let same = again(&dir);
+    assert_eq!((same.unchanged, same.embedded, same.records), (2, 0, 1));
+    assert_eq!(same.skipped, done.skipped);
+    // and the picture as it was before is embedded
+    std::fs::write(dir.join("card.png"), &whole).unwrap();
+    let mended = again(&dir);
+    assert_eq!((mended.changed, mended.embedded, mended.records), (1, 1, 2));
+    assert_eq!(mended.skipped.len(), 0);
+}
+
 /// The score of the record `name` for the words, which is 0 for a
 /// record that has none of them.
 fn score(dir: &Path, words: &str, name: &str) -> f32 {

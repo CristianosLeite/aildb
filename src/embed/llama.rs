@@ -254,24 +254,51 @@ impl Points {
             // cannot be read, and whoever asked is not to take it
             // for one
             if reason.as_deref() == Some("outofmem") {
-                return Err(Error::Embedding(
-                    "llama.cpp could not read an image: there was no memory for its points".into(),
-                ));
+                // also what it says of a size that it does not
+                // compute, which is of the bytes
+                return Err(match super::check::unread(image) {
+                    Some(why) => unread(&format!("its bytes are no picture that it reads: {why}")),
+                    None => Error::Embedding(
+                        "llama.cpp could not read an image: there was no memory for its points"
+                            .into(),
+                    ),
+                });
+            }
+            // a file of JPEG is first tried as one of PNG, which
+            // leaves `bad png sig`, and the reader of JPEG says
+            // `outofmem` for all the memory it is not given: that
+            // reason, still there, is of a file that it gave up
+            // without a word, as one whose scan names a part that
+            // its frame has not. It is of the bytes
+            if image.starts_with(JPEG) && said && reason.as_deref() == Some("bad png sig") {
+                return Err(unread(&match super::check::unread(image) {
+                    Some(why) => format!("its bytes are no picture that it reads: {why}"),
+                    None => "its bytes are no picture that it reads".to_string(),
+                }));
             }
             if !said {
-                return Err(Error::Embedding(
-                    "llama.cpp could not read an image: its reader gave no picture and no reason, as it does without memory"
-                        .into(),
-                ));
+                // nothing was said: no memory for what is unpacked,
+                // or one of the few files that stb_image gives up
+                // without a word, as a stream with a block of a kind
+                // that there is not. The bytes say which
+                return Err(match super::check::unread(image) {
+                    Some(why) => unread(&format!("its bytes are no picture that it reads: {why}")),
+                    None => Error::Embedding(
+                        "llama.cpp could not read an image: its reader gave no picture and no reason, as it does without memory"
+                            .into(),
+                    ),
+                });
             }
             // a few words of stb_image, as `bad png sig`. The reason
             // of a chunk of PNG that it does not know begins with the
             // four bytes of its name, which are of the file: one
-            // that is not letters, digits and blanks is not said,
+            // that is not letters, digits, blanks and `'` is not said,
             // and neither is the empty one of a file that ends where
             // a chunk would begin, whose name is read as zeros
             let said = |r: &std::borrow::Cow<str>| {
-                !r.trim().is_empty() && r.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ')
+                !r.trim().is_empty()
+                    && r.chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == ' ' || c == '\'')
             };
             return Err(unread(&match reason.filter(said) {
                 Some(reason) => format!("its bytes are no picture that it reads ({reason})"),
