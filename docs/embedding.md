@@ -80,7 +80,19 @@ another space. A prefix of the command is still put before the text,
 inside the form.
 
 A picture is made at most 576 tokens of the model: one of more
-points is made smaller for it. The time and the memory of a picture
+points is made smaller for it. `--image-tokens N` asks for another
+number, 64 to 4096, of `aildb embed` and of `aildb index`
+(`Options::image_tokens` for a program that calls the library): a
+picture of fewer points than the number is as it was, and one of
+more has another vector for another number, so the pictures of one
+index are all embedded with one number, which the index keeps
+([index.md](index.md#another-configuration)). A number that is not
+within the two bounds is refused with status 2. The bounds are not
+those of a model: llama.cpp takes the number in the place of the
+greatest that the projector of a model has of its own, and the
+projector has a least number too, which is 8 for the one that was
+run; what a number below the least of a projector gives was not
+looked at. The time and the memory of a picture
 grow with its tokens, and a picture is a run of the model of its
 own, in a context of its tokens. On 2026-12-15, on an Intel Core
 i7-12700H with 20 threads and no card (`--device cpu`), the
@@ -130,7 +142,7 @@ twice in one run had 1.0. Why is not known, and is to be looked at
 
 ```
 aildb embed -m MODEL [-p PREFIX] [--query] [-t N] [--gpu-layers N] [--device NAME]
-            [--projector FILE] [--image FILE]... [TEXT]...
+            [--projector FILE] [--image-tokens N] [--image FILE]... [TEXT]...
 ```
 
 prints the embedding of each text, a line of JSON each, in their
@@ -149,6 +161,7 @@ order, and then that of each image:
 | `--gpu-layers N` | how many layers of the model go to a graphics card, in an executable built for one; all of them if it is not given |
 | `--device NAME` | the device the model is computed on: a name that `aildb devices` prints, in either case, or `cpu`, `gpu` or `igpu` for the first device of that kind. Without it llama.cpp chooses among the devices of the executable |
 | `--projector FILE` | the projector of [a model of images](#a-model-of-images) |
+| `--image-tokens N` | the most tokens of the model that an image is made, 64 to 4096; 576 without it |
 | `--image FILE` | a picture of PNG or of JPEG to embed; it may be given more than once, and needs the projector |
 
 Without a `TEXT` and without an image each line of the standard
@@ -367,7 +380,11 @@ the name of an image that the engine cannot read, after the line of
 the image before it, and the status 7 of one that the model fails
 on: the engine of the tests takes an image whose bytes have
 `unreadable-picture` for the first and one whose bytes have
-`fail-embedding` for the second. A test that is
+`fail-embedding` for the second. It embeds of the words of an image
+the first, as many as the most tokens of an image, so the test has
+an image of 80 words with another line for `--image-tokens 64` than
+for 576 and for no option, one of two words with the same line, and
+status 2 for 63, 4097, 0 and a word. A test that is
 run by hand with a model of images, `make test-model MODEL=FILE
 PROJECTOR=FILE`, draws a red circle, a blue square and a green
 triangle as files of PNG and has each nearer the text that names it
@@ -377,6 +394,10 @@ files above. On 2026-12-16 it passed with them again, and with a
 file of the words `no picture` and a file that is the head of a
 picture of PNG and nothing after it, each of which ends the command
 with status 3, the name of the file and `could not read an image`.
+On the same day it passed with a picture of 448 by 448 points too,
+which had the same vector without the option and with
+`--image-tokens 576`, and with `--image-tokens 64` another one, of
+a cosine with the first between 0.5 and 0.9999.
 
 `tests/cli_embed.rs` runs `aildb embed` with the engine of the tests,
 which makes a vector from the words of a text and is compiled only

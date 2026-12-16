@@ -10,6 +10,9 @@ pub struct Fake {
     dimension: usize,
     /// Whether it embeds images: the model `fake-images:<dimension>`.
     images: bool,
+    /// The most words of an image that it embeds, which stand for
+    /// the tokens of a model.
+    image_tokens: u32,
 }
 
 impl Fake {
@@ -20,11 +23,23 @@ impl Fake {
             Ok(d) if (1..=4096).contains(&d) => Ok(Fake {
                 dimension: d,
                 images,
+                image_tokens: super::IMAGE_TOKENS,
             }),
             _ => Err(Error::Embedding(format!(
                 "fake:{dimension} is no model of the fake engine: the dimension is 1 to 4096"
             ))),
         }
+    }
+}
+
+impl Fake {
+    /// The engine with another number for the most tokens of an
+    /// image: it embeds the first words of an image, as many as
+    /// that, so an image of more words has another vector for
+    /// another number.
+    pub fn with_image_tokens(mut self, tokens: u32) -> Fake {
+        self.image_tokens = tokens;
+        self
     }
 }
 
@@ -72,8 +87,14 @@ impl Embedder for Fake {
         self.images
     }
 
+    fn image_tokens(&self) -> u32 {
+        self.image_tokens
+    }
+
     /// The vector of an image is that of the words its bytes have:
-    /// the runs of letters and digits of ASCII, of three or more. So
+    /// the runs of letters and digits of ASCII, of three or more, and
+    /// of the first of them alone, as many as the most tokens of an
+    /// image. So
     /// a test writes a word after the head of a picture, and a text
     /// with that word is near it. An image whose bytes have
     /// `unreadable-picture` is one the engine cannot read, and one
@@ -100,6 +121,7 @@ impl Embedder for Fake {
                 .split(|b| !b.is_ascii_alphanumeric())
                 .filter(|w| w.len() >= 3)
                 .filter_map(|w| std::str::from_utf8(w).ok())
+                .take(self.image_tokens as usize)
                 .collect();
             texts.push(words.join(" "));
         }

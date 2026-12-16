@@ -177,7 +177,36 @@ feature `static-stdcxx` the first is linked in
   of a picture of 2000 by 1500 points in a build that was not
   optimized and 256 took 15, with the same nearest text; the figure
   is a guess between a photograph, for which 256 is enough, and a
-  page of text, and no option sets it yet. Waits for review.
+  page of text. Waits for review.
+- **The most tokens of a picture are an option, 64 to 4096**
+  (2026-12-16). `--image-tokens N` of `aildb embed` and `aildb
+  index`, and `image_tokens` of `embed::Options`, `None` for 576.
+  The name is that of the parameter of llama.cpp
+  (`image_max_tokens`) without its `max`, as the other options say
+  a limit (`--lines`, `--bytes`). The bounds are guesses and of no
+  model: 64 is a picture of 224 points a side for
+  Qwen3-VL-Embedding, below which a shape is still told from
+  another and little else, and is no less than the least number that the
+  projectors of the llama.cpp of the crate 0.1.161 set for
+  themselves (1, 2, 8 and 64) but for two, of 70 and of 256; 4096
+  is half of the most tokens that a text is embedded with.
+  llama.cpp takes the number in the place of the greatest of the
+  projector and keeps the least of the projector
+  (`set_limit_image_tokens` of `clip-model.h`); what a number below
+  that least gives was not run, and nothing reads the least of a
+  projector to refuse it. The
+  number is in `embed::Options` and not a member of
+  `index::Options`: a program that makes an `index::Options` with
+  every member, as aildb-desktop does, is changed in nothing, and
+  one that makes an `embed::Options` with `..Default::default()`
+  neither. The cost is that one member of the options of the engine
+  is kept by a run where the others are not, which the comment of
+  the member says. `Embedder::image_tokens` has a body, so an
+  engine written elsewhere compiles. The engine of the tests embeds
+  the first words of an image, as many as the number. Rejected: an
+  option of the MCP server and of `search --text`, which embed no
+  picture and load the model with what the index says. Waits for
+  review.
 - **An image that cannot be read is an error of its own kind**
   (2026-12-16). `Embedder::embed_images` gives `Error::Image` for
   bytes that the engine makes no picture of, and `Error::Embedding`

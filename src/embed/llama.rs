@@ -145,16 +145,13 @@ pub struct Llama {
     /// What a model of images has: its projector, and the form its
     /// inputs are put in.
     images: Option<Images>,
+    /// The most tokens of the model that an image is made.
+    image_tokens: u32,
 }
 
 /// The line of the system that a model of images was trained with
 /// for embeddings, before what is embedded.
 const REPRESENT: &str = "Represent the user's input.";
-
-/// The most tokens of the model that an image is made: a picture of
-/// more points is made smaller for it. The time and the memory of an
-/// image grow with its tokens (`docs/embedding.md`).
-const IMAGE_TOKENS: i32 = 576;
 
 /// What stands for the input while the form of a model is made.
 const INPUT: &str = "\u{1}aildb-input\u{1}";
@@ -232,8 +229,15 @@ impl Llama {
         };
         let context = model.n_ctx_train().clamp(1, 8192);
         let threads = i32::try_from(threads).unwrap_or(i32::MAX);
+        let image_tokens = super::image_tokens(options.image_tokens)?;
         let images = match &options.projector {
-            Some(file) => Some(Llama::projector(&model, file, threads, layers == Some(0))?),
+            Some(file) => Some(Llama::projector(
+                &model,
+                file,
+                threads,
+                layers == Some(0),
+                image_tokens,
+            )?),
             None => None,
         };
         Ok(Llama {
@@ -243,11 +247,19 @@ impl Llama {
             context,
             most: context as usize,
             images,
+            image_tokens,
         })
     }
 
-    /// The projector of `model` in `file`, and the form of its chat.
-    fn projector(model: &LlamaModel, file: &Path, threads: i32, processor: bool) -> Result<Images> {
+    /// The projector of `model` in `file`, which makes an image at
+    /// most `tokens` tokens of the model, and the form of its chat.
+    fn projector(
+        model: &LlamaModel,
+        file: &Path,
+        threads: i32,
+        processor: bool,
+        tokens: u32,
+    ) -> Result<Images> {
         let name = file.display();
         let failed = |why: &dyn std::fmt::Display| {
             Error::Embedding(format!("cannot load the projector {name}: {why}"))
@@ -266,7 +278,8 @@ impl Llama {
             use_gpu: !processor,
             print_timings: false,
             n_threads: threads,
-            image_max_tokens: IMAGE_TOKENS,
+            // within `IMAGE_TOKENS_MOST`, which an `i32` holds
+            image_max_tokens: i32::try_from(tokens).unwrap_or(i32::MAX),
             ..MtmdContextParams::default()
         };
         let loading = LOADING.lock().unwrap_or_else(|e| e.into_inner());
@@ -457,6 +470,10 @@ impl Embedder for Llama {
 
     fn images(&self) -> bool {
         self.images.is_some()
+    }
+
+    fn image_tokens(&self) -> u32 {
+        self.image_tokens
     }
 
     fn embed_images(&mut self, images: &[&[u8]]) -> Result<Vec<Vec<f32>>> {

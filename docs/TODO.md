@@ -41,7 +41,6 @@ open for review.
 
 ## 6. The index of a directory
 
-- [ ] An option for the most tokens of a picture, which is 576.
 
 ### After v0.4.0
 

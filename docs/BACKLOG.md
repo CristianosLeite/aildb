@@ -443,6 +443,14 @@ What is done, under the step of `TODO.md` it was an item of.
   with status 3. A failure of the model on a picture still ends a
   run with status 7 (`docs/index.md`, `docs/embedding.md`,
   2026-12-16).
+- [x] An option for the most tokens of a picture, which was 576 for
+  every picture: `--image-tokens N` of `aildb index` and of `aildb
+  embed`, 64 to 4096, and `embed::Options::image_tokens` in the
+  library. The number is of the configuration of an index: a run
+  that names another one makes the index anew, a run that names
+  none has the one of the index, and an index that says nothing of
+  it is one of 576 (`docs/index.md`, `docs/embedding.md`,
+  2026-12-16).
 
 ## 7. The MCP server
 

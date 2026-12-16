@@ -219,6 +219,37 @@ fn a_line_for_each_image_after_the_texts() {
     assert_eq!(r.code, Some(4), "{}", r.err);
     assert!(r.err.contains("none.png"), "{}", r.err);
     assert_eq!(r.out, "");
+    // the most tokens of an image: the engine of the tests embeds
+    // that many of the words of an image, so one of more words has
+    // another vector for a smaller number, and one of fewer has not
+    let mut long = common::png_head(8, 8);
+    for i in 0..80 {
+        long.extend_from_slice(format!(" word{i} ").as_bytes());
+    }
+    let long_at = common::write(dir.path(), "long.png", &long);
+    let long_at = long_at.to_str().unwrap();
+    let with = |tokens: &[&str], file: &str| {
+        let mut args = vec!["-m", "fake-images:64"];
+        args.extend(tokens);
+        args.extend(["--image", file]);
+        let r = embed(&args);
+        assert_eq!((r.err.as_str(), r.code), ("", Some(0)));
+        r.out
+    };
+    assert_eq!(
+        with(&[], long_at),
+        with(&["--image-tokens", "576"], long_at)
+    );
+    assert_ne!(with(&[], long_at), with(&["--image-tokens", "64"], long_at));
+    assert_eq!(
+        with(&[], zebra_at),
+        with(&["--image-tokens", "64"], zebra_at)
+    );
+    // a number that is not 64 to 4096 is no argument of the command
+    for bad in ["63", "4097", "0", "many"] {
+        let r = embed(&["-m", "fake-images:64", "--image-tokens", bad, "a text"]);
+        assert_eq!((r.code, r.out.as_str()), (Some(2), ""), "{bad}");
+    }
     // an image that the engine cannot read is an input that is not
     // valid, said by its file after the lines of what was embedded
     // before it; one that the model fails on is of the engine
@@ -350,6 +381,43 @@ fn a_model_of_images() {
             }
         }
     }
+    // a picture of 448 by 448 points is 256 tokens of this model:
+    // made 64 at most it has another vector, which is still near the
+    // one of the picture as it is
+    let large = common::png_file(448, 448, |x, y| {
+        let (dx, dy) = (i64::from(x) - 224, i64::from(y) - 224);
+        if dx * dx + dy * dy < 160 * 160 {
+            [220, 20, 20]
+        } else {
+            WHITE
+        }
+    });
+    let large = common::write(dir.path(), "large.png", &large);
+    let large = large.to_str().unwrap();
+    let of = |tokens: &[&str]| {
+        let mut args = vec!["-m", &model, "--projector", &projector, "--device", "cpu"];
+        args.extend(tokens);
+        args.extend(["--image", large]);
+        let r = embed(&args);
+        assert_eq!((r.err.as_str(), r.code), ("", Some(0)));
+        let v: serde_json::Value = serde_json::from_str(r.out.trim()).unwrap();
+        let v: Vec<f64> = v["vector"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect();
+        let length = v.iter().map(|x| x * x).sum::<f64>().sqrt();
+        v.iter().map(|x| x / length).collect::<Vec<f64>>()
+    };
+    let (whole, asked, fewer) = (
+        of(&[]),
+        of(&["--image-tokens", "576"]),
+        of(&["--image-tokens", "64"]),
+    );
+    assert_eq!(whole, asked);
+    let cosine: f64 = whole.iter().zip(&fewer).map(|(a, b)| a * b).sum();
+    assert!(cosine < 0.9999 && cosine > 0.5, "{cosine}");
     // a file that is no picture, and a model without its projector
     let bad = common::write(dir.path(), "bad.png", b"no picture");
     let r = embed(&[

@@ -67,6 +67,9 @@ pub struct Options {
     pub store: Option<bool>,
     pub groups: Option<bool>,
     pub integers: Option<bool>,
+    /// How the engine is asked to run, which is not kept, but for
+    /// `image_tokens`, the most tokens of a picture: it is of the
+    /// configuration, and `None` is what the index has, or 576.
     pub engine: embed::Options,
     /// Set by whoever wants the run to end: it then ends before its
     /// next part, with what it published kept.
@@ -473,6 +476,8 @@ fn configure(old: Option<&Config>, options: &Options) -> Result<Config> {
             .clone()
             .unwrap_or_else(|| old.map(|c| kept(c).clone()).unwrap_or_default())
     };
+    let image_tokens =
+        embed::image_tokens(options.engine.image_tokens.or(old.map(|c| c.image_tokens)))?;
     Ok(Config {
         model,
         model_sha256,
@@ -481,6 +486,7 @@ fn configure(old: Option<&Config>, options: &Options) -> Result<Config> {
         projector,
         projector_bytes,
         projector_modified,
+        image_tokens,
         document_prefix: text(&options.document_prefix, |c| &c.document_prefix),
         query_prefix: text(&options.query_prefix, |c| &c.query_prefix),
         limits,
@@ -1315,7 +1321,12 @@ pub fn run_with(
     // new file needs the dimension
     let embeds = todo.iter().any(|t| t.filed.chunks > 0);
     let mut owned: Box<dyn Embedder>;
-    let given = given.filter(|g| g.model_sha256 == config.model_sha256);
+    // an engine that makes a picture another number of tokens than
+    // the index has is not one of this configuration
+    let given = given.filter(|g| {
+        g.model_sha256 == config.model_sha256
+            && (!config.images() || g.engine.image_tokens() == config.image_tokens)
+    });
     let mut engine: Option<&mut dyn Embedder> =
         match (given, embeds || matches!(held, Held::New(_))) {
             (Some(g), _) => Some(g.engine),
@@ -1711,8 +1722,13 @@ impl Texts {
     /// another model, the run loads that one, and it is then loaded
     /// here in the place of the one that was.
     pub fn refresh(&mut self, dir: &Path, engine: &embed::Options) -> Result<Summary> {
+        // a refresh asks for no other configuration than the index
+        // has, whatever the options of the engine say of a picture
         let options = Options {
-            engine: engine.clone(),
+            engine: embed::Options {
+                image_tokens: None,
+                ..engine.clone()
+            },
             ..Default::default()
         };
         let loaded = Loaded {
@@ -1732,7 +1748,9 @@ impl Texts {
             let index = Index::open(&path)?;
             state(&index.root().sections, &path)?.0
         };
-        if config.model_sha256 != self.config.model_sha256 {
+        if config.model_sha256 != self.config.model_sha256
+            || (config.images() && config.image_tokens != self.config.image_tokens)
+        {
             *self = Texts::open(dir, engine)?;
         } else {
             self.config = config;

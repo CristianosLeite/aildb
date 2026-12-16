@@ -13,6 +13,7 @@ fn config() -> Config {
         projector: String::new(),
         projector_bytes: 0,
         projector_modified: 0,
+        image_tokens: 576,
         document_prefix: "search_document: ".into(),
         query_prefix: "search_query: ".into(),
         limits: Limits {
@@ -53,6 +54,36 @@ fn a_configuration_reads_back() {
         Some("models/projector é.gguf".into())
     );
     assert_eq!(c.engine(&Default::default()).projector, None);
+    // the most tokens of a picture: 576 is not written, so that an
+    // index made before the number could be asked for reads as one
+    // of 576, and another number reads back and is given to the
+    // engine
+    assert!(v.get("image_tokens").is_none());
+    assert_eq!(with.engine(&Default::default()).image_tokens, Some(576));
+    let fewer = Config {
+        image_tokens: 256,
+        ..with.clone()
+    };
+    assert_eq!(Config::decode(&fewer.encode()).unwrap(), fewer);
+    let said: serde_json::Value = serde_json::from_slice(&fewer.encode()).unwrap();
+    assert_eq!(said["image_tokens"], 256);
+    assert_eq!(fewer.engine(&Default::default()).image_tokens, Some(256));
+    // a number that no run may ask for is of no configuration
+    for bad in [
+        serde_json::json!(63),
+        4097.into(),
+        "256".into(),
+        (-1).into(),
+    ] {
+        let mut other = said.clone();
+        other["image_tokens"] = bad;
+        assert_eq!(
+            Config::decode(other.to_string().as_bytes())
+                .unwrap_err()
+                .status(),
+            3
+        );
+    }
     // the version 2 without its projector, and a version that is
     // not known
     let mut cut = v.clone();
@@ -99,6 +130,21 @@ fn what_makes_the_records_of_an_index_others() {
     assert!(!same(|c| c.limits.lines = 10));
     assert!(!same(|c| c.limits.bytes = 500));
     assert!(!same(|c| c.store = false));
+    // the most tokens of a picture make another vector of a picture,
+    // and nothing of a model that embeds none
+    assert!(same(|c| c.image_tokens = 256));
+    let with = Config {
+        model_sha256: format!("{}+{}", "ab".repeat(32), "cd".repeat(32)),
+        projector: "projector.gguf".into(),
+        ..config()
+    };
+    let fewer = Config {
+        image_tokens: 256,
+        ..with.clone()
+    };
+    assert!(with.same_records(&with.clone()));
+    assert!(!with.same_records(&fewer));
+    assert!(!fewer.same_records(&with));
 }
 
 #[test]

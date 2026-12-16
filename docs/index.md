@@ -333,6 +333,17 @@ picture counting as 64 of them: a part of pictures and texts takes
 files for as long as the chunks of its texts and 64 for each of its
 pictures are within 1024.
 
+A picture is made at most 576 tokens of the model, and one of more
+points is made smaller for it
+([embedding.md](embedding.md#a-model-of-images)).
+`--image-tokens N` asks for another number, 64 to 4096, which the
+index keeps: a picture has another vector for another number, so
+the number is of the configuration, and a run that names another
+than the index has makes the index anew
+([another configuration](#another-configuration)). A search by text
+and the MCP server load the model with the number of the index, and
+take no option for it.
+
 A file that has the head of a picture and that the engine cannot
 make one of, as one that ends after its head or whose points are
 not those of a picture, stops no run: the engine says that it could
@@ -412,16 +423,17 @@ wrote and whose bytes the next run keeps.
 ## The command
 
 ```
-aildb index DIRECTORY [-m MODEL [--projector FILE]] [--document-prefix TEXT]
-                      [--query-prefix TEXT] [--lines N] [--bytes N] [--store on|off]
-                      [--groups on|off] [--int8 on|off] [-t N] [--gpu-layers N]
-                      [--device NAME]
+aildb index DIRECTORY [-m MODEL [--projector FILE]] [--image-tokens N]
+                      [--document-prefix TEXT] [--query-prefix TEXT] [--lines N]
+                      [--bytes N] [--store on|off] [--groups on|off] [--int8 on|off]
+                      [-t N] [--gpu-layers N] [--device NAME]
 ```
 
 | Option | Is |
 |---|---|
 | `-m`, `--model FILE` | the model, a file of GGUF. It is needed for a directory that has no index |
 | `--projector FILE` | the projector of a model that embeds images, a file of GGUF: with it [the pictures](#a-picture) of the directory are indexed. It is of the model: a run that names a model and no projector has none, and a run that names neither has those of the index |
+| `--image-tokens N` | the most tokens of the model that [a picture](#a-picture) is made, 64 to 4096; 576 in a new index. It says nothing to a model that embeds no image, which keeps it |
 | `--document-prefix TEXT` | what is put before the text of a chunk; nothing if it was never given |
 | `--query-prefix TEXT` | what is put before the words of a query |
 | `--lines N`, `--bytes N` | the most lines and the most bytes of a chunk, 1 or more and 64 to 65536 |
@@ -559,6 +571,12 @@ it would embed a text without the projector, in another space than
 the records are in. An index of a model of texts has the
 configuration that such an aildb reads.
 
+The most tokens of a picture are in the configuration only when
+they are another number than 576 (`"image_tokens"`): an index that
+says nothing of them, as every index that was made before the
+number could be asked for, is one of 576, which is what its pictures
+were embedded with, and no run makes it again for that.
+
 An index that an aildb before 0.4.0 made has the original of no
 file. The first run of this version reads each file that has
 records, and keeps its bytes if they are those the index has the
@@ -598,7 +616,8 @@ that the next run keeps it.
 The vectors and the records of an index are of its model, by the
 SHA-256 of the file and, for a model of images, that of its
 projector, of the prefix of a document, of the limits of a
-chunk and of `--store`. A run that names another of those makes the
+chunk and of `--store`, and with a model that embeds images of the
+most tokens of a picture, `--image-tokens`. A run that names another of those makes the
 index anew: every file is embedded, and the new file takes the place
 of the old one at the first part that is published. The model file
 or the projector moved elsewhere or written again with the same
@@ -802,7 +821,18 @@ projector kept for a run that names nothing, other bytes in its
 file and the model named without it as another model, and a
 projector that is not there, status 7 with the index as it was.
 `tests/index_state.rs` has the configuration of the two versions
-and the pictures that a list of the files names.
+and the pictures that a list of the files names. For the most
+tokens of a picture, the engine of the tests embeds that many of
+the words of a picture: `tests/index_image.rs` indexes a picture of
+81 words whose last word finds it at 576 and not at 64, has the run
+that asks for 64 make the index anew and the runs after it, and a
+refresh whose engine was opened with another number, keep 64 for a
+picture that is new, has an engine that was loaded before another
+run made the index anew for 576 not embed for it, 63 and 4097
+refused with status 2, and an index of a model of texts keep
+another number without a record made again. `tests/index_state.rs`
+has a configuration of 576 written without the number and read as
+one, and `tests/cli_index.rs` the option of the command.
 
 On 2026-12-15, on an Intel Core i7-12700H with 20 threads and
 `--device cpu`, the executable of `cargo build --release` of the

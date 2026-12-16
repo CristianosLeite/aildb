@@ -464,3 +464,125 @@ fn a_picture_that_the_model_fails_on_ends_the_run() {
     assert_eq!(failed.status(), 7);
     assert!(failed.to_string().starts_with("b.png: "), "{failed}");
 }
+
+/// The score of the record `name` for the words, which is 0 for a
+/// record that has none of them.
+fn score(dir: &Path, words: &str, name: &str) -> f32 {
+    let mut texts = Texts::open(dir, &Default::default()).unwrap();
+    let vector = texts.query(words).unwrap();
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    let hits = search(
+        &index,
+        &Query {
+            vector: &vector,
+            limit: 10,
+            filters: &[],
+            integers: false,
+            probes: None,
+            recall: None,
+            threads: 0,
+        },
+    )
+    .unwrap();
+    for hit in &hits {
+        let s = &index.segments()[hit.segment];
+        let records = index.records(s).unwrap();
+        if records.get(hit.record as usize).unwrap().name == name {
+            return hit.score;
+        }
+    }
+    panic!("no record {name}");
+}
+
+#[test]
+fn the_most_tokens_of_a_picture_are_of_the_configuration() {
+    use aildb::index::state::Config;
+    let tokens = |dir: &Path| {
+        let index = Index::open(&dir.join(".aildb")).unwrap();
+        let config = Config::decode(&index.root().sections["config"]).unwrap();
+        config.image_tokens
+    };
+    let asking = |model: Option<&str>, tokens: Option<u32>| Options {
+        model: model.map(str::to_string),
+        engine: aildb::embed::Options {
+            image_tokens: tokens,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let top = tempfile::tempdir().unwrap();
+    let dir = top.path().join("d");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), b"a giraffe is tall\n").unwrap();
+    // a picture of 81 words for the engine of the tests, which
+    // embeds as many of them as the most tokens of a picture: the
+    // last one is among them at 576 and not at 64
+    let mut words: Vec<String> = (0..80).map(|i| format!("filler{i}")).collect();
+    words.push("zebra".to_string());
+    let long = picture(png_head(64, 64), &words.join(" "));
+    std::fs::write(dir.join("b.png"), &long).unwrap();
+
+    // an index that is new has 576, and says nothing of it
+    let model = "fake-images:4096";
+    let done = run(&dir, &asking(Some(model), None), &mut |_| {}).unwrap();
+    assert_eq!((done.records, done.embedded, tokens(&dir)), (2, 2, 576));
+    {
+        let index = Index::open(&dir.join(".aildb")).unwrap();
+        let said: serde_json::Value =
+            serde_json::from_slice(&index.root().sections["config"]).unwrap();
+        assert!(said.get("image_tokens").is_none());
+    }
+    assert!(score(&dir, "zebra", "b.png") > 0.05);
+    // the number it has, asked for, is no other configuration
+    let same = run(&dir, &asking(None, Some(576)), &mut |_| {}).unwrap();
+    assert_eq!((same.rebuilt, same.unchanged, same.embedded), (false, 2, 0));
+    // another number is: the index is made anew, and the picture has
+    // the vector of that many tokens
+    let fewer = run(&dir, &asking(None, Some(64)), &mut |_| {}).unwrap();
+    assert_eq!((fewer.rebuilt, fewer.embedded, fewer.records), (true, 2, 2));
+    assert_eq!(tokens(&dir), 64);
+    assert!(score(&dir, "zebra", "b.png").abs() < 0.001);
+    assert!(score(&dir, "filler3", "b.png") > 0.05);
+    // a run that names none has the number of the index, also with
+    // a picture that is new, and so has a refresh, whatever the
+    // options of its engine say
+    std::fs::write(dir.join("c.png"), &long).unwrap();
+    let next = again(&dir);
+    assert_eq!((next.rebuilt, next.embedded, tokens(&dir)), (false, 1, 64));
+    assert!(score(&dir, "zebra", "c.png").abs() < 0.001);
+    std::fs::write(dir.join("d.png"), &long).unwrap();
+    let other = aildb::embed::Options {
+        image_tokens: Some(1024),
+        ..Default::default()
+    };
+    let mut texts = Texts::open(&dir, &other).unwrap();
+    let refreshed = texts.refresh(&dir, &other).unwrap();
+    assert_eq!((refreshed.rebuilt, refreshed.embedded), (false, 1));
+    assert_eq!(tokens(&dir), 64);
+    assert!(score(&dir, "zebra", "d.png").abs() < 0.001);
+    // an engine that was loaded for the index as it was is not the
+    // one of an index that another run made anew for another number
+    let back = run(&dir, &asking(None, Some(576)), &mut |_| {}).unwrap();
+    assert_eq!((back.rebuilt, tokens(&dir)), (true, 576));
+    std::fs::write(dir.join("e.png"), &long).unwrap();
+    let refreshed = texts.refresh(&dir, &other).unwrap();
+    assert_eq!((refreshed.rebuilt, refreshed.embedded), (false, 1));
+    assert!(score(&dir, "zebra", "e.png") > 0.05);
+    assert_eq!(texts.config.image_tokens, 576);
+    // a number that is not 64 to 4096 is refused, and the index stays
+    for bad in [63, 4097] {
+        let refused = run(&dir, &asking(None, Some(bad)), &mut |_| {}).unwrap_err();
+        assert_eq!(refused.status(), 2, "{refused}");
+    }
+    assert_eq!(tokens(&dir), 576);
+
+    // a model that embeds no image has the number and no vector of
+    // it: another one is kept, and no record is made again
+    let texts_dir = top.path().join("t");
+    std::fs::create_dir_all(&texts_dir).unwrap();
+    std::fs::write(texts_dir.join("a.txt"), b"a giraffe is tall\n").unwrap();
+    run(&texts_dir, &asking(Some("fake:32"), None), &mut |_| {}).unwrap();
+    let kept = run(&texts_dir, &asking(None, Some(256)), &mut |_| {}).unwrap();
+    assert_eq!((kept.rebuilt, kept.embedded), (false, 0));
+    assert_eq!(tokens(&texts_dir), 256);
+}

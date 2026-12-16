@@ -719,6 +719,27 @@ refused by the command itself.
   (the decision below, 2026-12-16). Rejected: a second index or a second
   model for the pictures, which is two files or two spaces. Waits
   for review.
+- **The most tokens of a picture are of the configuration**
+  (2026-12-16). A picture of more points than the number has
+  another vector for another number, so an index of pictures
+  embedded with two numbers would be two spaces in part. The
+  configuration has `image_tokens`; `same_records` compares it for
+  a model that embeds images, so a run that names another number
+  makes the index anew, as for another model, and a model of texts
+  keeps the number and no record is made again. It is written only
+  when it is not 576: the configuration of an index of 576 is byte
+  for byte what it was, an index made before the option reads as
+  576 without a run, and no version of the configuration is added.
+  A run that names no number has the one of the index
+  (`Options::engine.image_tokens` is `None`), a refresh of `Texts`
+  never asks for one, and an engine that was loaded with another
+  number than the index has by now is not used for the run
+  (`Embedder::image_tokens`). Rejected: to embed again the pictures
+  alone, which needs the records of the pictures told from the
+  others and a state between two numbers that a run which is ended
+  leaves; and to leave the number out of the configuration, which
+  lets two runs give one index pictures of two kinds. Waits for
+  review.
 - **A picture that the engine cannot read is one of `skipped`**
   (2026-12-16). The head of a file says a picture and its size, and
   only the engine finds that the rest is none: the run then has the
