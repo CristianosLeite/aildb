@@ -1,7 +1,7 @@
 ---
 title: Recordings and videos
 last-verified: 2026-12-18
-sources: docs/index.md, docs/media.md, docs/speech.md, src/index/speech.rs, src/index/mod.rs, src/index/state.rs, tests/index_speech.rs, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
+sources: docs/index.md, docs/media.md, docs/speech.md, src/index/video.rs, tests/index_video.rs, src/index/speech.rs, src/index/mod.rs, src/index/state.rs, tests/index_speech.rs, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
 status: current
 ---
 
@@ -165,6 +165,35 @@ the decisions and what was tried before them.
   beginning** (2026-12-18), since its records are of the index
   together. For a recording of hours that is hours lost: to keep
   what was heard is in `docs/TODO.md`.
+
+- **OpenH264 and libvpx by their crates, in the usual build**
+  (2026-12-18). `openh264` 0.9.10 compiles OpenH264 2.7.0 with the
+  crate `cc`, and `sk-vpx-sys` 0.13.0 the decoder of VP9 of libvpx
+  1.17.0: neither asks the system for a library, and the feature
+  `video` is of the default ones, as `whisper` is. Rejected: FFmpeg
+  linked in, as for the sound; the decoders as libraries of the
+  system, which an archive of a release cannot count on.
+- **A frame has the least of the times the decoder holds**
+  (2026-12-18). OpenH264 is asked for a frame when those shown
+  before it were given (`Flush::NoFlush`, and what it holds at the
+  end), since asked otherwise it gave 9 of 100 frames of a video
+  whose frames are made of later ones. It gives the frames in the
+  order they are shown and says no time of them: the times of the
+  packets it was given are kept in a set, and each frame takes the
+  least. A packet it refuses takes its own time out. `ffprobe` says
+  the same times of the videos of the tests.
+- **A picture is its planes, and the colours are made here**
+  (2026-12-18), by the numbers of BT.601 in integers, for values of
+  16 to 235 and of 0 to 255: some thirty lines, where a crate of
+  images would be a dependency for them. BT.709, which a video of
+  high definition says, is not told apart: the colours of such a
+  video are a little off, which a model of images is not known to
+  mind and was not measured.
+- **A video that is cut gives nothing** (2026-12-18). The readers of
+  MP4 and of Matroska of Symphonia refuse a file whose data end
+  before its container says, the second when it opens it. It is
+  said, tested and left: a reader of one's own for a cut file is
+  much work for a file that is broken.
 
 ## What was tried on 2026-12-18
 

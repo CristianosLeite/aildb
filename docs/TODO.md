@@ -62,9 +62,13 @@ implementation suggestions are open for review.
   one that is, and the packets that could not be decoded
   (`Sound::tracks`, `Sound::unread`): a run says a file of which
   nothing is read, since 2026-12-18 (`BACKLOG.md`).
-- [ ] Read the frames of a video: H.264 with OpenH264 and VP9, with
-  FFmpeg as what they are compared with; VP8 has no decoder that
-  compiles alone.
+- [ ] Decode VP8, which no crate compiles alone, HEVC and AV1, and
+  a video that is cut, which the readers of MP4 and of Matroska of
+  Symphonia give nothing of. The library reads the frames of H.264
+  and of VP9 since 2026-12-18 (`BACKLOG.md`, `docs/media.md`).
+- [ ] The build of OpenH264 and of libvpx on Windows and macOS, and
+  in the container of `make dist`; whether the archives of a release
+  have a decoder of H.264 in them, for the patents of it.
 - [ ] Decode Opus, which Symphonia does not, and apply the list of
   edits of a file of MP4, by which its sound of AAC is some
   hundredths of a second late.

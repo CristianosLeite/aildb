@@ -9,6 +9,7 @@ use std::path::Path;
 use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::well_known::CODEC_ID_OPUS;
 use symphonia::core::codecs::audio::{AudioCodecId, AudioDecoder};
+use symphonia::core::codecs::video::VideoCodecId;
 use symphonia::core::errors::Error as Failed;
 use symphonia::core::formats::FormatReader;
 use symphonia::core::formats::probe::Hint;
@@ -109,6 +110,27 @@ fn codec_name(id: AudioCodecId) -> String {
     match symphonia::default::get_codecs().get_audio_decoder(id) {
         Some(decoder) => decoder.codec.info.short_name.to_string(),
         None if id == CODEC_ID_OPUS => "opus".to_string(),
+        None => format!("of the number {id}"),
+    }
+}
+
+/// The name of a codec of pictures, for those a file of these
+/// containers is likely to have, or its number.
+pub fn video_codec(id: VideoCodecId) -> String {
+    use symphonia::core::codecs::video::well_known as known;
+    let named = [
+        (known::CODEC_ID_H264, "h264"),
+        (known::CODEC_ID_HEVC, "hevc"),
+        (known::CODEC_ID_VP8, "vp8"),
+        (known::CODEC_ID_VP9, "vp9"),
+        (known::CODEC_ID_AV1, "av1"),
+        (known::CODEC_ID_MPEG4, "mpeg4"),
+        (known::CODEC_ID_MPEG2, "mpeg2"),
+        (known::CODEC_ID_MJPEG, "mjpeg"),
+        (known::CODEC_ID_THEORA, "theora"),
+    ];
+    match named.iter().find(|(known, _)| *known == id) {
+        Some((_, name)) => name.to_string(),
         None => format!("of the number {id}"),
     }
 }
@@ -257,9 +279,9 @@ impl Sound {
                         chosen = Some((decoder, track.id, track.time_base));
                     }
                 }
-                Some(CodecParameters::Video(_)) => tracks.push(Track {
+                Some(CodecParameters::Video(params)) => tracks.push(Track {
                     kind: "video",
-                    codec: String::new(),
+                    codec: video_codec(params.codec),
                     read: false,
                 }),
                 _ => tracks.push(Track {

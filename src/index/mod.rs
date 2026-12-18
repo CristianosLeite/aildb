@@ -10,6 +10,8 @@ pub mod source;
 pub mod speech;
 pub mod state;
 pub mod tree;
+#[cfg(feature = "video")]
+pub mod video;
 pub mod xlsx;
 
 use std::collections::{BTreeMap, BTreeSet};

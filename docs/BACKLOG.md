@@ -480,6 +480,15 @@ What is done, under the step of `TODO.md` it was an item of.
   told to, and the library, the command and the MCP server give the
   same `source` (2026-12-18).
 
+- [x] The frames of a video, `src/index/video.rs` (the feature
+  `video`): the first track of pictures that has a decoder, H.264 by
+  OpenH264 and VP9 by the decoder of libvpx, each compiled into the
+  executable by its crate; the frames in the order they are shown,
+  each with its time of the playing, from a time that is asked for;
+  a picture as its three planes and as red, green and blue; a track
+  of VP8 or of another codec listed and said. `docs/media.md`
+  (2026-12-18).
+
 ## 7. The MCP server
 
 - [x] `aildb mcp -d DIRECTORY` and `aildb mcp -s FILE`, `src/mcp`:

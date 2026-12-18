@@ -1,0 +1,376 @@
+//! The pictures of a video: its container read by the crate
+//! `symphonia` and the frames of its first track that can be decoded
+//! given one at a time, in the order they are shown, each with its
+//! time of the playing (`docs/media.md`). H.264 is decoded by
+//! OpenH264 (the crate `openh264`, which compiles it) and VP9 by
+//! libvpx (the crate `sk-vpx-sys`, which compiles its decoder); no
+//! other source calls either.
+
+use std::collections::{BTreeSet, VecDeque};
+use std::path::Path;
+
+use openh264::OpenH264API;
+use openh264::decoder::{DecodedYUV, Decoder as H264, DecoderConfig, Flush};
+use openh264::formats::YUVSource;
+use symphonia::core::codecs::CodecParameters;
+use symphonia::core::codecs::video::well_known::{CODEC_ID_H264, CODEC_ID_VP9};
+use symphonia::core::formats::FormatReader;
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::io::MediaSourceStream;
+use symphonia::core::units::TimeBase;
+
+use super::audio::{Track, video_codec};
+
+/// A frame of a video: its three planes of 8 bits, the brightness
+/// of each point and the two of the colour, which have one value
+/// for two points each way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Picture {
+    /// When it is shown, in milliseconds of the playing.
+    pub time_ms: u64,
+    pub width: usize,
+    pub height: usize,
+    /// The width and the height of the two planes of the colour.
+    pub chroma: (usize, usize),
+    /// `width * height` values, row after row.
+    pub y: Vec<u8>,
+    pub u: Vec<u8>,
+    pub v: Vec<u8>,
+    /// Whether the values are of 0 to 255, and not of 16 to 235.
+    pub full: bool,
+}
+
+impl Picture {
+    /// The picture as red, green and blue, three bytes a point, row
+    /// after row, by the numbers of BT.601.
+    pub fn rgb(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(self.width * self.height * 3);
+        let (cw, ch) = self.chroma;
+        for row in 0..self.height {
+            let crow = (row / 2).min(ch.saturating_sub(1));
+            for column in 0..self.width {
+                let at = crow * cw + (column / 2).min(cw.saturating_sub(1));
+                let y = i32::from(self.y[row * self.width + column]);
+                let u = i32::from(self.u.get(at).copied().unwrap_or(128)) - 128;
+                let v = i32::from(self.v.get(at).copied().unwrap_or(128)) - 128;
+                // in parts of 1024
+                let (y, to) = match self.full {
+                    true => (y * 1024, [1436, -352, -731, 1815]),
+                    false => ((y - 16) * 1192, [1634, -401, -832, 2066]),
+                };
+                let part = |n: i32| ((y + n + 512) >> 10).clamp(0, 255) as u8;
+                out.push(part(to[0] * v));
+                out.push(part(to[1] * u + to[2] * v));
+                out.push(part(to[3] * u));
+            }
+        }
+        out
+    }
+}
+
+/// A plane of `width` values a row and `height` rows, taken from
+/// rows that are `stride` bytes apart; zeros where the bytes end
+/// before it does.
+fn plane(from: &[u8], stride: usize, width: usize, height: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(width * height);
+    for row in 0..height {
+        match from.get(row * stride..row * stride + width) {
+            Some(values) => out.extend_from_slice(values),
+            None => out.resize(out.len() + width, 0),
+        }
+    }
+    out
+}
+
+/// A frame that OpenH264 gave, as a picture.
+fn of_h264(yuv: &DecodedYUV, time_ms: u64) -> Picture {
+    let (width, height) = yuv.dimensions();
+    let chroma = yuv.dimensions_uv();
+    let strides = yuv.strides();
+    Picture {
+        time_ms,
+        width,
+        height,
+        chroma,
+        y: plane(yuv.y(), strides.0, width, height),
+        u: plane(yuv.u(), strides.1, chroma.0, chroma.1),
+        v: plane(yuv.v(), strides.2, chroma.0, chroma.1),
+        full: false,
+    }
+}
+
+/// The length of the length that is before each unit of a packet of
+/// H.264 in a file, and the units that are before every packet, the
+/// parameters of the sequence and of the picture, as a decoder takes
+/// them, each after `00 00 00 01`: what the record of the
+/// configuration of the track says (ISO 14496-15). Nothing for a
+/// record that ends before what it says.
+fn configuration(record: &[u8]) -> Option<(usize, Vec<u8>)> {
+    let length = usize::from(record.get(4)? & 3) + 1;
+    let mut out = Vec::new();
+    let mut at = 6;
+    let mut units = |count: usize, at: &mut usize| -> Option<()> {
+        for _ in 0..count {
+            let n = usize::from(u16::from_be_bytes([
+                *record.get(*at)?,
+                *record.get(*at + 1)?,
+            ]));
+            out.extend([0, 0, 0, 1]);
+            out.extend(record.get(*at + 2..*at + 2 + n)?);
+            *at += 2 + n;
+        }
+        Some(())
+    };
+    units(usize::from(record.get(5)? & 31), &mut at)?;
+    let pictures = usize::from(*record.get(at)?);
+    at += 1;
+    units(pictures, &mut at)?;
+    Some((length, out))
+}
+
+/// A packet of H.264 as a file has it, each unit after its length,
+/// as a decoder takes it, each after `00 00 00 01`. A unit that
+/// would end after the packet does is left out with what follows.
+fn units(packet: &[u8], length: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(packet.len() + 16);
+    let mut at = 0;
+    while let Some(head) = packet.get(at..at + length) {
+        let n = head.iter().fold(0usize, |n, b| n << 8 | usize::from(*b));
+        at += length;
+        let Some(unit) = at.checked_add(n).and_then(|end| packet.get(at..end)) else {
+            break;
+        };
+        out.extend([0, 0, 0, 1]);
+        out.extend(unit);
+        at += n;
+    }
+    out
+}
+
+enum Decoder {
+    H264 {
+        decoder: Box<H264>,
+        /// The bytes of the length before each unit of a packet.
+        length: usize,
+    },
+    Vp9(Box<sk_vpx_sys::Decoder>),
+}
+
+/// The pictures of a file that is open: the frames of its first
+/// track that has a decoder.
+pub struct Video {
+    reader: Box<dyn FormatReader>,
+    decoder: Decoder,
+    track: u32,
+    base: Option<TimeBase>,
+    tracks: Vec<Track>,
+    /// The times of the packets that were given to the decoder and
+    /// whose frame it has not given yet, each with its number among
+    /// them: a decoder gives the frames in the order they are shown,
+    /// which is that of their times and not that of their packets.
+    times: BTreeSet<(u64, u64)>,
+    fed: u64,
+    /// The frames that the decoder gave together.
+    ready: VecDeque<Picture>,
+    unread: u64,
+    cut: Option<String>,
+    ended: bool,
+}
+
+impl Video {
+    /// The file `file`, of the format `format`, or why it has no
+    /// pictures that are read.
+    pub fn open(file: &Path, format: &str) -> Result<Video, String> {
+        let mut hint = Hint::new();
+        hint.with_extension(format);
+        let source = std::fs::File::open(file).map_err(|e| format!("it cannot be opened: {e}"))?;
+        let stream = MediaSourceStream::new(Box::new(source), Default::default());
+        let reader = symphonia::default::get_probe()
+            .probe(&hint, stream, Default::default(), Default::default())
+            .map_err(|e| format!("it cannot be read as a file of {format}: {e}"))?;
+        let mut tracks = Vec::new();
+        let mut chosen = None;
+        for track in reader.tracks() {
+            let Some(CodecParameters::Video(params)) = &track.codec_params else {
+                continue;
+            };
+            let made = match (&chosen, params.codec) {
+                (Some(_), _) => None,
+                (None, CODEC_ID_H264) => params
+                    .extra_data
+                    .iter()
+                    .find_map(|extra| configuration(&extra.data))
+                    .and_then(|(length, parameters)| {
+                        // a frame is given when the frames that are
+                        // shown before it were, and not as soon as
+                        // it is decoded, which loses those
+                        let config = DecoderConfig::new().flush_after_decode(Flush::NoFlush);
+                        let mut decoder =
+                            H264::with_api_config(OpenH264API::from_source(), config).ok()?;
+                        // the parameters alone give no frame
+                        let _ = decoder.decode(&parameters);
+                        Some(Decoder::H264 {
+                            decoder: Box::new(decoder),
+                            length,
+                        })
+                    }),
+                (None, CODEC_ID_VP9) => sk_vpx_sys::Decoder::new()
+                    .ok()
+                    .map(|decoder| Decoder::Vp9(Box::new(decoder))),
+                _ => None,
+            };
+            tracks.push(Track {
+                kind: "video",
+                codec: video_codec(params.codec),
+                read: made.is_some(),
+            });
+            if let Some(decoder) = made {
+                chosen = Some((decoder, track.id, track.time_base));
+            }
+        }
+        let Some((decoder, track, base)) = chosen else {
+            let codecs: Vec<&str> = tracks.iter().map(|t| t.codec.as_str()).collect();
+            return Err(match codecs.is_empty() {
+                true => "it has no track of pictures".to_string(),
+                false => format!(
+                    "its pictures are of a codec that is not read: {}",
+                    codecs.join(", ")
+                ),
+            });
+        };
+        Ok(Video {
+            reader,
+            decoder,
+            track,
+            base,
+            tracks,
+            times: BTreeSet::new(),
+            fed: 0,
+            ready: VecDeque::new(),
+            unread: 0,
+            cut: None,
+            ended: false,
+        })
+    }
+
+    /// The tracks of pictures of the file, in their order.
+    pub fn tracks(&self) -> &[Track] {
+        &self.tracks
+    }
+
+    /// The packets of the track that could not be decoded: each is
+    /// a frame that is not given.
+    pub fn unread(&self) -> u64 {
+        self.unread
+    }
+
+    /// Why the file was not read to its end, if its container said
+    /// so.
+    pub fn cut(&self) -> Option<&str> {
+        self.cut.as_deref()
+    }
+
+    /// The next frame that is shown at `from_ms` or after, or
+    /// nothing when the video has ended. The frames before it are
+    /// decoded, since a frame is made of those before it, and are
+    /// not kept.
+    pub fn next(&mut self, from_ms: u64) -> Option<Picture> {
+        loop {
+            while let Some(picture) = self.ready.pop_front() {
+                if picture.time_ms >= from_ms {
+                    return Some(picture);
+                }
+            }
+            if self.ended {
+                return None;
+            }
+            let packet = match self.reader.next_packet() {
+                Ok(Some(packet)) => packet,
+                other => {
+                    if let Err(why) = other {
+                        self.cut = Some(why.to_string());
+                    }
+                    self.end(from_ms);
+                    continue;
+                }
+            };
+            if packet.track_id != self.track {
+                continue;
+            }
+            // a packet without a time is shown with the one before
+            let time = self
+                .base
+                .and_then(|base| base.calc_time(packet.pts))
+                .and_then(|time| u64::try_from(time.as_millis()).ok())
+                .or(self.times.last().map(|last| last.0))
+                .unwrap_or(0);
+            self.fed += 1;
+            let key = (time, self.fed);
+            self.times.insert(key);
+            match &mut self.decoder {
+                Decoder::H264 { decoder, length } => {
+                    match decoder.decode(&units(&packet.data, *length)) {
+                        Ok(Some(yuv)) => {
+                            let time = self.times.pop_first().map_or(time, |t| t.0);
+                            if time >= from_ms {
+                                self.ready.push_back(of_h264(&yuv, time));
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(_) => {
+                            self.times.remove(&key);
+                            self.unread += 1;
+                        }
+                    }
+                }
+                Decoder::Vp9(decoder) => match decoder.decode(&packet.data) {
+                    Ok(shown) => match decoder.frame().filter(|_| shown) {
+                        Some(frame) => {
+                            let time = self.times.pop_first().map_or(time, |t| t.0);
+                            if time >= from_ms {
+                                let [y, u, v] = frame.planes;
+                                self.ready.push_back(Picture {
+                                    time_ms: time,
+                                    width: y.width,
+                                    height: y.height,
+                                    chroma: (u.width, u.height),
+                                    y: plane(y.data, y.stride, y.width, y.height),
+                                    u: plane(u.data, u.stride, u.width, u.height),
+                                    v: plane(v.data, v.stride, u.width, u.height),
+                                    full: frame.full_range,
+                                });
+                            }
+                        }
+                        // a frame that is not shown, of which the
+                        // ones after it are made
+                        None => {
+                            self.times.remove(&key);
+                        }
+                    },
+                    Err(_) => {
+                        self.times.remove(&key);
+                        self.unread += 1;
+                    }
+                },
+            }
+        }
+    }
+
+    /// The video has ended: the frames that the decoder still holds
+    /// are given, those of `from_ms` and after.
+    fn end(&mut self, from_ms: u64) {
+        self.ended = true;
+        if let Decoder::H264 { decoder, .. } = &mut self.decoder
+            && let Ok(held) = decoder.flush_remaining()
+        {
+            for yuv in &held {
+                let Some((time, _)) = self.times.pop_first() else {
+                    break;
+                };
+                if time >= from_ms {
+                    self.ready.push_back(of_h264(yuv, time));
+                }
+            }
+        }
+    }
+}

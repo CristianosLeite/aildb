@@ -6,8 +6,9 @@ each passage. This page is of the reader of the sound
 of a file (`aildb::index::speech`); what is said in the samples is
 the work of [the engine of speech](speech.md), and the records of a
 recording in the index of a directory are in
-[index.md](index.md#a-recording-and-a-video). The frames of a video
-are not read.
+[index.md](index.md#a-recording-and-a-video). The library reads
+the frames of a video too (`aildb::index::video`), and no command
+does yet.
 
 ## Which file is a recording or a video
 
@@ -84,12 +85,44 @@ them, which the file says in a list of edits that Symphonia does
 not apply. Such a track is late by that much, 46 ms in the
 recording of the tests, at 22,050 samples a second.
 
-A file that ends before its container says, or that has a part its
-container cannot be read at, gives the samples up to there, and
-`Sound::cut` says why where the container said it. A file that
+A file of WAV, of MP3 or of FLAC that ends before its container
+says, or that has a part its container cannot be read at, gives
+the samples up to there, and `Sound::cut` says why where the
+container said it. A file of MP4 or of Matroska that is cut gives
+nothing: the first says why when it is asked for its first packet
+(`Sound::cut`), the second when it is opened, as a file of Ogg that
+is cut within its first pages does. A file that
 cannot be opened as its container gives none, and why: `it cannot
 be read as a file of flac: ...`. A track whose rate changes on the
 way is read up to the change.
+
+## The pictures of a video
+
+`video::Video::open(file, format)` opens a file and takes its first
+track of pictures that has a decoder, and `Video::next(from_ms)`
+gives the next frame that is shown at that time or after, as a
+`Picture`: its width and height, its time in milliseconds of the
+playing, and its three planes of 8 bits, which `Picture::rgb` gives
+as red, green and blue by the numbers of BT.601. The frames are
+given in the order they are shown, which is not that of their
+packets where a frame is made of one shown after it: the times of
+the packets that the decoder holds are kept, and a frame has the
+least of them. The frames before the time that was asked for are
+decoded, since a frame is made of those before it, and are not
+copied. One frame is held at a time.
+
+| Codec | Decoded by | In |
+|---|---|---|
+| H.264 | OpenH264 2.7.0, which the crate `openh264` 0.9.10 compiles from its sources | MP4, MOV, Matroska |
+| VP9, of 8 bits | the decoder of VP9 of libvpx 1.17.0, which the crate `sk-vpx-sys` 0.13.0 compiles from its sources | WebM, Matroska, MP4 |
+
+Both are compiled into the executable (the feature `video`, which
+is of the usual build): no library of the system is asked. **VP8,
+HEVC and AV1 are not read**: no crate compiles a decoder of VP8
+alone, and the other two have none here. A track of one is listed
+with its codec, and a file whose only pictures are such a track is
+said so: `its pictures are of a codec that is not read: vp8`.
+`Video::unread` counts the packets that the decoder refused.
 
 ## What is said in a recording
 
@@ -151,6 +184,15 @@ a passage that is all in brackets is left out
   nomic-embed-text and `ggml-tiny.bin`, and `search --text`
   gave the record of the sentence that is said, from 0 to 10500 ms,
   first for words of it.
+- `tests/index_video.rs`: the sixty frames of the videos of
+  `tests/media`, of H.264 with frames that are made of one shown
+  after them in MP4 and in Matroska, of H.264 without them in MOV,
+  and of VP9 in WebM, each of 64 by 48 points, at its time and of
+  its colour; the frame of a time; a picture as red, green and
+  blue; a track of VP8 and a recording, which have no pictures that
+  are read; and a video that is cut. The times are those `ffprobe`
+  of ffmpeg says of the packets of each file, the first frame of the
+  files of Matroska at 23 ms.
 - `tools/media-fixtures.sh` wrote the files of `tests/media` with
   ffmpeg, which no test needs. FFmpeg is what the reader is
   compared with, and is not a part of aildb.
