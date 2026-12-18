@@ -12,15 +12,15 @@ decided in `.agents/knowledge/status/open-items.md`.
 
 Search a directory in words and find a picture by what it shows, a
 range of cells in an Excel workbook or a passage in a Word document,
-alongside text files and the text of PDF pages. Start with PNG, JPEG,
-`.xlsx` and `.docx`. Keep the originals of these four formats in the
-same portable `.aildb` file so they can be recovered without the
-source directory. All processing stays local, without a daemon.
+alongside text files and the text of PDF pages. Find a passage by
+what someone says in a recording or video and a scene by what it
+shows, even in a silent video. Give the interval to play in
+aildb-desktop v0.2.0. Keep one original per indexed path in the
+portable .aildb file by default. All processing stays local, without
+a daemon.
 
-The longer-term goal is to attach any file and add readers for more
-kinds of content, including video. The items marked **v0.4.0** below
-are the work for this release. The implementation suggestions are
-open for review.
+The items marked **v0.4.0** below are work for this release. The
+implementation suggestions are open for review.
 
 ## 5. Embeddings in the process
 
@@ -39,6 +39,12 @@ open for review.
 - [ ] A model of images on a card: the projector and a picture were
   run on the processor alone.
 
+- [ ] **v0.4.0** Transcribe speech locally. Try whisper.cpp with a
+  multilingual model, including Portuguese. Give the library and
+  `aildb index` a way to select the model file separately from the
+  embedding model. Report speech and image capabilities so a caller
+  can tell which tracks can be indexed.
+
 ## 6. The index of a directory
 
 - [ ] A file that has the head of a picture and that the engine
@@ -46,6 +52,38 @@ open for review.
   does: say it among `skipped` and go on, once the engine tells a
   picture it cannot read from a failure of the model.
 - [ ] An option for the most tokens of a picture, which is 576.
+
+### Audio and video for v0.4.0
+
+- [ ] Read media through the directory extractors. Evaluate Symphonia
+  for audio and FFmpeg linked as a library for video. Start with WAV,
+  MP3, FLAC, M4A, OGG, MP4, MKV, WebM and MOV. Document the codecs
+  supported in each container. Report unreadable files and unsupported
+  tracks and continue with the tracks that can be read.
+- [ ] Give `Place` a time interval. Return the same `source` from the
+  library, CLI and MCP with path, format, modality (`speech` or
+  `visual`) and `start_ms` inclusive and `end_ms` exclusive from the
+  start of playback. Include the representative frame time for a
+  visual match. Check older indexes and update callers of the enum.
+- [ ] Split speech at sentence boundaries and pauses within the text
+  model's limits. Try overlapping passages. Embed their transcripts
+  as text and map the times of audio from a video to its playback
+  timeline. Keep the same timeline across decoding batches.
+- [ ] Sample frames periodically and at scene changes. Discard near
+  duplicates and embed representative frames with the image model.
+  Keep the interval each represents. Index speech and scenes as
+  separate records of one path so either can match on its own.
+- [ ] Reuse one attachment per path with `--store on`. Provide seekable
+  access to the original through the library without copying the
+  whole file into memory. With `--store off` keep neither transcript
+  nor media bytes. Expose the indexed file identity for local playback.
+- [ ] Process long recordings in bounded batches. Report progress by
+  stage and honor cancellation between batches. Test interruption,
+  resumption and reindexing after changes to the file, transcription
+  model, segmentation or frame sampling settings.
+- [ ] Evaluate grouping overlapping matches from one file for display.
+  Compare with individual results, keeping the best score and the
+  evidence for each match without changing exact vector search.
 
 ### After v0.4.0
 
@@ -55,10 +93,8 @@ open for review.
   PowerPoint and OpenDocument, reusing the chunk and location fields.
 - [ ] Use local OCR to extract text from pictures and scanned PDF
   pages. Keep the image path or page number with the text.
-- [ ] Transcribe audio locally and index passages with start and
-  end times.
-- [ ] Index representative video frames and the audio transcript
-  with timestamps so a result identifies a scene.
+- [ ] Search for sounds other than speech, such as music and alarms.
+- [ ] Export a matching interval as a separate media file.
 
 ## 8. The desktop interface
 
@@ -66,6 +102,16 @@ The window is the program `aildb-desktop`, in a repository of its
 own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
 
 ## 9. Measurements and evaluation
+
+- [ ] **v0.4.0** Test with simulated transcription and embeddings
+  offline. Cover speech midway through a recording, silent video,
+  two kinds of match in one video, corrupt input, both storage modes,
+  a moved index and regressions in the other readers. Compare the
+  intervals from the library, CLI and MCP with known answers.
+- [ ] **v0.4.0** Add `make eval-media` with labelled intervals and
+  reference transcripts. Measure rank, interval overlap, word error
+  rate, indexing time, peak memory and index growth with real models
+  on CPU and GPU.
 
 - [ ] A chunk of a few words that says nothing, as the headings a
   text begins with, came first for seven of 24 queries of `make
@@ -92,6 +138,11 @@ own since 2026-12-06; what is left of it is in its `docs/TODO.md`.
   4 bits, which the comparison of 2026-12-15 did not measure.
 
 ## 10. Distribution
+
+- [ ] **v0.4.0** Check codec and transcription library licences and
+  update NOTICE as required. Test the archives on Linux, Windows and
+  macOS with local models, offline and without external players,
+  decoders or services.
 
 - [ ] The release of 0.4.0: the branches of the version merged into
   `main`, the tag `v0.4.0` on the last merge and the five archives
