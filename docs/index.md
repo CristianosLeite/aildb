@@ -698,6 +698,20 @@ which fields a format has:
 | a workbook | `{"path":"prices.xlsx","format":"xlsx","sheet":"Prices","cells":"A2:F40","rows":[2,40]}` |
 | a document of Word | `{"path":"tools.docx","format":"docx","blocks":[3,7],"heading":"The tools"}`, without `heading` under none, and for rows of a table with `"table":{"number":1,"rows":[2,9]}` |
 | a picture | `{"path":"photos/sunset.png","format":"png","width":640,"height":480}`, or `jpeg` |
+| what is said in a recording or a video | `{"path":"talks/a.mp3","format":"mp3","modality":"speech","start_ms":61250,"end_ms":75000}` |
+| what a video shows | `{"path":"b.mp4","format":"mp4","modality":"visual","start_ms":3600000,"end_ms":3604000,"frame_ms":3601500}` |
+
+An interval is in milliseconds from where the file begins to play:
+`start_ms` is of it and `end_ms` is the first millisecond that is
+not, so its length is their difference and a player seeks to
+`start_ms`. `frame_ms` is the time of the frame that was embedded
+for a scene. The record has them as fields of those names, with
+`modality`, and neither `start` nor `end`; its `format` is one of
+`wav`, `mp3`, `flac`, `m4a`, `ogg`, `mp4`, `mkv`, `webm` and `mov`.
+Since 2026-12-18 the library, the command and the MCP server say
+such a record so; no reader gives one yet ([What is not done
+yet](#what-is-not-done-yet)). `tests/index_interval.rs` has the
+object and the line of each.
 
 `format` is the reader that gave the record, and `text` for every
 text whatever its `language` is: a file that has the name of a PDF
@@ -712,6 +726,10 @@ directory has no `source`. The object has no byte of the file: the
 file itself is [the original](#the-original-of-a-file) of `path`.
 
 ## What is not done yet
+
+A recording and a video are not read yet: a file of one is passed
+over as a file that is no text. The place of their records is
+there ([The source of a result](#the-source-of-a-result)).
 
 A PDF file gives no record for a page that is a picture of text, and
 a picture is not read for the letters it shows. A picture inside a

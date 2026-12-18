@@ -33,7 +33,50 @@ pub enum Place {
     /// A picture, which is one chunk without a text: its width and
     /// its height in points. `start` and `end` of the chunk are 1.
     Picture { width: u32, height: u32 },
+    /// An interval of a recording or of a video, in milliseconds
+    /// from where it begins to play: `start_ms` is of the interval
+    /// and `end_ms` is the first that is not. `frame_ms` is of a
+    /// scene alone, the time of the frame that was embedded for it.
+    /// `start` and `end` of the chunk are not said of it.
+    Interval {
+        modality: Modality,
+        start_ms: u64,
+        end_ms: u64,
+        frame_ms: Option<u64>,
+    },
 }
+
+/// What of a recording or of a video a record is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Modality {
+    /// What is said in the interval: the record is of its words.
+    Speech,
+    /// What is shown in the interval: the record is of one frame.
+    Visual,
+}
+
+impl Modality {
+    /// As a record and a `source` say it: `speech` or `visual`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Modality::Speech => "speech",
+            Modality::Visual => "visual",
+        }
+    }
+
+    /// The modality of that name.
+    pub fn named(name: &str) -> Option<Modality> {
+        [Modality::Speech, Modality::Visual]
+            .into_iter()
+            .find(|m| m.name() == name)
+    }
+}
+
+/// The formats of a recording and of a video, as a record says one
+/// as its `language` and a `source` as its `format`.
+pub const MEDIA: [&str; 9] = [
+    "wav", "mp3", "flac", "m4a", "ogg", "mp4", "mkv", "webm", "mov",
+];
 
 /// What a reader gives of a file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

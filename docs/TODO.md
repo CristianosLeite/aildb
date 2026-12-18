@@ -60,11 +60,11 @@ implementation suggestions are open for review.
   MP3, FLAC, M4A, OGG, MP4, MKV, WebM and MOV. Document the codecs
   supported in each container. Report unreadable files and unsupported
   tracks and continue with the tracks that can be read.
-- [ ] Give `Place` a time interval. Return the same `source` from the
-  library, CLI and MCP with path, format, modality (`speech` or
-  `visual`) and `start_ms` inclusive and `end_ms` exclusive from the
-  start of playback. Include the representative frame time for a
-  visual match. Check older indexes and update callers of the enum.
+- [ ] Compare the `source` of an interval from the library, the
+  CLI and MCP for records that a run made, beside an index that an
+  older aildb made. `Place` has the interval since 2026-12-18
+  (`BACKLOG.md`); aildb-desktop matches every variant and gets an
+  arm for it.
 - [ ] Split speech at sentence boundaries and pauses within the text
   model's limits. Try overlapping passages. Embed their transcripts
   as text and map the times of audio from a video to its playback

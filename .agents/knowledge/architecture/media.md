@@ -1,0 +1,96 @@
+---
+title: Recordings and videos
+last-verified: 2026-12-18
+sources: docs/index.md, docs/TODO.md, src/index/source.rs, src/index/extract.rs, tests/index_interval.rs
+status: current
+---
+
+# Recordings and videos
+
+What was chosen for the recordings and the videos of version 0.4.0,
+from 2026-12-18. It waits for review. The work is the items of
+`docs/TODO.md` under "Audio and video for v0.4.0"; this page has
+the decisions and what was tried before them.
+
+- **The place of a record is an interval in milliseconds**
+  (2026-12-18). `extract::Place::Interval` and
+  `source::Place::Interval` have a modality, `speech` or `visual`,
+  `start_ms`, which is of the interval, `end_ms`, the first
+  millisecond that is not, and for a scene `frame_ms`, the time of
+  the frame that was embedded. They are from where the file begins
+  to play, so that a player seeks to `start_ms` as it is. The
+  record has them as fields of those names with `modality`, and
+  neither `start` nor `end`: a line and a block are counted, a time
+  is not, and a filter `start_ms>60000` reads as what it is. Its
+  name is `<path>:<modality>:<start_ms>-<end_ms>`, so that what is
+  said and what is shown in one interval of one file are two names.
+  `source::of` takes a record for an interval when its `language`
+  is one of `extract::MEDIA` and it says a modality; a record of
+  another language that has such a field is what its other fields
+  say. Rejected: seconds as a fraction, which a binary64 does not
+  keep as it was written; the interval in `start` and `end`, which
+  every other format has as numbers that are counted from 1; an end
+  that is of the interval, which makes the length `end - start + 1`
+  and two intervals that follow one another differ by one.
+- **`Place` has a variant more, and a program that matches every
+  variant is changed** (2026-12-18). aildb-desktop does, in
+  `src/work.rs`: it is changed when it names a revision of the
+  engine that has the variant, which its `docs/TODO.md` plans for
+  0.2.0. `docs/install.md` says it among what a program changes.
+
+## What was tried on 2026-12-18
+
+On Linux x86-64, with programs that are not in the repository, on
+files that `ffmpeg` wrote. Nothing of it is a dependency yet: each
+is added by the commit that first uses it.
+
+- **whisper.cpp and llama.cpp in one executable.** The crate
+  `whisper-rs` 0.16.0 compiles whisper.cpp with the ggml it
+  carries, 0.9.5, and `llama-cpp-2` 0.1.161 compiles llama.cpp
+  with ggml 0.26.0: the two do not link, the linker names every
+  function of ggml twice. A program with two ggml of different
+  versions under one set of names would not be sound if it linked.
+  `llama-cpp-sys-2` installs the headers of its ggml and says
+  where, `DEP_LLAMA_GGML_CMAKE_DIR`, for this. The source of
+  whisper.cpp 1.8.3 that is no ggml is three files
+  (`src/whisper.cpp`, `src/whisper-arch.h`, `include/whisper.h`):
+  compiled with those headers and linked with the ggml of
+  llama.cpp, with a few functions of C written beside them so that
+  no structure of whisper.cpp is laid out in Rust, it transcribed
+  the sample `jfk.wav` of whisper.cpp with the model `ggml-tiny`
+  in a program that had started llama.cpp too. So the engine of
+  speech can be in the executable that is distributed, with one
+  ggml. What it costs: the three files are kept in the repository
+  and are of a version of whisper.cpp that compiles with the ggml
+  of the llama.cpp in use, which a change of either may end.
+- **Symphonia 0.6.1 reads the containers, with the packets of a
+  video.** It found the format of WAV, MP3, FLAC, M4A, OGG, MP4,
+  MOV, MKV and WebM, and decoded PCM, MP3, FLAC, AAC and Vorbis to
+  the end of each file. It has no decoder of Opus: a track of Opus,
+  which most files of WebM have, is listed with its codec and
+  gives no sample. Since 0.6 a track of a video is listed too,
+  with its codec (H.264, VP8, VP9), its size and the configuration
+  of the decoder (`avcC`), and its packets come with their time,
+  so no second reader of MP4 or of Matroska is needed.
+- **OpenH264 decodes H.264, compiled from its source.** The crate
+  `openh264` 0.9.10 (BSD-2-Clause) compiles the library with `cc`
+  and needs no assembler. With the flush after each packet that is
+  its default it decoded only a stream without B-frames; with
+  `Flush::NoFlush` and one flush at the end it decoded every frame
+  of streams of the profiles Baseline, Main and High that `libx264`
+  wrote. A packet of MP4 and of Matroska has each NAL unit after
+  its length and is rewritten with start codes, after the SPS and
+  the PPS of `avcC`.
+- **libvpx: VP9 compiles alone, VP8 has no crate that does.** The
+  crates that bind libvpx (`env-libvpx-sys`, `vpx-sys`,
+  `media-codec-vpx-sys`) link a library of the system, which an
+  archive of aildb cannot count on. `sk-vpx-sys` 0.13.0 carries the
+  VP9 decoder of libvpx 1.17.0 and compiles it with `cc`, without
+  `configure`, `make` or an assembler, and decoded every frame of a
+  stream that `libvpx-vp9` wrote; it leaves VP8 out. `vp9-src`
+  builds VP9 alone too, with the build of libvpx. So VP9 can be in
+  the executable, and VP8 waits for a build of libvpx that is
+  written here or for another decoder.
+- **FFmpeg is what the others are compared with.** It wrote the
+  samples and counted their frames (`ffprobe -count_frames`). It
+  is not linked and not started by aildb.

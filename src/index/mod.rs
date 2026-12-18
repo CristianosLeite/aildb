@@ -696,6 +696,12 @@ impl Part<'_, '_> {
                     None => format!("{}:{}-{}", path, c.start, c.end),
                     // a picture was a record above
                     Some(Place::Picture { .. }) => continue,
+                    Some(Place::Interval {
+                        modality,
+                        start_ms,
+                        end_ms,
+                        ..
+                    }) => format!("{path}:{}:{start_ms}-{end_ms}", modality.name()),
                     Some(Place::Cells { sheet, cells }) => format!("{path}:{sheet}!{cells}"),
                     Some(Place::Blocks { table: None, .. }) => {
                         format!("{}:{}-{}", path, c.start, c.end)
@@ -705,13 +711,31 @@ impl Part<'_, '_> {
                         ..
                     }) => format!("{}:{}-{}:{first}-{last}", path, c.start, c.end),
                 };
-                let mut record = Record::new(name)
-                    .with("path", Value::Text(path.to_string()))
-                    .with("start", Value::Integer(c.start as i64))
-                    .with("end", Value::Integer(c.end as i64))
-                    .with("language", Value::Text(f.language.to_string()));
+                let mut record = Record::new(name).with("path", Value::Text(path.to_string()));
+                // an interval is said in milliseconds, and has
+                // neither lines nor blocks
+                if !matches!(place, Some(Place::Interval { .. })) {
+                    record = record
+                        .with("start", Value::Integer(c.start as i64))
+                        .with("end", Value::Integer(c.end as i64));
+                }
+                record = record.with("language", Value::Text(f.language.to_string()));
                 match place {
                     None | Some(Place::Picture { .. }) => {}
+                    Some(Place::Interval {
+                        modality,
+                        start_ms,
+                        end_ms,
+                        frame_ms,
+                    }) => {
+                        record = record
+                            .with("modality", Value::Text(modality.name().to_string()))
+                            .with("start_ms", Value::Integer(*start_ms as i64))
+                            .with("end_ms", Value::Integer(*end_ms as i64));
+                        if let Some(frame_ms) = frame_ms {
+                            record = record.with("frame_ms", Value::Integer(*frame_ms as i64));
+                        }
+                    }
                     Some(Place::Cells { sheet, cells }) => {
                         record = record
                             .with("sheet", Value::Text(sheet.clone()))

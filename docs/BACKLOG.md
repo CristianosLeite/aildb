@@ -435,6 +435,15 @@ What is done, under the step of `TODO.md` it was an item of.
   leaves the pictures out, counts them (`images_skipped`) and
   indexes the texts (`docs/index.md`, 2026-12-15).
 
+- [x] The place of a record that is an interval of a recording or
+  of a video: `Place::Interval`, with the modality `speech` or
+  `visual`, `start_ms`, which is of it, `end_ms`, the first
+  millisecond that is not, from where the file begins to play, and
+  for a scene `frame_ms`; the fields of those names in the place of
+  `start` and `end`, the name `<path>:<modality>:<start>-<end>`, and
+  the object and the line of `source` (2026-12-18). No reader gives
+  such a record yet.
+
 ## 7. The MCP server
 
 - [x] `aildb mcp -d DIRECTORY` and `aildb mcp -s FILE`, `src/mcp`:
