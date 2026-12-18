@@ -79,10 +79,12 @@ implementation suggestions are open for review.
   sentence where a chunk is full within one. The chunks are cut at
   pauses and at the bytes of a chunk since 2026-12-18
   (`BACKLOG.md`).
-- [ ] Sample frames periodically and at scene changes. Discard near
-  duplicates and embed representative frames with the image model.
-  Keep the interval each represents. Index speech and scenes as
-  separate records of one path so either can match on its own.
+- [ ] Index the scenes of a video with a model of images that is
+  one, and say what it finds: the engine of the tests embedded them
+  on 2026-12-18 (`BACKLOG.md`). Measure the three numbers by which a
+  scene ends on videos that are filmed, and whether BT.709 is to be
+  told from BT.601. Count the videos of an index without a model of
+  images, as the pictures are counted.
 - [ ] Provide seekable access to the original through the library
   without copying the whole file into memory. Expose the indexed
   file identity for local playback. A recording has one attachment

@@ -6,6 +6,8 @@ pub mod chunk;
 pub mod docx;
 pub mod extract;
 pub mod picture;
+#[cfg(feature = "video")]
+pub mod scene;
 pub mod source;
 pub mod speech;
 pub mod state;
@@ -570,7 +572,8 @@ struct Todo {
     /// batch.
     media: Option<&'static str>,
     /// Whether it is a recording or a video that is not heard, since
-    /// the index has no model of speech.
+    /// the index has no model of speech; a video may be read for
+    /// its scenes all the same.
     recording: bool,
     new: bool,
     /// Whether it is read in parts when it is embedded: `chunks` is
@@ -588,6 +591,7 @@ impl Todo {
             chunks,
             places: &self.places,
             sha256: &self.filed.sha256,
+            images: &[],
         }
     }
 
@@ -605,6 +609,23 @@ impl Todo {
             chunks,
             places,
             sha256: &self.filed.sha256,
+            images: &[],
+        }
+    }
+
+    /// These scenes of it, a video of the format `format`, each
+    /// with its interval and its frame.
+    #[cfg(feature = "video")]
+    fn seen<'a>(
+        &'a self,
+        format: &'static str,
+        chunks: &'a [Chunk],
+        places: &'a [Place],
+        images: &'a [Vec<u8>],
+    ) -> Of<'a> {
+        Of {
+            images,
+            ..self.heard(format, chunks, places)
         }
     }
 }
@@ -660,6 +681,9 @@ struct Of<'a> {
     /// picture is read again when it is embedded, and is embedded
     /// only if it has that sum.
     sha256: &'a str,
+    /// For the scenes of a video, the frame of each chunk as a file
+    /// of PNG, which is what is embedded of it; empty otherwise.
+    images: &'a [Vec<u8>],
 }
 
 /// The pictures of a list of files that have no record because the
@@ -701,6 +725,11 @@ fn summed(file: &Path) -> std::io::Result<(u64, String)> {
     let sum = from.sum.finalize();
     Ok((bytes, sum.iter().map(|b| format!("{b:02x}")).collect()))
 }
+
+/// The scenes of a video that are embedded and written together,
+/// each with its frame: 16, as the pictures of a batch are.
+#[cfg(feature = "video")]
+const SCENES: usize = BATCH / PICTURE;
 
 /// What a picture counts as among the chunks of a batch: a run
 /// publishes after 16 pictures or so, since a picture takes a model
@@ -769,6 +798,8 @@ impl Part<'_, '_> {
         // for each record, the path and the sum of a picture, and
         // nothing for a chunk of text
         let mut pictures: Vec<Option<(&str, &str)>> = Vec::with_capacity(count);
+        // and the path and the frame of a scene of a video
+        let mut frames: Vec<Option<(&str, &[u8])>> = Vec::with_capacity(count);
         for f in files {
             let path = f.path;
             for (i, c) in f.chunks.iter().enumerate() {
@@ -785,9 +816,17 @@ impl Part<'_, '_> {
                     );
                     texts.push(&c.text);
                     pictures.push(Some((path, f.sha256)));
+                    frames.push(None);
                     continue;
                 }
                 pictures.push(None);
+                frames.push(match place {
+                    Some(Place::Interval {
+                        modality: Modality::Visual,
+                        ..
+                    }) => f.images.get(i).map(|frame| (path, frame.as_slice())),
+                    _ => None,
+                });
                 let name = match place {
                     None => format!("{}:{}-{}", path, c.start, c.end),
                     // a picture was a record above
@@ -865,8 +904,15 @@ impl Part<'_, '_> {
             if told(self.stop) {
                 return Ok(false);
             }
-            let got = match pictures[at] {
-                Some((path, sum)) => {
+            let got = match (frames[at], pictures[at]) {
+                (Some((path, frame)), _) => {
+                    at += 1;
+                    engine.embed_images(&[frame]).map_err(|e| match e {
+                        Error::Embedding(why) => Error::Embedding(format!("{path}: {why}")),
+                        other => other,
+                    })?
+                }
+                (None, Some((path, sum))) => {
                     // the bytes of the picture as the file has them
                     // now: other bytes than were read are no picture
                     // of this run, which the next one reads
@@ -892,9 +938,13 @@ impl Part<'_, '_> {
                         }
                     }
                 }
-                None => {
+                (None, None) => {
                     let mut end = at;
-                    while end < records.len() && end - at < TEXTS && pictures[end].is_none() {
+                    while end < records.len()
+                        && end - at < TEXTS
+                        && pictures[end].is_none()
+                        && frames[end].is_none()
+                    {
                         end += 1;
                     }
                     let prefixed: Vec<String> = texts[at..end]
@@ -1271,9 +1321,14 @@ pub fn run_with(
         let mut unheard = false;
         if let Some(kind) = recording {
             format = kind;
-            if config.speech() {
-                // its bytes are summed and not held; what is said in
-                // it is heard when its turn comes
+            // a video is read for its scenes too, by a model of
+            // images, in an executable that decodes one
+            let shown =
+                cfg!(feature = "video") && config.images() && !audio::RECORDINGS.contains(&kind);
+            unheard = !config.speech();
+            if config.speech() || shown {
+                // its bytes are summed and not held; what is said
+                // and shown in it is read when its turn comes
                 match summed(&file) {
                     Ok((bytes, sum)) => {
                         filed.bytes = bytes;
@@ -1288,11 +1343,9 @@ pub fn run_with(
                     }
                     Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
                 }
-            } else {
-                // it is counted, and has no sum: nothing is read of
-                // it but its first bytes
-                unheard = true;
             }
+            // otherwise it is counted, and has no sum: nothing is
+            // read of it but its first bytes
         } else if skipped.is_some() {
             // it has no sum, so the next run that finds it with
             // another length or time reads its first bytes again
@@ -1648,9 +1701,16 @@ pub fn run_with(
                 continue;
             }
             let mut written = 0u64;
-            match audio::Sound::open(&file, format) {
-                Err(why) => unread = Some(why),
-                Ok(mut sound) => {
+            // why its sound, and its pictures, gave nothing
+            let mut whys: Vec<String> = Vec::new();
+            let sound = match config.speech() {
+                true => Some(audio::Sound::open(&file, format)),
+                false => None,
+            };
+            match sound {
+                None => {}
+                Some(Err(why)) => whys.push(why),
+                Some(Ok(mut sound)) => {
                     // the model of speech is loaded for the first
                     // recording that is heard
                     let engine = match &mut hearer {
@@ -1723,9 +1783,75 @@ pub fn run_with(
                         break 'run;
                     }
                     written += some.len() as u64;
+                    if written == 0
+                        && let Some(why) = sound.cut()
+                    {
+                        whys.push(format!("its sound is not read to its end: {why}"));
+                    }
                 }
             }
-            // one in which nothing is said, or that cannot be read
+            #[cfg(feature = "video")]
+            if config.images() && !audio::RECORDINGS.contains(&format) {
+                match video::Video::open(&file, format) {
+                    Err(why) => whys.push(why),
+                    Ok(mut film) => {
+                        let mut some: Vec<Chunk> = Vec::new();
+                        let mut at_ms: Vec<Place> = Vec::new();
+                        let mut frames: Vec<Vec<u8>> = Vec::new();
+                        let before = written;
+                        let whole =
+                            scene::scenes(&mut film, options.stop.as_deref(), &mut |scene| {
+                                some.push(Chunk {
+                                    start: 0,
+                                    end: 0,
+                                    text: String::new(),
+                                });
+                                at_ms.push(Place::Interval {
+                                    modality: Modality::Visual,
+                                    start_ms: scene.start_ms,
+                                    end_ms: scene.end_ms,
+                                    frame_ms: Some(scene.frame_ms),
+                                });
+                                frames.push(scene.png);
+                                if some.len() < SCENES {
+                                    return Ok(true);
+                                }
+                                let went = part.add(
+                                    &[t.seen(format, &some, &at_ms, &frames)],
+                                    &mut summary,
+                                    progress,
+                                )?;
+                                written += some.len() as u64;
+                                some.clear();
+                                at_ms.clear();
+                                frames.clear();
+                                Ok(went)
+                            })?;
+                        if !whole
+                            || (!some.is_empty()
+                                && !part.add(
+                                    &[t.seen(format, &some, &at_ms, &frames)],
+                                    &mut summary,
+                                    progress,
+                                )?)
+                        {
+                            summary.stopped = true;
+                            break 'run;
+                        }
+                        written += some.len() as u64;
+                        if written == before
+                            && let Some(why) = film.cut()
+                        {
+                            whys.push(format!("its pictures are not read to their end: {why}"));
+                        }
+                    }
+                }
+            }
+            // one in which nothing is said or shown, or of which
+            // nothing can be read, which is said with why
+            if written == 0 && !whys.is_empty() {
+                unread = Some(whys.join("; "));
+            }
             summary.passed_over += u64::from(written == 0);
             let mut filed = t.filed.clone();
             filed.chunks = written;

@@ -489,6 +489,17 @@ What is done, under the step of `TODO.md` it was an item of.
   of VP8 or of another codec listed and said. `docs/media.md`
   (2026-12-18).
 
+- [x] The scenes of a video as records, `src/index/scene.rs`: in an
+  index whose model embeds an image, a frame of a video is looked
+  at each half second, a scene ends at a cut, where the picture has
+  become another, or each half minute if it is no longer the one
+  the scene began with, and each scene is a record `visual` with
+  its interval and the time of the frame that was embedded, a file
+  of PNG of at most 768 points a side. The records of what is said
+  in the same video are beside them, and either is found alone; a
+  video without a sound has its scenes, and one of which neither is
+  read is said with why of each (2026-12-18).
+
 ## 7. The MCP server
 
 - [x] `aildb mcp -d DIRECTORY` and `aildb mcp -s FILE`, `src/mcp`:

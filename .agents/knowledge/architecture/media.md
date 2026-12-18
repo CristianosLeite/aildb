@@ -1,7 +1,7 @@
 ---
 title: Recordings and videos
 last-verified: 2026-12-18
-sources: docs/index.md, docs/media.md, docs/speech.md, src/index/video.rs, tests/index_video.rs, src/index/speech.rs, src/index/mod.rs, src/index/state.rs, tests/index_speech.rs, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
+sources: docs/index.md, docs/media.md, docs/speech.md, src/index/scene.rs, tests/index_scene.rs, src/embed/fake.rs, src/index/video.rs, tests/index_video.rs, src/index/speech.rs, src/index/mod.rs, src/index/state.rs, tests/index_speech.rs, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
 status: current
 ---
 
@@ -194,6 +194,41 @@ the decisions and what was tried before them.
   before its container says, the second when it opens it. It is
   said, tested and left: a reader of one's own for a cut file is
   much work for a file that is broken.
+
+- **A scene by how the values of a frame are spread**
+  (2026-12-18): sixteen parts of the range for each of the three
+  planes, compared by the sum of their differences, at a frame each
+  half second. It needs nothing but the planes the decoder gives,
+  costs a pass over the frame, and tells a cut from a picture that
+  moves, which changes where its values are and not how many are of
+  each. Rejected: the difference of two frames point by point,
+  which a camera that moves makes large; and a model of images
+  asked for every frame that is looked at, which is a second or
+  more each. The numbers 0.35, 0.5 and 0.1 were chosen on the
+  videos of the tests alone.
+- **A picture that stands still is one scene** (2026-12-18). A
+  scene of half a minute is cut only if its picture is no longer
+  the one it began with: a slide that is shown for ten minutes is
+  one record and not twenty of the same vector.
+- **The frame a second into the scene, as a file of PNG**
+  (2026-12-18). The engine takes the bytes of a picture file
+  (`embed_images`), so a frame is written as one, by
+  `picture::written` with the crate `flate2`, which the reader of
+  a workbook has in the executable already; no crate of images is
+  added. A side of at most 768 points, since a model of images
+  makes its own picture smaller than that, and a frame of 4K is 24
+  MiB of points for nothing.
+- **A video has the records its index has the models for**
+  (2026-12-18), speech and scenes apart under one path and one
+  original. A video without a sound is among `skipped` only in an
+  index that could have nothing else of it. It is counted as
+  `speech_skipped` in an index without a model of speech also when
+  it has its scenes, since the count says what was not heard.
+- **The engine of the tests names the colour of a PNG**
+  (2026-12-18). It embedded the words in the bytes of an image,
+  and a frame that a codec made has none: for a file of PNG whose
+  points it can read it adds the name of the nearest of nine
+  colours, so that a test finds the red scene by the word.
 
 ## What was tried on 2026-12-18
 

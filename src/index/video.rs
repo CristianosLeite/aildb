@@ -172,6 +172,9 @@ pub struct Video {
     fed: u64,
     /// The frames that the decoder gave together.
     ready: VecDeque<Picture>,
+    /// The times of the last frame that the decoder gave and of
+    /// the one before it.
+    shown: (Option<u64>, Option<u64>),
     unread: u64,
     cut: Option<String>,
     ended: bool,
@@ -247,6 +250,7 @@ impl Video {
             times: BTreeSet::new(),
             fed: 0,
             ready: VecDeque::new(),
+            shown: (None, None),
             unread: 0,
             cut: None,
             ended: false,
@@ -268,6 +272,18 @@ impl Video {
     /// so.
     pub fn cut(&self) -> Option<&str> {
         self.cut.as_deref()
+    }
+
+    /// Until when the last frame that was decoded is shown, in
+    /// milliseconds: its time and the time between it and the frame
+    /// before it, or a millisecond for a video of one frame; 0
+    /// before any frame.
+    pub fn ends_ms(&self) -> u64 {
+        match self.shown {
+            (Some(last), Some(before)) => last + last.saturating_sub(before).max(1),
+            (Some(last), None) => last + 1,
+            _ => 0,
+        }
     }
 
     /// The next frame that is shown at `from_ms` or after, or
@@ -312,6 +328,7 @@ impl Video {
                     match decoder.decode(&units(&packet.data, *length)) {
                         Ok(Some(yuv)) => {
                             let time = self.times.pop_first().map_or(time, |t| t.0);
+                            self.shown = (Some(time), self.shown.0);
                             if time >= from_ms {
                                 self.ready.push_back(of_h264(&yuv, time));
                             }
@@ -327,6 +344,7 @@ impl Video {
                     Ok(shown) => match decoder.frame().filter(|_| shown) {
                         Some(frame) => {
                             let time = self.times.pop_first().map_or(time, |t| t.0);
+                            self.shown = (Some(time), self.shown.0);
                             if time >= from_ms {
                                 let [y, u, v] = frame.planes;
                                 self.ready.push_back(Picture {
@@ -367,6 +385,7 @@ impl Video {
                 let Some((time, _)) = self.times.pop_first() else {
                     break;
                 };
+                self.shown = (Some(time), self.shown.0);
                 if time >= from_ms {
                     self.ready.push_back(of_h264(yuv, time));
                 }

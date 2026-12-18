@@ -6,9 +6,9 @@ each passage. This page is of the reader of the sound
 of a file (`aildb::index::speech`); what is said in the samples is
 the work of [the engine of speech](speech.md), and the records of a
 recording in the index of a directory are in
-[index.md](index.md#a-recording-and-a-video). The library reads
-the frames of a video too (`aildb::index::video`), and no command
-does yet.
+[index.md](index.md#a-recording-and-a-video). It is also of the
+frames of a video (`aildb::index::video`) and of its scenes
+(`aildb::index::scene`), which a model of images embeds.
 
 ## Which file is a recording or a video
 
@@ -124,6 +124,39 @@ with its codec, and a file whose only pictures are such a track is
 said so: `its pictures are of a codec that is not read: vp8`.
 `Video::unread` counts the packets that the decoder refused.
 
+## The scenes of a video
+
+`scene::scenes` looks at a frame each half second (`STEP_MS`) and
+tells it from another by how its values are spread: for the
+brightness and for each of the two planes of the colour, how many
+of them are in each sixteenth of the range. Two frames are as far
+apart as half the sum of the differences of those parts, the mean
+of the three planes, from 0 for the same spread to 1 for nothing in
+common.
+
+A scene ends, and the next begins at that frame, where
+
+- a frame is more than 0.35 from the one before it, a cut, or
+- it is more than 0.5 from the first of the scene, which has become
+  another without a cut, or
+- the scene is of 30 seconds (`MOST_MS`) and the frame is 0.1 or
+  more from its first.
+
+So a picture that stands still is one scene, however long, and one
+that changes slowly is cut each half minute. Where a scene begins
+and ends is known to the half second. The three numbers were chosen
+and were measured on nothing but the videos of the tests.
+
+Of each scene one frame is given: the first that is looked at a
+second after the scene began, since a scene may begin within a
+change, or its first if it is shorter. It is given as a file of
+PNG, which the model of images of the index embeds as it does a
+picture of a directory: a frame of more than 768 points a side
+(`SIDE`) is made smaller in its proportion, each point the mean of
+those it is of. Two frames are held, the one that is looked at and
+the one of the scene, and every frame of the video is decoded,
+since a frame is made of those before it.
+
 ## What is said in a recording
 
 `speech::hear` gives the engine of speech the sound a minute at a
@@ -193,6 +226,17 @@ a passage that is all in brackets is left out
   are read; and a video that is cut. The times are those `ffprobe`
   of ffmpeg says of the packets of each file, the first frame of the
   files of Matroska at 23 ms.
+- `tests/index_scene.rs`, with the engines of the tests, in which
+  a frame of PNG is near the name of its colour: the three scenes of
+  the videos of `tests/media`, each of two seconds, with the frame a
+  second after it began, of H.264 and of VP9; a picture that stands
+  still for 65 seconds as one scene; a frame of 1920 by 1080 points
+  made one of 768 by 432; a directory in an index with a model of
+  images and one of speech, where words find a scene by its colour
+  and a passage by what is said, in one video; an index with one of
+  the two models, and with neither; a video of VP8 and one that is
+  cut, said with why of the sound and of the pictures; and a run
+  that is told to end while it reads the scenes.
 - `tools/media-fixtures.sh` wrote the files of `tests/media` with
   ffmpeg, which no test needs. FFmpeg is what the reader is
   compared with, and is not a part of aildb.
@@ -201,7 +245,9 @@ a passage that is all in brackets is left out
   MOV, MKV and WebM with a video in them that ffmpeg had written,
   and decoded their sound of AAC and of Vorbis to its end; no test
   of the repository reads such a file yet.
-- Not checked: a recording in Portuguese, a model of speech larger
+- Not checked: a model of images that is one, and what it makes
+  of a frame; a video whose picture changes slowly, and one of an
+  hour; a recording in Portuguese, a model of speech larger
   than `tiny`, a process that is killed while it hears, a recording
   of hours, ADPCM and A-law, ALAC, HE-AAC,
   a file of MP4 whose `moov` is at its end, and a file that says a

@@ -362,7 +362,11 @@ that is one (`docs/TODO.md`, step 9).
 
 A file that is a recording or a video by its name and its first
 bytes ([media.md](media.md#which-file-is-a-recording-or-a-video)) is
-read for what is said in it, in an index that has a model of speech
+read for what is said in it and, a video, for what it shows: the
+two are records of their own, each found without the other.
+
+It is read for what is said in it in an index that has a model of
+speech
 (`--speech-model FILE`, a file of whisper.cpp:
 [speech.md](speech.md)). Its sound is heard a minute at a time, the
 passages that follow one another are one chunk, of at most the
@@ -380,11 +384,37 @@ of the playing, the end not of it, and it has no lines:
 | `start_ms`, `end_ms` | the interval, integers |
 | data | what was said, unless `--store off` |
 
+A video is read for what it shows in an index whose model embeds
+an image (`--projector FILE`), as [a picture](#a-picture) is. A
+frame of it is looked at each half second, a scene ends where the
+picture is another ([media.md](media.md#the-scenes-of-a-video)),
+and each scene is a record whose vector is the one the model gives
+of one frame of it, in the space the texts are in:
+
+| Record | Is |
+|---|---|
+| name | `films/visit.mp4:visual:2000-4000` |
+| `path`, `language` | the path of the file, and its format: `mp4`, `mkv`, `webm` or `mov` |
+| `modality` | `visual` |
+| `start_ms`, `end_ms` | the interval in which the scene is shown, the end not of it |
+| `frame_ms` | when the frame that was embedded is shown |
+| data | empty |
+
+So a video has what its index has the models for:
+
+| The index has | A recording gives | A video gives |
+|---|---|---|
+| a model of speech and one of images | what is said | what is said and its scenes |
+| a model of speech | what is said | what is said |
+| a model of images | nothing, counted as `speech_skipped` | its scenes, and is counted as `speech_skipped` too |
+| neither | nothing, counted | nothing, counted |
+
 The file is never read whole: its bytes are summed as they are
 read, and a recording of hours takes the memory of a minute of its
-sound. Its records are of the index together, when the last of
-them is written, and a run that is ended before leaves none of
-them: the next run hears the file from its beginning.
+sound and of two frames. Its records are of the index together,
+when the last of them is written, and a run that is ended before
+leaves none of them: the next run reads the file from its
+beginning.
 
 **The model of speech is of the recordings alone.** It is kept in
 the index as the model is, by the SHA-256 of its file, and is no
@@ -397,11 +427,15 @@ is not read beyond its first bytes: the line of a run counts such
 files as `speech_skipped`, and the list of the files names them
 (`"recordings"`).
 
-A recording that cannot be read as its container, and one whose
-sound is of a codec that is not read, as Opus, is among `skipped`
-with why, and the run goes on. One in which nothing is said has no
-record, as a text of blank lines has none. The pictures of a video
-are not read ([What is not done yet](#what-is-not-done-yet)).
+A file of which nothing is read is among `skipped` with why, and
+the run goes on: one that cannot be read as its container, one
+whose sound is of a codec that is not read, as Opus, and in an
+index that has a model of speech alone a video without a sound. A
+video says why of its sound and of its pictures, with `; ` between
+them, where neither gave a record: `it has no track of sound; its
+pictures are of a codec that is not read: vp8`. A file of which
+one of the two is read is not among them. One in which nothing is
+said has no record, as a text of blank lines has none.
 
 The configuration of an index that has a model of speech is of the
 version 3, which an aildb before 0.4.0 refuses: it would read a
@@ -782,10 +816,11 @@ file itself is [the original](#the-original-of-a-file) of `path`.
 
 ## What is not done yet
 
-A video is read for what is said in it and not for what it shows:
-its frames are not decoded, and no record is of a scene, whose
-place is there ([The source of a result](#the-source-of-a-result)).
-Opus is not decoded. The language of a recording is the one its
+Opus, VP8, HEVC and AV1 are not decoded, and a video that is cut
+gives nothing ([media.md](media.md)). A video in an index without
+a model of images is not counted as a picture without one is. The
+tracks of a file that are not read are not said where another of
+them is. The language of a recording is the one its
 model hears, and no option names it. A chunk of speech does not
 overlap the one before it.
 

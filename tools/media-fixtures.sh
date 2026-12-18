@@ -46,4 +46,7 @@ film $h264 -profile:v baseline -map_metadata -1 "$out/silent.mov"
 # shellcheck disable=SC2086
 film $heard -c:v libvpx-vp9 -pix_fmt yuv420p -b:v 0 -crf 40 -g 30 -c:a libvorbis -q:a 0 -map_metadata -1 "$out/scenes.webm"
 film -t 1 -c:v libvpx -b:v 100k -map_metadata -1 "$out/vp8.webm"
+# and a picture that stands still for 65 seconds, two frames a second
+ffmpeg -hide_banner -loglevel error -y -bitexact -threads 1 -f lavfi -i "color=c=yellow:s=64x48:r=2:d=65" \
+	-c:v libvpx-vp9 -pix_fmt yuv420p -b:v 0 -crf 40 -g 60 -map_metadata -1 "$out/still.webm"
 ls -l "$out"
