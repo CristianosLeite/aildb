@@ -32,10 +32,13 @@ sha2 = "0.11.3"
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [features]
-default = ["llama"]
+default = ["llama", "whisper"]
 # the embedding engine: llama.cpp built from its sources and linked in,
 # with its library that reads a picture for a model of images (mtmd)
 llama = ["dep:llama-cpp-2", "dep:llama-cpp-sys-2", "llama-cpp-2/mtmd"]
+# the engine of speech: whisper.cpp compiled from vendor/whisper.cpp by
+# build.rs and linked with the ggml of llama.cpp, which it needs
+whisper = ["llama", "dep:cc"]
 # a graphics card for the engine; each needs the toolkit of its name
 cuda = ["llama", "llama-cpp-2/cuda"]
 vulkan = ["llama", "llama-cpp-2/vulkan"]
@@ -49,6 +52,9 @@ fake-embedder = []
 # stop points for the tests of a writer that is killed; no part of the
 # executable that is distributed
 failpoints = []
+
+[build-dependencies]
+cc = { version = "1.2.0", optional = true }
 
 [profile.release]
 lto = "thin"

@@ -39,11 +39,14 @@ implementation suggestions are open for review.
 - [ ] A model of images on a card: the projector and a picture were
   run on the processor alone.
 
-- [ ] **v0.4.0** Transcribe speech locally. Try whisper.cpp with a
-  multilingual model, including Portuguese. Give the library and
-  `aildb index` a way to select the model file separately from the
-  embedding model. Report speech and image capabilities so a caller
-  can tell which tracks can be indexed.
+- [ ] **v0.4.0** Transcribe a recording in Portuguese with a
+  multilingual model, and one larger than `tiny`. Give `aildb index`
+  a way to select the speech model file separately from the embedding
+  model. Report speech and image capabilities so a caller can tell
+  which tracks can be indexed. The library has the engine since
+  2026-12-18 (`BACKLOG.md`, `docs/speech.md`).
+- [ ] The engine of speech on a graphics card, and its build on
+  Windows and macOS with the C++ compiler of each.
 
 ## 6. The index of a directory
 

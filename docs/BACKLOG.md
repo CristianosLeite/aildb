@@ -302,6 +302,16 @@ What is done, under the step of `TODO.md` it was an item of.
   2, which an aildb before 0.4.0 refuses (`docs/index.md`,
   2026-12-15).
 
+- [x] The engine of speech, `src/transcribe/`: the trait
+  `Transcriber`, which is given samples of 16 kHz and gives the
+  passages that are said with their times in milliseconds;
+  whisper.cpp 1.8.3 as its engine, three files in
+  `vendor/whisper.cpp` that `build.rs` compiles with the headers of
+  the ggml of llama.cpp and links with it, so that the executable
+  has one ggml (the feature `whisper`, on by default); and the
+  engine of the tests, `fake-speech:`, in which a tone is a word.
+  `docs/speech.md` (2026-12-18).
+
 ## 6. The index of a directory
 
 - [x] The files of a directory, `src/index/tree.rs`: those git lists

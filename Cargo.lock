@@ -42,6 +42,7 @@ name = "aildb"
 version = "0.4.0"
 dependencies = [
  "calamine",
+ "cc",
  "clap",
  "crc32fast",
  "libc",

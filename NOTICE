@@ -18,6 +18,13 @@ domain or, at the choice of whoever takes it, under a licence that asks
 for no notice. llama.cpp is distributed under the MIT License, and
 whoever passes on such an executable passes on this notice with it:
 
+An executable built with the feature whisper, which is on unless it is
+turned off, has in it whisper.cpp (https://github.com/ggml-org/whisper.cpp),
+compiled from the three files of its version 1.8.3 that are in
+vendor/whisper.cpp, beside its licence, and linked with the tensor
+library of llama.cpp. whisper.cpp is distributed under the MIT License
+too, by the same authors, and the notice that follows is of both:
+
 MIT License
 
 Copyright (c) 2023-2026 The ggml authors

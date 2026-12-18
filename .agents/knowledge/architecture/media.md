@@ -1,7 +1,7 @@
 ---
 title: Recordings and videos
 last-verified: 2026-12-18
-sources: docs/index.md, docs/TODO.md, src/index/source.rs, src/index/extract.rs, tests/index_interval.rs
+sources: docs/index.md, docs/speech.md, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
 status: current
 ---
 
@@ -37,6 +37,51 @@ the decisions and what was tried before them.
   `src/work.rs`: it is changed when it names a revision of the
   engine that has the variant, which its `docs/TODO.md` plans for
   0.2.0. `docs/install.md` says it among what a program changes.
+
+- **The engine of speech is whisper.cpp, compiled here with the
+  ggml of llama.cpp** (2026-12-18). What the trial below found is
+  what `build.rs` does: the three files of whisper.cpp 1.8.3 that
+  are no ggml are in `vendor/whisper.cpp`, as their tag has them,
+  and are compiled with `cc` against the headers that
+  `llama-cpp-sys-2` installs. The feature `whisper` is on by
+  default, since the engine links and runs in the executable that
+  has llama.cpp, and it needs `llama`, whose ggml it computes with.
+  The version is the one that `whisper-rs` 0.16.0 carries, which
+  compiled with ggml 0.26.0 as it is; `v1.9.6` includes headers of
+  other files of its own and was not taken. Rejected: the crate
+  `whisper-rs`, which does not link beside llama.cpp;
+  `llama-cpp-sys-2` with `system-ggml` and the ggml of whisper.cpp,
+  which is 0.9.5 where llama.cpp is written for 0.26.0; a second executable for speech, which is a program
+  that is started, where aildb is one executable; and a library
+  that is loaded, which an archive would carry beside the
+  executable.
+- **Rust calls functions of C that are written here, and no
+  structure of whisper.cpp** (2026-12-18). `shim.cpp` fills
+  `whisper_full_params` from `whisper_full_default_params` and
+  gives the segments back as numbers and a text. The parameters of
+  whisper.cpp are a structure of some forty members that changes
+  between versions: laid out in Rust by hand it would be wrong
+  silently after a change of the files, and generated bindings
+  need `bindgen` for one header. Rejected: the bindings that
+  `whisper-rs-sys` generates, which come with its build of ggml.
+- **A trait between the engine and everything else, and an engine
+  of the tests in which a tone is a word** (2026-12-18).
+  `Transcriber::transcribe` takes samples of 16 kHz and gives
+  passages with their times, as `Embedder` is between llama.cpp and
+  the rest. The engine of the tests, `fake-speech:`, hears a tone
+  of `n` times 100 Hz as the word `n` and 300 ms of silence as the
+  end of a passage, in tenths of a second: a test writes a sine and
+  knows the words and the times, through any reader and any
+  change of the rate that keeps the pitch. Rejected: an engine that
+  reads the words from a file beside the recording, which tests
+  nothing of the samples a reader gives. It is behind the feature
+  `fake-embedder`, with the engine of the embeddings.
+- **What is no speech is no passage** (2026-12-18). The tokens
+  that are no speech are suppressed, and a segment that is one note
+  between brackets or parentheses is dropped, so that silence gives
+  nothing to embed. Each call has no context of the one before, so
+  that what a file gives does not depend on which file was read
+  before it.
 
 ## What was tried on 2026-12-18
 
