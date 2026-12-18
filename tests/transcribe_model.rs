@@ -1,6 +1,8 @@
 //! The engine of speech with a model file of whisper.cpp, and what
 //! the executable that is distributed says without the engine of the
-//! tests.
+//! tests. It is compiled with the engine alone (the feature
+//! `whisper`).
+#![cfg(feature = "whisper")]
 
 use aildb::error::Error;
 use aildb::transcribe::{self, Options, RATE};
@@ -24,7 +26,6 @@ fn wav(bytes: &[u8]) -> Vec<f32> {
 /// A model file that is not there is an error of the file, and a
 /// file that is no model is one of the engine: neither ends the
 /// process.
-#[cfg(feature = "whisper")]
 #[test]
 fn a_file_that_is_no_model() {
     let dir = tempfile::tempdir().unwrap();
@@ -54,7 +55,6 @@ fn the_engine_of_the_tests_is_not_built_in() {
 /// `AILDB_TEST_SPEECH` a WAV file of 16 kHz, one channel and 16 bits
 /// in which someone speaks: the passages have words, their times are
 /// in their order and within the recording, and silence gives none.
-#[cfg(feature = "whisper")]
 #[test]
 #[ignore = "needs AILDB_TEST_SPEECH_MODEL and AILDB_TEST_SPEECH"]
 fn speech_is_transcribed_with_its_times() {

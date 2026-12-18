@@ -21,41 +21,84 @@ pub const WORDS: [&str; 24] = [
 const WINDOW: usize = RATE as usize / 10;
 /// The windows of silence that end a passage: 300 ms.
 const PAUSE: usize = 3;
-/// Below this a window is silence: the root of the mean square.
-const QUIET: f32 = 0.01;
+/// Below this a window is silence: the root of the mean square. A
+/// tone of a test is ten times as loud, and what a codec leaves
+/// around one is not.
+const QUIET: f32 = 0.05;
+/// A sample this far from zero is loud: a fifth of a tone of a test.
+const LOUD: f32 = 0.1;
 
 pub struct Fake;
 
-/// The word of a window, or nothing for silence: by how often its
-/// samples change their sign, which a tone of `f` Hz does `2 f` times
-/// a second.
-fn word(window: &[f32]) -> Option<usize> {
-    let power: f32 = window.iter().map(|s| s * s).sum::<f32>() / window.len() as f32;
-    if power.sqrt() < QUIET {
+/// What a window is heard as.
+enum Heard {
+    Silence,
+    /// The tone of a word, in at least three of its quarters.
+    Word(usize),
+    /// A sound that is no one tone: a tone that begins or ends in
+    /// the window, or two of them. It is of a passage, and adds no
+    /// word to it.
+    Other,
+}
+
+/// The tone of a part of a window, as the word it is, by how often
+/// its samples go from loud on one side of zero to loud on the
+/// other, which a tone of `f` Hz does `2 f` times a second, counted
+/// from the first time to the last. What is not loud is not counted,
+/// so that what a codec leaves in silence is no tone.
+fn tone(part: &[f32]) -> Option<usize> {
+    let mut changes = Vec::new();
+    let mut side = 0i8;
+    for (i, s) in part.iter().enumerate() {
+        let now = match *s {
+            s if s > LOUD => 1,
+            s if s < -LOUD => -1,
+            _ => continue,
+        };
+        if side != 0 && now != side {
+            changes.push(i);
+        }
+        side = now;
+    }
+    let (first, last) = (*changes.first()?, *changes.last()?);
+    if last == first {
         return None;
     }
-    let crossings = window
-        .windows(2)
-        .filter(|pair| (pair[0] < 0.0) != (pair[1] < 0.0))
-        .count();
-    // 20 crossings of a window for each 100 Hz
-    let tone = (crossings as f32 / 20.0).round() as usize;
+    let hz = (changes.len() - 1) as f32 * RATE as f32 / (2.0 * (last - first) as f32);
+    let tone = (hz / 100.0).round() as usize;
     (1..=WORDS.len()).contains(&tone).then(|| tone - 1)
+}
+
+fn heard(window: &[f32]) -> Heard {
+    let power: f32 = window.iter().map(|s| s * s).sum::<f32>() / window.len() as f32;
+    if power.sqrt() < QUIET {
+        return Heard::Silence;
+    }
+    let quarters: Vec<Option<usize>> = window.chunks(WINDOW / 4).map(tone).collect();
+    for word in quarters.iter().flatten() {
+        if quarters.iter().filter(|q| **q == Some(*word)).count() >= 3 {
+            return Heard::Word(*word);
+        }
+    }
+    Heard::Other
 }
 
 impl Transcriber for Fake {
     /// A passage is the words of the tones that follow one another
     /// without a pause of 300 ms, each tone once however long it is,
     /// with a full stop after them. Its time is that of its windows,
-    /// so it begins and ends at a tenth of a second.
+    /// so it begins and ends at a tenth of a second. A sound in
+    /// which no word is heard is no passage.
     fn transcribe(&mut self, samples: &[f32]) -> Result<Vec<Segment>> {
         let mut out = Vec::new();
         // the passage that is heard: its first window, the window
-        // after its last tone, its words and its last tone
-        let mut heard: Option<(usize, usize, Vec<usize>)> = None;
+        // after its last sound, and its words
+        let mut passage: Option<(usize, usize, Vec<usize>)> = None;
         let mut last = None;
-        let mut close = |heard: &mut Option<(usize, usize, Vec<usize>)>| {
-            if let Some((first, end, words)) = heard.take() {
+        let mut close = |passage: &mut Option<(usize, usize, Vec<usize>)>| {
+            if let Some((first, end, words)) = passage.take()
+                && !words.is_empty()
+            {
                 let text: Vec<&str> = words.iter().map(|w| WORDS[*w]).collect();
                 out.push(Segment {
                     start_ms: first as u64 * 100,
@@ -66,28 +109,31 @@ impl Transcriber for Fake {
         };
         for (i, window) in samples.chunks(WINDOW).enumerate() {
             // what is left after the last whole window is not heard
-            let tone = match window.len() == WINDOW {
-                true => word(window),
-                false => None,
+            let sound = match window.len() == WINDOW {
+                true => heard(window),
+                false => Heard::Silence,
             };
-            match tone {
-                Some(w) => {
-                    let passage = heard.get_or_insert_with(|| (i, i, Vec::new()));
-                    if last != Some(w) {
-                        passage.2.push(w);
-                    }
-                    passage.1 = i + 1;
-                    last = Some(w);
-                }
-                None => {
+            match sound {
+                Heard::Silence => {
                     last = None;
-                    if heard.as_ref().is_some_and(|h| i + 1 - h.1 >= PAUSE) {
-                        close(&mut heard);
+                    if passage.as_ref().is_some_and(|p| i + 1 - p.1 >= PAUSE) {
+                        close(&mut passage);
                     }
+                }
+                Heard::Other => {
+                    passage.get_or_insert_with(|| (i, i, Vec::new())).1 = i + 1;
+                }
+                Heard::Word(w) => {
+                    let open = passage.get_or_insert_with(|| (i, i, Vec::new()));
+                    if last != Some(w) {
+                        open.2.push(w);
+                    }
+                    open.1 = i + 1;
+                    last = Some(w);
                 }
             }
         }
-        close(&mut heard);
+        close(&mut passage);
         Ok(out)
     }
 }

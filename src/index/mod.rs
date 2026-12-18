@@ -1,6 +1,7 @@
 //! The index of a directory: the file `.aildb` in it, made and
 //! refreshed from the files of the directory (`docs/index.md`).
 
+pub mod audio;
 pub mod chunk;
 pub mod docx;
 pub mod extract;

@@ -9,6 +9,14 @@ and of the crates that Cargo.lock names, each under its own licence.
 When a crate asks that its notice go with an executable, the notice is
 added to this file in the commit that adds the crate.
 
+An executable of aildb has in it the crates of Symphonia
+(https://github.com/pdeljanov/Symphonia), which read the containers and
+decode the sound of a recording, as crates.io published their version
+0.6.1 and with no change. They are distributed under the Mozilla Public
+License, version 2.0 (https://www.mozilla.org/MPL/2.0/): their source is
+at that address and at crates.io, under the names that Cargo.lock has
+of them.
+
 An executable built with the feature llama, which is on unless it is
 turned off, has in it llama.cpp (https://github.com/ggml-org/llama.cpp),
 compiled from the sources that the crate llama-cpp-sys-2 carries, with

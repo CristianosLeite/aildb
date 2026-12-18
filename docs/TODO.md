@@ -58,11 +58,17 @@ implementation suggestions are open for review.
 
 ### Audio and video for v0.4.0
 
-- [ ] Read media through the directory extractors. Evaluate Symphonia
-  for audio and FFmpeg linked as a library for video. Start with WAV,
-  MP3, FLAC, M4A, OGG, MP4, MKV, WebM and MOV. Document the codecs
-  supported in each container. Report unreadable files and unsupported
-  tracks and continue with the tracks that can be read.
+- [ ] Read media through the directory extractors: a run that
+  takes a recording or a video, says the files that cannot be read
+  and the tracks that are not, and goes on with the tracks that can
+  be. The library reads the sound of each of the nine formats since
+  2026-12-18 (`BACKLOG.md`, `docs/media.md`).
+- [ ] Read the frames of a video: H.264 with OpenH264 and VP9, with
+  FFmpeg as what they are compared with; VP8 has no decoder that
+  compiles alone.
+- [ ] Decode Opus, which Symphonia does not, and apply the list of
+  edits of a file of MP4, by which its sound of AAC is some
+  hundredths of a second late.
 - [ ] Compare the `source` of an interval from the library, the
   CLI and MCP for records that a run made, beside an index that an
   older aildb made. `Place` has the interval since 2026-12-18

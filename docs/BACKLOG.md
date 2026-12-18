@@ -454,6 +454,15 @@ What is done, under the step of `TODO.md` it was an item of.
   the object and the line of `source` (2026-12-18). No reader gives
   such a record yet.
 
+- [x] The sound of a recording or of a video, `src/index/audio.rs`:
+  the format of a file by its name and its first bytes, for WAV,
+  MP3, FLAC, M4A, Ogg, MP4, MOV, MKV and WebM; the containers and the
+  codecs of the crate `symphonia`, Opus not among them; the first
+  track that has a decoder as samples of one channel at 16 kHz, a
+  part at a time, on the time of the playing, with silence where a
+  packet could not be decoded; the tracks listed with their codec;
+  and what a file that is cut gives. `docs/media.md` (2026-12-18).
+
 ## 7. The MCP server
 
 - [x] `aildb mcp -d DIRECTORY` and `aildb mcp -s FILE`, `src/mcp`:

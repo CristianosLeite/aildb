@@ -1,7 +1,7 @@
 ---
 title: Recordings and videos
 last-verified: 2026-12-18
-sources: docs/index.md, docs/speech.md, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
+sources: docs/index.md, docs/media.md, docs/speech.md, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
 status: current
 ---
 
@@ -82,6 +82,45 @@ the decisions and what was tried before them.
   nothing to embed. Each call has no context of the one before, so
   that what a file gives does not depend on which file was read
   before it.
+
+- **Symphonia reads the containers and decodes the sound**
+  (2026-12-18). It is in Rust and compiled into the executable, on
+  every platform, with nothing of the system: `symphonia` 0.6.1,
+  with the features of the nine formats and no other. It is under
+  the MPL 2.0, which asks that the source of its files be at hand:
+  `NOTICE` says where. Rejected for the sound: FFmpeg linked in,
+  which is a build of C for five archives and a licence that
+  depends on how it was configured, where Symphonia covers all but
+  Opus.
+- **The samples are sampled again here, with no crate**
+  (2026-12-18). A sinc under a window of Hann, cut at half the lower
+  rate, in `audio.rs`: some sixty lines, which feed on parts of any
+  length and give the same samples whatever the parts are, as a
+  test shows. Rejected: the crate `rubato`, a dependency with its
+  own for one function; and taking every nth sample, which makes a
+  tone above 8 kHz one that was never there.
+- **A sample is at its time of the playing whatever was lost**
+  (2026-12-18). Silence is put where a packet says a time after the
+  samples that came, so that the place of a sample is its time and
+  an interval of a record needs no table. The time of a packet with
+  what its decoder trims from its start is taken, since a decoder
+  of Vorbis and of MP3 drops what the encoder put before the sound.
+- **The format is the name and the bytes, both** (2026-12-18), as
+  for every other reader: a text named `.mp3` is a text, and a
+  recording with another name is passed over. Twelve bytes are
+  asked for, where the other readers ask for eight, since a WAV
+  file says what it is at the ninth.
+- **The recordings of the tests are kept, and a script wrote them**
+  (2026-12-18). No test can write MP3, AAC or Vorbis without an
+  encoder: `tests/media` has five files of a few kilobytes, and
+  `tools/media-fixtures.sh` is how ffmpeg wrote them. A WAV file is
+  written by the test that reads it.
+- **The engine of speech of the tests hears by quarters of a
+  window** (2026-12-18). A codec leaves a little sound around a
+  tone and may move it by some hundredths of a second: a window is
+  a word where three of its four quarters are that tone, counted
+  between samples that are loud, and a window that is loud and no
+  one tone is of the passage and adds no word.
 
 ## What was tried on 2026-12-18
 

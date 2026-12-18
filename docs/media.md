@@ -1,0 +1,116 @@
+# Recordings and videos
+
+aildb reads a recording for what is said in it, with the time of
+each passage. This page is of the reader of the sound, which the
+library has since 2026-12-18 (`aildb::index::audio`); what is said
+in the samples is the work of [the engine of speech](speech.md).
+No command reads a recording yet: `aildb index` passes such a file
+over ([index.md](index.md#what-is-not-done-yet)), and the frames of
+a video are not read.
+
+## Which file is a recording or a video
+
+`audio::format` says the format of a file by its name and its first
+12 bytes, both: the name ends as the format and the bytes begin as
+its container. A name alone, or bytes alone, say none.
+
+| Format | The name ends with | The file begins with |
+|---|---|---|
+| `wav` | `.wav` | `RIFF`, and `WAVE` from the ninth byte |
+| `mp3` | `.mp3` | `ID3`, or a frame of MPEG audio, whose first eleven bits are set |
+| `flac` | `.flac` | `fLaC` |
+| `m4a` | `.m4a` | a box of ISO base media: `ftyp`, `moov`, `mdat`, `free`, `wide` or `skip` from the fifth byte |
+| `ogg` | `.ogg`, `.oga` | `OggS` |
+| `mp4` | `.mp4`, `.m4v` | a box, as `m4a` |
+| `mov` | `.mov` | a box, as `m4a` |
+| `mkv` | `.mkv` | the four bytes of EBML, `1A 45 DF A3` |
+| `webm` | `.webm` | the same |
+
+The names are in either case. The format is what a record says as
+its `language` and a `source` as its `format`
+([index.md](index.md#the-source-of-a-result)).
+
+## The containers and the codecs
+
+The containers and the decoders are those of the crate `symphonia`
+0.6.1, in Rust, compiled into the executable: no program is started
+and no library of the system is asked.
+
+| Container | Codecs of sound that are read |
+|---|---|
+| WAV | PCM of 8 to 32 bits and of binary32 and binary64, A-law and mu-law, ADPCM of Microsoft and of IMA |
+| MP3 | MPEG audio layer 3 |
+| FLAC | FLAC |
+| MP4, M4A and MOV | AAC of low complexity, ALAC, MP3, FLAC, PCM |
+| Ogg | Vorbis, FLAC |
+| Matroska and WebM | Vorbis, AAC, MP3, FLAC, ALAC, PCM |
+
+**Opus is not read.** Symphonia has no decoder of it, and it is
+the codec of most files of WebM and of many of Ogg. Its track is
+listed with its codec, and a file whose only sound is such a track
+is said so: `its sound is of a codec that is not read: opus`.
+
+## What is read of a file
+
+`Sound::open(file, format)` opens a file, lists its tracks
+(`Sound::tracks`: `audio`, `video` or `other`, and for one of sound
+its codec and whether it is the one that is read) and takes the
+first track of sound that has a decoder. `Sound::read(most, out)`
+adds at least `most` samples to `out`, or what is left, and says
+whether more may come. The file is read as its samples are asked
+for and is never held whole: a caller that asks for a minute at a
+time holds a minute.
+
+The samples are of one channel, the mean of the channels of the
+track, at 16,000 a second, which is what the engine of speech
+takes. A track of another rate is sampled again here, with no
+crate: each sample is a sum of those around its time under a sinc
+that is cut at half the lower of the two rates, within a window of
+Hann of 16 zeros on each side. So what 16 kHz cannot carry is taken
+out before it is sampled, and is not heard as a lower tone.
+
+**The time is that of the playing.** The first sample is the time
+0 of the file. A packet says its time, and where that is more than
+a hundredth of a second after the samples that came, silence is
+put between: for a track that begins after the file does, and in
+the place of a packet that could not be decoded (`Sound::unread`
+counts them). A sample `n` is therefore at `n / 16` milliseconds of
+the playing, whatever was lost before it.
+
+One thing is not exact: the sound of AAC in a file of MP4 begins
+with the samples that its encoder put before it, 1024 or 2112 of
+them, which the file says in a list of edits that Symphonia does
+not apply. Such a track is late by that much, 46 ms in the
+recording of the tests, at 22,050 samples a second.
+
+A file that ends before its container says, or that has a part its
+container cannot be read at, gives the samples up to there, and
+`Sound::cut` says why where the container said it. A file that
+cannot be opened as its container gives none, and why: `it cannot
+be read as a file of flac: ...`. A track whose rate changes on the
+way is read up to the change.
+
+## What was checked
+
+- `tests/index_audio.rs`: the format by the name and the bytes; a
+  WAV file of two channels at 44.1 kHz as one channel at 16 kHz,
+  the same samples whatever the length of a part; a tone of 12 kHz
+  at 48 kHz as silence, two channels that are each other's opposite
+  as silence, and files at 16 and at 8 kHz; the recordings of
+  `tests/media` in MP3, FLAC, AAC in M4A and Vorbis in Ogg, each
+  four seconds with its two tones at their pitch and at their time
+  to within a twentieth of a second, and with the engine of speech
+  of the tests their two words to within a tenth; a track of Opus,
+  a file that is not there, one with no byte and one of words; and
+  a recording that is cut.
+- `tools/media-fixtures.sh` wrote the files of `tests/media` with
+  ffmpeg, which no test needs. FFmpeg is what the reader is
+  compared with, and is not a part of aildb.
+- On 2026-12-18 on Linux x86-64, with a program that is not in the
+  repository, the reader also found the format of files of MP4,
+  MOV, MKV and WebM with a video in them that ffmpeg had written,
+  and decoded their sound of AAC and of Vorbis to its end; no test
+  of the repository reads such a file yet.
+- Not checked: a recording of hours, ADPCM and A-law, ALAC, HE-AAC,
+  a file of MP4 whose `moov` is at its end, and a file that says a
+  time for its sound that is not from 0.
