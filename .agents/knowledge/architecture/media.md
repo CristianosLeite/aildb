@@ -1,7 +1,7 @@
 ---
 title: Recordings and videos
 last-verified: 2026-12-18
-sources: docs/index.md, docs/media.md, docs/speech.md, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
+sources: docs/index.md, docs/media.md, docs/speech.md, src/index/speech.rs, src/index/mod.rs, src/index/state.rs, tests/index_speech.rs, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
 status: current
 ---
 
@@ -121,6 +121,50 @@ the decisions and what was tried before them.
   a word where three of its four quarters are that tone, counted
   between samples that are loud, and a window that is loud and no
   one tone is of the passage and adds no word.
+
+- **A recording is read outside the readers of `extract.rs`**
+  (2026-12-18). A reader there is given the bytes of a file and
+  gives its chunks; a recording is not to be held, and its chunks
+  are known when a model has heard it, which takes minutes. So the
+  run knows it by `audio::of`, sums it as it reads it, and hears it
+  when its turn comes, alone in its batch, as a text that is read
+  in parts is. It is named among the readers of a manifest
+  (`media`), so that an index written before is read again for such
+  files.
+- **The model of speech is no part of what makes an index anew**
+  (2026-12-18). The vectors are those of the model of texts
+  whatever heard the words: another model of speech makes the
+  recordings stale and nothing else. Only the files that are a
+  recording by their bytes too are put among `stale`, at the scan
+  and so before the first root, since the configuration of that
+  root already names the new model. Rejected: the model of speech
+  in `same_records`, which would embed every text again for a
+  change that is not of them.
+- **The configuration with a model of speech is the version 3**
+  (2026-12-18), as the one with a projector is the version 2: an
+  older aildb refuses it, where it would read a changed recording
+  as a text and take its records out.
+- **A minute at a time, and the last passage again** (2026-12-18).
+  whisper.cpp works on windows of 30 seconds and its passages are
+  no longer, so a passage that began in the first half of a minute
+  has ended within it; one that began in the second half may be cut
+  by the end of the part, and is heard again from its beginning. A
+  test has words across two such ends. Rejected: the whole
+  recording at once, which is 230 MiB of samples an hour; and
+  overlapping windows whose passages are then matched by their
+  text, which is no exact thing.
+- **Chunks by the bytes of a chunk and a pause of two seconds**
+  (2026-12-18), with no overlap: the passages of whisper.cpp end
+  mostly where a clause does, so a chunk ends between two of them.
+  The two seconds are a guess and were measured on nothing.
+- **A recording without a model of speech is not summed**
+  (2026-12-18): it may be of gigabytes, and nothing is made of it.
+  It has an entry without a sum, as a file that is too long for
+  its reader has.
+- **A run that is ended hears the recording again from its
+  beginning** (2026-12-18), since its records are of the index
+  together. For a recording of hours that is hours lost: to keep
+  what was heard is in `docs/TODO.md`.
 
 ## What was tried on 2026-12-18
 

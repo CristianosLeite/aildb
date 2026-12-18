@@ -463,6 +463,23 @@ What is done, under the step of `TODO.md` it was an item of.
   packet could not be decoded; the tracks listed with their codec;
   and what a file that is cut gives. `docs/media.md` (2026-12-18).
 
+- [x] What is said in the recordings and the videos of a directory,
+  `aildb index --speech-model FILE`: a file that is one by its name
+  and its first bytes is heard a minute at a time
+  (`src/index/speech.rs`), the last passage of a part heard again
+  with the next; the passages that follow one another are a chunk,
+  within the bytes of a chunk and until a silence of two seconds,
+  and each chunk is a record with its interval on the time of the
+  playing, embedded as a text. The model of speech is kept in the
+  configuration, of the version 3, and is of the recordings alone:
+  another one, or none, changes their records and no other. Without
+  one a recording is counted (`speech_skipped`); one that cannot be
+  read or is of Opus is among `skipped`. The file is summed and not
+  held, its bytes are its original with `--store on`, a run says
+  `transcribed_ms` as it goes and ends between two parts when it is
+  told to, and the library, the command and the MCP server give the
+  same `source` (2026-12-18).
+
 ## 7. The MCP server
 
 - [x] `aildb mcp -d DIRECTORY` and `aildb mcp -s FILE`, `src/mcp`:

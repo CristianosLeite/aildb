@@ -160,6 +160,11 @@ enum Command {
         /// GGUF: the pictures of the directory are then indexed
         #[arg(long, value_name = "FILE")]
         projector: Option<String>,
+        /// The model of speech, a file of whisper.cpp: what is said
+        /// in the recordings and the videos of the directory is then
+        /// indexed
+        #[arg(long, value_name = "FILE")]
+        speech_model: Option<String>,
         /// What is put before the text of a chunk, as the model asks
         #[arg(long, value_name = "TEXT")]
         document_prefix: Option<String>,
@@ -369,6 +374,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             directory,
             model,
             projector,
+            speech_model,
             document_prefix,
             query_prefix,
             lines,
@@ -384,6 +390,7 @@ pub fn run(args: Vec<std::ffi::OsString>, out: &mut dyn Write, err: &mut dyn Wri
             &aildb::index::Options {
                 model,
                 projector,
+                speech_model,
                 document_prefix,
                 query_prefix,
                 lines,

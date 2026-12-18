@@ -1,12 +1,13 @@
 # Recordings and videos
 
 aildb reads a recording for what is said in it, with the time of
-each passage. This page is of the reader of the sound, which the
-library has since 2026-12-18 (`aildb::index::audio`); what is said
-in the samples is the work of [the engine of speech](speech.md).
-No command reads a recording yet: `aildb index` passes such a file
-over ([index.md](index.md#what-is-not-done-yet)), and the frames of
-a video are not read.
+each passage. This page is of the reader of the sound
+(`aildb::index::audio`) and of how what is said becomes the chunks
+of a file (`aildb::index::speech`); what is said in the samples is
+the work of [the engine of speech](speech.md), and the records of a
+recording in the index of a directory are in
+[index.md](index.md#a-recording-and-a-video). The frames of a video
+are not read.
 
 ## Which file is a recording or a video
 
@@ -90,6 +91,35 @@ cannot be opened as its container gives none, and why: `it cannot
 be read as a file of flac: ...`. A track whose rate changes on the
 way is read up to the change.
 
+## What is said in a recording
+
+`speech::hear` gives the engine of speech the sound a minute at a
+time (`PART_MS`), so the samples of a minute are held, 3.7 MiB,
+whatever the length of the recording. The times that the engine
+says of a part are moved by where the part begins, so every passage
+is on the time of the playing.
+
+A part ends where its minute does, which may be within a word. So
+the last passage of a part, if it began in the second half of it,
+is not taken from that part: the sound from where it began is
+heard again with the next part, and the passage is taken whole from
+there. A passage that began in the first half is taken as it was
+heard.
+
+The passages are put together as chunks (`speech::Cutter`): one
+that follows another is of its chunk, with a blank between them,
+until the chunk would be of more bytes than a chunk has (`--bytes`)
+or a silence of two seconds (`PAUSE_MS`) is between the two. The
+interval of a chunk is from where its first passage begins to where
+its last one ends. A passage that is alone of more bytes than a
+chunk has is cut between its words, each piece with the part of
+its time that its bytes are of its text. Chunks do not overlap.
+
+An engine hears words in some silences and in music that are not
+said: whisper.cpp is asked for no passage of what is no speech, and
+a passage that is all in brackets is left out
+([speech.md](speech.md)), but the index has what the model heard.
+
 ## What was checked
 
 - `tests/index_audio.rs`: the format by the name and the bytes; a
@@ -103,6 +133,24 @@ way is read up to the change.
   of the tests their two words to within a tenth; a track of Opus,
   a file that is not there, one with no byte and one of words; and
   a recording that is cut.
+- `tests/index_speech.rs`, with the engines of the tests: the
+  records of a recording with their intervals and what was said,
+  the bytes of the recording kept, and the recording written again
+  and gone; an index without a model of speech, the run that names
+  one, another and none, with no other file read again; a recording
+  of 150 seconds whose words are said across the ends of two parts,
+  each heard once, whole and at its time; a file of Opus and one
+  that is no recording among `skipped`, and one of silence;
+  `--store off`; a run that is told to end while it hears; the
+  passages as chunks; the version of the configuration; and the
+  same `source` from the library, `aildb search --text` and the MCP
+  server.
+- On 2026-12-18 on Linux x86-64, at the commit that wrote this, the
+  executable of `cargo build --release` indexed a directory of a
+  text and a recording of English of 11 seconds with
+  nomic-embed-text and `ggml-tiny.bin`, and `search --text`
+  gave the record of the sentence that is said, from 0 to 10500 ms,
+  first for words of it.
 - `tools/media-fixtures.sh` wrote the files of `tests/media` with
   ffmpeg, which no test needs. FFmpeg is what the reader is
   compared with, and is not a part of aildb.
@@ -111,6 +159,8 @@ way is read up to the change.
   MOV, MKV and WebM with a video in them that ffmpeg had written,
   and decoded their sound of AAC and of Vorbis to its end; no test
   of the repository reads such a file yet.
-- Not checked: a recording of hours, ADPCM and A-law, ALAC, HE-AAC,
+- Not checked: a recording in Portuguese, a model of speech larger
+  than `tiny`, a process that is killed while it hears, a recording
+  of hours, ADPCM and A-law, ALAC, HE-AAC,
   a file of MP4 whose `moov` is at its end, and a file that says a
   time for its sound that is not from 0.

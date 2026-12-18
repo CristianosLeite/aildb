@@ -483,7 +483,9 @@ pub static READERS: [&dyn FileExtractor; 5] = [&Pdf, &Png, &Jpeg, &Xlsx, &Docx];
 
 /// The readers of this aildb, each by the name of its format with its
 /// number, as a manifest keeps them: those of the formats that are
-/// no text, and the one of a text.
+/// no text, and the one of a text. And the reading of a recording
+/// or a video, which is none of them and is named as they are, so
+/// that an index says whether it knew such a file as what it is.
 pub fn versions() -> BTreeMap<String, u64> {
     let text: &dyn FileExtractor = &Text;
     READERS
@@ -491,6 +493,7 @@ pub fn versions() -> BTreeMap<String, u64> {
         .copied()
         .chain([text])
         .map(|r| (r.format().to_string(), r.version()))
+        .chain([(super::audio::READER.to_string(), super::audio::VERSION)])
         .collect()
 }
 

@@ -56,6 +56,29 @@ pub fn format(path: &str, first: &[u8]) -> Option<&'static str> {
         .map(|(format, _, _)| format)
 }
 
+/// What the list of an index names the reading of a recording or a
+/// video as, among its readers, with its number: an index that does
+/// not name it was written before such a file was known as one.
+pub const READER: &str = "media";
+pub const VERSION: u64 = 1;
+
+/// The format of the file `file`, whose path in its directory is
+/// `path`: what its name and its first bytes say together, or
+/// nothing, also for a file that cannot be read.
+pub fn of(file: &Path, path: &str) -> Option<&'static str> {
+    use std::io::Read;
+    if !named(path) {
+        return None;
+    }
+    let mut first = Vec::with_capacity(12);
+    std::fs::File::open(file)
+        .ok()?
+        .take(12)
+        .read_to_end(&mut first)
+        .ok()?;
+    format(path, &first)
+}
+
 /// Whether the name of a file is that of a recording or of a video,
 /// by its end.
 pub fn named(path: &str) -> bool {

@@ -7,6 +7,7 @@ pub mod docx;
 pub mod extract;
 pub mod picture;
 pub mod source;
+pub mod speech;
 pub mod state;
 pub mod tree;
 pub mod xlsx;
@@ -26,8 +27,9 @@ use crate::search::groups::{arrange, count_within, permute, reorder};
 use crate::search::score::normalize;
 use crate::store::writer::lock;
 use crate::store::{Index, NewSegment, Writer, compact_held};
+use crate::transcribe::{self, Transcriber};
 use chunk::{Chunk, Limits, MAX_FILE};
-use extract::{FileExtractor, Place};
+use extract::{FileExtractor, Modality, Place};
 use state::{CONFIG, Config, Filed, MANIFEST, Manifest, RULES, Rules};
 
 /// The chunks that are embedded and written before the index is
@@ -61,6 +63,10 @@ pub struct Options {
     /// The projector of a model that embeds images; it is of the
     /// model, so a run that names a model and no projector has none.
     pub projector: Option<String>,
+    /// The model of speech, by which what is said in a recording or
+    /// a video is heard: a file of whisper.cpp. An empty name is
+    /// none, whatever the index had.
+    pub speech_model: Option<String>,
     pub document_prefix: Option<String>,
     pub query_prefix: Option<String>,
     pub lines: Option<usize>,
@@ -106,6 +112,13 @@ pub struct Summary {
     /// The pictures of the index that have no record because its
     /// model embeds no image, whichever run read them.
     pub images_skipped: u64,
+    /// The recordings and the videos of the index that have no
+    /// record because it has no model of speech, whichever run read
+    /// them.
+    pub speech_skipped: u64,
+    /// The milliseconds of recordings and videos that this run
+    /// heard.
+    pub transcribed_ms: u64,
     /// The PDF files of the index of which pages were not read, by
     /// their path, whichever run read them.
     pub partial: Vec<Partial>,
@@ -189,6 +202,10 @@ pub struct Progress {
     pub files_done: u64,
     pub files: u64,
     pub embedded: u64,
+    /// The milliseconds of recordings and videos that the run has
+    /// heard: it goes on while a long one is heard, where the other
+    /// numbers stay.
+    pub transcribed_ms: u64,
 }
 
 /// Why an index has not the bytes of a path.
@@ -433,6 +450,23 @@ fn identify_with(
     Ok((format!("{model_sum}+{sum}"), bytes, modified))
 }
 
+/// The identity of the model of speech `model`, which is none if it
+/// is empty: the SHA-256 of its file, its length and its time, the
+/// file read only if it is not as `known` has it.
+fn identify_speech(model: &str, known: Option<&Config>) -> Result<(String, u64, i128)> {
+    if model.is_empty() {
+        return Ok((String::new(), 0, 0));
+    }
+    #[cfg(feature = "fake-embedder")]
+    if model.starts_with("fake-speech:") {
+        return Ok((model.to_string(), 0, 0));
+    }
+    let known = known
+        .filter(|k| k.speech_model == model)
+        .map(|k| (k.speech_sha256.as_str(), k.speech_bytes, k.speech_modified));
+    identify_file("model of speech", model, known)
+}
+
 /// The configuration of a run: that of the index, changed by what the
 /// options name.
 fn configure(old: Option<&Config>, options: &Options) -> Result<Config> {
@@ -455,6 +489,12 @@ fn configure(old: Option<&Config>, options: &Options) -> Result<Config> {
     };
     let (model_sha256, projector_bytes, projector_modified) =
         identify_with(model_sha256, &projector, old)?;
+    let speech_model = match (&options.speech_model, old) {
+        (Some(m), _) => m.clone(),
+        (None, Some(c)) => c.speech_model.clone(),
+        (None, None) => String::new(),
+    };
+    let (speech_sha256, speech_bytes, speech_modified) = identify_speech(&speech_model, old)?;
     let limits = Limits {
         lines: options
             .lines
@@ -481,6 +521,10 @@ fn configure(old: Option<&Config>, options: &Options) -> Result<Config> {
         projector,
         projector_bytes,
         projector_modified,
+        speech_model,
+        speech_sha256,
+        speech_bytes,
+        speech_modified,
         document_prefix: text(&options.document_prefix, |c| &c.document_prefix),
         query_prefix: text(&options.query_prefix, |c| &c.query_prefix),
         limits,
@@ -519,6 +563,13 @@ struct Todo {
     /// Whether it is a picture that the model of the index does not
     /// embed.
     picture: bool,
+    /// The format of a recording or a video that the run hears: its
+    /// chunks are known when it has been, and it is alone in its
+    /// batch.
+    media: Option<&'static str>,
+    /// Whether it is a recording or a video that is not heard, since
+    /// the index has no model of speech.
+    recording: bool,
     new: bool,
     /// Whether it is read in parts when it is embedded: `chunks` is
     /// empty then.
@@ -534,6 +585,23 @@ impl Todo {
             language: self.language,
             chunks,
             places: &self.places,
+            sha256: &self.filed.sha256,
+        }
+    }
+
+    /// These chunks of what is said in it, a recording or a video of
+    /// the format `format`, each with its interval.
+    fn heard<'a>(
+        &'a self,
+        format: &'static str,
+        chunks: &'a [Chunk],
+        places: &'a [Place],
+    ) -> Of<'a> {
+        Of {
+            path: &self.path,
+            language: format,
+            chunks,
+            places,
             sha256: &self.filed.sha256,
         }
     }
@@ -605,6 +673,31 @@ fn without_image(manifest: &Manifest, rules: &Rules, config: &Config) -> u64 {
         .iter()
         .filter(|path| manifest.files.contains_key(*path))
         .count() as u64
+}
+
+/// The recordings and the videos of a list of files that have no
+/// record because the index has no model of speech.
+fn without_speech(manifest: &Manifest, rules: &Rules, config: &Config) -> u64 {
+    if config.speech() {
+        return 0;
+    }
+    rules
+        .recordings
+        .iter()
+        .filter(|path| manifest.files.contains_key(*path))
+        .count() as u64
+}
+
+/// The length and the SHA-256 of a file, which is read as it is
+/// summed and not held.
+fn summed(file: &Path) -> std::io::Result<(u64, String)> {
+    let mut from = Summed {
+        from: std::fs::File::open(file)?,
+        sum: Sha256::new(),
+    };
+    let bytes = std::io::copy(&mut from, &mut std::io::sink())?;
+    let sum = from.sum.finalize();
+    Ok((bytes, sum.iter().map(|b| format!("{b:02x}")).collect()))
 }
 
 /// What a picture counts as among the chunks of a batch: a run
@@ -831,6 +924,7 @@ impl Part<'_, '_> {
                 files_done: self.files_done,
                 files: self.files,
                 embedded: summary.embedded,
+                transcribed_ms: summary.transcribed_ms,
             });
         }
         // the pictures that were not embedded have no record
@@ -1041,7 +1135,26 @@ pub fn run_with(
             .collect(),
         false => BTreeSet::new(),
     };
+    // a recording or a video is read by none of them. The files
+    // that are named as one are read again where the index was
+    // written before they were known as what they are, and where it
+    // heard them with another model of speech, or with none: those
+    // of them that are a recording by their bytes too
+    let mut hear_again: BTreeSet<String> = BTreeSet::new();
     let readers = extract::versions();
+    let heard = old
+        .as_ref()
+        .map_or("", |(c, _, _)| c.speech_sha256.as_str());
+    if rules.readers.get(audio::READER).copied().unwrap_or(0) < audio::VERSION
+        || heard != config.speech_sha256
+    {
+        hear_again = manifest
+            .files
+            .keys()
+            .filter(|path| audio::named(path))
+            .cloned()
+            .collect();
+    }
     touched |= old.is_some() && rules.readers != readers;
     rules.readers = readers;
 
@@ -1101,6 +1214,7 @@ pub fn run_with(
             && !stale
             && !look
             && !as_text
+            && !hear_again.contains(&entry.path)
             && !lacks(&entry.path, k)
             && k.bytes == entry.bytes
             && k.modified == entry.modified
@@ -1127,13 +1241,22 @@ pub fn run_with(
         // one that is named as a file of another format and does not
         // begin as one is a text as any other, and is not read whole
         // for its name
-        let first =
-            (entry.bytes > MAX_FILE && extract::named(&entry.path)).then(|| extract::first(&file));
+        // a recording or a video, by its name and its first bytes,
+        // is read by no reader of a text, whatever its length
+        let recording = audio::of(&file, &entry.path);
+        if recording.is_some() && hear_again.contains(&entry.path) {
+            // until its records are published again, also if the
+            // run is ended before
+            stale = true;
+            rules.stale.insert(entry.path.clone());
+        }
+        let first = (recording.is_none() && entry.bytes > MAX_FILE && extract::named(&entry.path))
+            .then(|| extract::first(&file));
         let chosen = first
             .as_ref()
             .map(|first| extract::reader(&entry.path, first))
             .filter(|reader| reader.whole());
-        let long = entry.bytes > MAX_FILE && chosen.is_none();
+        let long = recording.is_none() && entry.bytes > MAX_FILE && chosen.is_none();
         // a file of a format that is read whole, and of more bytes
         // than are read of one, is not read at all
         let mut skipped = chosen
@@ -1142,7 +1265,33 @@ pub fn run_with(
             .map(|(reader, most)| extract::over(reader, entry.bytes, most));
         let mut counted = 0;
         let mut picture = false;
-        if skipped.is_some() {
+        let mut media = None;
+        let mut unheard = false;
+        if let Some(kind) = recording {
+            format = kind;
+            if config.speech() {
+                // its bytes are summed and not held; what is said in
+                // it is heard when its turn comes
+                match summed(&file) {
+                    Ok((bytes, sum)) => {
+                        filed.bytes = bytes;
+                        filed.sha256 = sum;
+                        media = Some(kind);
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        // it went away since it was listed
+                        seen.remove(entry.path.as_str());
+                        summary.passed_over += 1;
+                        continue;
+                    }
+                    Err(e) => return Err(Error::io(format!("cannot read {}", file.display()), e)),
+                }
+            } else {
+                // it is counted, and has no sum: nothing is read of
+                // it but its first bytes
+                unheard = true;
+            }
+        } else if skipped.is_some() {
             // it has no sum, so the next run that finds it with
             // another length or time reads its first bytes again
         } else if long {
@@ -1267,7 +1416,9 @@ pub fn run_with(
             Some(_) => summary.changed += 1,
             None => summary.added += 1,
         }
-        summary.passed_over += u64::from(counted == 0);
+        // a recording that is heard is passed over if nothing is
+        // said in it, which is known when it has been
+        summary.passed_over += u64::from(counted == 0 && media.is_none());
         todo.push(Todo {
             path: entry.path.clone(),
             filed,
@@ -1277,6 +1428,8 @@ pub fn run_with(
             unread,
             skipped,
             picture,
+            media,
+            recording: unheard,
             new: known.is_none(),
             long: long && counted > 0,
         });
@@ -1310,6 +1463,7 @@ pub fn run_with(
         summary.bytes = length(&path);
         summary.originals = w.attachments().len() as u64;
         summary.images_skipped = without_image(&manifest, &rules, &config);
+        summary.speech_skipped = without_speech(&manifest, &rules, &config);
         summary.partial = partial_of(&rules);
         summary.skipped = skipped_of(&rules);
         return Ok(summary);
@@ -1317,7 +1471,7 @@ pub fn run_with(
 
     // the engine is loaded only if something is to be embedded, or a
     // new file needs the dimension
-    let embeds = todo.iter().any(|t| t.filed.chunks > 0);
+    let embeds = todo.iter().any(|t| t.filed.chunks > 0 || t.media.is_some());
     let mut owned: Box<dyn Embedder>;
     let given = given.filter(|g| g.model_sha256 == config.model_sha256);
     let mut engine: Option<&mut dyn Embedder> =
@@ -1369,6 +1523,9 @@ pub fn run_with(
     let mut kept_images = old
         .as_ref()
         .map_or(0, |(c, had, r)| without_image(had, r, c));
+    let mut kept_speech = old
+        .as_ref()
+        .map_or(0, |(c, had, r)| without_speech(had, r, c));
     let stopped = || {
         options
             .stop
@@ -1384,6 +1541,7 @@ pub fn run_with(
         rules.partial.remove(p);
         rules.skipped.remove(p);
         rules.pictures.remove(p);
+        rules.recordings.remove(p);
         writer.detach(p);
     }
     for p in &orphans {
@@ -1403,6 +1561,7 @@ pub fn run_with(
         }
     }
     let mut published = false;
+    let mut hearer: Option<Box<dyn Transcriber>> = None;
     // the originals that the index lacks, published as they come to
     // many bytes, and the last of them with the first batch
     let mut waiting = 0;
@@ -1431,6 +1590,7 @@ pub fn run_with(
             kept_skipped = skipped_of(&rules);
             kept_originals = writer.attachments().len() as u64;
             kept_images = without_image(&manifest, &rules, &config);
+            kept_speech = without_speech(&manifest, &rules, &config);
         }
     }
     published &= waiting == 0;
@@ -1448,6 +1608,7 @@ pub fn run_with(
         let mut count = 0;
         while end < todo.len()
             && !todo[end].long
+            && todo[end].media.is_none()
             && (count == 0 || count + weight(&todo[end]) <= BATCH)
         {
             count += weight(&todo[end]);
@@ -1465,7 +1626,109 @@ pub fn run_with(
             missed: Vec::new(),
         };
         let mut read_again = None;
-        if end == at && at < todo.len() {
+        // why a recording could not be read, which is known here
+        let mut unread: Option<String> = None;
+        if end == at
+            && at < todo.len()
+            && let Some(format) = todo[at].media
+        {
+            // a recording or a video is heard a part at a time, its
+            // chunks are embedded and written a batch at a time, and
+            // they are of the index together, when it has ended
+            end = at + 1;
+            let t = &todo[at];
+            let file = dir.join(&t.path);
+            if !file.exists() {
+                // it went away since it was read, as a long text
+                // below
+                files_done += 1;
+                at = end;
+                continue;
+            }
+            let mut written = 0u64;
+            match audio::Sound::open(&file, format) {
+                Err(why) => unread = Some(why),
+                Ok(mut sound) => {
+                    // the model of speech is loaded for the first
+                    // recording that is heard
+                    let engine = match &mut hearer {
+                        Some(engine) => engine,
+                        None => hearer.insert(transcribe::open(
+                            &config.speech_model,
+                            &transcribe::Options {
+                                threads: options.engine.threads,
+                                processor: options
+                                    .engine
+                                    .device
+                                    .as_deref()
+                                    .is_some_and(|d| d.eq_ignore_ascii_case("cpu")),
+                                language: None,
+                            },
+                        )?),
+                    };
+                    let before = summary.transcribed_ms;
+                    let mut some: Vec<Chunk> = Vec::new();
+                    let mut at_ms: Vec<Place> = Vec::new();
+                    let whole = speech::hear(
+                        &mut sound,
+                        engine.as_mut(),
+                        config.limits,
+                        options.stop.as_deref(),
+                        &mut |ended, heard| {
+                            summary.transcribed_ms = before + heard;
+                            for passage in ended {
+                                some.push(Chunk {
+                                    start: 0,
+                                    end: 0,
+                                    text: passage.text.clone(),
+                                });
+                                at_ms.push(Place::Interval {
+                                    modality: Modality::Speech,
+                                    start_ms: passage.start_ms,
+                                    end_ms: passage.end_ms,
+                                    frame_ms: None,
+                                });
+                            }
+                            if some.len() < BATCH {
+                                progress(Progress {
+                                    files_done,
+                                    files,
+                                    embedded: summary.embedded,
+                                    transcribed_ms: summary.transcribed_ms,
+                                });
+                                return Ok(true);
+                            }
+                            let went = part.add(
+                                &[t.heard(format, &some, &at_ms)],
+                                &mut summary,
+                                progress,
+                            )?;
+                            written += some.len() as u64;
+                            some.clear();
+                            at_ms.clear();
+                            Ok(went)
+                        },
+                    )?;
+                    if !whole
+                        || (!some.is_empty()
+                            && !part.add(
+                                &[t.heard(format, &some, &at_ms)],
+                                &mut summary,
+                                progress,
+                            )?)
+                    {
+                        summary.stopped = true;
+                        break 'run;
+                    }
+                    written += some.len() as u64;
+                }
+            }
+            // one in which nothing is said, or that cannot be read
+            summary.passed_over += u64::from(written == 0);
+            let mut filed = t.filed.clone();
+            filed.chunks = written;
+            read_again = Some(filed);
+        } else if end == at && at < todo.len() {
             // the chunks of a long file are embedded and written a
             // batch at a time, and are of the index together, when its
             // last one is written
@@ -1579,9 +1842,13 @@ pub fn run_with(
                 true => rules.partial.remove(&t.path),
                 false => rules.partial.insert(t.path.clone(), t.unread.clone()),
             };
-            match &t.skipped {
+            match unread.take().or_else(|| t.skipped.clone()) {
                 None => rules.skipped.remove(&t.path),
-                Some(why) => rules.skipped.insert(t.path.clone(), why.clone()),
+                Some(why) => rules.skipped.insert(t.path.clone(), why),
+            };
+            match t.recording {
+                true => rules.recordings.insert(t.path.clone()),
+                false => rules.recordings.remove(&t.path),
             };
             match t.picture {
                 true => rules.pictures.insert(t.path.clone()),
@@ -1601,6 +1868,7 @@ pub fn run_with(
         kept_skipped = skipped_of(&rules);
         kept_originals = writer.attachments().len() as u64;
         kept_images = without_image(&manifest, &rules, &config);
+        kept_speech = without_speech(&manifest, &rules, &config);
         crate::hook::stop("batch-published");
         files_done += batch.len() as u64;
         at = end;
@@ -1608,6 +1876,7 @@ pub fn run_with(
             files_done,
             files,
             embedded: summary.embedded,
+            transcribed_ms: summary.transcribed_ms,
         });
     }
     if summary.stopped {
@@ -1621,6 +1890,7 @@ pub fn run_with(
         summary.skipped = kept_skipped;
         summary.originals = kept_originals;
         summary.images_skipped = kept_images;
+        summary.speech_skipped = kept_speech;
         return Ok(summary);
     }
     // the length of the file, as a run that writes nothing has it:
@@ -1633,6 +1903,7 @@ pub fn run_with(
     summary.skipped = kept_skipped;
     summary.originals = kept_originals;
     summary.images_skipped = kept_images;
+    summary.speech_skipped = kept_speech;
     // the bytes of the originals that the index kept of files that
     // changed or went away since, which are in the file until it is
     // written again

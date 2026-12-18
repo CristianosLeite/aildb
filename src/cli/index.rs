@@ -37,6 +37,8 @@ pub fn run(dir: &Path, options: &Options, out: &mut dyn Write) -> Result<()> {
             "bytes": s.bytes,
             "originals": s.originals,
             "images_skipped": s.images_skipped,
+            "speech_skipped": s.speech_skipped,
+            "transcribed_ms": s.transcribed_ms,
             "partial": partial,
             "skipped": skipped,
         }),

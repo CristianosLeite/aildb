@@ -31,6 +31,15 @@ pub struct Config {
     pub projector: String,
     pub projector_bytes: u64,
     pub projector_modified: i128,
+    /// The model of speech, by which what is said in a recording or
+    /// a video is heard, as it was named, with the SHA-256, the
+    /// length and the time of its file; empty and zeros for an index
+    /// that hears none. It is no part of what the records of the
+    /// other files are: an index is not made anew for another one.
+    pub speech_model: String,
+    pub speech_sha256: String,
+    pub speech_bytes: u64,
+    pub speech_modified: i128,
     pub document_prefix: String,
     pub query_prefix: String,
     pub limits: Limits,
@@ -61,6 +70,12 @@ impl Config {
         !self.projector.is_empty()
     }
 
+    /// Whether the index hears what is said in a recording: it has
+    /// a model of speech.
+    pub fn speech(&self) -> bool {
+        !self.speech_model.is_empty()
+    }
+
     pub fn encode(&self) -> Vec<u8> {
         let mut v = self.encode_text();
         // an aildb before 0.4.0 knows no projector, and would embed
@@ -71,6 +86,16 @@ impl Config {
             v["projector"] = json!(self.projector);
             v["projector_bytes"] = json!(self.projector_bytes);
             v["projector_modified"] = json!(self.projector_modified.to_string());
+        }
+        // nor a model of speech: it would read a recording as a
+        // text, which it is not, and take its records out. The
+        // version 3 has one, and a projector if it names one
+        if self.speech() {
+            v["version"] = json!(3);
+            v["speech_model"] = json!(self.speech_model);
+            v["speech_sha256"] = json!(self.speech_sha256);
+            v["speech_bytes"] = json!(self.speech_bytes);
+            v["speech_modified"] = json!(self.speech_modified.to_string());
         }
         v.to_string().into_bytes()
     }
@@ -95,8 +120,9 @@ impl Config {
     pub fn decode(bytes: &[u8]) -> Result<Config> {
         let bad = || Error::invalid("the configuration of the index is not one this aildb wrote");
         let v: Json = serde_json::from_slice(bytes).map_err(|_| bad())?;
-        let with = v["version"] == json!(2);
-        if v["version"] != json!(1) && !with {
+        let speech = v["version"] == json!(3);
+        let with = v["version"] == json!(2) || (speech && !v["projector"].is_null());
+        if v["version"] != json!(1) && !with && !speech {
             return Err(bad());
         }
         let text = |key: &str| v[key].as_str().map(str::to_string).ok_or_else(bad);
@@ -117,6 +143,22 @@ impl Config {
             },
             projector_modified: match with {
                 true => text("projector_modified")?.parse().map_err(|_| bad())?,
+                false => 0,
+            },
+            speech_model: match speech {
+                true => text("speech_model")?,
+                false => String::new(),
+            },
+            speech_sha256: match speech {
+                true => text("speech_sha256")?,
+                false => String::new(),
+            },
+            speech_bytes: match speech {
+                true => number("speech_bytes")?,
+                false => 0,
+            },
+            speech_modified: match speech {
+                true => text("speech_modified")?.parse().map_err(|_| bad())?,
                 false => 0,
             },
             document_prefix: text("document_prefix")?,
@@ -201,6 +243,10 @@ pub struct Rules {
     /// the name of a picture that is a text without a chunk is none
     /// of them.
     pub pictures: BTreeSet<String>,
+    /// The recordings and the videos that have no record because
+    /// the index has no model of speech: the files that are one by
+    /// their name and their first bytes.
+    pub recordings: BTreeSet<String>,
 }
 
 impl Rules {
@@ -272,6 +318,15 @@ impl Rules {
                 }
             }
         }
+        let mut recordings = BTreeSet::new();
+        match &v["recordings"] {
+            Json::Null => {}
+            paths => {
+                for p in paths.as_array().ok_or_else(bad)? {
+                    recordings.insert(p.as_str().ok_or_else(bad)?.to_string());
+                }
+            }
+        }
         Ok(Rules {
             number,
             stale,
@@ -279,6 +334,7 @@ impl Rules {
             readers,
             skipped,
             pictures,
+            recordings,
         })
     }
 }
@@ -328,6 +384,9 @@ impl Manifest {
             }
             if !rules.pictures.is_empty() {
                 v["pictures"] = json!(rules.pictures);
+            }
+            if !rules.recordings.is_empty() {
+                v["recordings"] = json!(rules.recordings);
             }
         }
         v.to_string().into_bytes()

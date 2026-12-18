@@ -6,9 +6,10 @@ model is a file on the disk that is given by its path. No server is
 asked, no other program is started, and nothing is fetched from a
 network: the model file is the user's to get, once.
 
-This page is of the engine alone, which the library has since
-2026-12-18 (`aildb::transcribe`). No command starts it yet: `aildb
-index` does not read a recording ([index.md](index.md#what-is-not-done-yet)).
+This page is of the engine alone (`aildb::transcribe`). `aildb
+index --speech-model FILE` starts it for the recordings and the
+videos of a directory
+([index.md](index.md#a-recording-and-a-video)).
 
 ## A model
 

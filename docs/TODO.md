@@ -40,11 +40,11 @@ implementation suggestions are open for review.
   run on the processor alone.
 
 - [ ] **v0.4.0** Transcribe a recording in Portuguese with a
-  multilingual model, and one larger than `tiny`. Give `aildb index`
-  a way to select the speech model file separately from the embedding
-  model. Report speech and image capabilities so a caller can tell
-  which tracks can be indexed. The library has the engine since
-  2026-12-18 (`BACKLOG.md`, `docs/speech.md`).
+  multilingual model, and one larger than `tiny`. An option for the
+  language that is spoken, kept in the index. `aildb index
+  --speech-model` names the model of speech since 2026-12-18, and
+  `Config::speech` and `Config::images` say what an index takes
+  (`BACKLOG.md`, `docs/speech.md`).
 - [ ] The engine of speech on a graphics card, and its build on
   Windows and macOS with the C++ compiler of each.
 
@@ -58,38 +58,36 @@ implementation suggestions are open for review.
 
 ### Audio and video for v0.4.0
 
-- [ ] Read media through the directory extractors: a run that
-  takes a recording or a video, says the files that cannot be read
-  and the tracks that are not, and goes on with the tracks that can
-  be. The library reads the sound of each of the nine formats since
-  2026-12-18 (`BACKLOG.md`, `docs/media.md`).
+- [ ] Say the tracks of a recording that are not read beside the
+  one that is, and the packets that could not be decoded
+  (`Sound::tracks`, `Sound::unread`): a run says a file of which
+  nothing is read, since 2026-12-18 (`BACKLOG.md`).
 - [ ] Read the frames of a video: H.264 with OpenH264 and VP9, with
   FFmpeg as what they are compared with; VP8 has no decoder that
   compiles alone.
 - [ ] Decode Opus, which Symphonia does not, and apply the list of
   edits of a file of MP4, by which its sound of AAC is some
   hundredths of a second late.
-- [ ] Compare the `source` of an interval from the library, the
-  CLI and MCP for records that a run made, beside an index that an
-  older aildb made. `Place` has the interval since 2026-12-18
-  (`BACKLOG.md`); aildb-desktop matches every variant and gets an
-  arm for it.
-- [ ] Split speech at sentence boundaries and pauses within the text
-  model's limits. Try overlapping passages. Embed their transcripts
-  as text and map the times of audio from a video to its playback
-  timeline. Keep the same timeline across decoding batches.
+- [ ] aildb-desktop matches every variant of `Place` and gets an
+  arm for the interval, and makes an `index::Options` with every
+  member, which has `speech_model` since 2026-12-18.
+- [ ] Try overlapping passages of speech, and a cut at the end of a
+  sentence where a chunk is full within one. The chunks are cut at
+  pauses and at the bytes of a chunk since 2026-12-18
+  (`BACKLOG.md`).
 - [ ] Sample frames periodically and at scene changes. Discard near
   duplicates and embed representative frames with the image model.
   Keep the interval each represents. Index speech and scenes as
   separate records of one path so either can match on its own.
-- [ ] Reuse one attachment per path with `--store on`. Provide seekable
-  access to the original through the library without copying the
-  whole file into memory. With `--store off` keep neither transcript
-  nor media bytes. Expose the indexed file identity for local playback.
-- [ ] Process long recordings in bounded batches. Report progress by
-  stage and honor cancellation between batches. Test interruption,
-  resumption and reindexing after changes to the file, transcription
-  model, segmentation or frame sampling settings.
+- [ ] Provide seekable access to the original through the library
+  without copying the whole file into memory. Expose the indexed
+  file identity for local playback. A recording has one attachment
+  with `--store on` and neither transcript nor bytes with `--store
+  off` since 2026-12-18 (`BACKLOG.md`).
+- [ ] A recording whose run was ended is heard from its beginning:
+  keep what was heard of it. Test a process that is killed while it
+  hears, and reindexing after other limits of a chunk and other
+  settings of frame sampling.
 - [ ] Evaluate grouping overlapping matches from one file for display.
   Compare with individual results, keeping the best score and the
   evidence for each match without changing exact vector search.
