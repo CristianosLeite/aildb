@@ -1,0 +1,329 @@
+# Recordings and videos
+
+aildb reads a recording for what is said in it, with the time of
+each passage. This page is of the reader of the sound
+(`aildb::index::audio`) and of how what is said becomes the chunks
+of a file (`aildb::index::speech`); what is said in the samples is
+the work of [the engine of speech](speech.md), and the records of a
+recording in the index of a directory are in
+[index.md](index.md#a-recording-and-a-video). It is also of the
+frames of a video (`aildb::index::video`) and of its scenes
+(`aildb::index::scene`), which a model of images embeds.
+
+## Which file is a recording or a video
+
+`audio::format` says the format of a file by its name and its first
+12 bytes, both: the name ends as the format and the bytes begin as
+its container. A name alone, or bytes alone, say none.
+
+| Format | The name ends with | The file begins with |
+|---|---|---|
+| `wav` | `.wav` | `RIFF`, and `WAVE` from the ninth byte |
+| `mp3` | `.mp3` | `ID3`, or a frame of MPEG audio, whose first eleven bits are set |
+| `flac` | `.flac` | `fLaC` |
+| `m4a` | `.m4a` | a box of ISO base media: `ftyp`, `moov`, `mdat`, `free`, `wide` or `skip` from the fifth byte |
+| `ogg` | `.ogg`, `.oga` | `OggS` |
+| `mp4` | `.mp4`, `.m4v` | a box, as `m4a` |
+| `mov` | `.mov` | a box, as `m4a` |
+| `mkv` | `.mkv` | the four bytes of EBML, `1A 45 DF A3` |
+| `webm` | `.webm` | the same |
+
+The names are in either case. The format is what a record says as
+its `language` and a `source` as its `format`
+([index.md](index.md#the-source-of-a-result)).
+
+## The containers and the codecs
+
+The containers and the decoders are those of the crate `symphonia`
+0.6.1, in Rust, compiled into the executable: no program is started
+and no library of the system is asked.
+
+| Container | Codecs of sound that are read |
+|---|---|
+| WAV | PCM of 8 to 32 bits and of binary32 and binary64, A-law and mu-law, ADPCM of Microsoft and of IMA |
+| MP3 | MPEG audio layer 3 |
+| FLAC | FLAC |
+| MP4, M4A and MOV | AAC of low complexity, ALAC, MP3, FLAC, PCM |
+| Ogg | Vorbis, FLAC |
+| Matroska and WebM | Vorbis, AAC, MP3, FLAC, ALAC, PCM |
+
+**Opus is not read.** Symphonia has no decoder of it, and it is
+the codec of most files of WebM and of many of Ogg. Its track is
+listed with its codec, and a file whose only sound is such a track
+is said so: `its sound is of a codec that is not read: opus`.
+
+## What is read of a file
+
+`Sound::open(file, format)` opens a file, lists its tracks
+(`Sound::tracks`: `audio`, `video` or `other`, and for one of sound
+its codec and whether it is the one that is read) and takes the
+first track of sound that has a decoder. `Sound::read(most, out)`
+adds at least `most` samples to `out`, or what is left, and says
+whether more may come. The file is read as its samples are asked
+for and is never held whole: a caller that asks for a minute at a
+time holds a minute.
+
+The samples are of one channel, the mean of the channels of the
+track, at 16,000 a second, which is what the engine of speech
+takes. A track of another rate is sampled again here, with no
+crate: each sample is a sum of those around its time under a sinc
+that is cut at half the lower of the two rates, within a window of
+Hann of 16 zeros on each side. So what 16 kHz cannot carry is taken
+out before it is sampled, and is not heard as a lower tone.
+
+**The time is that of the playing.** The first sample is the time
+0 of the file. A packet says its time, and where that is more than
+a hundredth of a second after the samples that came, silence is
+put between: for a track that begins after the file does, and in
+the place of a packet that could not be decoded (`Sound::unread`
+counts them). A sample `n` is therefore at `n / 16` milliseconds of
+the playing, whatever was lost before it.
+
+That silence is never held. `Sound::read` gives it a second at a
+time and then the packet that follows it, over as many calls as
+ask for them, so a call adds less than a second and a packet more
+than it is asked for, however late a track begins; and of silence
+no sample is computed, the place alone moves on. A minute in which
+no sample is other than silence is not given to the engine of
+speech, and a run is told to end between two minutes of it as
+between two of sound. A time without sound of a day or more is
+taken for a number that is wrong: the reading ends there, `cut`
+says after how many seconds and where the sound would go on, and
+the file says it as one that is not read to its end.
+
+One thing is not exact: the sound of AAC in a file of MP4 begins
+with the samples that its encoder put before it, 1024 or 2112 of
+them, which the file says in a list of edits that Symphonia does
+not apply. Such a track is late by that much, 46 ms in the
+recording of the tests, at 22,050 samples a second.
+
+A file of WAV, of MP3 or of FLAC that ends before its container
+says, or that has a part its container cannot be read at, gives
+the samples up to there, and `Sound::cut` says why where the
+container said it. A file of MP4 or of Matroska that is cut gives
+nothing: the first says why when it is asked for its first packet
+(`Sound::cut`), the second when it is opened, as a file of Ogg that
+is cut within its first pages does. A file that
+cannot be opened as its container gives none, and why: `it cannot
+be read as a file of flac: ...`. A track whose rate changes on the
+way is read up to the change.
+
+## The pictures of a video
+
+`video::Video::open(file, format)` opens a file and takes its first
+track of pictures that has a decoder, and `Video::next(from_ms)`
+gives the next frame that is shown at that time or after, as a
+`Picture`: its width and height, its time in milliseconds of the
+playing, and its three planes of 8 bits, which `Picture::rgb` gives
+as red, green and blue by the numbers of BT.601. The frames are
+given in the order they are shown, which is not that of their
+packets where a frame is made of one shown after it: the times of
+the packets that the decoder holds are kept, and a frame has the
+least of them. The frames before the time that was asked for are
+decoded, since a frame is made of those before it, and are not
+copied. One frame is held at a time.
+
+A program that shows a frame, as aildb-desktop does of a scene, has
+three more ways in, since 2026-12-19. `Video::kept(index, path,
+format, stop)` reads the video from the bytes that the index of a
+directory keeps of it (`--store`), where the index is mapped, with
+no file of the directory and none of the bytes copied: an index that
+was moved has the frames of its videos. The bytes are summed first,
+as `index::original` sums them, and it gives the video, or that the
+index has not the bytes and why, or that they have no pictures that
+are read. `Video::of(file, format)` reads a file that is open, for
+whoever looked at that file first: `index::sum_until(file, stop)` is
+its SHA-256, which a manifest has of a file, and what takes the name
+of the file between the sum and the frames is not read. And
+`Video::next_until(from_ms, stop)` is `next` that is told to end:
+`stop` is looked at before each packet, as it is after each
+1,048,576 bytes of a sum, so a late frame of a long video keeps
+nobody who wants it no more. No frame is sought: the container is
+read from its beginning.
+
+| Codec | Decoded by | In |
+|---|---|---|
+| H.264 | OpenH264 2.7.0, which the crate `openh264` 0.9.10 compiles from its sources | MP4, MOV, Matroska |
+| VP9, of 8 bits | the decoder of VP9 of libvpx 1.17.0, which the crate `sk-vpx-sys` 0.13.0 compiles from its sources | WebM, Matroska, MP4 |
+
+Both are compiled into the executable (the feature `video`, which
+is of the usual build): no library of the system is asked. **VP8,
+HEVC and AV1 are not read**: no crate compiles a decoder of VP8
+alone, and the other two have none here. A track of one is listed
+with its codec, and a file whose only pictures are such a track is
+said so: `its pictures are of a codec that is not read: vp8`.
+`Video::unread` counts the packets that the decoder refused.
+
+## The scenes of a video
+
+`scene::scenes` looks at a frame each half second (`STEP_MS`) and
+tells it from another by how its values are spread: for the
+brightness and for each of the two planes of the colour, how many
+of them are in each sixteenth of the range. Two frames are as far
+apart as half the sum of the differences of those parts, the mean
+of the three planes, from 0 for the same spread to 1 for nothing in
+common.
+
+A scene ends, and the next begins at that frame, where
+
+- a frame is more than 0.35 from the one before it, a cut, or
+- it is more than 0.5 from the first of the scene, which has become
+  another without a cut, or
+- the scene is of 30 seconds (`MOST_MS`) and the frame is 0.1 or
+  more from its first.
+
+So a picture that stands still is one scene, however long, and one
+that changes slowly is cut each half minute. Where a scene begins
+and ends is known to the half second. The three numbers were chosen
+and were measured on nothing but the videos of the tests.
+
+Of each scene one frame is given: the first that is looked at a
+second after the scene began, since a scene may begin within a
+change, or its first if it is shorter. It is given as a file of
+PNG, which the model of images of the index embeds as it does a
+picture of a directory: a frame of more than 768 points a side
+(`SIDE`) is made smaller in its proportion, each point the mean of
+those it is of, and the model makes it no more tokens than the
+index has for a picture (`--image-tokens`, [index.md](index.md)).
+A frame that the engine says it cannot read as a picture ends the
+run, where a picture of the directory that it cannot read is said
+among `skipped`: the frame is written here, and no file of the
+directory is at fault. Two frames are held, the one that is looked at and
+the one of the scene, and every frame of the video is decoded,
+since a frame is made of those before it.
+
+## What is said in a recording
+
+`speech::hear` gives the engine of speech the sound a minute at a
+time (`PART_MS`), so the samples of a minute are held, 3.7 MiB,
+whatever the length of the recording. The times that the engine
+says of a part are moved by where the part begins, so every passage
+is on the time of the playing.
+
+A part ends where its minute does, which may be within a word. So
+the last passage of a part, if it began in the second half of it,
+is not taken from that part: the sound from where it began is
+heard again with the next part, and the passage is taken whole from
+there. A passage that began in the first half is taken as it was
+heard.
+
+The passages are put together as chunks (`speech::Cutter`): one
+that follows another is of its chunk, with a blank between them,
+until the chunk would be of more bytes than a chunk has (`--bytes`)
+or a silence of two seconds (`PAUSE_MS`) is between the two. The
+interval of a chunk is from where its first passage begins to where
+its last one ends. A passage that is alone of more bytes than a
+chunk has is cut between its words, each piece with the part of
+its time that its bytes are of its text. Chunks do not overlap.
+
+A model hears words in silences, in noise and in music that are
+not said. The engine gives it the sound in which a detector hears
+a voice, and keeps the passages that are within one
+([speech.md](speech.md)): a video of a camera in which nobody
+speaks has no record of speech. What the model writes wrongly of a
+voice, and words it adds where one is, the index has. An index
+whose reader `media` has the number 1 was heard without the
+detector, and a run hears its recordings and its videos again.
+
+## What was checked
+
+- `tests/index_audio.rs`: the format by the name and the bytes; a
+  WAV file of two channels at 44.1 kHz as one channel at 16 kHz,
+  the same samples whatever the length of a part; a tone of 12 kHz
+  at 48 kHz as silence, two channels that are each other's opposite
+  as silence, and files at 16 and at 8 kHz; the recordings of
+  `tests/media` in MP3, FLAC, AAC in M4A and Vorbis in Ogg, each
+  four seconds with its two tones at their pitch and at their time
+  to within a twentieth of a second, and with the engine of speech
+  of the tests their two words to within a tenth; a track of Opus,
+  a file that is not there, one with no byte and one of words; and
+  a recording that is cut.
+- `tests/index_seen_later.rs`: a directory of a video with a
+  sound, one without, a recording and a text, indexed with both
+  models by a run that is told it decodes no video, as an
+  executable without the feature `video` is; the next run, which
+  embeds the six scenes of the two videos, hears nothing and reads
+  neither the recording nor the text; a third, which reads no
+  file; the same in an index that sees and does not hear; and a
+  run without the decoders after it, which leaves the scenes, and
+  one with them, after which each scene is there once; and a video
+  with a sound of Opus that the first run says is not read, which
+  the next has the scenes of and says the sound of, in its summary
+  and in its list as a run on a new index does, as a run after it
+  that reads nothing does too.
+- `tests/index_late.rs`: a file of Matroska whose sound begins
+  three hours into it, read a second at a time with no call that
+  gives three seconds, its 10,804 seconds of samples and its first
+  tone at 10,801; the command on it with 64,000 KiB for its data
+  (`ulimit -d`), where the samples of those hours are 659 MiB, and
+  its passage from 10,801,000 to 10,802,000 ms; a run that is told
+  to end in the silence, and the next one; and a file whose sound
+  begins 25 hours into it, which is among `skipped` with why.
+- `tests/index_incomplete.rs`: a video of VP9 with a sound of Opus
+  in an index that hears and sees, whose three scenes are records
+  and whose sound is said in `incomplete` by the run that reads
+  it, by a run that reads nothing, by the command and by the index,
+  beside a video without a sound, of which nothing is said; the
+  same index without a model of speech, which counts the two and
+  says no track; and a recording of AAC with bytes of its sound
+  written over after its words, whose passage is a record and of
+  which three packets are said, until the file is whole.
+- `tests/index_speech.rs`, with the engines of the tests: the
+  records of a recording with their intervals and what was said,
+  the bytes of the recording kept, and the recording written again
+  and gone; an index without a model of speech, the run that names
+  one, another and none, with no other file read again; a recording
+  of 150 seconds whose words are said across the ends of two parts,
+  each heard once, whole and at its time; a file of Opus and one
+  that is no recording among `skipped`, and one of silence;
+  `--store off`; a run that is told to end while it hears; the
+  passages as chunks; the version of the configuration; and the
+  same `source` from the library, `aildb search --text` and the MCP
+  server.
+- On 2026-12-18 on Linux x86-64, at the commit that wrote this, the
+  executable of `cargo build --release` indexed a directory of a
+  text and a recording of English of 11 seconds with
+  nomic-embed-text and `ggml-tiny.bin`, and `search --text`
+  gave the record of the sentence that is said, from 0 to 10500 ms,
+  first for words of it.
+- `tests/index_video.rs`: the sixty frames of the videos of
+  `tests/media`, of H.264 with frames that are made of one shown
+  after them in MP4 and in Matroska, of H.264 without them in MOV,
+  and of VP9 in WebM, each of 64 by 48 points, at its time and of
+  its colour; the frame of a time; a picture as red, green and
+  blue; a track of VP8 and a recording, which have no pictures that
+  are read; and a video that is cut. The times are those `ffprobe`
+  of ffmpeg says of the packets of each file, the first frame of the
+  files of Matroska at 23 ms.
+- `tests/index_scene.rs`, with the engines of the tests, in which
+  a frame of PNG is near the name of its colour: the three scenes of
+  the videos of `tests/media`, each of two seconds, with the frame a
+  second after it began, of H.264 and of VP9; a picture that stands
+  still for 65 seconds as one scene; a frame of 1920 by 1080 points
+  made one of 768 by 432; a directory in an index with a model of
+  images and one of speech, where words find a scene by its colour
+  and a passage by what is said, in one video; an index with one of
+  the two models, and with neither; a video of VP8 and one that is
+  cut, said with why of the sound and of the pictures; and a run
+  that is told to end while it reads the scenes.
+- `tools/media-fixtures.sh` wrote the files of `tests/media` with
+  ffmpeg, which no test needs. FFmpeg is what the reader is
+  compared with, and is not a part of aildb.
+- On 2026-12-18 on Linux x86-64, with a program that is not in the
+  repository, the reader also found the format of files of MP4,
+  MOV, MKV and WebM with a video in them that ffmpeg had written,
+  and decoded their sound of AAC and of Vorbis to its end; no test
+  of the repository reads such a file yet.
+- On 2026-12-18 a model of images that is one, Qwen3-VL-Embedding
+  2B with its projector, was given the three scenes of
+  `tests/media/scenes.mp4` by the executable of the archive for
+  Linux, and words for a plain picture of each colour found the
+  scene of that colour first ([install.md](install.md#what-was-checked)).
+  Those are frames of one colour: a video that is filmed was not
+  tried.
+- Not checked: a video whose picture changes slowly, and one of an
+  hour; a recording in Portuguese, a model of speech larger
+  than `tiny`, a process that is killed while it hears, a recording
+  of hours, ADPCM and A-law, ALAC, HE-AAC,
+  a file of MP4 whose `moov` is at its end, and a file that says a
+  time for its sound that is not from 0.

@@ -57,10 +57,28 @@ fn blank(line: &str) -> bool {
     line.trim().is_empty()
 }
 
+/// The least words of a chunk of a text that a blank line ends: one
+/// of fewer goes on to the lines under it, so that the headings a
+/// text begins with are no chunk of their own, which says nothing
+/// and is near to much (`docs/index.md`, "How a file is cut").
+pub const LEAST_WORDS: usize = 16;
+
+/// The words of a text: what is between blanks and has a letter or
+/// a digit, so the signs of a heading and a rule of dashes are none.
+fn words(text: &str) -> usize {
+    text.split_whitespace()
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
+}
+
 /// A text cut line by line: `cut` for one that is given part by
 /// part. A chunk goes to `out` when it is whole.
 pub struct Cutter {
     limits: Limits,
+    /// The least words of a chunk that a blank line ends.
+    least: usize,
+    /// The words of the lines of the chunk that is being made.
+    words: usize,
     current: String,
     first: usize,
     count: usize,
@@ -69,9 +87,20 @@ pub struct Cutter {
 }
 
 impl Cutter {
+    /// The cutter of a text, whose chunks have `LEAST_WORDS` words
+    /// where a blank line ends them.
     pub fn new(limits: Limits) -> Cutter {
+        Cutter::with_least(limits, LEAST_WORDS)
+    }
+
+    /// A cutter whose chunks have `least` words where a blank line
+    /// ends them: 0 is the cut of the reader of texts before its
+    /// number 3, and of the pages of a PDF file.
+    pub fn with_least(limits: Limits, least: usize) -> Cutter {
         Cutter {
             limits,
+            least,
+            words: 0,
             current: String::new(),
             first: 0,
             count: 0,
@@ -89,6 +118,7 @@ impl Cutter {
         }
         self.current.clear();
         self.count = 0;
+        self.words = 0;
     }
 
     /// The next line, with the line feed that ends it if it has one.
@@ -118,8 +148,12 @@ impl Cutter {
         }
         self.current.push_str(line);
         self.count += 1;
+        // the words are counted only where they are asked for
+        if self.least > 0 && self.words < self.least {
+            self.words += words(line);
+        }
         let half = self.count * 2 >= limits.lines || self.current.len() * 2 >= limits.bytes;
-        if half && blank(line) {
+        if half && blank(line) && self.words >= self.least {
             self.push(out);
         }
     }
@@ -150,16 +184,128 @@ impl Cutter {
 
 /// The chunks of a text. A chunk is whole lines, as many as the limits
 /// allow; once it has half of either limit it ends at a line that is
-/// blank, so that a paragraph or a function is seldom cut. A line of
-/// more bytes than the limit is cut into pieces, each a chunk of that
-/// one line. A chunk of nothing but blank lines is not kept.
+/// blank, so that a paragraph or a function is seldom cut, unless it
+/// has fewer words than `LEAST_WORDS` by then. A line of more bytes
+/// than the limit is cut into pieces, each a chunk of that one line.
+/// A chunk of nothing but blank lines is not kept.
 pub fn cut(text: &str, limits: Limits) -> Vec<Chunk> {
+    cut_with(text, limits, LEAST_WORDS)
+}
+
+/// `cut` with another least number of words for a chunk that a blank
+/// line ends (`Cutter::with_least`).
+pub fn cut_with(text: &str, limits: Limits, least: usize) -> Vec<Chunk> {
     let mut out = Vec::new();
-    let mut cutter = Cutter::new(limits);
+    let mut cutter = Cutter::with_least(limits, least);
     for line in text.split_inclusive('\n') {
         cutter.line(line, &mut out);
     }
     cutter.finish(&mut out);
+    out
+}
+
+/// The longest beginning of `text` of at most `bytes` bytes that ends
+/// at a character, and of one character at least.
+fn beginning(text: &str, bytes: usize) -> &str {
+    let mut end = bytes.min(text.len());
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    if end == 0 {
+        end = text.chars().next().map_or(0, char::len_utf8);
+    }
+    &text[..end]
+}
+
+/// Whether every chunk of the lines under `name` begins with it
+/// (`under`): a name that is with its line feed more than half of the
+/// bytes of a chunk is on no line, and neither is one that is empty.
+/// Who gives the lines says such a name in another way, if it is to
+/// be said.
+pub fn repeats(name: &str, limits: Limits) -> bool {
+    !name.is_empty() && name.len() < limits.bytes / 2
+}
+
+/// Lines that follow one another cut into chunks under what they are
+/// of: the rows of a sheet or of a table, the paragraphs of a
+/// section. Each line has its number, and a chunk is given as its
+/// text and the numbers of its first and its last line. A chunk has
+/// at most `limits.lines` lines and `limits.bytes` bytes with what
+/// every chunk begins with: `name` on a line, what the lines are of,
+/// and with `headed` the first of the lines on the next, the
+/// headings of the columns, which is then in the range of the first
+/// chunk alone. The headings are a line as any other where the two
+/// lines, with their line feeds, would be more than half of the bytes
+/// of a chunk, and the name is left out where it alone would be: what
+/// is half to the byte is repeated. A name that is empty is no line.
+/// A line of more bytes than a chunk has left is cut into pieces at
+/// characters, each a chunk of that one line. A line has no line feed
+/// in it.
+pub fn under(
+    name: &str,
+    lines: &[(u32, String)],
+    headed: bool,
+    limits: Limits,
+) -> Vec<(String, (u32, u32))> {
+    let mut out = Vec::new();
+    let Some((first, headings)) = lines.first() else {
+        return out;
+    };
+    let half = limits.bytes / 2;
+    let named = match name.is_empty() {
+        true => String::new(),
+        false => format!("{name}\n"),
+    };
+    let (begins, headed) = if headed && named.len() + headings.len() < half {
+        (format!("{named}{headings}\n"), true)
+    } else if repeats(name, limits) {
+        (named, false)
+    } else {
+        (String::new(), false)
+    };
+    let room = limits.bytes - begins.len();
+    // the lines of the chunk that is being made, and its text after
+    // what it begins with
+    let mut of: Option<(u32, u32)> = None;
+    let mut text = String::new();
+    let mut count = 0;
+    // the first line is in what the first chunk begins with, where
+    // the headings are repeated
+    if headed {
+        of = Some((*first, *first));
+    }
+    for (number, said) in &lines[usize::from(headed)..] {
+        if count == limits.lines || text.len() + said.len() + 1 > room {
+            if let Some(of) = of.take() {
+                out.push((format!("{begins}{text}"), of));
+            }
+            text.clear();
+            count = 0;
+        }
+        if said.len() + 1 > room {
+            // the line alone is more than a chunk: what was begun
+            // with the headings alone is of the first line
+            if let Some(of) = of.take() {
+                out.push((format!("{begins}{text}"), of));
+                text.clear();
+                count = 0;
+            }
+            let mut rest = said.as_str();
+            while !rest.is_empty() {
+                let part = beginning(rest, room.saturating_sub(1).max(1));
+                out.push((format!("{begins}{part}\n"), (*number, *number)));
+                rest = &rest[part.len()..];
+            }
+            continue;
+        }
+        text.push_str(said);
+        text.push('\n');
+        count += 1;
+        of = Some((of.map_or(*number, |r| r.0), *number));
+    }
+    if let Some(of) = of {
+        out.push((format!("{begins}{text}"), of));
+    }
     out
 }
 
@@ -187,9 +333,21 @@ const PART: usize = 1 << 16;
 /// the reading by returning `false`. `name` is what an error says
 /// could not be read.
 pub fn stream(
+    from: impl std::io::Read,
+    name: &std::path::Path,
+    limits: Limits,
+    each: &mut dyn FnMut(Chunk) -> crate::error::Result<bool>,
+) -> crate::error::Result<Streamed> {
+    stream_with(from, name, limits, LEAST_WORDS, each)
+}
+
+/// `stream` with another least number of words for a chunk that a
+/// blank line ends: the chunks that `cut_with` would give.
+pub fn stream_with(
     mut from: impl std::io::Read,
     name: &std::path::Path,
     limits: Limits,
+    least: usize,
     each: &mut dyn FnMut(Chunk) -> crate::error::Result<bool>,
 ) -> crate::error::Result<Streamed> {
     use sha2::Digest;
@@ -201,7 +359,7 @@ pub fn stream(
         sha256: String::new(),
         chunks: 0,
     };
-    let mut cutter = Cutter::new(limits);
+    let mut cutter = Cutter::with_least(limits, least);
     let mut out = Vec::new();
     // the bytes of the line that has not ended, and whether pieces of
     // it were cut already
@@ -315,7 +473,7 @@ fn first_piece(rest: &[u8], most: usize) -> Option<&str> {
 }
 
 /// The bytes a PDF file begins with.
-const PDF: &[u8] = b"%PDF-";
+pub const PDF: &[u8] = b"%PDF-";
 
 /// Whether the file begins as a PDF file does. One that cannot be
 /// read does not: whoever reads it next finds why.
@@ -391,7 +549,9 @@ pub fn pdf(bytes: &[u8], limits: Limits) -> Option<Pdf> {
             .chars()
             .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
             .collect();
-        for piece in cut(&clean, limits) {
+        // a page is cut as it was: the least words of a chunk are of
+        // the reader of texts
+        for piece in cut_with(&clean, limits, 0) {
             out.chunks.push(Chunk {
                 start: number as usize,
                 end: number as usize,

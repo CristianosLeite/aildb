@@ -78,6 +78,31 @@ What is done, under the step of `TODO.md` it was an item of.
   records, of 16,800,000 bytes of fields, as many of data and
   40,960,000 of vectors, plain and with groups, with 16,000 KiB for
   the data of the process (2026-12-06).
+- [x] The bytes of a file beside its records: an attachment, bytes
+  with a name in a block of their own that the section `attachments`
+  of the root names with their place, length and CRC-32
+  (`Writer::attach`, `detach`, `Index::attachment`). The index of a
+  directory keeps one for each path that has a record, of the bytes
+  its records were made of, and none with `--store off`; the line of
+  a run counts them (`originals`). The block has the kind of a
+  segment and no head, so aildb 0.3 opens and searches the file
+  (`docs/format.md`, 2026-12-15).
+- [x] An attachment is put, replaced and taken away by the root that
+  changes the records of its file, and a mark of a writer takes it
+  back. `check` finds the block, the sum and the zeros of each and
+  says the bytes that are named no longer (`detached`); `compact`
+  copies those the root names, and a run compacts a file of which
+  more than half is such bytes. An index of 0.3 gets its originals
+  at the next run with nothing embedded, as does one that 0.3
+  compacted or wrote since. `tests/kill_index.rs` ends a run at an
+  original that is written and not published (2026-12-15).
+- [x] The original of a file read by its path: `index::original`
+  gives the bytes where the index is mapped, summed by the CRC-32
+  of the root and the SHA-256 of the list, or why the index has
+  them not (`NotKept`), and `aildb original FILE PATH -o OUTPUT`
+  writes them to a file. `tests/cli_original.rs` compares the bytes
+  and their SHA-256 before and after the index is moved and the
+  directory removed (`docs/usage.md`, 2026-12-15).
 
 ## 3. The exact search
 
@@ -257,6 +282,35 @@ What is done, under the step of `TODO.md` it was an item of.
 - [x] The prefixes of Qwen3-Embedding in `docs/embedding.md`: none
   before a document, and a line of instruction, a line end and
   `Query:` before a query (2026-12-14).
+- [x] An image embedded: `Embedder::embed_images` takes the bytes of
+  a picture of PNG or of JPEG, for a model that was given its
+  projector (`--projector FILE`, `embed::Options::projector`), by the
+  library `mtmd` of llama.cpp, which the feature `llama` now links.
+  The inputs of such a model are put in the form of its chat and
+  the vector is that of the last token; a picture is at most 576
+  tokens. `aildb embed --image FILE` prints the vector. With
+  Qwen3-VL-Embedding-2B three pictures drawn by a test were each
+  nearest the text that names them (`docs/embedding.md`,
+  2026-12-15).
+- [x] One model for the texts and the pictures of an index: the
+  configuration keeps the projector as it was named, and the
+  identity of the model is the SHA-256 of the two files, so another
+  projector, or none, is another model and the index is made anew.
+  `search --text` and the MCP server of a directory load the
+  projector of the index; `aildb mcp -s FILE -m MODEL` takes
+  `--projector`. A configuration with a projector is of the version
+  2, which an aildb before 0.4.0 refuses (`docs/index.md`,
+  2026-12-15).
+
+- [x] The engine of speech, `src/transcribe/`: the trait
+  `Transcriber`, which is given samples of 16 kHz and gives the
+  passages that are said with their times in milliseconds;
+  whisper.cpp 1.8.3 as its engine, three files in
+  `vendor/whisper.cpp` that `build.rs` compiles with the headers of
+  the ggml of llama.cpp and links with it, so that the executable
+  has one ggml (the feature `whisper`, on by default); and the
+  engine of the tests, `fake-speech:`, in which a tone is a word.
+  `docs/speech.md` (2026-12-18).
 
 ## 6. The index of a directory
 
@@ -338,6 +392,143 @@ What is done, under the step of `TODO.md` it was an item of.
   other pages. An index of aildb 0.3.1 has its PDF files read for
   them, and not embedded again (`docs/index.md`, `docs/mcp.md`,
   2026-12-14).
+- [x] A reader for each format behind one interface, the trait
+  `FileExtractor` of `src/index/extract.rs`: what names a file of
+  the format, what its bytes begin with, whether it is read whole,
+  and what its bytes give. A run asks the reader that is chosen for
+  a file. The text and the PDF file are read so and give the chunks
+  they gave (`docs/index.md`, 2026-12-15).
+- [x] The reader of a file chosen by the end of its name and the
+  bytes it begins with: a PDF file, a picture of PNG or of JPEG, and
+  a ZIP package named `.xlsx` or `.docx`, which is a workbook or a
+  document by the part it has (`xl/workbook.xml`,
+  `word/document.xml`) and not by its name. The crate `zip` reads
+  the list of the parts. The readers of the four new formats give
+  no record yet (`docs/index.md`, 2026-12-15).
+- [x] A workbook of Excel (`.xlsx`) indexed by the rows of its
+  sheets, read with the crate `calamine` cell by cell: a chunk is
+  rows of one sheet within the limits of a chunk, under the name of
+  the sheet and its first row, the headings, which every chunk of
+  the sheet repeats; its record says the sheet and the range of its
+  cells (`sheet`, `cells`, as `Prices` and `A2:F40`) and its first
+  and last row (`docs/index.md`, 2026-12-15).
+- [x] A document of Word (`.docx`) indexed by its headings, its
+  paragraphs and its tables in their order, read from the part
+  `word/document.xml` with the crates `zip` and `quick-xml`: a
+  chunk is the paragraphs under a heading, or rows of a table under
+  its first row, and begins with the heading; its record says the
+  heading (`heading`), the first and the last block it is of, and
+  for a table its number and its rows (`table`, `first_row`,
+  `last_row`) (`docs/index.md`, 2026-12-15).
+- [x] The manifest names the readers its files were read by, each
+  with a number, as the rules 3: a run that finds a format without
+  its reader, as in an index of aildb 0.3.2, or with a reader of a
+  smaller number reads again the files whose name ends as that
+  format does, once. A run of a directory as it was reads no file,
+  and a file that is written again or goes away leaves no record of
+  what it was (`docs/index.md`, 2026-12-15).
+- [x] What a reader cannot read is bounded and said: a file of a
+  format that is corrupt, encrypted, of a kind that is not read or
+  too large gives no record, the run goes on with the other files,
+  and the line of `aildb index` and the summary of a run say it by
+  its path with the reason (`skipped`), for as long as the index
+  has it so. A workbook or a document is read up to 256 MiB and its
+  parts are expanded, and counted, up to 1 GiB; a picture is read
+  up to 64 MiB and 2^28 points, which its head says before any
+  point is made (`docs/index.md`, 2026-12-15).
+- [x] One record for a picture of PNG or of JPEG, in an index whose
+  model was given its projector (`aildb index --projector FILE`):
+  the vector of the picture, the path, the format and the size, no
+  data, and the picture as the original of its path. A picture is
+  read from the directory when it is embedded, alone, and a run
+  publishes after 16 of them. An index whose model embeds no image
+  leaves the pictures out, counts them (`images_skipped`) and
+  indexes the texts (`docs/index.md`, 2026-12-15).
+- [x] A file that has the head of a picture and that the engine
+  cannot make one of ended the run, as a text the engine fails on
+  does. The engine says an image that it cannot read as an error of
+  its own kind, `Error::Image`, which is no failure of the model:
+  a run says the file among `skipped` with the reason, keeps it
+  beside the list of its files and goes on, and `aildb embed` ends
+  with status 3. A failure of the model on a picture still ends a
+  run with status 7 (`docs/index.md`, `docs/embedding.md`,
+  2026-12-16).
+- [x] An option for the most tokens of a picture, which was 576 for
+  every picture: `--image-tokens N` of `aildb index` and of `aildb
+  embed`, 64 to 4096, and `embed::Options::image_tokens` in the
+  library. The number is of the configuration of an index: a run
+  that names another one makes the index anew, a run that names
+  none has the one of the index, and an index that says nothing of
+  it is one of 576 (`docs/index.md`, `docs/embedding.md`,
+  2026-12-16).
+
+- [x] The place of a record that is an interval of a recording or
+  of a video: `Place::Interval`, with the modality `speech` or
+  `visual`, `start_ms`, which is of it, `end_ms`, the first
+  millisecond that is not, from where the file begins to play, and
+  for a scene `frame_ms`; the fields of those names in the place of
+  `start` and `end`, the name `<path>:<modality>:<start>-<end>`, and
+  the object and the line of `source` (2026-12-18). No reader gives
+  such a record yet.
+
+- [x] The sound of a recording or of a video, `src/index/audio.rs`:
+  the format of a file by its name and its first bytes, for WAV,
+  MP3, FLAC, M4A, Ogg, MP4, MOV, MKV and WebM; the containers and the
+  codecs of the crate `symphonia`, Opus not among them; the first
+  track that has a decoder as samples of one channel at 16 kHz, a
+  part at a time, on the time of the playing, with silence where a
+  packet could not be decoded; the tracks listed with their codec;
+  and what a file that is cut gives. `docs/media.md` (2026-12-18).
+
+- [x] What is said in the recordings and the videos of a directory,
+  `aildb index --speech-model FILE`: a file that is one by its name
+  and its first bytes is heard a minute at a time
+  (`src/index/speech.rs`), the last passage of a part heard again
+  with the next; the passages that follow one another are a chunk,
+  within the bytes of a chunk and until a silence of two seconds,
+  and each chunk is a record with its interval on the time of the
+  playing, embedded as a text. The model of speech is kept in the
+  configuration, of the version 4, and is of the recordings alone:
+  another one, or none, changes their records and no other. Without
+  one a recording is counted (`speech_skipped`); one that cannot be
+  read or is of Opus is among `skipped`. The file is summed and not
+  held, its bytes are its original with `--store on`, a run says
+  `transcribed_ms` as it goes and ends between two parts when it is
+  told to, and the library, the command and the MCP server give the
+  same `source` (2026-12-18).
+
+- [x] No record of speech for sound without a voice: a model of
+  Whisper wrote `Thank you.`, `The` and full stops for the wind,
+  for music and for silence, and those records were above every
+  picture and every scene for a query in words. The engine of
+  speech asks a detector of a voice first, Silero VAD 5.1.2, which
+  whisper.cpp computes and whose model of 885,098 bytes is a part
+  of the executable (`vendor/silero-vad`): samples without a voice
+  are not given to the model, and a passage is kept that is within
+  an interval of a voice and has a letter or a digit. The reader
+  `media` has the number 2, so a run hears the recordings of an
+  older index again (`docs/speech.md`, `docs/media.md`,
+  2026-12-19).
+
+- [x] The frames of a video, `src/index/video.rs` (the feature
+  `video`): the first track of pictures that has a decoder, H.264 by
+  OpenH264 and VP9 by the decoder of libvpx, each compiled into the
+  executable by its crate; the frames in the order they are shown,
+  each with its time of the playing, from a time that is asked for;
+  a picture as its three planes and as red, green and blue; a track
+  of VP8 or of another codec listed and said. `docs/media.md`
+  (2026-12-18).
+
+- [x] The scenes of a video as records, `src/index/scene.rs`: in an
+  index whose model embeds an image, a frame of a video is looked
+  at each half second, a scene ends at a cut, where the picture has
+  become another, or each half minute if it is no longer the one
+  the scene began with, and each scene is a record `visual` with
+  its interval and the time of the frame that was embedded, a file
+  of PNG of at most 768 points a side. The records of what is said
+  in the same video are beside them, and either is found alone; a
+  video without a sound has its scenes, and one of which neither is
+  read is said with why of each (2026-12-18).
 
 ## 7. The MCP server
 
@@ -365,6 +556,15 @@ What is done, under the step of `TODO.md` it was an item of.
   server that misses the time Codex gives it to start gives the
   model no tool and no message, which is what a first trial through
   `wsl.exe` had shown (`docs/mcp.md`, 2026-12-07).
+- [x] The source of a result: the tool `search` and `aildb search`
+  give of a record of the index of a directory the same object
+  `source`, its path, the format it was read as and its place, the
+  lines of a text, the page of a PDF file, the sheet, cells and
+  rows of a workbook, the blocks, heading and table rows of a
+  document of Word, or the size of a picture
+  (`index::source::of`); the text of the tool says it in a line. A
+  picture has no text in a result, and no byte of a file is in one
+  (`docs/index.md`, `docs/mcp.md`, 2026-12-15).
 
 ## 8. The desktop interface
 
@@ -486,6 +686,37 @@ What is done, under the step of `TODO.md` it was an item of.
   Qwen3-4B, seven questions of seven were as expected in two runs
   and six in a third; a search took 15.1 ms at the median and a
   generation 29.1 s (`docs/evaluation.md`, 2026-12-15).
+- [x] A directory of the six formats, with the engine of the tests,
+  on the three systems of the workflow: `tests/mixed_directory.rs`
+  indexes a text, a PDF file, a workbook, a document of Word and two
+  pictures, compares the path and the place that `aildb search
+  --text` and the tool of the MCP server give of each, and writes
+  each file again from the index when it was compacted and moved
+  and its directory is gone (`docs/index.md`, 2026-12-15).
+- [x] A directory of several formats with a model of images: `make
+  eval-files` makes a text, a PDF file, a workbook, a document of
+  Word and eight pictures from sources of the repository, indexes
+  them and says the place of what each of 24 queries names. With
+  Qwen3-VL-Embedding-2B on a processor, 14 were first and 22 within
+  three, the four pages first; the index was made in 36.81 s with at
+  most 4409404 KiB, a search took 0.041 ms, and the index is 5086432
+  bytes with the originals and 251496 without (`docs/evaluation.md`,
+  2026-12-15).
+- [x] A chunk of a few words that says nothing, as the headings a
+  text begins with, came first for seven of 24 queries of `make
+  eval-files` with Qwen3-VL-Embedding-2B. A blank line ends no
+  chunk of a text of fewer than 16 words, so the headings are in
+  the chunk of the paragraph under them: 19 of the 24 queries were
+  first where 14 were, 22 within three as before, the mean of
+  1/place 0.867 where it was 0.754, and no query had a worse place.
+  `make eval-pt` with nomic-embed-text had 24 of 56 first before
+  and after and a mean reciprocal rank of 0.5647 where it was
+  0.5641. The reader of texts has the number 4, and an index of
+  before has its texts read once and those that are cut otherwise
+  embedded again; the number 3 was of the revisions of the branch
+  in which a run that ended before the batch of a text could leave
+  it as it was cut before (`docs/evaluation.md`, `docs/index.md`,
+  2026-12-16).
 
 ## 10. Distribution
 
@@ -561,3 +792,11 @@ What is done, under the step of `TODO.md` it was an item of.
   archives that the workflow built for the tag, each with its
   `.sha256`, in the release of that tag (2026-12-15).
   aildb-desktop 0.1.2 names the engine by that tag.
+- [x] A video read for its frames from the bytes that an index
+  keeps of it, from a file that is open, and up to where it is told
+  to end (2026-12-19): `Video::kept`, `Video::of`,
+  `Video::next_until`, `index::sum_until` and
+  `index::original_until`, for the preview of a scene in
+  aildb-desktop (`docs/media.md`, `tests/index_video_kept.rs`).
+- [x] `release.yml` runs for a merge into `main`, for a tag and by
+  hand, and for no pull request (2026-12-19, `docs/install.md`).

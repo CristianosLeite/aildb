@@ -1,7 +1,7 @@
 ---
 title: The index of a directory
-last-verified: 2026-12-14
-sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs
+last-verified: 2026-12-16
+sources: docs/index.md, src/index/, examples/pdfs.rs, tests/cli_index.rs, tests/kill_index.rs, tests/index_stop.rs, tests/index_pdf.rs, tests/index_rewritten.rs, tests/index_parts.rs, tests/index_upgrade.rs, tests/index_original.rs, tests/index_original_ended.rs, src/cli/original.rs, tests/cli_original.rs
 status: current
 ---
 
@@ -137,6 +137,530 @@ refused by the command itself.
   executable is to need none, and a library of C++ under the GPL to
   link otherwise. Those three faults are to be mended in the crate.
   Waits for review.
+- **A format is a reader behind one trait** (2026-12-15).
+  `FileExtractor` of `src/index/extract.rs` says of a format what
+  names its files, what their bytes begin with, whether a file is
+  read whole and what its bytes give; the readers are a list in
+  the order they are asked, and the reader of a text is the one of
+  every file that none of them is chosen for, and of a file that
+  the chosen one cannot read at all. The run of `src/index/mod.rs`
+  names no format but for the rules of older manifests, which are
+  of PDF files. The text and the PDF file give what they gave: the
+  readers call `chunk::cut` and `chunk::pdf`, which stay public for
+  the programs that call them. Rejected: an enumeration of formats
+  matched in the run, which every new format would add a branch to
+  in each place that asks for one. Waits for review.
+- **A format is the name and the bytes both, and a package is
+  what its parts say** (2026-12-15). As for a PDF file since the
+  beginning, a picture is one of PNG or of JPEG if its name ends so
+  and its bytes begin so, and anything else is read as a text is.
+  A file named `.xlsx` or `.docx` that begins as a ZIP package is a
+  workbook if it has `xl/workbook.xml` and a document if it has
+  `word/document.xml`, whichever of the two names it has: a file
+  that was renamed is still what it is, and a ZIP package of another
+  kind under one of those names is none. The trait has `holds` for
+  it, which is given the whole bytes, since the first 8 say only
+  that it is a package. Rejected: the format by the bytes alone,
+  which would take a picture or a package that a repository keeps
+  under another name for a reason; and by the name alone, which is
+  what a text named `.pdf` showed to be wrong. The crate `zip` is
+  the one `calamine` asks for, in the same version, with the
+  feature for deflate by `zlib-rs`, which is Rust alone. Waits for
+  review.
+- **A reason names the format that the name of the file says**
+  (2026-12-15). The readers of a workbook and of a document both
+  name `.xlsx` and `.docx`, and the one of a workbook is asked
+  first: the two reasons that are given before the parts of a
+  package are looked at took their format from that reader, so a
+  file named `.docx` that was nothing, or too long, was said as
+  `xlsx`. A file that has the name alone is now said with the
+  format that the end of its name says (`extract::unlike`), and one
+  that begins as a package and has more bytes than are read as a
+  package of Word or of Excel (`extract::over`), since it is not
+  opened and may be either under either name. The order of the
+  readers and what each names are as they were. Rejected: to say a
+  long package by the end of its name too, which says a document
+  of what may be a workbook that was renamed; and readers that
+  each name one end, with which a package under the other name
+  would be read as a text. Waits for review.
+- **A workbook is rows under their headings** (2026-12-15). The
+  crate `calamine` 0.40 reads a workbook, and it is asked for the
+  cells one by one (`worksheet_cells_reader`) and not for the range
+  of a sheet, which is a rectangle of every cell between the first
+  and the last: a sheet with one cell far away would be a hundred
+  million of them before the crate refuses. A chunk is rows of one
+  sheet, a line each with ` | ` between the cells, under the name
+  of the sheet and its first row, which is taken for the headings
+  and repeated in every chunk, so that a row far down is embedded
+  with what its columns are. The record keeps what a text has
+  (`path`, `start`, `end`, `language`) and adds `sheet` and
+  `cells`; `start` and `end` are rows, so a filter by them works
+  as it does for lines, and the name is `PATH:SHEET!CELLS`. The
+  place of a chunk is beside it in what a reader gives (`Place`),
+  and `Chunk` is as it was for the programs that make one.
+  Rejected: a line of `heading: value` pairs for each row, which
+  repeats the headings in every row and leaves a third of a chunk
+  for the cells; the headings of a table found by the tables that
+  the workbook names, which few workbooks have. The date of a cell
+  is written without the crate `chrono`, from the numbers that
+  `calamine` gives. Waits for review.
+- **A cell far from the one before it is named by its column**
+  (2026-12-15). A row was written with ` | ` for every empty cell
+  up to its last, so that a cell is under its heading: a sheet of
+  the cells `A1` and `XFD2` was a line of three bytes of nothing
+  for each of 16383 columns before one word, cut into chunks
+  without a cell, each embedded and each a record that a search
+  may give. A cell after more than
+  8 empty ones (`xlsx::GAP`) is written as `XFD: Orange` and the
+  empty ones are left out; up to 8, which are 24 bytes, the line
+  is as it was, so the tables that people write, with a column or
+  two left empty, keep their cells under the headings. The range
+  of the record is that of the cells in the sheet, as before.
+  Rejected: to leave out the pieces of a line that have no cell
+  where the lines are cut (`chunk::under`), which keeps the bytes
+  of nothing in the pieces that do have one; and to name every
+  cell by its column, which is the line of pairs that was rejected
+  above. The number 8 was chosen and not measured. Waits for
+  review.
+- **A document of Word is blocks under their heading**
+  (2026-12-15). `word/document.xml` is read with `quick-xml` 0.42
+  as events, with no model of the document: a paragraph is the text
+  of its `w:t`, a heading is a paragraph whose style
+  `word/styles.xml` names `heading N` or `Title` (the name of a
+  style is in English in the file whatever the language of Word,
+  where its identifier is `Ttulo1` in Portuguese) or that has a
+  level of the outline, and a table is rows of cells. A chunk
+  begins with the nearest heading, as a chunk of a sheet begins
+  with its headings, since a paragraph of a section says little of
+  what it is about by itself; a table is cut apart from the
+  paragraphs, so that its record says its number and its rows and
+  a window can draw them. `chunk::under` cuts both, and the rows of
+  a sheet. In that version of the crate a name and the value of an
+  attribute are texts and a reference as `&amp;` is an event of
+  its own (`GeneralRef`), which the reader resolves for the five of
+  XML and for a character by its number. Rejected: a crate that
+  reads documents of Word into a model, which is more code than
+  the three elements that are asked of it; the path of the headings
+  above a block, which is long for what a chunk begins with. The
+  headers, the footers and the notes are other parts and are not
+  read. Waits for review.
+- **A cell of a table that was deleted is none of its row**
+  (2026-12-15). Word keeps the text of a cell that was deleted
+  while the changes are kept as that of any other, and says the
+  deletion in the properties of the cell (`w:cellDel`), apart from
+  that of a row (`w:del` in `w:trPr`): a column that was deleted is
+  that mark in one cell of every row. The reader keeps it for the
+  cell that is open in each table that is open and leaves the cell
+  out of its row before the table is a block, so no heading and no
+  chunk has it; the cells after it move under the headings that are
+  left, as they do in Word when the change is accepted. A row that
+  is left with no cell is no row, as one that was deleted is, so
+  the rows after it are numbered as they will be. Rejected: an
+  empty text in the place of the cell, which keeps the heading of
+  a column that is gone above nothing. A cell that was inserted or
+  merged while the changes are kept (`w:cellIns`, `w:cellMerge`) is
+  read as any other. Waits for review.
+- **A table within a paragraph is read apart from it**
+  (2026-12-15). A text box is within a run of a paragraph and may
+  have a table (`w:txbxContent`). The text of every run went to the
+  one text of the outermost paragraph while a paragraph was open,
+  so the words of a cell of such a table were in the paragraph
+  before the cell ended, and a cell or a row that was deleted while
+  the changes are kept left its words there: a search found them.
+  Where a table begins within a paragraph, the paragraph waits with
+  its text, its depth and whether it is a heading, and the table is
+  read as one of the body is, its paragraphs counted from none;
+  where it ends, the cells that are left are joined to the text of
+  the paragraph, with a blank between two and before and after
+  them, and the paragraph goes on. So the style of a paragraph of a
+  cell says nothing of the paragraph the box is in. The table is no
+  block of its own and the paragraph has its cells as words, not as
+  rows with ` | `: a box is of its paragraph, as before. Rejected:
+  to take the words of a cell out of the text of the paragraph where
+  the cell is found deleted, which needs the place of each cell in
+  that text; and a block of its own for the table of a box, which
+  would cut the paragraph in two. Waits for review.
+- **A heading is a style of one of ten names** (2026-12-15). The
+  name of a style was taken for that of a heading if it began with
+  `heading `, so `Heading Notes` and the `heading 1 Char` of the
+  characters of a heading were headings, and a note under a heading
+  took its place above what followed. The name is now compared
+  whole, in either case, with `heading 1` to `heading 9` and
+  `Title`. The identifier of a style was asked wherever the part of
+  the styles named no heading, also where it named the style
+  otherwise; it is asked only in a package that has no such part,
+  where nothing else says what a style is, and there as before: one
+  that begins with `Heading` or is `Title`. A part that is there
+  and cannot be read is as one that names no heading. A level of
+  the outline makes a heading as before, whatever the style.
+  Rejected: the identifiers `Heading1` to `Heading9` alone in a
+  package without the part, which no document was seen to need.
+  Waits for review.
+- **The words of a paragraph of Word are those of the document**
+  (2026-12-15). The text of a paragraph is that of its `w:t`, one
+  after another with nothing between, since a word may be in
+  several runs. Two things made other words of it: a hyphen at
+  which no line is broken is an element of its own
+  (`w:noBreakHyphen`) and was left out, so `AC-245` was `AC245`;
+  and a paragraph within a paragraph, as one of a text box, had a
+  blank before it and none after it, so its last word and the word
+  of the next run were one. The hyphen is written as `-`, the
+  character that a search for the word is typed with, and not as
+  U+2011; a blank is put where a paragraph within another ends. A
+  hyphen at which a line may be broken (`w:softHyphen`) stays out,
+  since it is drawn only where a line is broken. So that the hyphen
+  of a run that was deleted is not read, what is within `w:del`
+  that has something in it is not read at all; before, only its
+  text was not, by its name `w:delText`. A text that was moved
+  while the changes are kept is in `w:t` at the place it was moved
+  from too (`w:moveFrom`), and is read at both: that is as it was,
+  and is not done. Waits for review.
+- **A heading that is not repeated is said once** (2026-12-15). A
+  heading of more than half of the bytes of a chunk is left out of
+  what the chunks under it begin with, so that the chunks have room
+  for what is under it; it was then in no chunk at all, while the
+  record of the first chunk had its block in its range and its text
+  in the field `heading`, which no model is given: with `--bytes 64`
+  a search for a word of the heading found nothing. `docx::cut`
+  asks `chunk::repeats` whether a heading is repeated, and one that
+  is not is the first line of the paragraphs under it, or a chunk
+  alone before a table that follows it, since the lines of a table
+  are its rows and have their numbers. Rejected: to repeat a long
+  heading cut short, which is a rule for what a heading means; and
+  the heading as a line of the first chunk of a table, which would
+  make its first row another than the first of the table. The name
+  of a sheet of a workbook that is as long is still in no chunk
+  (`xlsx::cut`): it has at most 31 characters, so it is left out
+  only where `--bytes` is very small. Waits for review.
+- **A heading that is not repeated takes no room of the headings
+  of the columns** (2026-12-15). `chunk::under` repeats the first
+  row of a table where the name and that row are together, with
+  their line feeds, at most half of the bytes of a chunk, and it counted the name also where
+  the name was too long to be on any line: under a heading of 42
+  bytes, with `--bytes 64 --lines 1`, the chunks of a table were
+  `Baixa | 7` without `Hotel | Nights`, and a search for a heading
+  of a column found the first row alone. `docx::cut` gives `under`
+  nothing in the place of a heading that is not repeated
+  (`docx::begun`), above a table and above paragraphs, so the
+  chunks of a table are those of a table under no heading; the
+  place of a chunk says the whole heading as before. Rejected: the
+  same in `chunk::under` itself, for every caller: `docs/index.md`
+  says of a sheet that it begins with nothing where its name alone
+  would be more than half of a chunk, the name of a sheet has at most 31
+  characters, and the chunks of a workbook would be other than they
+  are; a sheet with such a name at a very small `--bytes` has
+  chunks without the headings of its columns still. Waits for
+  review.
+- **The manifest names its readers, each with a number**
+  (2026-12-15). Until the rules 2 a change of how a file is read
+  was a new number of the rules, with a branch in the run that knew
+  which files that number made stale. The rules 3 keep
+  `"readers"`, the format of each reader with its number
+  (`FileExtractor::version`): a run compares them with its own and
+  reads again the files that a new or changed reader names, by the
+  set `stale` that the rules 0 brought. So a format that gets a
+  reader, as the pictures will, and a reader that is mended need no
+  new number and no code in the run. An index of older rules is
+  taken to name the reader of PDF files as it is, since its files
+  are read again by the older rules where they need it. Rejected:
+  to read again every file that has no chunk, which reads every
+  binary file of a repository at each such change; and the number
+  of a reader kept with each file, which a manifest of 0.3.0 has no
+  place for. Waits for review.
+- **The readers of pictures have the number 2, and every picture
+  of an older index is embedded once** (2026-12-16). The number of
+  a reader said how a file is cut into chunks. The engine now makes
+  a picture smaller that the model would make more tokens than the
+  index asks for, and reads its points with stb_image itself
+  (`embedding.md`), so the same bytes may have another vector, and
+  a picture that was skipped may be read, or the other way. An
+  index that a build of before made kept the vector of before for
+  a picture whose file did not change, while a file of the same
+  bytes that was new got the other: with the model
+  Qwen3-VL-Embedding-2B a picture of 24000 by 32 points had the
+  score 0.310062 for a query and its copy 0.33345157. No number of
+  the rules and no key of the manifest is new: the readers `png`
+  and `jpeg` are 2, the number says since then what is done with
+  the chunks of a reader too, and the run names stale every file
+  that the two formats name, as for any reader of a greater
+  number. Every picture is embedded again, not only those the rule
+  changed: which those are is the number of tokens that the model
+  makes of each, which costs the points of every picture and the
+  model loaded to know, and the rule of the sides that holds for
+  one model (`embedding.md`) is not one to keep in a run; a picture
+  that was skipped, for memory or for a program of the machine, is
+  to be tried again as well. Only builds of the version 0.4.0
+  before this day wrote such an index: one of 0.3.2 names no
+  reader of pictures, and its pictures are read for that already.
+  Rejected: a number of the rule in the configuration, which is a
+  version of it that older builds refuse, for what one run mends.
+  `tests/index_upgrade.rs` writes the index of before with another
+  vector for a picture. Waits for review.
+- **A file that waits for its batch in a run of newer rules is
+  said to be read again** (2026-12-16). The first batch of a run
+  publishes the list with the rules and readers of now for every
+  file. A file whose bytes were others than the index had was
+  compared with nothing of before, went to its batch, and when
+  the run ended before that batch, by an engine that failed or a
+  process that was ended, and the file was written back, its sum
+  said that nothing changed: the records of the reader of before
+  stayed, as a text cut at a blank line after a few words. Every
+  file that the index knows and that waits for a batch in such a
+  run is in the list of the files to read again until its batch
+  is published. A run of the same rules and readers does not do
+  it, since the records of a file that is as the index has it are
+  then of this reader. Rejected: to compare the two cuts of the
+  bytes that the file has now, which says nothing of the records.
+  Waits for review.
+- **The reader of texts has the number 4** (2026-12-16). The list
+  of the files to read again keeps a file that waits for its batch
+  only since the decision above. A run of a revision before it,
+  whose reader of texts had the number 3 already, published the
+  list as of that number with its first batch, and when it ended
+  before the batch of a text that was then written back, the index
+  has the number 3, the text as the number 2 cut it and nothing
+  that says so: the two cuts were compared only for a number below
+  3. No release has that number, only revisions of the branch that
+  the desktop named. With the number 4 the texts of an index of
+  the number 3 are read for the two cuts as those of an older one
+  are, once, and one whose cuts differ is embedded again. Such an
+  index does not say by which cut the records of a text are, so
+  the texts it has cut as they are cut now are embedded once more
+  too if their cuts differ; one whose cuts are the same is not.
+  Rejected: to say in the documents that an index of those
+  revisions is made anew, which leaves a wrong passage in an index
+  with no word of it; to compare the number of the records of a
+  file with the chunks of each cut, which two cuts of the same
+  number of chunks defeat. `tests/index_upgrade.rs` writes such an
+  index. Waits for review.
+- **The reader of JPEG has the number 4** (2026-12-16). The walk
+  of `embed::check` took a file that ends in its frame for one the
+  reader refuses, and the reader reads a byte after the last one
+  as 0: without the last byte of its frame alone such a file gave
+  the points of no scan, and a vector. The walk says it now, and
+  a file that ends in the head of its first scan, and an index of
+  the number 3 has its files of JPEG tried again once, for the
+  reason of the number 3 below. Waits for review.
+- **The reader of JPEG has the number 3** (2026-12-16). Since the
+  same day the engine makes no points of a file of JPEG that has a
+  segment which cannot be read before its first scan, or no scan
+  (`embedding.md`); before, stb_image gave points of such a file
+  when the segment was after the frame, and a vector was made of
+  them. An index that a build of the number 2 made has the record
+  of such a file, and the file is as the index has it, so no run
+  read it again. With the number 3 every file that the format
+  names in such an index is read and every picture of JPEG
+  embedded again, once; the file that is none has no record and
+  is said among `skipped`. The reader of PNG stays 2: nothing of
+  what is made of a file of PNG changed. Only the files that the
+  walk refuses could be tried again, which costs no model; that
+  is not done, since the number of a reader is what a run has to
+  know of an older index, and the builds of the number 2 are
+  those of one day of a version that is not released.
+  `tests/index_upgrade.rs` writes the index of the number 2 with
+  the record of such a file.
+- **The original of a file is copied from the file, and only if it
+  is what was read** (2026-12-15). The bytes are read once more
+  from the directory when the records of the file are written, in
+  pieces, summed by SHA-256 as they go into the index: the run holds
+  the chunks of the files it is to embed and would hold their bytes
+  twice otherwise, a PDF file or a workbook many times. If the sum
+  or the length is another, what was written is taken back and the
+  file has no original until the next run, which finds it changed:
+  an original of other bytes than the records were made of is worse
+  than none. Only a file with a record has one; any file as an
+  attachment is after 0.4.0 (`docs/TODO.md`). `--store off` keeps
+  neither data nor originals, one choice for "no byte of a file in
+  the index". A run compacts when more than half of the file is
+  originals it names no longer: where originals are most of a file,
+  as with pictures and documents, that is when the dead are more
+  than the living, as for records; for texts the rule of the records
+  comes first. Waits for review.
+- **A run sets the originals of the root beside its list of the
+  files** (2026-12-15). A run of aildb 0.3.2 on an index that has
+  originals takes the records of a file that went away, or that
+  gives no chunk now, writes the list without it, or with no chunk
+  of it, and keeps the section of the attachments as it found it.
+  The next run of this version saw no such file: what went away is
+  what the list has and the directory has not, and a file without a
+  chunk is not asked whether its original is there. The root named
+  the bytes still, and a compaction copied them. So a run that
+  appends takes, before it reads a file, every attachment whose
+  path the list has not, or has with no chunk, and leaves it out of
+  its first root; with one such it publishes also when it has
+  nothing else to write. It is done whatever the rules of the list,
+  since it costs a look at two maps and no version of the list has
+  an original for such a path. Rejected: to do it in `compact`,
+  which knows the sections of an index of a directory no more than
+  those of another, and would leave the bytes named until then; and
+  to count them in `removed`, which is the files that went away
+  since the list was written. Waits for review.
+- **After a run of an older aildb the first root names only the
+  originals that were kept again** (2026-12-16). Such a run leaves
+  the original of a file that it found changed as it was, so this
+  version keeps every original again, a root after each 256 MiB.
+  The first of those roots has the list with the rules of this
+  version, by which the next run knows that the originals are its
+  own and asks of each only its length: a run that was ended after
+  that root left the originals it had not come to as the older run
+  left them, and one of other bytes that were as many was never
+  kept again, while `original` refused it by its sum. So a run that
+  finds the list of older rules takes every original out of its
+  first root, and `keep` puts each back with the bytes that were
+  read. It fits the originals of paths without a record, which
+  leave with the same root whatever the rules. It costs no byte
+  more, since each original was written again already, and a run
+  that is ended leaves files without an original until the next
+  one, where they had one that might be of other bytes. Rejected:
+  the paths that are still to be kept written beside the list,
+  which is a new member of the manifest and a set to keep true at
+  every publication for what the absence of an original says
+  already; and the sum of every original compared at each run,
+  which reads every original of an index each time. A run that is
+  told to end while it keeps originals again says `stopped` now,
+  also when it had published all it kept. The test has the run
+  publish after each original by the point `originals-held` of
+  `hook::fails`, since files of 256 MiB are no test. Waits for
+  review.
+- **The file an original is written to is not the index, by the
+  file and not by its path** (2026-12-16). `aildb original` maps the
+  index and writes bytes of the mapping, so a file that is the index
+  would be cut to nothing as it is opened and read as it is written.
+  It compared the two paths made canonical, which are one for a
+  symbolic link and two for a hard link: with a hard link as the
+  file to write the index was left with no byte. It asks now whether
+  the two are one file, by the device and the number of the file on
+  Unix and by the volume and the index of the file on Windows, which
+  the crate `same-file` knows (the Unlicense or MIT, no notice
+  asked; `Cargo.lock` had it already for another crate). Only a
+  regular file is asked, so a pipe that is named as the file to
+  write is not opened to be looked at. Rejected: the numbers read
+  with `std` on Unix alone, which leaves Windows with the paths.
+  Waits for review.
+- **A comparison that fails is an error, and not two files**
+  (2026-12-16). The crate opens the two files to compare them, and
+  the command took an error of it for the answer that they are two:
+  a process that could open one file and no second, as with a limit
+  of four open files and the three it starts with, was let write,
+  had the file open again once the first was closed, and renamed
+  the original over its own index with the status 0. The error is
+  returned now, as an error of I/O (the status 4, `cannot tell
+  whether OUTPUT is the index`), and nothing is written. A path that
+  names no file is not the index and is written as before; any
+  other error of the question of what is there is returned too.
+  `tests/cli_original.rs` runs the command with a limit of five
+  open files, which is refused as the index is, and of four, and
+  compares the index byte for byte and has `check` read it after
+  each. Rejected: to go on when the comparison fails and the paths
+  made canonical differ, which is the answer that a hard link got
+  wrong. Waits for review.
+- **An original is written beside the file and takes its name
+  when it is whole** (2026-12-16). `aildb original` wrote into the
+  file it was given, which cut what was there before the first
+  byte: a write that failed, as on a full disk, left a part of the
+  original in the place of the file of before. The bytes go now to
+  a new file of the same directory, made under a name that no file
+  has, which is synced and renamed over the file, and removed if a
+  byte is not written. The directory is that of the file because a
+  rename is one step only within a volume. A symbolic link is
+  followed, and what is no regular file is written where it is: a
+  rename would put a file in the place of `/dev/null` or of a pipe.
+  The price is that the directory must take a new file, where a
+  file that could be written in a directory that could not was
+  enough before. Rejected: to write in place where the directory
+  refuses a new file, which gives the old loss back without a word;
+  and a stop point for the write that fails, since the limit of the
+  length of a file, set for the child of a test alone, has the
+  system refuse it. Waits for review.
+- **A link to a file that is not there is written as a new file
+  is** (2026-12-16). `aildb original` wrote through a symbolic link
+  whose file was not there, for the system to make the file: a
+  write that failed left the first bytes of the original where the
+  link names it, a file that looks like one that was written. The
+  command reads now what the link says, from the directory of the
+  link when it is no path from the root and through every link
+  that it names in turn, and writes the new file beside that path
+  and renames it there. The system is not asked for the path, since
+  it makes a path canonical only when a file is at its end. A link
+  that leads nowhere, in a directory that is not there or in a
+  loop, and any error of the question of what is at the path but
+  that nothing is, end the command with 4, and the link and what it
+  names are as they were. Rejected: to remove the file that a write
+  through the link left, which removes a file that another process
+  made there meanwhile. Waits for review.
+- **A file is made behind as many links as the system follows**
+  (2026-12-16). The command followed 40 links and then refused
+  without a look at the path that the last of them names, so a file
+  that is not there behind exactly 40 links was refused, which Linux
+  itself makes when it is opened through them; behind 39 it was
+  made and behind 41 the system refuses before the command counts.
+  The path that is reached is looked at now after every link, the
+  last too: a file behind 40 links is made, and a link there is one
+  too many. The bound is of the command where a system follows
+  more; one that follows fewer, as macOS, refuses a shorter chain
+  itself when the command asks what the link names, and the command
+  ends with 4. `tests/cli_original.rs` has chains of 39, 40 and 41
+  links on Linux, each beside what the system does of a file that
+  is made through the same chain. Waits for review.
+- **A line that is not printed is said of a file that is written**
+  (2026-12-16). `aildb original` prints its line when the file has
+  its name, so a command whose output takes no byte ends with 4
+  after the file of before is gone, and `docs/usage.md` promised
+  that file to every command that fails. The page promises it now
+  to a command that fails before the rename, and the error of the
+  line says that the file is written (`OUTPUT is written, and the
+  line that says so cannot be printed`), where it was `cannot write
+  the output`, three words from the `cannot write OUTPUT` of a file
+  that is not written. The command flushes its output itself, so
+  that an error of a line that was held has those words too.
+  Rejected: to print the line before the rename, which says of a
+  file that it is written when a rename may still fail; and another
+  status for it, since the statuses are those of every command and
+  4 is what an output that cannot be written ends each with. Waits
+  for review.
+- **What a reader cannot read is said, and a run goes on**
+  (2026-12-15). A reader gives its chunks or a line that says why
+  not, and the run keeps the path and the line beside the manifest
+  (`"skipped"`), as it keeps the pages of a PDF file that were not
+  read: a person sees which files of a directory are not in its
+  index, also after a run that read none. Only a file that has the
+  name of a format is said; one that is no text and no format is
+  passed over as it was, since a repository has many. The limits:
+  256 MiB for a workbook or a document and 64 MiB for a picture,
+  by the length of the file and before it is read; 1 GiB for the
+  parts of a package when they are expanded; 2^28 points for a
+  picture. The parts are expanded once more than the reader needs,
+  into nothing, and counted: the crate `zip` reads what a part
+  holds and not what the package says its length is, and the
+  workbook reader keeps the texts of a workbook in memory, so the
+  sum is known before it is given a package. The size of a picture
+  is read from its head by code of this package, 150 lines, and not
+  by a crate that draws pictures: nothing in the engine draws one
+  yet, and the library that will (`mtmd`) is given only what passed
+  here. A frame of JPEG that is not baseline or progressive, and
+  samples of other than 8 bits, are refused because that library
+  does not read them. Rejected: a limit that an option sets, which
+  is one more thing to keep with an index, until someone has a file
+  the limits refuse. Waits for review.
+- **An index of older rules has its PDF files without a record
+  read again** (2026-12-15). A manifest of the rules below 3 says
+  of no file why the index has no record of it, and a PDF file that
+  aildb 0.3.2 could not read is there with a sum and no chunk, as
+  one whose pages have no text is: a run that took it for unchanged
+  never said it, where an index that is made now does. The run that
+  finds such a manifest puts every file named as a PDF file that
+  has no chunk in `stale`, so it is read once more and the manifest
+  then says what a new one says: a reason for a file that cannot be
+  read or has the name alone, the pages that were not read, and
+  nothing for pages without text. It is done by the step from the
+  rules below 3 and not by a greater number of the reader of PDF
+  files, which would read and embed again every PDF file of every
+  index, those of this version too, for a reader that gives the
+  chunks it gave. The files are counted in `changed`, as every file
+  of `stale` is, though nothing of them is embedded. Rejected: to
+  read them as the PDF files of the rules 1 are, counted in
+  `unchanged`, which is a second path that must say the same as the
+  first and is not kept by a run that is ended. Waits for review.
 - **A file is read page by page** (2026-12-13). The crate gives the
   pages by a loop that a panic at any page ends, so one page lost
   the file: a manual of 409 pages gave nothing. The file is opened
@@ -257,3 +781,210 @@ refused by the command itself.
 - **The records of a language are not kept together**
   (2026-12-07): an index of one language alone was not searched
   faster than the whole index with the filter.
+- **A picture is one record of a model with its projector, and the
+  two files are one model** (2026-12-15). The identity of a model in
+  the configuration is the SHA-256 of the model file, a `+` and that
+  of the projector, in the one field that was there, so everything
+  that compares models compares both; the projector's path, length
+  and time are beside those of the model, so its file is not read
+  again by every run. A configuration with a projector is written as
+  the version 2: aildb 0.3 would otherwise open the index, load the
+  model alone and embed queries and changed files in another space
+  without a word; a model of texts is still written as the version
+  1. The projector is of the model and not an option that stays by
+  itself: `-m` without `--projector` names a model that has none,
+  since the projector of one model is of no use to another. A
+  picture is a chunk without a text whose place says its size, so
+  the run, the batches, the manifest and the originals treat it as
+  any file; it is read from the directory when its turn comes and
+  not held from the listing, compared by its SHA-256, so the memory
+  of a run is one picture. It counts as 64 chunks of a batch of 1024, a
+  guess from the 2 to 9 seconds a picture took on a processor. Its
+  record has no `start` and `end`, which would say nothing, and the
+  name of its path alone. With a model of texts the pictures are
+  counted (`images_skipped`) and not listed: they are not failures,
+  and a directory of photographs would make the line of the command
+  thousands of paths. The count is made from the manifest, which
+  names them (the decision below on the set `pictures`). A file
+  the engine cannot make a picture of ended the run, as an engine
+  that fails on a text does, until the engine told the two apart
+  (the decision below, 2026-12-16). Rejected: a second index or a second
+  model for the pictures, which is two files or two spaces. Waits
+  for review.
+- **A blank line ends no chunk of a text of fewer than 16 words**
+  (2026-12-16). With `--lines 6` the two headings a note begins
+  with were half of a chunk at the blank line under them, and a
+  chunk of their nine words was first for seven of the 24 queries
+  of `make eval-files`. Of the two things that were to be tried,
+  the least number of words is the one that needs no reading of a
+  format: a heading of Markdown is known by its sign, and a text is
+  of any language or none; a chunk of a few words goes on with the
+  lines under it, which keeps a heading with them whatever marks
+  it. A word has a letter or a digit, so a rule of dashes and the
+  signs of a heading count for nothing. The limits end such a
+  chunk as any other, so no chunk is longer than it could be
+  before. With it 19 queries were first where 14 were, and none
+  had a worse place; `make eval-pt` had the same 24 of 56 first
+  (`docs/evaluation.md`). The number 16 is a guess: 10 to 18 cut
+  that directory the same, and it is a sentence or so. It is a
+  constant, `chunk::LEAST_WORDS`, and no option and no part of the
+  configuration: an option would be one more thing that makes an
+  index anew, for a number nobody has a reason to change yet. It
+  is of the reader of texts alone: a page of a PDF file is cut as
+  before (`cut_with` with 0), since a greater number of the reader
+  of PDF files embeds every PDF file of an index again, and the
+  chunks of a workbook and of a document begin with what they are
+  under already. The reader of texts had the number 3 for it, and
+  has the number 4 since (above). It names
+  every file, so a run that finds a smaller number does not read
+  again the files it names, which would embed the whole index: it
+  reads each file that has records, but one that is named as a
+  workbook, a document or a picture and begins as one, cuts a text
+  both ways and embeds again only one whose chunks are others,
+  which with the limits of an index that names none is few of
+  them. A text that is read in parts is read twice more for it,
+  and the lines and lengths of the chunks of the two cuts are
+  summed, not held. A file that is named as a PDF file and begins
+  as one is read too, since 2026-12-16: `%PDF-` is what a text may
+  begin with, and `extract` gives such a file to the reader of
+  texts when it is not read as a PDF file, so its chunks were cut
+  as those of a text and it kept the cut of before while the list
+  named the number 3; the records of an index then were others for
+  how it was made. It is embedded again only if its bytes are a
+  text, the two cuts differ and the reader of texts is the one
+  that gives its chunks, so a PDF file is read once, for its sum,
+  and keeps its records (`tests/index_upgrade.rs`). The first
+  bytes of a workbook, a document and a picture have a byte that
+  no text has, so none of them is such a file. Rejected: the
+  `language` of the records of a file asked for which reader gave
+  them, which reads the records of the index where the file is
+  read anyway for the two cuts. Rejected: the heading kept with the lines under it by
+  the sign of a heading, which is of one format of text; a chunk
+  of a few words joined to the one before it, which makes a chunk
+  of more than the limits or moves every cut after it. Waits for
+  review.
+- **The most tokens of a picture are of the configuration**
+  (2026-12-16). A picture of more points than the number has
+  another vector for another number, so an index of pictures
+  embedded with two numbers would be two spaces in part. The
+  configuration has `image_tokens`; `same_records` compares it for
+  a model that embeds images, so a run that names another number
+  makes the index anew, as for another model, and a model of texts
+  keeps the number and no record is made again. It is written only
+  when it is not 576: the configuration of an index of 576 is byte
+  for byte what it was, and an index made before the option reads
+  as 576 without a run. Another number with a model that embeds
+  images is the version 3 of the configuration, since 2026-12-16:
+  it was written as the version 2, which a build of 0.4.0 from
+  before the option reads (the revision `341a76c`, which a branch
+  of the desktop client names as its engine): that build took the
+  index, embedded
+  its next picture as 576 tokens and wrote the configuration
+  without the number, so the index had pictures of two kinds and
+  said 576. Its `Config::decode` refuses every version but 1 and 2,
+  so the version 3 is refused there with status 3. The version 2
+  with the number, which the builds of that one day wrote, is read
+  with it: such a build wrote the number in every root, so an
+  index that has it has no picture of another kind. A model of
+  texts has the version 1 whatever the number, which every aildb
+  reads: the number is of none of its records. The engine of the
+  tests that embeds images without a projector has the version 3
+  with a projector of no name (`tests/index_state.rs`).
+  A run that names no number has the one of the index
+  (`Options::engine.image_tokens` is `None`), a refresh of `Texts`
+  never asks for one, and an engine that was loaded with another
+  number than the index has by now is not used for the run
+  (`Embedder::image_tokens`). Rejected: to embed again the pictures
+  alone, which needs the records of the pictures told from the
+  others and a state between two numbers that a run which is ended
+  leaves; and to leave the number out of the configuration, which
+  lets two runs give one index pictures of two kinds. Waits for
+  review.
+- **A picture that the engine cannot read is one of `skipped`**
+  (2026-12-16). The head of a file says a picture and its size, and
+  only the engine finds that the rest is none: the run then has the
+  file among those it embeds. It takes `Error::Image` of the engine
+  for the file and anything else for the model: the picture has no
+  record, its entry has the sum of its bytes and no chunk, and its
+  path and what the engine said are in the set `skipped` of the
+  rules, as for a file that a reader could not read, so every run
+  says it and no number of the rules or of a reader
+  changes. It is counted in `passed_over` by the run that finds it
+  so, as the others of `skipped` are. Unlike a picture that went
+  away at its turn it is not in `stale`: the same bytes give the
+  same failure, and the model is asked again when the file is
+  another. Since the same day the engine gives `Error::Image` only
+  for what the bytes say: a picture that it did not read for
+  memory is `Error::Embedding`, which ends the run before anything
+  of the file is published, so its record and its bytes of before
+  stay and the next run reads it
+  ([embedding](embedding.md)). Rejected: to draw the picture in the
+  reader, before the run embeds, which needs a crate that draws
+  pictures and would say of a file what the reader of llama.cpp may
+  still read otherwise. Waits for review.
+- **A picture that was not embedded is read by the next run whatever
+  its sum says** (2026-12-15). A picture is read twice, at the
+  listing and at its turn, and one that went away or had other bytes
+  at its turn has no record; its entry was written with the sum of
+  the first reading and no chunk, so a file that had those bytes
+  again, a picture that was moved away and back or written in two
+  steps, was found unchanged by every run and never embedded, with
+  nothing said of it. Its path is now in the set `stale` of the
+  manifest until a run embeds it or finds it gone. A text needs
+  nothing of the kind: its records are made of the bytes of the one
+  reading that gave the sum, and a long text has the sum of its
+  second reading. Rejected: an entry without a sum, which a run
+  takes for a file that was not read to its end and counts
+  otherwise. Waits for review.
+- **The pictures that a model of texts leaves out are named by the
+  manifest** (2026-12-15). `images_skipped` was counted from the
+  names: a file named as a picture with no chunk that no reader
+  refused. An empty file and one of blank lines named `.jpg` or
+  `.png` are read as texts, have no chunk and were counted, so a
+  directory without a picture said that it had two. The rules of
+  the manifest now have the set `pictures`, the paths that the
+  reader of a picture read as one in an index whose model embeds no
+  image; a path leaves it when a run reads the file as another
+  thing or finds it gone, and the count is the paths of the set that
+  the manifest has. The number of the rules is as it was: a
+  manifest without the set names none, and an index that a revision
+  between 0.3.2 and this one made with a model of texts counts 0
+  until its pictures are read again, so such an index is to be made
+  anew. Rejected: to read the head of each such file in every run
+  for the count, which reads files that a run otherwise does not
+  open. Waits for review.
+- **A text that has the name of a PDF file is said as a text**
+  (2026-12-15). The `language` of a text is what the end of its path
+  names, so a text named `notes.pdf` had `language` `pdf`, and
+  `source::of` takes that word for the reader of PDF files: its
+  source was `{"format":"pdf","page":1}`, a page that is none, and
+  the last of its lines was lost. Such a text now has `language`
+  `text`: `pdf` is said only of what the reader of PDF files gave.
+  The records an index has are mended by a run: the reader of texts
+  has the number 2 and is named among the readers of the manifest,
+  and a list without it, or with 1, has every file named as a PDF
+  file that has records read once; one that the reader of texts
+  gives the chunks of is embedded again, the others keep their
+  records. The bytes alone do not say which reader that is, since
+  a PDF file may have no byte that a text has not, as those the
+  tests write, so the file is given to the readers; a PDF file is
+  read once and not embedded. Until that run, `source::of` says a
+  record of `pdf` whose two lines differ as the lines of a text,
+  since a page has its number twice, and one of a single line as a
+  page. Rejected: a greater number of the reader of PDF files, which
+  embeds every PDF file of an index again; a field of the record
+  for the reader, which the records that are there have not.
+  Waits for review.
+- **What begins every chunk is at most half of it, to the byte**
+  (2026-12-15). `chunk::under` and `chunk::repeats` compare the
+  bytes without the last line feed with half of `--bytes` by `<`,
+  so a name, or a name and the headings of the columns, that are
+  with their line feeds half of a chunk are repeated, and a byte
+  more is not: with `--bytes 64`, headings of 32 bytes with their
+  line feed begin every chunk and those of 33 are a row. The guide
+  said of the headings of a table and of the name of a sheet "would
+  be half", and the comment of `under` "half or more", which is a
+  byte less than the code does; the code is the rule, since a chunk
+  of which half is its own text has room for a row, and the
+  documents say "more than half" now. `tests/index_docx.rs` has the
+  two lengths side by side. Waits for review.
