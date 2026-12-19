@@ -274,6 +274,18 @@ the decisions and what was tried before them.
   that a run decodes no video by the point `no-video` of
   `src/hook.rs`, since one test cannot be of two builds.
 
+- **The licences of the decoders** (2026-12-18, the review of the
+  pull request 69). MIT and Apache-2.0 are preferred; the MPL 2.0
+  of Symphonia, whose copyleft is of its own files, and the
+  BSD-2-Clause of OpenH264 and BSD-3-Clause of libvpx are taken
+  with their notices, and no decoder is to be put in the place of
+  another on their account. The patents of H.264 are another
+  question than the licence of the source, and are open.
+- **The engine of speech stays as it is** (2026-12-18, the same
+  review): the trait, one ggml, the files of whisper.cpp as their
+  project published them, built against each llama.cpp that is
+  taken. A port to Rust and a second tensor library are put off.
+
 ## What was tried on 2026-12-18
 
 On Linux x86-64, with programs that are not in the repository, on
