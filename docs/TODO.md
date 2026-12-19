@@ -79,9 +79,10 @@ implementation suggestions are open for review.
   sentence where a chunk is full within one. The chunks are cut at
   pauses and at the bytes of a chunk since 2026-12-18
   (`BACKLOG.md`).
-- [ ] Index the scenes of a video with a model of images that is
-  one, and say what it finds: the engine of the tests embedded them
-  on 2026-12-18 (`BACKLOG.md`). Measure the three numbers by which a
+- [ ] Index the scenes of a video that is filmed with a model of
+  images that is one, and say what it finds: on 2026-12-18 such a
+  model found three scenes of one colour each by the name of the
+  colour (`install.md`), and nothing else was tried. Measure the three numbers by which a
   scene ends on videos that are filmed, and whether BT.709 is to be
   told from BT.601. Count the videos of an index without a model of
   images, as the pictures are counted.

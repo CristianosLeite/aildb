@@ -52,12 +52,15 @@
 #                  its data compressed
 # make dist [REV=]  the archive of a release for this system, in
 #                  build/dist; on Linux built in a container
-# make dist-check [MODEL=FILE]
+# make dist-check [MODEL=FILE] [SPEECH_MODEL=FILE SPEECH=FILE] [PROJECTOR=FILE]
 #                  that archive run in a container without Rust, git
-#                  and network
+#                  and network; with a model of speech and a WAV file
+#                  it hears one, and with the projector of MODEL it
+#                  reads the scenes of a video
 # make image [FEATURES=] [BASE=]
 #                  the image localhost/aildb:<version> of Containerfile;
-#                  for a graphics card, the feature and an image with
+#                  for a graphics card, the features of the usual
+#                  build with the one of the card, and an image with
 #                  its toolkit
 # make image-check [MODEL=FILE] [GPU=1]
 #                  containers of that image without a network, with
@@ -121,7 +124,7 @@ dist:
 	tools/dist.sh
 
 dist-check:
-	MODEL=$(MODEL) tools/dist-check.sh
+	MODEL=$(MODEL) SPEECH_MODEL=$(SPEECH_MODEL) SPEECH=$(SPEECH) PROJECTOR=$(PROJECTOR) tools/dist-check.sh
 
 image:
 	tools/image.sh

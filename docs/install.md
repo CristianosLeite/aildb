@@ -10,7 +10,9 @@ A release has an archive for each system,
 `aildb-<version>-<machine>-<system>.tar.gz`, with a `.sha256` beside
 it. In it are the executable `aildb` (`aildb.exe` on Windows),
 `LICENSE`, `NOTICE` and `BUILD`, which says the revision it was built
-from.
+from and the features it has: those of the usual build on every
+system, the engine of texts and images, the engine of speech and
+the decoders of video.
 
 ```
 sha256sum -c aildb-0.3.0-x86_64-linux.tar.gz.sha256
@@ -82,7 +84,11 @@ make test
 AlmaLinux 8, so that it runs on systems as old as that, and with the
 C++ library linked in; `make dist-check` runs the archive in a
 container of that system that has no Rust, no git and no network,
-and `IMAGE=NAME make dist-check` in one of another.
+and `IMAGE=NAME make dist-check` in one of another. It refuses an
+archive whose `BUILD` does not name the engine of speech and the
+decoders of video, and with `SPEECH_MODEL=FILE SPEECH=FILE` it has
+the executable hear a WAV file, with `PROJECTOR=FILE` beside
+`MODEL` read the scenes of a video of `tests/media`.
 
 For a tag `v<version>` that is pushed, the workflow
 `.github/workflows/release.yml` runs `make dist` on Linux and on
@@ -238,3 +244,26 @@ scores 0.7828128 and 0.7911688 on both runners of ARM, 0.792845 and
 0.78650033 on the one of x86-64. The card of a runner is a virtual
 one. A runner of macOS 14, which the job first asked for, is not
 given any more, and that run, 48445816038, was ended for it.
+
+On 2026-12-18, on Linux x86-64 with docker 29.10.2 and a Core
+i7-12700H, `make dist` built the archive of 0.4.0 in the container
+of `Containerfile` with the features `llama,whisper,video`, which
+its `BUILD` says: 6,982,381 bytes, from the sources of the commit
+that wrote this but for `tools/dist-check.sh`, `Makefile` and the
+documents. The archives of Linux before it were built with `llama`
+alone, and had neither the engine of speech nor the decoders of
+video. `tools/dist-check.sh` passed for it in `almalinux:8`, where
+the executable asks for `GLIBC_2.28` at most and for no library
+that it did not ask for before, without a model and with
+`Qwen3-VL-Embedding-2B-Q4_K_M.gguf`, its projector
+`mmproj-Qwen3-VL-Embedding-2B-F16.gguf`, `ggml-tiny.bin` and a
+recording of English of 11 seconds: the recording had a passage
+and `tests/media/scenes.mp4` its three scenes. The same executable,
+run on the machine with those files, gave for `a plain red
+picture`, `a plain green picture` and `a plain blue picture` the
+scene of that colour first (scores 0.35466337, 0.3065602 and
+0.26738223, the next scene at 0.2663401, 0.19201955 and
+0.22878796), and for the sentence that is said the passage
+`talk.wav:speech:0-10500` at 0.52793574, with a scene next at
+0.0975406. The archives of Windows and macOS, the image and the
+variant for a card were not built with these features.

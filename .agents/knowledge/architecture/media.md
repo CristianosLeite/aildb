@@ -289,6 +289,18 @@ the decisions and what was tried before them.
   project published them, built against each llama.cpp that is
   taken. A port to Rust and a second tensor library are put off.
 
+- **One set of features for what is released** (2026-12-18). The
+  archive of Linux and the image were built with `llama` alone,
+  named in `tools/dist.sh` and in `Containerfile`, while the usual
+  build, which the archives of Windows and macOS are, had the
+  engine of speech and the decoders of video: a release for Linux
+  heard nothing and saw no scene. `Containerfile` names
+  `llama,whisper,video` and `tools/dist.sh` names nothing, the file
+  `BUILD` says the features, and `tools/dist-check.sh` refuses an
+  archive without them. A variant for a card names the three with
+  its own. Whether an archive is released with the decoder of
+  H.264 is still open, and is then one change of that line.
+
 ## What was tried on 2026-12-18
 
 On Linux x86-64, with programs that are not in the repository, on

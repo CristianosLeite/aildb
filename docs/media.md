@@ -287,8 +287,14 @@ a passage that is all in brackets is left out
   MOV, MKV and WebM with a video in them that ffmpeg had written,
   and decoded their sound of AAC and of Vorbis to its end; no test
   of the repository reads such a file yet.
-- Not checked: a model of images that is one, and what it makes
-  of a frame; a video whose picture changes slowly, and one of an
+- On 2026-12-18 a model of images that is one, Qwen3-VL-Embedding
+  2B with its projector, was given the three scenes of
+  `tests/media/scenes.mp4` by the executable of the archive for
+  Linux, and words for a plain picture of each colour found the
+  scene of that colour first ([install.md](install.md#what-was-checked)).
+  Those are frames of one colour: a video that is filmed was not
+  tried.
+- Not checked: a video whose picture changes slowly, and one of an
   hour; a recording in Portuguese, a model of speech larger
   than `tiny`, a process that is killed while it hears, a recording
   of hours, ADPCM and A-law, ALAC, HE-AAC,
