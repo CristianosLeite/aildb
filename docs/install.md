@@ -116,8 +116,8 @@ written for 0.3.2 is changed in these places for 0.4.0:
 | makes an `index::Progress`, or takes the numbers of one to go on while a run works | it has `transcribed_ms` too, which goes on while a long recording is heard and the others stay |
 | makes an `embed::Options` with every member | it has `projector` too, a path: `None`, or `..Default::default()` |
 | makes an `index::state::Config` | it has `projector`, `projector_bytes` and `projector_modified`: an empty text and zeros for a model of texts. And `speech_model`, `speech_sha256`, `speech_bytes` and `speech_modified`, the same for an index without a model of speech |
-| makes an `index::state::Rules` | it has `readers`, the number of each reader the files were read by, and `skipped`, the files a reader could not read with the reason, and `pictures`, the pictures that a model of texts left out, and `recordings`, the recordings that an index without a model of speech left out |
-| makes an `index::Summary` or a `store::Report` | the first has `skipped`, `originals`, `images_skipped`, `speech_skipped` and `transcribed_ms`, the second `attachments`, `attached` and `detached` |
+| makes an `index::state::Rules` | it has `readers`, the number of each reader the files were read by, and `skipped`, the files a reader could not read with the reason, and `pictures`, the pictures that a model of texts left out, and `recordings`, the recordings that an index without a model of speech left out, and `incomplete`, the tracks of a recording or a video that were not read whole |
+| makes an `index::Summary` or a `store::Report` | the first has `skipped`, `incomplete`, `originals`, `images_skipped`, `speech_skipped` and `transcribed_ms`, the second `attachments`, `attached` and `detached` |
 | takes every record of the index of a directory to have `start` and `end` | the record of a picture has neither: it has `width` and `height`, and `index::source::of` says the place of any record |
 | matches every variant of `index::source::Place` or of `index::extract::Place` | each has `Interval` too, of a recording or a video: a modality, `start_ms`, `end_ms` and for a scene `frame_ms`, whose record has neither `start` nor `end` |
 | reads the member `"version"` of the section `config` as 1 | it is 2 in an index whose model has a projector, and 3 in one that has a model of speech |
@@ -134,7 +134,9 @@ members. What is new and changes no program:
 - `index::original` gives the bytes the index keeps of a path, or
   why it keeps none (`Original`, `NotKept`).
 - `index::skipped` gives the files of an index that a reader could
-  not read, as `index::partial` gives the pages.
+  not read, as `index::partial` gives the pages, and
+  `index::incomplete` the tracks of a recording or a video that
+  were not read whole.
 - `index::extract` has the reader of each format behind the trait
   `FileExtractor`, with `index::xlsx`, `index::docx` and
   `index::picture`.

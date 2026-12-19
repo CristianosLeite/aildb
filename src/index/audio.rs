@@ -63,6 +63,10 @@ pub fn format(path: &str, first: &[u8]) -> Option<&'static str> {
 pub const READER: &str = "media";
 pub const VERSION: u64 = 1;
 
+/// What `Sound::open` says of a file that has no sound, which is
+/// no part of it that is not read.
+pub const NO_SOUND: &str = "it has no track of sound";
+
 /// The format of the file `file`, whose path in its directory is
 /// `path`: what its name and its first bytes say together, or
 /// nothing, also for a file that cannot be read.
@@ -329,7 +333,7 @@ impl Sound {
                 .map(|t| t.codec.as_str())
                 .collect();
             return Err(match codecs.is_empty() {
-                true => "it has no track of sound".to_string(),
+                true => NO_SOUND.to_string(),
                 false => format!(
                     "its sound is of a codec that is not read: {}",
                     codecs.join(", ")

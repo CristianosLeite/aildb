@@ -148,7 +148,7 @@ fn a_run_that_is_told_to_end_in_the_silence() {
         names(&dir),
         ["a.txt:1-1", "late.mkv:speech:10801000-10802000"]
     );
-    assert_eq!(done.skipped.len(), 0);
+    assert_eq!((done.skipped.len(), done.incomplete.len()), (0, 0));
 }
 
 /// A time without sound of a day or more is taken for a number

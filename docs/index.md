@@ -433,9 +433,19 @@ whose sound is of a codec that is not read, as Opus, and in an
 index that has a model of speech alone a video without a sound. A
 video says why of its sound and of its pictures, with `; ` between
 them, where neither gave a record: `it has no track of sound; its
-pictures are of a codec that is not read: vp8`. A file of which
-one of the two is read is not among them. One in which nothing is
-said has no record, as a text of blank lines has none.
+pictures are of a codec that is not read: vp8`. One in which
+nothing is said has no record, as a text of blank lines has none.
+
+A file that has records and of which a track was not read whole is
+not among them: its records stay, and it is in `incomplete` with
+the track, `sound` or `pictures`, and why. That is a track of a
+codec that is not read beside one that is, as the sound of Opus of
+a video whose scenes are records; a track whose reading ended
+before the end of the file; and one of which packets could not be
+decoded, with how many. A track that the file has not is no part
+of it that is missing: a video without a sound is whole. And a
+track that the index has no model for is not said here, but
+counted (`speech_skipped`).
 
 The configuration of an index that has a model of speech is of the
 version 3, which an aildb before 0.4.0 refuses: it would read a
@@ -513,7 +523,7 @@ from the directory a later command is started in.
 <a id="the-line-of-a-run"></a>The command prints one line:
 
 ```
-{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"originals":198,"images_skipped":0,"speech_skipped":0,"transcribed_ms":0,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}],"skipped":[{"path":"books/2019.xlsx","reason":"it is encrypted with a password, or of the format of Office before 2007"}]}
+{"files":212,"records":1840,"added":2,"changed":1,"removed":0,"unchanged":209,"embedded":31,"passed_over":14,"rebuilt":false,"compacted":false,"git":true,"bytes":6120448,"originals":198,"images_skipped":0,"speech_skipped":0,"transcribed_ms":0,"partial":[{"path":"manuals/pump.pdf","pages":[2,17]}],"skipped":[{"path":"books/2019.xlsx","reason":"it is encrypted with a password, or of the format of Office before 2007"}],"incomplete":[{"path":"films/visit.webm","track":"sound","reason":"its sound is of a codec that is not read: opus"}]}
 ```
 
 | Member | Is |
@@ -532,6 +542,7 @@ from the directory a later command is started in.
 | `transcribed_ms` | the milliseconds of recordings and videos that this run heard |
 | `partial` | the PDF files of the index of which pages could not be read, each with its `path` and the numbers of those `pages`, from 1 and in their order; an empty list for an index that has every page. It is of the index and not of the run: a file is in it for as long as the index has it so, also in the line of a run that read no file. The index has the records of the other pages, and a search finds them |
 | `skipped` | the files of a format that has a reader of which the reader could read nothing, each with its `path` and the `reason`, a line for a person: an empty list for an index that has none. As `partial` it is of the index and not of the run. The index has no record of such a file, and the run went on with the others |
+| `incomplete` | the recordings and the videos of the index that have records and of which a track was not read whole, each with its `path`, the `track`, `sound` or `pictures`, and the `reason`, a line for a person: an empty list for an index that has none. As `partial` it is of the index and not of the run. A search finds the records the file has |
 | `bytes` | the length of the file, for a run that published and for one that wrote nothing alike. It is where the root in use ends, which `check` prints as `bytes`, but for a tail, which `check` counts beside it: bytes that a run which was ended left, or that could not be cut where a file is mapped. It is read while the run has the lock, or is what the run wrote when it compacted: the length of the index whose files and records the line counts, also when another run writes the file next |
 
 ## What a run does again
@@ -823,8 +834,7 @@ file itself is [the original](#the-original-of-a-file) of `path`.
 Opus, VP8, HEVC and AV1 are not decoded, and a video that is cut
 gives nothing ([media.md](media.md)). A video in an index without
 a model of images is not counted as a picture without one is. The
-tracks of a file that are not read are not said where another of
-them is. The language of a recording is the one its
+language of a recording is the one its
 model hears, and no option names it. A chunk of speech does not
 overlap the one before it.
 

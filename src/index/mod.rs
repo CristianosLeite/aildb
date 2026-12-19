@@ -131,6 +131,47 @@ pub struct Summary {
     /// read them: the index has no record of them, and they are
     /// counted in `passed_over` by the run that reads them.
     pub skipped: Vec<Skipped>,
+    /// The recordings and the videos of the index that have records
+    /// and of which a track was not read to its end, or not at all,
+    /// whichever run read them: one for a model the index has not is
+    /// none of them (`speech_skipped`).
+    pub incomplete: Vec<Incomplete>,
+}
+
+/// A track of a recording or a video that has records, of which
+/// not everything is in the index.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Incomplete {
+    pub path: String,
+    /// `sound` or `pictures`.
+    pub track: String,
+    /// Why, as a line for a person that follows the path: its codec
+    /// is not read, the reading ended before the end of the file, or
+    /// packets of it could not be decoded.
+    pub reason: String,
+}
+
+/// The tracks that were not read to their end, as the sections of
+/// the root of an index say them: none for an index that names none.
+pub fn incomplete(sections: &BTreeMap<String, Vec<u8>>) -> Result<Vec<Incomplete>> {
+    match sections.get(MANIFEST) {
+        Some(m) => Ok(incomplete_of(&Rules::decode(m)?)),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn incomplete_of(rules: &Rules) -> Vec<Incomplete> {
+    rules
+        .incomplete
+        .iter()
+        .flat_map(|(path, tracks)| {
+            tracks.iter().map(|(track, reason)| Incomplete {
+                path: path.clone(),
+                track: track.clone(),
+                reason: reason.clone(),
+            })
+        })
+        .collect()
 }
 
 /// A file of which a reader could read nothing.
@@ -575,6 +616,10 @@ struct Todo {
     /// the index has no model of speech; a video may be read for
     /// its scenes all the same.
     recording: bool,
+    /// Whether it is a video that is read for its scenes: the index
+    /// has a model of images and the executable decodes one.
+    #[cfg(feature = "video")]
+    shown: bool,
     new: bool,
     /// Whether it is read in parts when it is embedded: `chunks` is
     /// empty then.
@@ -685,6 +730,11 @@ struct Of<'a> {
     /// of PNG, which is what is embedded of it; empty otherwise.
     images: &'a [Vec<u8>],
 }
+
+/// The tracks of a recording or a video, as `Incomplete` names them.
+const SOUND: &str = "sound";
+#[cfg(feature = "video")]
+const PICTURES: &str = "pictures";
 
 /// The pictures of a list of files that have no record because the
 /// model of the index embeds no image: those a reader read as a
@@ -1319,12 +1369,13 @@ pub fn run_with(
         let mut picture = false;
         let mut media = None;
         let mut unheard = false;
+        // a video is read for its scenes too, by a model of images,
+        // in an executable that decodes one
+        let shown = recording.is_some_and(|kind| {
+            cfg!(feature = "video") && config.images() && !audio::RECORDINGS.contains(&kind)
+        });
         if let Some(kind) = recording {
             format = kind;
-            // a video is read for its scenes too, by a model of
-            // images, in an executable that decodes one
-            let shown =
-                cfg!(feature = "video") && config.images() && !audio::RECORDINGS.contains(&kind);
             unheard = !config.speech();
             if config.speech() || shown {
                 // its bytes are summed and not held; what is said
@@ -1485,6 +1536,8 @@ pub fn run_with(
             picture,
             media,
             recording: unheard,
+            #[cfg(feature = "video")]
+            shown,
             new: known.is_none(),
             long: long && counted > 0,
         });
@@ -1521,6 +1574,7 @@ pub fn run_with(
         summary.speech_skipped = without_speech(&manifest, &rules, &config);
         summary.partial = partial_of(&rules);
         summary.skipped = skipped_of(&rules);
+        summary.incomplete = incomplete_of(&rules);
         return Ok(summary);
     }
 
@@ -1571,6 +1625,9 @@ pub fn run_with(
     };
     let mut kept_partial = old.as_ref().map_or(Vec::new(), |(_, _, r)| partial_of(r));
     let mut kept_skipped = old.as_ref().map_or(Vec::new(), |(_, _, r)| skipped_of(r));
+    let mut kept_incomplete = old
+        .as_ref()
+        .map_or(Vec::new(), |(_, _, r)| incomplete_of(r));
     let mut kept_originals = match summary.rebuilt {
         true => had_originals,
         false => originals.len() as u64,
@@ -1597,6 +1654,7 @@ pub fn run_with(
         rules.skipped.remove(p);
         rules.pictures.remove(p);
         rules.recordings.remove(p);
+        rules.incomplete.remove(p);
         writer.detach(p);
     }
     for p in &orphans {
@@ -1643,6 +1701,7 @@ pub fn run_with(
             kept = (manifest.files.len() as u64, writer.root().live());
             kept_partial = partial_of(&rules);
             kept_skipped = skipped_of(&rules);
+            kept_incomplete = incomplete_of(&rules);
             kept_originals = writer.attachments().len() as u64;
             kept_images = without_image(&manifest, &rules, &config);
             kept_speech = without_speech(&manifest, &rules, &config);
@@ -1683,6 +1742,9 @@ pub fn run_with(
         let mut read_again = None;
         // why a recording could not be read, which is known here
         let mut unread: Option<String> = None;
+        // the tracks of one that has records which were not read
+        // to their end
+        let mut incomplete: Option<Vec<(String, String)>> = None;
         if end == at
             && at < todo.len()
             && let Some(format) = todo[at].media
@@ -1701,15 +1763,19 @@ pub fn run_with(
                 continue;
             }
             let mut written = 0u64;
-            // why its sound, and its pictures, gave nothing
-            let mut whys: Vec<String> = Vec::new();
+            // what was not read of its sound and of its pictures,
+            // each with whether the file has that track
+            let mut whys: Vec<(&'static str, String, bool)> = Vec::new();
             let sound = match config.speech() {
                 true => Some(audio::Sound::open(&file, format)),
                 false => None,
             };
             match sound {
                 None => {}
-                Some(Err(why)) => whys.push(why),
+                Some(Err(why)) => {
+                    let has = why != audio::NO_SOUND;
+                    whys.push((SOUND, why, has));
+                }
                 Some(Ok(mut sound)) => {
                     // the model of speech is loaded for the first
                     // recording that is heard
@@ -1783,22 +1849,36 @@ pub fn run_with(
                         break 'run;
                     }
                     written += some.len() as u64;
-                    if written == 0
-                        && let Some(why) = sound.cut()
-                    {
-                        whys.push(format!("its sound is not read to its end: {why}"));
+                    if let Some(why) = sound.cut() {
+                        whys.push((
+                            SOUND,
+                            format!("its sound is not read to its end: {why}"),
+                            true,
+                        ));
+                    }
+                    if sound.unread() > 0 {
+                        whys.push((
+                            SOUND,
+                            format!(
+                                "{} of the packets of its sound could not be decoded",
+                                sound.unread()
+                            ),
+                            true,
+                        ));
                     }
                 }
             }
             #[cfg(feature = "video")]
-            if config.images() && !audio::RECORDINGS.contains(&format) {
+            if t.shown {
                 match video::Video::open(&file, format) {
-                    Err(why) => whys.push(why),
+                    Err(why) => {
+                        let has = why != video::NO_PICTURES;
+                        whys.push((PICTURES, why, has));
+                    }
                     Ok(mut film) => {
                         let mut some: Vec<Chunk> = Vec::new();
                         let mut at_ms: Vec<Place> = Vec::new();
                         let mut frames: Vec<Vec<u8>> = Vec::new();
-                        let before = written;
                         let whole =
                             scene::scenes(&mut film, options.stop.as_deref(), &mut |scene| {
                                 some.push(Chunk {
@@ -1839,22 +1919,45 @@ pub fn run_with(
                             break 'run;
                         }
                         written += some.len() as u64;
-                        if written == before
-                            && let Some(why) = film.cut()
-                        {
-                            whys.push(format!("its pictures are not read to their end: {why}"));
+                        if let Some(why) = film.cut() {
+                            whys.push((
+                                PICTURES,
+                                format!("its pictures are not read to their end: {why}"),
+                                true,
+                            ));
+                        }
+                        if film.unread() > 0 {
+                            whys.push((
+                                PICTURES,
+                                format!(
+                                    "{} of the packets of its pictures could not be decoded",
+                                    film.unread()
+                                ),
+                                true,
+                            ));
                         }
                     }
                 }
             }
+            let all = written;
             // one in which nothing is said or shown, or of which
-            // nothing can be read, which is said with why
-            if written == 0 && !whys.is_empty() {
+            // nothing can be read, which is said with why; and one
+            // that has records, of which each track that it has and
+            // that was not read to its end is said
+            if all == 0 && !whys.is_empty() {
+                let whys: Vec<String> = whys.into_iter().map(|(_, why, _)| why).collect();
                 unread = Some(whys.join("; "));
+            } else if all > 0 {
+                let said: Vec<(String, String)> = whys
+                    .into_iter()
+                    .filter(|(_, _, has)| *has)
+                    .map(|(track, why, _)| (track.to_string(), why))
+                    .collect();
+                incomplete = Some(said).filter(|said| !said.is_empty());
             }
-            summary.passed_over += u64::from(written == 0);
+            summary.passed_over += u64::from(all == 0);
             let mut filed = t.filed.clone();
-            filed.chunks = written;
+            filed.chunks = all;
             read_again = Some(filed);
         } else if end == at && at < todo.len() {
             // the chunks of a long file are embedded and written a
@@ -1974,6 +2077,10 @@ pub fn run_with(
                 None => rules.skipped.remove(&t.path),
                 Some(why) => rules.skipped.insert(t.path.clone(), why),
             };
+            match incomplete.take() {
+                None => rules.incomplete.remove(&t.path),
+                Some(tracks) => rules.incomplete.insert(t.path.clone(), tracks),
+            };
             match t.recording {
                 true => rules.recordings.insert(t.path.clone()),
                 false => rules.recordings.remove(&t.path),
@@ -1994,6 +2101,7 @@ pub fn run_with(
         kept = (manifest.files.len() as u64, writer.root().live());
         kept_partial = partial_of(&rules);
         kept_skipped = skipped_of(&rules);
+        kept_incomplete = incomplete_of(&rules);
         kept_originals = writer.attachments().len() as u64;
         kept_images = without_image(&manifest, &rules, &config);
         kept_speech = without_speech(&manifest, &rules, &config);
@@ -2016,6 +2124,7 @@ pub fn run_with(
         (summary.files, summary.records) = kept;
         summary.partial = kept_partial;
         summary.skipped = kept_skipped;
+        summary.incomplete = kept_incomplete;
         summary.originals = kept_originals;
         summary.images_skipped = kept_images;
         summary.speech_skipped = kept_speech;
@@ -2029,6 +2138,7 @@ pub fn run_with(
     summary.records = writer.root().live();
     summary.partial = kept_partial;
     summary.skipped = kept_skipped;
+    summary.incomplete = kept_incomplete;
     summary.originals = kept_originals;
     summary.images_skipped = kept_images;
     summary.speech_skipped = kept_speech;

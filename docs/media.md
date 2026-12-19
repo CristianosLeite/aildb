@@ -219,6 +219,15 @@ a passage that is all in brackets is left out
   its passage from 10,801,000 to 10,802,000 ms; a run that is told
   to end in the silence, and the next one; and a file whose sound
   begins 25 hours into it, which is among `skipped` with why.
+- `tests/index_incomplete.rs`: a video of VP9 with a sound of Opus
+  in an index that hears and sees, whose three scenes are records
+  and whose sound is said in `incomplete` by the run that reads
+  it, by a run that reads nothing, by the command and by the index,
+  beside a video without a sound, of which nothing is said; the
+  same index without a model of speech, which counts the two and
+  says no track; and a recording of AAC with bytes of its sound
+  written over after its words, whose passage is a record and of
+  which three packets are said, until the file is whole.
 - `tests/index_speech.rs`, with the engines of the tests: the
   records of a recording with their intervals and what was said,
   the bytes of the recording kept, and the recording written again

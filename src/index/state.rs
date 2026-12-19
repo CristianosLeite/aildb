@@ -247,6 +247,10 @@ pub struct Rules {
     /// the index has no model of speech: the files that are one by
     /// their name and their first bytes.
     pub recordings: BTreeSet<String>,
+    /// The recordings and the videos that have records and of which
+    /// a track was not read to its end, or not at all: each with
+    /// the track, `sound` or `pictures`, and why.
+    pub incomplete: BTreeMap<String, Vec<(String, String)>>,
 }
 
 impl Rules {
@@ -327,6 +331,24 @@ impl Rules {
                 }
             }
         }
+        let mut incomplete = BTreeMap::new();
+        match &v["incomplete"] {
+            Json::Null => {}
+            files => {
+                for f in files.as_array().ok_or_else(bad)? {
+                    let a = f.as_array().filter(|a| a.len() == 2).ok_or_else(bad)?;
+                    let mut tracks = Vec::new();
+                    for t in a[1].as_array().ok_or_else(bad)? {
+                        let t = t.as_array().filter(|t| t.len() == 2).ok_or_else(bad)?;
+                        tracks.push((
+                            t[0].as_str().ok_or_else(bad)?.to_string(),
+                            t[1].as_str().ok_or_else(bad)?.to_string(),
+                        ));
+                    }
+                    incomplete.insert(a[0].as_str().ok_or_else(bad)?.to_string(), tracks);
+                }
+            }
+        }
         Ok(Rules {
             number,
             stale,
@@ -335,6 +357,7 @@ impl Rules {
             skipped,
             pictures,
             recordings,
+            incomplete,
         })
     }
 }
@@ -387,6 +410,14 @@ impl Manifest {
             }
             if !rules.recordings.is_empty() {
                 v["recordings"] = json!(rules.recordings);
+            }
+            if !rules.incomplete.is_empty() {
+                let incomplete: Vec<Json> = rules
+                    .incomplete
+                    .iter()
+                    .map(|(path, tracks)| json!([path, tracks]))
+                    .collect();
+                v["incomplete"] = json!(incomplete);
             }
         }
         v.to_string().into_bytes()

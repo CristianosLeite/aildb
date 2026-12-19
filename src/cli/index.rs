@@ -20,6 +20,11 @@ pub fn run(dir: &Path, options: &Options, out: &mut dyn Write) -> Result<()> {
         .iter()
         .map(|f| json!({"path": f.path, "reason": f.reason}))
         .collect();
+    let incomplete: Vec<_> = s
+        .incomplete
+        .iter()
+        .map(|f| json!({"path": f.path, "track": f.track, "reason": f.reason}))
+        .collect();
     super::line(
         out,
         &json!({
@@ -41,6 +46,7 @@ pub fn run(dir: &Path, options: &Options, out: &mut dyn Write) -> Result<()> {
             "transcribed_ms": s.transcribed_ms,
             "partial": partial,
             "skipped": skipped,
+            "incomplete": incomplete,
         }),
     )
 }

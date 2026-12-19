@@ -180,6 +180,10 @@ pub struct Video {
     ended: bool,
 }
 
+/// What `Video::open` says of a file that has no pictures, which
+/// is no part of it that is not read.
+pub const NO_PICTURES: &str = "it has no track of pictures";
+
 impl Video {
     /// The file `file`, of the format `format`, or why it has no
     /// pictures that are read.
@@ -234,7 +238,7 @@ impl Video {
         let Some((decoder, track, base)) = chosen else {
             let codecs: Vec<&str> = tracks.iter().map(|t| t.codec.as_str()).collect();
             return Err(match codecs.is_empty() {
-                true => "it has no track of pictures".to_string(),
+                true => NO_PICTURES.to_string(),
                 false => format!(
                     "its pictures are of a codec that is not read: {}",
                     codecs.join(", ")

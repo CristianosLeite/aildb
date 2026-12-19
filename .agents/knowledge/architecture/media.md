@@ -245,6 +245,18 @@ the decisions and what was tried before them.
   a container does not always allow and which would leave the time
   of what follows to the reader of each container.
 
+- **A track that was not read whole is said beside the records
+  of the file** (2026-12-18). A file was among `skipped` only if
+  nothing of it was written, so a video whose scenes were records
+  and whose sound was of Opus looked as one that was indexed whole
+  in an index that hears, and packets that could not be decoded
+  were counted by the reader and said by no one. The list of the
+  index has `incomplete`: the path, the track and why, for a file
+  that has records. A track the file has not is not one of them,
+  and neither is one the index has no model for, which is counted.
+  Rejected: such a file among `skipped`, which says that the index
+  has no record of a file, and is read so by whoever lists them.
+
 ## What was tried on 2026-12-18
 
 On Linux x86-64, with programs that are not in the repository, on
