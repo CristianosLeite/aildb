@@ -7,6 +7,8 @@
 
 #include "whisper.h"
 
+#include <cstring>
+
 extern "C" {
 
 // Nothing is printed: the library returns its errors.
@@ -76,6 +78,93 @@ long long aildb_whisper_end(void *ctx, int i) {
 void aildb_whisper_close(void *ctx) {
     try {
         whisper_free((whisper_context *)ctx);
+    } catch (...) {
+    }
+}
+
+// The detector of a voice: its model, which is read from bytes in
+// memory, and the intervals of the last run.
+struct aildb_voice {
+    whisper_vad_context *ctx;
+    whisper_vad_segments *found;
+};
+
+// The bytes a model is read from, and how many are left.
+struct aildb_bytes {
+    const unsigned char *at;
+    size_t left;
+};
+
+static size_t aildb_bytes_read(void *ctx, void *output, size_t size) {
+    aildb_bytes *bytes = (aildb_bytes *)ctx;
+    const size_t n = size < bytes->left ? size : bytes->left;
+    memcpy(output, bytes->at, n);
+    bytes->at += n;
+    bytes->left -= n;
+    return n;
+}
+
+static bool aildb_bytes_eof(void *ctx) { return ((aildb_bytes *)ctx)->left == 0; }
+
+static void aildb_bytes_close(void *) {}
+
+// A detector whose model is the `n` bytes at `model`, which are read
+// before the call returns and not kept, or null. It is computed on
+// the processor.
+void *aildb_voice_open(const unsigned char *model, size_t n, int threads) {
+    try {
+        whisper_log_set(aildb_whisper_quiet, nullptr);
+        aildb_bytes bytes = {model, n};
+        whisper_model_loader loader = {&bytes, aildb_bytes_read, aildb_bytes_eof,
+                                       aildb_bytes_close};
+        whisper_vad_context_params params = whisper_vad_default_context_params();
+        params.n_threads = threads;
+        params.use_gpu = false;
+        whisper_vad_context *ctx = whisper_vad_init_with_params(&loader, params);
+        if (ctx == nullptr) {
+            return nullptr;
+        }
+        return new aildb_voice{ctx, nullptr};
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+// The intervals of `n` samples of 16 kHz in which someone speaks:
+// how many, -1 when the detector failed and -100 for an exception.
+int aildb_voice_run(void *voice, const float *samples, int n) {
+    try {
+        aildb_voice *v = (aildb_voice *)voice;
+        if (v->found != nullptr) {
+            whisper_vad_free_segments(v->found);
+            v->found = nullptr;
+        }
+        v->found = whisper_vad_segments_from_samples(v->ctx, whisper_vad_default_params(),
+                                                     samples, n);
+        return v->found == nullptr ? -1 : whisper_vad_segments_n_segments(v->found);
+    } catch (...) {
+        return -100;
+    }
+}
+
+// The first and the last time of an interval of the last run, in
+// hundredths of a second.
+float aildb_voice_start(void *voice, int i) {
+    return whisper_vad_segments_get_segment_t0(((aildb_voice *)voice)->found, i);
+}
+
+float aildb_voice_end(void *voice, int i) {
+    return whisper_vad_segments_get_segment_t1(((aildb_voice *)voice)->found, i);
+}
+
+void aildb_voice_close(void *voice) {
+    try {
+        aildb_voice *v = (aildb_voice *)voice;
+        if (v->found != nullptr) {
+            whisper_vad_free_segments(v->found);
+        }
+        whisper_vad_free(v->ctx);
+        delete v;
     } catch (...) {
     }
 }

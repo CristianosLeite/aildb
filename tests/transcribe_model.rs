@@ -83,5 +83,10 @@ fn speech_is_transcribed_with_its_times() {
     assert_eq!(engine.transcribe(&samples).unwrap(), heard);
     let silence = vec![0.0f32; RATE as usize * 3];
     assert_eq!(engine.transcribe(&silence).unwrap(), []);
+    // a tone has no voice, and the model is asked nothing of it
+    let tone: Vec<f32> = (0..RATE as usize * 5)
+        .map(|i| 0.3 * (i as f32 / RATE as f32 * 440.0 * std::f32::consts::TAU).sin())
+        .collect();
+    assert_eq!(engine.transcribe(&tone).unwrap(), []);
     assert_eq!(engine.transcribe(&[]).unwrap(), []);
 }

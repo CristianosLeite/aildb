@@ -19,6 +19,7 @@ fn whisper() {
         "vendor/whisper.cpp/whisper.h",
         "vendor/whisper.cpp/whisper-arch.h",
         "src/transcribe/shim.cpp",
+        "vendor/silero-vad/ggml-silero-v5.1.2.bin",
     ] {
         println!("cargo:rerun-if-changed={file}");
     }

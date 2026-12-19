@@ -59,9 +59,11 @@ pub fn format(path: &str, first: &[u8]) -> Option<&'static str> {
 
 /// What the list of an index names the reading of a recording or a
 /// video as, among its readers, with its number: an index that does
-/// not name it was written before such a file was known as one.
+/// not name it was written before such a file was known as one, and
+/// one of the number 1 before a recording was heard where a voice is
+/// alone: it has the words that a model of speech writes for noise.
 pub const READER: &str = "media";
-pub const VERSION: u64 = 1;
+pub const VERSION: u64 = 2;
 
 /// What the list names the reading of the pictures of a video as,
 /// with its number, in an executable that decodes them: an index

@@ -1,7 +1,7 @@
 ---
 title: Recordings and videos
 last-verified: 2026-12-19
-sources: docs/index.md, docs/media.md, docs/speech.md, src/index/scene.rs, tests/index_scene.rs, src/embed/fake.rs, src/index/video.rs, tests/index_video.rs, src/index/speech.rs, src/index/mod.rs, src/index/state.rs, tests/index_speech.rs, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
+sources: docs/index.md, docs/media.md, docs/speech.md, src/index/scene.rs, tests/index_scene.rs, src/embed/fake.rs, src/index/video.rs, tests/index_video.rs, src/index/speech.rs, src/index/mod.rs, src/index/state.rs, tests/index_speech.rs, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs, tests/transcribe_voice.rs, vendor/silero-vad
 status: current
 ---
 
@@ -385,3 +385,25 @@ is added by the commit that first uses it.
   the whole video on the disk once more; a seek to the frame, which
   needs the key frame before it and is the work of the player
   (`docs/TODO.md`). Waits for review.
+- **A detector of a voice before the model of speech** (2026-12-19).
+  An index of fifty videos of a camera had 60 records of speech,
+  most of them words that nobody said (`Thank you.`, `The`, full
+  stops), and for every query in words they were above the
+  pictures and the scenes; with the detector it has 20. whisper.cpp does not tell them apart:
+  the probability of no speech it gives was 0 for every segment,
+  and it was as sure of the tokens of those words. So
+  `transcribe::whisper::Voice` computes Silero VAD 5.1.2 with
+  whisper.cpp first, samples without a voice are not given to the
+  model, and a passage is kept that overlaps an interval of a
+  voice and has a letter or a digit. The model of the detector,
+  885,098 bytes under the MIT License, is a part of the executable
+  and is read from memory, so nothing more is installed or named.
+  The reader `media` has the number 2 and an older index is heard
+  again. Rejected: a limit on the loudness, since the wind and
+  music are loud; a list of the sentences a model invents, which
+  is of one model and one language; the detector of whisper.cpp
+  through `whisper_full`, which takes the model as a file by its
+  name; a second model file beside the model of speech, which the
+  installer would have to fetch. What it leaves: words invented in
+  a part where a voice is too, and a voice the detector does not
+  hear, as a shout. Waits for review.

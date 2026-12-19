@@ -71,6 +71,16 @@ implementation suggestions are open for review.
 - [ ] aildb-desktop matches every variant of `Place` and gets an
   arm for the interval, and makes an `index::Options` with every
   member, which has `speech_model` since 2026-12-18.
+- [ ] The rank of a record of text beside one of a picture: for a
+  query in words, a model of images scores a passage of speech
+  that has nothing of the query above the picture and the scene
+  that show what is asked for, so the records of speech of a
+  directory are first. Measured on 2026-12-19 with
+  Qwen3-VL-Embedding-2B (`docs/speech.md` has the directory); what
+  a search or the window does about it is to be decided.
+- [ ] More than one frame of a scene: a scene of a video that is
+  filmed by hand is often the whole video, up to 30 seconds, and
+  one frame near its beginning is all that is embedded of it.
 - [ ] Try overlapping passages of speech, and a cut at the end of a
   sentence where a chunk is full within one. The chunks are cut at
   pauses and at the bytes of a chunk since 2026-12-18

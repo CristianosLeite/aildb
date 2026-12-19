@@ -216,10 +216,14 @@ its last one ends. A passage that is alone of more bytes than a
 chunk has is cut between its words, each piece with the part of
 its time that its bytes are of its text. Chunks do not overlap.
 
-An engine hears words in some silences and in music that are not
-said: whisper.cpp is asked for no passage of what is no speech, and
-a passage that is all in brackets is left out
-([speech.md](speech.md)), but the index has what the model heard.
+A model hears words in silences, in noise and in music that are
+not said. The engine gives it the sound in which a detector hears
+a voice, and keeps the passages that are within one
+([speech.md](speech.md)): a video of a camera in which nobody
+speaks has no record of speech. What the model writes wrongly of a
+voice, and words it adds where one is, the index has. An index
+whose reader `media` has the number 1 was heard without the
+detector, and a run hears its recordings and its videos again.
 
 ## What was checked
 

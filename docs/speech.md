@@ -41,7 +41,24 @@ A passage is what whisper.cpp gives as a segment, with the spaces
 around it taken away. The tokens that are no speech are not
 written (`suppress_nst`), and a segment that is nothing but a note
 between brackets or parentheses, as `[BLANK_AUDIO]` and `(music)`,
-is no passage: samples in which nothing is said give none. Each
+or that has no letter and no digit, as `. . .`, is no passage:
+samples in which nothing is said give none.
+
+A model of Whisper writes words for sound in which nobody speaks,
+as `Thank you.` for the wind and `The End` for music, and is as
+sure of them as of what is said: what it says of a segment does
+not tell the two apart (see what was checked). So the samples are
+first given to a detector of a voice, Silero VAD, which whisper.cpp
+computes too (`whisper::Voice`). It gives the intervals in which
+someone speaks. Samples that have none are not given to the model,
+and of what the model writes of the others the passages are kept
+that are within such an interval, at least in a part. The detector
+is computed on the processor, on four threads at most, with the
+parameters of whisper.cpp:
+a voice of a quarter of a second at least, at a probability of a
+half.
+
+Each
 call is on its own: the words of the call before are not given to
 the model (`no_context`), so the same samples give the same
 passages whatever was transcribed before them. Fewer samples than
@@ -88,6 +105,17 @@ llama.cpp with a ggml that whisper.cpp 1.8.3 does not compile with,
 is a change of these files: the tag `v1.9.6` has more files of its
 own, and was not taken.
 
+The model of the detector is a file of 885,098 bytes,
+`vendor/silero-vad/ggml-silero-v5.1.2.bin`, beside the licence of
+Silero VAD, the MIT License: the model of Silero VAD 5.1.2 as
+whisper.cpp reads one, which its project publishes as
+`ggml-silero-v5.1.2.bin` at
+<https://huggingface.co/ggml-org/whisper-vad>, with the SHA-256
+`29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf`.
+Its bytes are a part of the executable (`include_bytes!`) and are
+read from memory, so no second file is installed and none is named
+beside a model of speech.
+
 `cargo build --no-default-features` leaves both engines out, and
 `--no-default-features --features llama` the engine of speech
 alone.
@@ -116,6 +144,28 @@ The executable that is distributed has no such engine.
   `ggml-tiny.bin` and the sample `jfk.wav` of whisper.cpp, it gave
   one passage, the sentence of the sample, from 0 to 10500 ms, the
   same twice, and none for three seconds of silence.
-- Not checked: a recording in Portuguese, a model larger than
-  `tiny`, a graphics card, and the build on Windows and macOS,
+- `tests/transcribe_voice.rs`: silence, a tone, noise and a hum
+  have no interval of a voice, and a passage without a letter or a
+  digit is no words; and, marked `ignore`, the intervals of a
+  recording in which someone speaks, which `make test-model` runs
+  with `SPEECH=FILE`. On 2026-12-19, on the same machine, the
+  sample `jfk.wav` gave five intervals between 290 and 10590 ms of
+  its 11000, and with `ggml-tiny.bin` the passage that it gave
+  before, and a tone of five seconds gave none.
+- On 2026-12-19, on that machine, on the processor, with
+  `ggml-large-v3-turbo-q5_0.bin` and fifty videos of the camera of
+  a telephone, in most of which nobody speaks and in the others
+  Portuguese is spoken: `aildb index` heard 1,822,381 ms and wrote
+  20 records of speech, where an index of the same files that was
+  made before the detector had 60, as `aildb search -k 400` lists
+  them. Those that are gone were full stops, `The`, `Thank you.`
+  and the like, each in a video without a voice. Some of the 20
+  are still words that nobody says, in a part where a voice is. With a
+  program that is not in the repository, the probability that
+  whisper.cpp gives of a segment being no speech was 0 for every
+  segment of twenty of those videos, and the mean of the
+  probabilities of its tokens was as high for those words as for
+  what is said.
+- Not checked: a model of speech on a graphics card, a recording
+  of hours with the detector, and the build on Windows and macOS,
   which the workflow of a pull request runs.

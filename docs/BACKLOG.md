@@ -497,6 +497,19 @@ What is done, under the step of `TODO.md` it was an item of.
   told to, and the library, the command and the MCP server give the
   same `source` (2026-12-18).
 
+- [x] No record of speech for sound without a voice: a model of
+  Whisper wrote `Thank you.`, `The` and full stops for the wind,
+  for music and for silence, and those records were above every
+  picture and every scene for a query in words. The engine of
+  speech asks a detector of a voice first, Silero VAD 5.1.2, which
+  whisper.cpp computes and whose model of 885,098 bytes is a part
+  of the executable (`vendor/silero-vad`): samples without a voice
+  are not given to the model, and a passage is kept that is within
+  an interval of a voice and has a letter or a digit. The reader
+  `media` has the number 2, so a run hears the recordings of an
+  older index again (`docs/speech.md`, `docs/media.md`,
+  2026-12-19).
+
 - [x] The frames of a video, `src/index/video.rs` (the feature
   `video`): the first track of pictures that has a decoder, H.264 by
   OpenH264 and VP9 by the decoder of libvpx, each compiled into the
