@@ -67,8 +67,9 @@ implementation suggestions are open for review.
   Symphonia give nothing of. The library reads the frames of H.264
   and of VP9 since 2026-12-18 (`BACKLOG.md`, `docs/media.md`).
 - [ ] The build of OpenH264 and of libvpx on Windows and macOS, and
-  in the container of `make dist`; whether the archives of a release
-  have a decoder of H.264 in them, for the patents of it.
+  in the container of `make dist`. The archives of a release have
+  the decoder of H.264, compiled from its sources, as it was decided
+  on 2026-12-18 (`NOTICE`).
 - [ ] Decode Opus, which Symphonia does not, and apply the list of
   edits of a file of MP4, by which its sound of AAC is some
   hundredths of a second late.

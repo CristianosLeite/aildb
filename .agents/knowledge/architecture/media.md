@@ -283,7 +283,16 @@ the decisions and what was tried before them.
   BSD-2-Clause of OpenH264 and BSD-3-Clause of libvpx are taken
   with their notices, and no decoder is to be put in the place of
   another on their account. The patents of H.264 are another
-  question than the licence of the source, and are open.
+  question than the licence of the source.
+- **The archives of a release have the decoder of H.264**
+  (2026-12-18). OpenH264 stays compiled from its sources in every
+  archive and in the image, as `NOTICE` says, without the licence
+  of patents that Cisco has for the binary it distributes; what
+  those patents may ask of who distributes an archive is taken by
+  the owner of the project. Rejected: archives with VP9 alone,
+  which leave most files of MP4 without their scenes; the binary
+  of Cisco loaded when it is there, which is another thing to
+  install; the decoders of the system, which Linux has not.
 - **The engine of speech stays as it is** (2026-12-18, the same
   review): the trait, one ggml, the files of whisper.cpp as their
   project published them, built against each llama.cpp that is
