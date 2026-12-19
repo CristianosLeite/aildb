@@ -63,6 +63,13 @@ pub fn format(path: &str, first: &[u8]) -> Option<&'static str> {
 pub const READER: &str = "media";
 pub const VERSION: u64 = 1;
 
+/// What the list names the reading of the pictures of a video as,
+/// with its number, in an executable that decodes them: an index
+/// that does not name it has the scenes of no video, whatever model
+/// it has, and its videos are read for them.
+pub const VISUAL: &str = "visual";
+pub const VISUAL_VERSION: u64 = 1;
+
 /// What `Sound::open` says of a file that has no sound, which is
 /// no part of it that is not read.
 pub const NO_SOUND: &str = "it has no track of sound";
@@ -95,6 +102,16 @@ pub fn named(path: &str) -> bool {
         path.len() >= end.len()
             && path[path.len() - end.len()..].eq_ignore_ascii_case(end.as_bytes())
     })
+}
+
+/// Whether the name of a file is that of a video, by its end.
+pub fn named_video(path: &str) -> bool {
+    let path = path.to_ascii_lowercase();
+    named(&path)
+        && !RECORDINGS
+            .iter()
+            .chain(&["oga"])
+            .any(|end| path.ends_with(&format!(".{end}")))
 }
 
 /// A track of a file, as it is listed.

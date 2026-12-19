@@ -620,6 +620,9 @@ struct Todo {
     /// has a model of images and the executable decodes one.
     #[cfg(feature = "video")]
     shown: bool,
+    /// Whether it is read for its scenes alone: the index has what
+    /// is said in these bytes, and those records stay.
+    seen_only: bool,
     new: bool,
     /// Whether it is read in parts when it is embedded: `chunks` is
     /// empty then.
@@ -675,12 +678,22 @@ impl Todo {
     }
 }
 
-/// Where the records of each path in `paths` are: the block of their
-/// segment and their place in it.
-fn places(path: &Path, paths: &BTreeSet<String>) -> Result<BTreeMap<String, Vec<(u64, u64)>>> {
-    let mut out: BTreeMap<String, Vec<(u64, u64)>> = BTreeMap::new();
+/// The block of the segment of a record and its place in it, for
+/// each record of a path.
+type Places = BTreeMap<String, Vec<(u64, u64)>>;
+
+/// Where the records of each path in `paths` are. Of a path in
+/// `seen` only the records of its scenes are given, and the others
+/// are counted in the second map.
+fn places(
+    path: &Path,
+    paths: &BTreeSet<String>,
+    seen: &BTreeSet<&str>,
+) -> Result<(Places, BTreeMap<String, u64>)> {
+    let mut out: Places = BTreeMap::new();
+    let mut stay: BTreeMap<String, u64> = BTreeMap::new();
     if paths.is_empty() {
-        return Ok(out);
+        return Ok((out, stay));
     }
     let index = Index::open(path)?;
     for s in index.segments() {
@@ -693,13 +706,19 @@ fn places(path: &Path, paths: &BTreeSet<String>) -> Result<BTreeMap<String, Vec<
             if let Some(ValueRef::Text(p)) = record.field("path")
                 && paths.contains(p)
             {
+                if seen.contains(p)
+                    && record.field("modality") != Some(ValueRef::Text(Modality::Visual.name()))
+                {
+                    *stay.entry(p.to_string()).or_default() += 1;
+                    continue;
+                }
                 out.entry(p.to_string())
                     .or_default()
                     .push((s.reference.offset, i as u64));
             }
         }
     }
-    Ok(out)
+    Ok((out, stay))
 }
 
 fn take_out(writer: &mut Writer, places: &[(u64, u64)]) -> Result<()> {
@@ -1243,7 +1262,7 @@ pub fn run_with(
     // heard them with another model of speech, or with none: those
     // of them that are a recording by their bytes too
     let mut hear_again: BTreeSet<String> = BTreeSet::new();
-    let readers = extract::versions();
+    let mut readers = extract::versions();
     let heard = old
         .as_ref()
         .map_or("", |(c, _, _)| c.speech_sha256.as_str());
@@ -1254,6 +1273,29 @@ pub fn run_with(
             .files
             .keys()
             .filter(|path| audio::named(path))
+            .cloned()
+            .collect();
+    }
+    // the pictures of a video are read by an executable that
+    // decodes them. A test says that this one does not, to make
+    // the index that such an executable leaves
+    let decodes = cfg!(feature = "video") && !crate::hook::fails("no-video");
+    if !decodes {
+        readers.remove(audio::VISUAL);
+    }
+    // an index with a model of images that was written by an
+    // executable that decodes none has the scenes of no video: the
+    // files that are named as one are read for them, and those of
+    // them whose bytes the index has keep what is said in them
+    let mut see_again: BTreeSet<String> = BTreeSet::new();
+    if decodes
+        && config.images()
+        && rules.readers.get(audio::VISUAL).copied().unwrap_or(0) < audio::VISUAL_VERSION
+    {
+        see_again = manifest
+            .files
+            .keys()
+            .filter(|path| audio::named_video(path))
             .cloned()
             .collect();
     }
@@ -1317,6 +1359,7 @@ pub fn run_with(
             && !look
             && !as_text
             && !hear_again.contains(&entry.path)
+            && !see_again.contains(&entry.path)
             && !lacks(&entry.path, k)
             && k.bytes == entry.bytes
             && k.modified == entry.modified
@@ -1371,9 +1414,9 @@ pub fn run_with(
         let mut unheard = false;
         // a video is read for its scenes too, by a model of images,
         // in an executable that decodes one
-        let shown = recording.is_some_and(|kind| {
-            cfg!(feature = "video") && config.images() && !audio::RECORDINGS.contains(&kind)
-        });
+        let shown = recording
+            .is_some_and(|kind| decodes && config.images() && !audio::RECORDINGS.contains(&kind));
+        let mut seen_only = false;
         if let Some(kind) = recording {
             format = kind;
             unheard = !config.speech();
@@ -1385,6 +1428,18 @@ pub fn run_with(
                         filed.bytes = bytes;
                         filed.sha256 = sum;
                         media = Some(kind);
+                        // the bytes the index has, of which it has
+                        // not the scenes: what is said in them is
+                        // not heard again
+                        seen_only = shown
+                            && !stale
+                            && see_again.contains(&entry.path)
+                            && known.is_some_and(|k| k.sha256 == filed.sha256);
+                        if seen_only {
+                            // until its scenes are published, also
+                            // if the run is ended before
+                            rules.stale.insert(entry.path.clone());
+                        }
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                         // it went away since it was listed
@@ -1502,6 +1557,7 @@ pub fn run_with(
         }
         if let Some(k) = known
             && !stale
+            && !seen_only
             && !filed.sha256.is_empty()
             && k.sha256 == filed.sha256
         {
@@ -1538,6 +1594,7 @@ pub fn run_with(
             recording: unheard,
             #[cfg(feature = "video")]
             shown,
+            seen_only,
             new: known.is_none(),
             long: long && counted > 0,
         });
@@ -1557,9 +1614,14 @@ pub fn run_with(
         .filter(|p| manifest.files.get(*p).is_some_and(|f| f.chunks > 0))
         .cloned()
         .collect();
-    let places = match held {
-        Held::Append(_) => places(&path, &leaving)?,
-        Held::New(_) => BTreeMap::new(),
+    let seen_only: BTreeSet<&str> = todo
+        .iter()
+        .filter(|t| t.seen_only)
+        .map(|t| t.path.as_str())
+        .collect();
+    let (places, stay) = match held {
+        Held::Append(_) => places(&path, &leaving, &seen_only)?,
+        Held::New(_) => (BTreeMap::new(), BTreeMap::new()),
     };
 
     let nothing = todo.is_empty() && gone.is_empty() && !touched;
@@ -1762,11 +1824,13 @@ pub fn run_with(
                 at = end;
                 continue;
             }
+            // the records of what is said in it that stay
+            let stays = stay.get(&t.path).copied().unwrap_or(0);
             let mut written = 0u64;
             // what was not read of its sound and of its pictures,
             // each with whether the file has that track
             let mut whys: Vec<(&'static str, String, bool)> = Vec::new();
-            let sound = match config.speech() {
+            let sound = match config.speech() && !t.seen_only {
                 true => Some(audio::Sound::open(&file, format)),
                 false => None,
             };
@@ -1939,7 +2003,7 @@ pub fn run_with(
                     }
                 }
             }
-            let all = written;
+            let all = written + stays;
             // one in which nothing is said or shown, or of which
             // nothing can be read, which is said with why; and one
             // that has records, of which each track that it has and
@@ -1948,11 +2012,18 @@ pub fn run_with(
                 let whys: Vec<String> = whys.into_iter().map(|(_, why, _)| why).collect();
                 unread = Some(whys.join("; "));
             } else if all > 0 {
-                let said: Vec<(String, String)> = whys
-                    .into_iter()
-                    .filter(|(_, _, has)| *has)
-                    .map(|(track, why, _)| (track.to_string(), why))
-                    .collect();
+                // what was said of the sound stays where the sound
+                // was not read again
+                let mut said: Vec<(String, String)> = match t.seen_only {
+                    true => rules.incomplete.remove(&t.path).unwrap_or_default(),
+                    false => Vec::new(),
+                };
+                said.retain(|(track, _)| track == SOUND);
+                said.extend(
+                    whys.into_iter()
+                        .filter(|(_, _, has)| *has)
+                        .map(|(track, why, _)| (track.to_string(), why)),
+                );
                 incomplete = Some(said).filter(|said| !said.is_empty());
             }
             summary.passed_over += u64::from(all == 0);

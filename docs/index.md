@@ -628,6 +628,21 @@ that the reader of texts gives the chunks of is embedded again and
 counted in `changed`, and one that the reader of PDF files reads
 keeps its records and is counted in `unchanged`.
 
+The reading of a recording or a video is named among the readers
+as `media`, and the reading of the pictures of a video as `visual`,
+by an executable that decodes them alone: one that was built
+without the feature `video` writes the list without it. So an index
+with a model of images that such an executable wrote has the scenes
+of no video, and says so. A run of an executable that decodes them
+reads every file named as a video for its scenes, though its
+length, its time and its sum are those the index has. A video whose
+bytes the index has keeps the records of what is said in it, which
+is not heard again, and is counted in `changed`; no other file is
+read for it. A run that is ended before the scenes of such a video
+are published reads the video whole the next time, its sound too.
+An executable without the decoders that refreshes the index leaves
+the scenes it has, and after it they are read once more.
+
 aildb 0.3.0 reads an index that this version wrote, and searches it.
 A run of it writes the list without the rules, and the next run of
 this version reads those files again. aildb 0.3.1 does the same, and

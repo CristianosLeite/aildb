@@ -257,6 +257,23 @@ the decisions and what was tried before them.
   Rejected: such a file among `skipped`, which says that the index
   has no record of a file, and is read so by whoever lists them.
 
+- **The reading of the pictures of a video has a number of its
+  own among the readers** (2026-12-18), `visual`, which an
+  executable without the decoders does not write. The list named
+  `media` alone, the same with and without them, so a video that an
+  executable without them had read was passed over by one with
+  them for its length and its time, and had no scene until its
+  bytes changed. A run that finds the list without `visual`, in an
+  index with a model of images, reads the files named as a video
+  for their scenes. One whose bytes are those the index has keeps
+  what is said in it: the records of its scenes alone leave and
+  come, by their field `modality`, and its sound is not opened.
+  Rejected: reading such a video whole, which hears hours again
+  for nothing; and a number of `media` that depends on the build,
+  which would have every recording heard again too. The test says
+  that a run decodes no video by the point `no-video` of
+  `src/hook.rs`, since one test cannot be of two builds.
+
 ## What was tried on 2026-12-18
 
 On Linux x86-64, with programs that are not in the repository, on

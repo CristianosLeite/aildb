@@ -485,8 +485,16 @@ pub static READERS: [&dyn FileExtractor; 5] = [&Pdf, &Png, &Jpeg, &Xlsx, &Docx];
 /// number, as a manifest keeps them: those of the formats that are
 /// no text, and the one of a text. And the reading of a recording
 /// or a video, which is none of them and is named as they are, so
-/// that an index says whether it knew such a file as what it is.
+/// that an index says whether it knew such a file as what it is;
+/// and, in an executable that decodes the pictures of a video, the
+/// reading of those.
 pub fn versions() -> BTreeMap<String, u64> {
+    let visual = cfg!(feature = "video").then(|| {
+        (
+            super::audio::VISUAL.to_string(),
+            super::audio::VISUAL_VERSION,
+        )
+    });
     let text: &dyn FileExtractor = &Text;
     READERS
         .iter()
@@ -494,6 +502,7 @@ pub fn versions() -> BTreeMap<String, u64> {
         .chain([text])
         .map(|r| (r.format().to_string(), r.version()))
         .chain([(super::audio::READER.to_string(), super::audio::VERSION)])
+        .chain(visual)
         .collect()
 }
 

@@ -100,7 +100,9 @@ fn a_run_reads_nothing_again_and_a_change_leaves_nothing_of_before() {
     let formats: Vec<&str> = rules.readers.keys().map(String::as_str).collect();
     assert_eq!(
         formats,
-        ["docx", "jpeg", "media", "pdf", "png", "text", "xlsx"]
+        [
+            "docx", "jpeg", "media", "pdf", "png", "text", "visual", "xlsx"
+        ]
     );
 
     // as the directory is: no file is read, and nothing is written

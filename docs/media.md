@@ -211,6 +211,15 @@ a passage that is all in brackets is left out
   of the tests their two words to within a tenth; a track of Opus,
   a file that is not there, one with no byte and one of words; and
   a recording that is cut.
+- `tests/index_seen_later.rs`: a directory of a video with a
+  sound, one without, a recording and a text, indexed with both
+  models by a run that is told it decodes no video, as an
+  executable without the feature `video` is; the next run, which
+  embeds the six scenes of the two videos, hears nothing and reads
+  neither the recording nor the text; a third, which reads no
+  file; the same in an index that sees and does not hear; and a
+  run without the decoders after it, which leaves the scenes, and
+  one with them, after which each scene is there once.
 - `tests/index_late.rs`: a file of Matroska whose sound begins
   three hours into it, read a second at a time with no call that
   gives three seconds, its 10,804 seconds of samples and its first
