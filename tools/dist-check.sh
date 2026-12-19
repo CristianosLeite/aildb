@@ -14,7 +14,14 @@
 # among the features. With SPEECH_MODEL, a model file of whisper.cpp,
 # and SPEECH, a WAV file in which someone speaks, the recording is
 # indexed and a passage of it is found; with PROJECTOR, the projector
-# of MODEL, a video of tests/media is, and its three scenes are.
+# of MODEL, a video of tests/media is, and its three scenes are. What
+# is asked for in part is refused before anything is run, with the
+# status 2: a model of speech without its recording or the reverse,
+# and either, or a projector, without MODEL.
+#
+# Without ARCHIVE it is the archive of the sources that make dist took
+# out last, by their version and for this machine; where there are
+# none, it is to be named. DIST is build/dist unless it is named.
 #
 # podman runs the container or, where there is none, docker; CONTAINER
 # names another command.
@@ -22,8 +29,27 @@ set -eu
 
 top=$(cd "$(dirname "$0")/.." && pwd)
 cd "$top"
+fail() {
+	echo "dist-check: $1" >&2
+	exit 2
+}
+[ -z "${SPEECH_MODEL-}" ] || [ -n "${SPEECH-}" ] || fail "SPEECH_MODEL needs SPEECH, a WAV file to hear"
+[ -z "${SPEECH-}" ] || [ -n "${SPEECH_MODEL-}" ] || fail "SPEECH needs SPEECH_MODEL, a model file of whisper.cpp"
+[ -z "${SPEECH_MODEL-}" ] || [ -n "${MODEL-}" ] || fail "SPEECH_MODEL needs MODEL, which embeds what is heard"
+[ -z "${PROJECTOR-}" ] || [ -n "${MODEL-}" ] || fail "PROJECTOR needs MODEL, the model it is of"
+for file in "${MODEL-}" "${SPEECH_MODEL-}" "${SPEECH-}" "${PROJECTOR-}"; do
+	[ -z "$file" ] || [ -f "$file" ] || fail "there is no file $file"
+done
+dist=${DIST-build/dist}
 archive=${1-}
-[ -n "$archive" ] || archive=$(ls build/dist/aildb-*-linux.tar.gz | head -1)
+if [ -z "$archive" ]; then
+	[ -f "$dist/src/Cargo.toml" ] || fail "$dist has the sources of no archive: name the archive"
+	version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$dist/src/Cargo.toml" | head -1)
+	machine=$(uname -m)
+	[ "$machine" = arm64 ] && machine=aarch64
+	archive=$dist/aildb-$version-$machine-linux.tar.gz
+	[ -f "$archive" ] || fail "there is no $archive, the archive of the sources in $dist/src"
+fi
 image=${IMAGE-docker.io/library/almalinux:8}
 container=${CONTAINER-}
 if [ -z "$container" ]; then
@@ -38,7 +64,7 @@ chmod 755 "$work"
 tar -xzf "$archive" -C "$work"
 dir=$(ls "$work")
 for f in aildb LICENSE NOTICE BUILD; do
-	[ -f "$work/$dir/$f" ] || { echo "dist-check: the archive has no $f" >&2; exit 1; }
+	[ -f "$work/$dir/$f" ] || { echo "dist-check: $archive has no $f" >&2; exit 1; }
 done
 # an executable that hears and decodes a video, as the usual build
 for feature in llama whisper video; do
@@ -48,8 +74,8 @@ for feature in llama whisper video; do
 	}
 done
 revision=$(sed -n 's/^revision //p' "$work/$dir/BUILD")
-if [ -f build/dist/src.revision ] && [ "$(cat build/dist/src.revision)" != "$revision" ]; then
-	echo "dist-check: the archive is of $revision, not of the sources in build/dist/src" >&2
+if [ -f "$dist/src.revision" ] && [ "$(cat "$dist/src.revision")" != "$revision" ]; then
+	echo "dist-check: the archive is of $revision, not of the sources in $dist/src" >&2
 	exit 1
 fi
 

@@ -88,7 +88,14 @@ and `IMAGE=NAME make dist-check` in one of another. It refuses an
 archive whose `BUILD` does not name the engine of speech and the
 decoders of video, and with `SPEECH_MODEL=FILE SPEECH=FILE` it has
 the executable hear a WAV file, with `PROJECTOR=FILE` beside
-`MODEL` read the scenes of a video of `tests/media`.
+`MODEL` read the scenes of a video of `tests/media`. A check that
+is asked for in part is refused before anything is run, with the
+status 2: a model of speech without its recording, either without
+`MODEL`, a projector without it, and a file that is not there. The
+archive it checks is the one of the sources that `make dist` took
+out last, by their version and for the machine, whatever other
+archives are in `build/dist`; `tools/dist-check.sh ARCHIVE` names
+another.
 
 For a tag `v<version>` that is pushed, the workflow
 `.github/workflows/release.yml` runs `make dist` on Linux and on
