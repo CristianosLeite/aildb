@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value as Json, json};
 
 use super::chunk::Limits;
+use crate::embed::IMAGE_TOKENS;
 use crate::error::{Error, Result};
 
 pub const CONFIG: &str = "config";
@@ -40,6 +41,13 @@ pub struct Config {
     pub speech_sha256: String,
     pub speech_bytes: u64,
     pub speech_modified: i128,
+    /// The most tokens of the model that a picture is made
+    /// (`embed::Options::image_tokens`): 576 in an index that says
+    /// nothing of it, as every index made before the number could be
+    /// asked for. Another number with a model that embeds images is
+    /// written as the version 3 of the configuration, which a build
+    /// that knows no such number refuses.
+    pub image_tokens: u32,
     pub document_prefix: String,
     pub query_prefix: String,
     pub limits: Limits,
@@ -53,10 +61,12 @@ pub struct Config {
 
 impl Config {
     /// The options of the engine for the model of this
-    /// configuration: `base`, with its projector.
+    /// configuration: `base`, with its projector and the most tokens
+    /// of a picture.
     pub fn engine(&self, base: &crate::embed::Options) -> crate::embed::Options {
         crate::embed::Options {
             projector: (!self.projector.is_empty()).then(|| self.projector.clone().into()),
+            image_tokens: Some(self.image_tokens),
             ..base.clone()
         }
     }
@@ -78,20 +88,40 @@ impl Config {
 
     pub fn encode(&self) -> Vec<u8> {
         let mut v = self.encode_text();
+        // a number for the most tokens of a picture that is not the
+        // one of every index before it, with a model that embeds
+        // images: the version 3
+        let limited = self.images() && self.image_tokens != IMAGE_TOKENS;
         // an aildb before 0.4.0 knows no projector, and would embed
         // the texts of the model without it into the index: the
         // version 2 is one it refuses
-        if !self.projector.is_empty() {
+        if !self.projector.is_empty() || limited {
             v["version"] = json!(2);
             v["projector"] = json!(self.projector);
             v["projector_bytes"] = json!(self.projector_bytes);
             v["projector_modified"] = json!(self.projector_modified.to_string());
         }
-        // nor a model of speech: it would read a recording as a
-        // text, which it is not, and take its records out. The
-        // version 3 has one, and a projector if it names one
-        if self.speech() {
+        // an index of 576 says nothing of it, and is as one that was
+        // made before the number could be asked for
+        if self.image_tokens != IMAGE_TOKENS {
+            v["image_tokens"] = json!(self.image_tokens);
+        }
+        // a build of 0.4.0 from before the number could be asked for
+        // reads the version 2, embeds a picture as 576 tokens into
+        // the index and writes the configuration without the number:
+        // the version 3 is one it refuses, as it refuses every
+        // version but 1 and 2. A model of texts keeps the version 1
+        // with any number, which is of none of its records
+        if limited {
             v["version"] = json!(3);
+        }
+        // nor does an aildb before 0.4.0, or a build from before
+        // recordings were read, know a model of speech: it would read
+        // a recording as a text, which it is not, and take its
+        // records out. The version 4 has one, with a projector if it
+        // names one and with the number of tokens if it is another
+        if self.speech() {
+            v["version"] = json!(4);
             v["speech_model"] = json!(self.speech_model);
             v["speech_sha256"] = json!(self.speech_sha256);
             v["speech_bytes"] = json!(self.speech_bytes);
@@ -120,8 +150,14 @@ impl Config {
     pub fn decode(bytes: &[u8]) -> Result<Config> {
         let bad = || Error::invalid("the configuration of the index is not one this aildb wrote");
         let v: Json = serde_json::from_slice(bytes).map_err(|_| bad())?;
-        let speech = v["version"] == json!(3);
-        let with = v["version"] == json!(2) || (speech && !v["projector"].is_null());
+        // the versions 2 and 3 name a projector, which the engine
+        // of the tests that embeds images without one leaves empty;
+        // the version 4 names a model of speech, and a projector if
+        // the model has one
+        let speech = v["version"] == json!(4);
+        let with = v["version"] == json!(2)
+            || v["version"] == json!(3)
+            || (speech && !v["projector"].is_null());
         if v["version"] != json!(1) && !with && !speech {
             return Err(bad());
         }
@@ -161,6 +197,14 @@ impl Config {
                 true => text("speech_modified")?.parse().map_err(|_| bad())?,
                 false => 0,
             },
+            image_tokens: match &v["image_tokens"] {
+                Json::Null => IMAGE_TOKENS,
+                n => n
+                    .as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .and_then(|n| crate::embed::image_tokens(Some(n)).ok())
+                    .ok_or_else(bad)?,
+            },
             document_prefix: text("document_prefix")?,
             query_prefix: text("query_prefix")?,
             limits: Limits {
@@ -175,9 +219,12 @@ impl Config {
 
     /// Whether an index made with `self` can be refreshed for `other`:
     /// the same model by its bytes, the same prefix of a document, the
-    /// same limits and the same choice of what a record keeps.
+    /// same limits and the same choice of what a record keeps, and
+    /// for a model that embeds images the same number for the most
+    /// tokens of a picture.
     pub fn same_records(&self, other: &Config) -> bool {
         self.model_sha256 == other.model_sha256
+            && (self.image_tokens == other.image_tokens || !other.images())
             && self.document_prefix == other.document_prefix
             && self.limits == other.limits
             && self.store == other.store
@@ -236,7 +283,8 @@ pub struct Rules {
     pub readers: BTreeMap<String, u64>,
     /// The files of a format that has a reader of which the reader
     /// could read nothing, each with why: the index has no record of
-    /// them.
+    /// them. A picture whose head was read and that the engine could
+    /// not read as one is among them.
     pub skipped: BTreeMap<String, String>,
     /// The pictures that their reader read and that have no record
     /// because the model of the index embeds no image. A file with

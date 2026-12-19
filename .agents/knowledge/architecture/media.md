@@ -140,10 +140,15 @@ the decisions and what was tried before them.
   root already names the new model. Rejected: the model of speech
   in `same_records`, which would embed every text again for a
   change that is not of them.
-- **The configuration with a model of speech is the version 3**
+- **The configuration with a model of speech is the version 4**
   (2026-12-18), as the one with a projector is the version 2: an
   older aildb refuses it, where it would read a changed recording
-  as a text and take its records out.
+  as a text and take its records out. It was the version 3 while
+  this branch stood beside the one that gives that number to the
+  most tokens of a picture, and no released aildb wrote it so: the
+  number of the tokens came first, so it keeps 3, and a
+  configuration of the version 4 has the number of the tokens too
+  where it is not 576.
 - **A minute at a time, and the last passage again** (2026-12-18).
   whisper.cpp works on windows of 30 seconds and its passages are
   no longer, so a passage that began in the first half of a minute

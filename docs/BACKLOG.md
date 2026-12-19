@@ -444,6 +444,23 @@ What is done, under the step of `TODO.md` it was an item of.
   publishes after 16 of them. An index whose model embeds no image
   leaves the pictures out, counts them (`images_skipped`) and
   indexes the texts (`docs/index.md`, 2026-12-15).
+- [x] A file that has the head of a picture and that the engine
+  cannot make one of ended the run, as a text the engine fails on
+  does. The engine says an image that it cannot read as an error of
+  its own kind, `Error::Image`, which is no failure of the model:
+  a run says the file among `skipped` with the reason, keeps it
+  beside the list of its files and goes on, and `aildb embed` ends
+  with status 3. A failure of the model on a picture still ends a
+  run with status 7 (`docs/index.md`, `docs/embedding.md`,
+  2026-12-16).
+- [x] An option for the most tokens of a picture, which was 576 for
+  every picture: `--image-tokens N` of `aildb index` and of `aildb
+  embed`, 64 to 4096, and `embed::Options::image_tokens` in the
+  library. The number is of the configuration of an index: a run
+  that names another one makes the index anew, a run that names
+  none has the one of the index, and an index that says nothing of
+  it is one of 576 (`docs/index.md`, `docs/embedding.md`,
+  2026-12-16).
 
 - [x] The place of a record that is an interval of a recording or
   of a video: `Place::Interval`, with the modality `speech` or
@@ -471,7 +488,7 @@ What is done, under the step of `TODO.md` it was an item of.
   within the bytes of a chunk and until a silence of two seconds,
   and each chunk is a record with its interval on the time of the
   playing, embedded as a text. The model of speech is kept in the
-  configuration, of the version 3, and is of the recordings alone:
+  configuration, of the version 4, and is of the recordings alone:
   another one, or none, changes their records and no other. Without
   one a recording is counted (`speech_skipped`); one that cannot be
   read or is of Opus is among `skipped`. The file is summed and not
@@ -672,6 +689,21 @@ What is done, under the step of `TODO.md` it was an item of.
   most 4409404 KiB, a search took 0.041 ms, and the index is 5086432
   bytes with the originals and 251496 without (`docs/evaluation.md`,
   2026-12-15).
+- [x] A chunk of a few words that says nothing, as the headings a
+  text begins with, came first for seven of 24 queries of `make
+  eval-files` with Qwen3-VL-Embedding-2B. A blank line ends no
+  chunk of a text of fewer than 16 words, so the headings are in
+  the chunk of the paragraph under them: 19 of the 24 queries were
+  first where 14 were, 22 within three as before, the mean of
+  1/place 0.867 where it was 0.754, and no query had a worse place.
+  `make eval-pt` with nomic-embed-text had 24 of 56 first before
+  and after and a mean reciprocal rank of 0.5647 where it was
+  0.5641. The reader of texts has the number 4, and an index of
+  before has its texts read once and those that are cut otherwise
+  embedded again; the number 3 was of the revisions of the branch
+  in which a run that ended before the batch of a text could leave
+  it as it was cut before (`docs/evaluation.md`, `docs/index.md`,
+  2026-12-16).
 
 ## 10. Distribution
 

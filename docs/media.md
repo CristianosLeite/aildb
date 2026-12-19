@@ -165,7 +165,12 @@ change, or its first if it is shorter. It is given as a file of
 PNG, which the model of images of the index embeds as it does a
 picture of a directory: a frame of more than 768 points a side
 (`SIDE`) is made smaller in its proportion, each point the mean of
-those it is of. Two frames are held, the one that is looked at and
+those it is of, and the model makes it no more tokens than the
+index has for a picture (`--image-tokens`, [index.md](index.md)).
+A frame that the engine says it cannot read as a picture ends the
+run, where a picture of the directory that it cannot read is said
+among `skipped`: the frame is written here, and no file of the
+directory is at fault. Two frames are held, the one that is looked at and
 the one of the scene, and every frame of the video is decoded,
 since a frame is made of those before it.
 

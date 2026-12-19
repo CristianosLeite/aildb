@@ -574,7 +574,7 @@ fn the_configuration_names_the_model_of_speech() {
     assert!(!done.rebuilt);
     assert_eq!((done.unchanged, done.embedded), (1, 0));
     let named = section(&dir);
-    assert_eq!(named["version"], 3);
+    assert_eq!(named["version"], 4);
     assert_eq!(named["speech_model"], "fake-speech:");
     assert_eq!(named["speech_sha256"], "fake-speech:");
 
