@@ -123,6 +123,24 @@ least of them. The frames before the time that was asked for are
 decoded, since a frame is made of those before it, and are not
 copied. One frame is held at a time.
 
+A program that shows a frame, as aildb-desktop does of a scene, has
+three more ways in, since 2026-12-19. `Video::kept(index, path,
+format, stop)` reads the video from the bytes that the index of a
+directory keeps of it (`--store`), where the index is mapped, with
+no file of the directory and none of the bytes copied: an index that
+was moved has the frames of its videos. The bytes are summed first,
+as `index::original` sums them, and it gives the video, or that the
+index has not the bytes and why, or that they have no pictures that
+are read. `Video::of(file, format)` reads a file that is open, for
+whoever looked at that file first: `index::sum_until(file, stop)` is
+its SHA-256, which a manifest has of a file, and what takes the name
+of the file between the sum and the frames is not read. And
+`Video::next_until(from_ms, stop)` is `next` that is told to end:
+`stop` is looked at before each packet, as it is after each
+1,048,576 bytes of a sum, so a late frame of a long video keeps
+nobody who wants it no more. No frame is sought: the container is
+read from its beginning.
+
 | Codec | Decoded by | In |
 |---|---|---|
 | H.264 | OpenH264 2.7.0, which the crate `openh264` 0.9.10 compiles from its sources | MP4, MOV, Matroska |

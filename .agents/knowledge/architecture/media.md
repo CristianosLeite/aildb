@@ -1,6 +1,6 @@
 ---
 title: Recordings and videos
-last-verified: 2026-12-18
+last-verified: 2026-12-19
 sources: docs/index.md, docs/media.md, docs/speech.md, src/index/scene.rs, tests/index_scene.rs, src/embed/fake.rs, src/index/video.rs, tests/index_video.rs, src/index/speech.rs, src/index/mod.rs, src/index/state.rs, tests/index_speech.rs, src/index/audio.rs, tests/index_audio.rs, tools/media-fixtures.sh, docs/TODO.md, src/index/source.rs, src/index/extract.rs, src/transcribe/, build.rs, vendor/whisper.cpp, tests/index_interval.rs, tests/transcribe_fake.rs, tests/transcribe_model.rs
 status: current
 ---
@@ -371,3 +371,17 @@ is added by the commit that first uses it.
 - **FFmpeg is what the others are compared with.** It wrote the
   samples and counted their frames (`ffprobe -count_frames`). It
   is not linked and not started by aildb.
+- **A frame for a program that shows it** (2026-12-19). The preview
+  of a scene in aildb-desktop read the video of the directory by
+  its path after it summed it by its path, which two files can
+  answer, had nothing of an index that was moved, and could not be
+  told to end. The library gives the three: `Video::kept` reads the
+  bytes that the index keeps through a reader that holds the index
+  and asks it for them at each reading, so nothing is copied and no
+  `unsafe` is written for a borrow of the mapping; `Video::of`
+  takes a file that is open, which was summed by `sum_until`; and
+  `next_until`, `sum_until` and `original_until` look at a flag.
+  Rejected: a copy of the kept bytes in a file beside the index,
+  the whole video on the disk once more; a seek to the frame, which
+  needs the key frame before it and is the work of the player
+  (`docs/TODO.md`). Waits for review.

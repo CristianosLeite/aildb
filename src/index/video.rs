@@ -16,10 +16,12 @@ use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::video::well_known::{CODEC_ID_H264, CODEC_ID_VP9};
 use symphonia::core::formats::FormatReader;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::units::TimeBase;
 
 use super::audio::{Track, video_codec};
+use super::{NotKept, Original as Bytes, original_until};
+use crate::store::Index;
 
 /// A frame of a video: its three planes of 8 bits, the brightness
 /// of each point and the two of the colour, which have one value
@@ -180,6 +182,83 @@ pub struct Video {
     ended: bool,
 }
 
+/// What `Video::next_until` gives of a reading that was told to
+/// end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stopped;
+
+/// What `Video::kept` gives.
+pub enum Kept {
+    /// The video, read from the bytes that the index keeps.
+    Video(Box<Video>),
+    /// The index has not the bytes of the path, and why.
+    NotKept(NotKept),
+    /// It has them, and they have no pictures that are read: why.
+    Unread(String),
+    /// It was told to end before the bytes were summed.
+    Stopped,
+}
+
+/// The bytes that an index keeps of a file, as a file that is read
+/// and sought in: the index is held, and the bytes are asked of it
+/// at each reading, where it is mapped.
+struct Original {
+    index: Index,
+    path: String,
+    at: u64,
+    len: u64,
+}
+
+impl std::io::Read for Original {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        // the index had them when they were summed, and is the same
+        // mapping since; nothing is read of one that has them not
+        let bytes = self
+            .index
+            .attachment(&self.path)
+            .ok()
+            .flatten()
+            .unwrap_or(&[]);
+        let from = usize::try_from(self.at)
+            .unwrap_or(usize::MAX)
+            .min(bytes.len());
+        let n = out.len().min(bytes.len() - from);
+        out[..n].copy_from_slice(&bytes[from..from + n]);
+        self.at += n as u64;
+        Ok(n)
+    }
+}
+
+impl std::io::Seek for Original {
+    fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+        let at = match to {
+            std::io::SeekFrom::Start(at) => Some(at),
+            std::io::SeekFrom::End(by) => self.len.checked_add_signed(by),
+            std::io::SeekFrom::Current(by) => self.at.checked_add_signed(by),
+        };
+        match at {
+            Some(at) => {
+                self.at = at;
+                Ok(at)
+            }
+            None => Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "a place before the first byte",
+            )),
+        }
+    }
+}
+
+impl MediaSource for Original {
+    fn is_seekable(&self) -> bool {
+        true
+    }
+
+    fn byte_len(&self) -> Option<u64> {
+        Some(self.len)
+    }
+}
+
 /// What `Video::open` says of a file that has no pictures, which
 /// is no part of it that is not read.
 pub const NO_PICTURES: &str = "it has no track of pictures";
@@ -188,10 +267,50 @@ impl Video {
     /// The file `file`, of the format `format`, or why it has no
     /// pictures that are read.
     pub fn open(file: &Path, format: &str) -> Result<Video, String> {
+        let source = std::fs::File::open(file).map_err(|e| format!("it cannot be opened: {e}"))?;
+        Video::of(source, format)
+    }
+
+    /// A file that is open, read from where it is: for whoever has
+    /// looked at the file, as at its sum, and is to have the frames
+    /// of that file and of no other that takes its name meanwhile.
+    pub fn of(file: std::fs::File, format: &str) -> Result<Video, String> {
+        Video::from(Box::new(file), format)
+    }
+
+    /// The video that the index of a directory keeps the bytes of
+    /// as `path`, read from where the index is mapped, with no file
+    /// of the directory and none of the bytes copied: so an index
+    /// that was moved has the frames of its videos. The bytes are
+    /// summed first, as `index::original` sums them, and `stop` ends
+    /// that. The index is held while the video is.
+    pub fn kept(
+        index: Index,
+        path: &str,
+        format: &str,
+        stop: Option<&std::sync::atomic::AtomicBool>,
+    ) -> crate::error::Result<Kept> {
+        let len = match original_until(&index, path, stop)? {
+            None => return Ok(Kept::Stopped),
+            Some(Bytes::NotKept(why)) => return Ok(Kept::NotKept(why)),
+            Some(Bytes::Kept(bytes)) => bytes.len() as u64,
+        };
+        let source = Original {
+            index,
+            path: path.to_string(),
+            at: 0,
+            len,
+        };
+        Ok(match Video::from(Box::new(source), format) {
+            Ok(video) => Kept::Video(Box::new(video)),
+            Err(why) => Kept::Unread(why),
+        })
+    }
+
+    fn from(source: Box<dyn MediaSource>, format: &str) -> Result<Video, String> {
         let mut hint = Hint::new();
         hint.with_extension(format);
-        let source = std::fs::File::open(file).map_err(|e| format!("it cannot be opened: {e}"))?;
-        let stream = MediaSourceStream::new(Box::new(source), Default::default());
+        let stream = MediaSourceStream::new(source, Default::default());
         let reader = symphonia::default::get_probe()
             .probe(&hint, stream, Default::default(), Default::default())
             .map_err(|e| format!("it cannot be read as a file of {format}: {e}"))?;
@@ -295,14 +414,31 @@ impl Video {
     /// decoded, since a frame is made of those before it, and are
     /// not kept.
     pub fn next(&mut self, from_ms: u64) -> Option<Picture> {
+        // nothing tells it to end
+        self.next_until(from_ms, None).unwrap_or(None)
+    }
+
+    /// What `next` gives, or `Stopped` where `stop` was set before
+    /// the frame was reached: it is asked before each packet, so
+    /// whoever waits for a late frame of a long video is not kept
+    /// for the whole of it once nobody wants the frame. The video
+    /// can be read on after it.
+    pub fn next_until(
+        &mut self,
+        from_ms: u64,
+        stop: Option<&std::sync::atomic::AtomicBool>,
+    ) -> Result<Option<Picture>, Stopped> {
         loop {
             while let Some(picture) = self.ready.pop_front() {
                 if picture.time_ms >= from_ms {
-                    return Some(picture);
+                    return Ok(Some(picture));
                 }
             }
             if self.ended {
-                return None;
+                return Ok(None);
+            }
+            if stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+                return Err(Stopped);
             }
             let packet = match self.reader.next_packet() {
                 Ok(Some(packet)) => packet,

@@ -303,6 +303,22 @@ pub enum Original<'a> {
 /// root and its list say is an error. The directory is not read, and
 /// need not be there.
 pub fn original<'a>(index: &'a Index, path: &str) -> Result<Original<'a>> {
+    // nothing tells it to end, so it has ended with what it found
+    original_until(index, path, None)?
+        .ok_or_else(|| Error::invalid("the bytes of a file were not summed to their end"))
+}
+
+/// What `original` gives, or nothing where `stop` was set before the
+/// bytes were summed to their end: it is asked after each `SUMMED`
+/// of them, so whoever waits for the bytes of a long video is not
+/// kept for the whole of it once nobody wants them.
+pub fn original_until<'a>(
+    index: &'a Index,
+    path: &str,
+    stop: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<Option<Original<'a>>> {
+    let told = || stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed));
+    let found = |o: Original<'a>| Ok(Some(o));
     let sections = &index.root().sections;
     let (Some(config), Some(manifest)) = (sections.get(CONFIG), sections.get(MANIFEST)) else {
         return Err(Error::invalid(
@@ -312,7 +328,7 @@ pub fn original<'a>(index: &'a Index, path: &str) -> Result<Original<'a>> {
     let config = Config::decode(config)?;
     let manifest = Manifest::decode(manifest)?;
     let Some(filed) = manifest.files.get(path) else {
-        return Ok(Original::NotKept(NotKept::NoFile));
+        return found(Original::NotKept(NotKept::NoFile));
     };
     let absent = match (config.store, filed.chunks) {
         (false, _) => NotKept::StoreOff,
@@ -323,19 +339,69 @@ pub fn original<'a>(index: &'a Index, path: &str) -> Result<Original<'a>> {
     // what a compaction by an aildb before 0.4.0 leaves
     let (Some(named), Ok(Some(bytes))) = (index.attachments().get(path), index.attachment(path))
     else {
-        return Ok(Original::NotKept(absent));
+        return found(Original::NotKept(absent));
     };
-    if crate::format::bytes::crc(bytes) != named.crc {
+    // the two sums of the bytes, a part at a time
+    let mut crc = crc32fast::Hasher::new();
+    let mut sum = Sha256::new();
+    for part in bytes.chunks(SUMMED) {
+        if told() {
+            return Ok(None);
+        }
+        crc.update(part);
+        sum.update(part);
+    }
+    let sum: String = sum.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    if crc.finalize() != named.crc {
         return Err(Error::invalid(format!(
             "the bytes that the index keeps of {path} have another CRC-32 than its root says"
         )));
     }
     // bytes of the file as it was before its records were made
     // again, which a run of an aildb before 0.4.0 leaves
-    if bytes.len() as u64 != filed.bytes || sha256(bytes) != filed.sha256 {
-        return Ok(Original::NotKept(NotKept::NotYet));
+    if bytes.len() as u64 != filed.bytes || sum != filed.sha256 {
+        return found(Original::NotKept(NotKept::NotYet));
     }
-    Ok(Original::Kept(bytes))
+    found(Original::Kept(bytes))
+}
+
+/// The bytes that are summed between two looks at what tells a sum
+/// to end.
+const SUMMED: usize = 1 << 20;
+
+/// The SHA-256 of what `source` gives from where it is to its end,
+/// in hexadecimal, which is read as it is summed and not held; or
+/// nothing where `stop` was set before the end, which is asked after
+/// each `SUMMED` bytes. It is how a program that shows a file of a
+/// directory knows that the file is the one an index was made of
+/// (`Filed::sha256`), from the file that it then reads.
+pub fn sum_until(
+    source: &mut dyn std::io::Read,
+    stop: Option<&std::sync::atomic::AtomicBool>,
+) -> std::io::Result<Option<String>> {
+    let mut sum = Sha256::new();
+    let mut part = vec![0u8; SUMMED];
+    loop {
+        if stop.is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed)) {
+            return Ok(None);
+        }
+        let mut got = 0;
+        while got < part.len() {
+            match source.read(&mut part[got..]) {
+                Ok(0) => break,
+                Ok(n) => got += n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+        }
+        sum.update(&part[..got]);
+        if got < part.len() {
+            break;
+        }
+    }
+    Ok(Some(
+        sum.finalize().iter().map(|b| format!("{b:02x}")).collect(),
+    ))
 }
 
 pub fn index_path(dir: &Path) -> PathBuf {

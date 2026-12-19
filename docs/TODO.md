@@ -84,7 +84,10 @@ implementation suggestions are open for review.
   images, as the pictures are counted.
 - [ ] Provide seekable access to the original through the library
   without copying the whole file into memory. Expose the indexed
-  file identity for local playback. A recording has one attachment
+  file identity for local playback. The frames of a video are read
+  so since 2026-12-19 (`Video::kept`, and `sum_until` for the
+  identity of a file that is open): what is left is the sound for
+  a player, and a seek to a time. A recording has one attachment
   with `--store on` and neither transcript nor bytes with `--store
   off` since 2026-12-18 (`BACKLOG.md`).
 - [ ] A recording whose run was ended is heard from its beginning:

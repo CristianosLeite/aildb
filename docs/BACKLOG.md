@@ -779,3 +779,9 @@ What is done, under the step of `TODO.md` it was an item of.
   archives that the workflow built for the tag, each with its
   `.sha256`, in the release of that tag (2026-12-15).
   aildb-desktop 0.1.2 names the engine by that tag.
+- [x] A video read for its frames from the bytes that an index
+  keeps of it, from a file that is open, and up to where it is told
+  to end (2026-12-19): `Video::kept`, `Video::of`,
+  `Video::next_until`, `index::sum_until` and
+  `index::original_until`, for the preview of a scene in
+  aildb-desktop (`docs/media.md`, `tests/index_video_kept.rs`).
