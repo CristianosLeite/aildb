@@ -255,9 +255,8 @@ given any more, and that run, 48445816038, was ended for it.
 On 2026-12-18, on Linux x86-64 with docker 29.10.2 and a Core
 i7-12700H, `make dist` built the archive of 0.4.0 in the container
 of `Containerfile` with the features `llama,whisper,video`, which
-its `BUILD` says: 6,982,381 bytes, from the sources of the commit
-that wrote this but for `tools/dist-check.sh`, `Makefile` and the
-documents. The archives of Linux before it were built with `llama`
+its `BUILD` says: 6,982,353 bytes, at the revision `f2758a0`. The
+archives of Linux before it were built with `llama`
 alone, and had neither the engine of speech nor the decoders of
 video. `tools/dist-check.sh` passed for it in `almalinux:8`, where
 the executable asks for `GLIBC_2.28` at most and for no library
@@ -272,5 +271,13 @@ scene of that colour first (scores 0.35466337, 0.3065602 and
 0.26738223, the next scene at 0.2663401, 0.19201955 and
 0.22878796), and for the sentence that is said the passage
 `talk.wav:speech:0-10500` at 0.52793574, with a scene next at
-0.0975406. The archives of Windows and macOS, the image and the
-variant for a card were not built with these features.
+0.0975406. Those scores are of an archive of 6,982,381 bytes that
+was built two commits before, from the same sources of the engine.
+`make image` built the image at `f2758a0` with the same features,
+and `make image-check` passed for it without a model and with the
+GGUF of nomic-embed-text v1.5; the image was given no recording and
+no video. The workflow of the release built and ran the archives
+of the five systems at `bac55ab`, the run 50430222443: those of
+Windows and macOS are of the usual build, and say their version
+and their devices there, and hear and see nothing in that run. The
+variant for a card was not built with these features.
