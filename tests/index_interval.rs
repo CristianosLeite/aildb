@@ -131,14 +131,41 @@ fn what_is_an_interval_and_what_is_not() {
         text[0].clone().unwrap().place,
         Place::Lines { start: 4, end: 9 }
     );
-    // an interval of no length is one: a frame alone
-    let empty = sources(&[media("a.mp4", "mp4", "visual", 500, 500)]);
+    // an interval of no length is one, the only one whose end is
+    // of it: a frame alone, which is shown at a time and for none
+    // that the file says
+    let frame = |start, end, at| {
+        media("a.mp4", "mp4", "visual", start, end).with("frame_ms", Value::Integer(at))
+    };
+    let empty = sources(&[
+        media("a.mp4", "mp4", "visual", 500, 500),
+        frame(500, 500, 500),
+    ]);
     assert!(matches!(
         empty[0].clone().unwrap().place,
         Place::Interval {
             start_ms: 500,
             end_ms: 500,
+            frame_ms: None,
             ..
         }
     ));
+    assert!(matches!(
+        empty[1].clone().unwrap().place,
+        Place::Interval {
+            frame_ms: Some(500),
+            ..
+        }
+    ));
+    // the frame of a scene is of the scene: from its start and
+    // before its end
+    let of_it = sources(&[frame(500, 900, 500), frame(500, 900, 899)]);
+    assert!(of_it.iter().all(Option::is_some));
+    let of_another = sources(&[
+        frame(500, 900, 499),
+        frame(500, 900, 900),
+        frame(500, 900, 4000),
+        frame(500, 500, 501),
+    ]);
+    assert_eq!(of_another, [None, None, None, None]);
 }

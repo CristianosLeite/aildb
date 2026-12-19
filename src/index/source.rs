@@ -83,11 +83,20 @@ pub fn of(record: &RecordRef) -> Option<Source> {
         if end_ms < start_ms {
             return None;
         }
+        // the frame of a scene is one of it: within its interval,
+        // whose end is not of it, or the one frame of an interval of
+        // no length
+        let frame_ms = number("frame_ms");
+        if frame_ms
+            .is_some_and(|at| at < start_ms || at > end_ms || (at == end_ms && at > start_ms))
+        {
+            return None;
+        }
         let place = Place::Interval {
             modality,
             start_ms,
             end_ms,
-            frame_ms: number("frame_ms"),
+            frame_ms,
         };
         (format, place)
     } else if let Some(format) = picture {

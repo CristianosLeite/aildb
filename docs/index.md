@@ -794,7 +794,11 @@ An interval is in milliseconds from where the file begins to play:
 `start_ms` is of it and `end_ms` is the first millisecond that is
 not, so its length is their difference and a player seeks to
 `start_ms`. `frame_ms` is the time of the frame that was embedded
-for a scene. The record has them as fields of those names, with
+for a scene, which is of the scene: from `start_ms` and before
+`end_ms`. An interval of no length is one too, the only one whose
+end is of it: a frame alone, of which the file says when it is
+shown and not for how long. A record whose end is before its start,
+or whose frame is of another interval, has no source. The record has them as fields of those names, with
 `modality`, and neither `start` nor `end`; its `format` is one of
 `wav`, `mp3`, `flac`, `m4a`, `ogg`, `mp4`, `mkv`, `webm` and `mov`.
 Since 2026-12-18 the library, the command and the MCP server say
