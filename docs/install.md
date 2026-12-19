@@ -103,9 +103,11 @@ macOS, each for x86-64 and for ARM of 64 bits, and on Windows, and
 keeps the five archives, each with its `.sha256`, as artifacts of
 the run; it publishes nothing. Each archive is unpacked there and its
 executable says its version and its devices, and one for Linux is
-run by `make dist-check`. The workflow runs too for a pull request
-that changes it or what builds an archive, and when it is started by
-hand. A job of it builds the feature `metal` on a machine of Apple
+run by `make dist-check`. The workflow runs too for what is merged into `main`, and when it
+is started by hand, as it is for a branch that is to be tried before
+its merge (`gh workflow run release.yml --ref BRANCH`); since
+2026-12-19 it runs for no pull request, where five machines built
+the archives at every push of a branch that changed what builds one. A job of it builds the feature `metal` on a machine of Apple
 and runs the tests of `aildb embed` with it; no archive has that
 feature. Another, `elsewhere`, takes each archive for macOS to a
 runner that did not build it and has no sources, for ARM one of

@@ -785,3 +785,5 @@ What is done, under the step of `TODO.md` it was an item of.
   `Video::next_until`, `index::sum_until` and
   `index::original_until`, for the preview of a scene in
   aildb-desktop (`docs/media.md`, `tests/index_video_kept.rs`).
+- [x] `release.yml` runs for a merge into `main`, for a tag and by
+  hand, and for no pull request (2026-12-19, `docs/install.md`).
