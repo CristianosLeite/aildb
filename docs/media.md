@@ -79,6 +79,18 @@ the place of a packet that could not be decoded (`Sound::unread`
 counts them). A sample `n` is therefore at `n / 16` milliseconds of
 the playing, whatever was lost before it.
 
+That silence is never held. `Sound::read` gives it a second at a
+time and then the packet that follows it, over as many calls as
+ask for them, so a call adds less than a second and a packet more
+than it is asked for, however late a track begins; and of silence
+no sample is computed, the place alone moves on. A minute in which
+no sample is other than silence is not given to the engine of
+speech, and a run is told to end between two minutes of it as
+between two of sound. A time without sound of a day or more is
+taken for a number that is wrong: the reading ends there, `cut`
+says after how many seconds and where the sound would go on, and
+the file says it as one that is not read to its end.
+
 One thing is not exact: the sound of AAC in a file of MP4 begins
 with the samples that its encoder put before it, 1024 or 2112 of
 them, which the file says in a list of edits that Symphonia does
@@ -199,6 +211,14 @@ a passage that is all in brackets is left out
   of the tests their two words to within a tenth; a track of Opus,
   a file that is not there, one with no byte and one of words; and
   a recording that is cut.
+- `tests/index_late.rs`: a file of Matroska whose sound begins
+  three hours into it, read a second at a time with no call that
+  gives three seconds, its 10,804 seconds of samples and its first
+  tone at 10,801; the command on it with 64,000 KiB for its data
+  (`ulimit -d`), where the samples of those hours are 659 MiB, and
+  its passage from 10,801,000 to 10,802,000 ms; a run that is told
+  to end in the silence, and the next one; and a file whose sound
+  begins 25 hours into it, which is among `skipped` with why.
 - `tests/index_speech.rs`, with the engines of the tests: the
   records of a recording with their intervals and what was said,
   the bytes of the recording kept, and the recording written again

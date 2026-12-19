@@ -159,9 +159,12 @@ pub fn hear(
             true => samples.len().min(part),
             false => samples.len(),
         };
-        let mut passages = match end {
-            0 => Vec::new(),
-            _ => engine.transcribe(&samples[..end])?,
+        // a part in which no sample is other than silence is not
+        // given to the engine: a track that begins hours into its
+        // file is not heard for those hours
+        let mut passages = match samples[..end].iter().all(|s| *s == 0.0) {
+            true => Vec::new(),
+            false => engine.transcribe(&samples[..end])?,
         };
         // from where the sound is heard again with the next part
         let mut again = end;

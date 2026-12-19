@@ -206,6 +206,30 @@ impl Resampler {
         }
     }
 
+    /// As `feed` of `count` samples of silence, of which none is
+    /// made: once the samples that are held are silence, every
+    /// sample of the output is, and the place alone moves on.
+    fn silence(&mut self, count: usize, out: &mut Vec<f32>) {
+        // as many as weigh on a sample, after which none that was
+        // fed before does
+        let first = count.min(2 * self.half as usize + self.step.ceil() as usize + 2);
+        self.feed(&vec![0.0f32; first], out);
+        let rest = count - first;
+        if rest == 0 {
+            return;
+        }
+        if self.held.iter().any(|s| *s != 0.0) {
+            self.feed(&vec![0.0f32; rest], out);
+            return;
+        }
+        self.base += rest as i64;
+        let end = self.base + self.held.len() as i64;
+        while (self.given as f64 * self.step).floor() as i64 + self.half < end {
+            out.push(0.0);
+            self.given += 1;
+        }
+    }
+
     /// The samples of the output that are left when the input ends,
     /// as if silence followed it.
     fn end(&mut self, fed: u64, out: &mut Vec<f32>) {
@@ -234,6 +258,12 @@ pub struct Sound {
     fed: u64,
     interleaved: Vec<f32>,
     mono: Vec<f32>,
+    /// The samples of silence that are still to be fed before
+    /// `mono`: a time at which nothing is heard is given a second
+    /// at a time, and is never held.
+    silence: u64,
+    /// Whether `mono` is a packet that is still to be fed.
+    waits: bool,
     /// The packets that could not be decoded.
     unread: u64,
     /// Why the reading ended before the end of the file, if it did.
@@ -243,7 +273,8 @@ pub struct Sound {
 
 /// The longest silence that is put where the time of a packet is
 /// after the samples before it: a day. A time further on is taken
-/// for a number that is wrong.
+/// for a number that is wrong, and the reading ends there with why
+/// (`cut`): what follows has no time that is known.
 const GAP: f64 = 86_400.0;
 
 impl Sound {
@@ -316,6 +347,8 @@ impl Sound {
             fed: 0,
             interleaved: Vec::new(),
             mono: Vec::new(),
+            silence: 0,
+            waits: false,
             unread: 0,
             cut: None,
             ended: false,
@@ -344,9 +377,27 @@ impl Sound {
     /// `false` once the track has ended and nothing more comes. The
     /// first sample of the first call is the time 0 of the playing
     /// of the file: a track that begins later begins with silence.
+    /// What a call adds beyond `most` is less than a packet of the
+    /// track and a second, however long the track is silent.
     pub fn read(&mut self, most: usize, out: &mut Vec<f32>) -> bool {
         let wanted = out.len() + most;
         while out.len() < wanted && !self.ended {
+            if self.silence > 0 {
+                let some = self.silence.min(u64::from(self.rate.max(1)));
+                self.silence -= some;
+                self.fed += some;
+                if let Some(resampler) = self.resampler.as_mut() {
+                    resampler.silence(some as usize, out);
+                }
+                continue;
+            }
+            if self.waits {
+                self.waits = false;
+                let mono = std::mem::take(&mut self.mono);
+                self.feed(&mono, out);
+                self.mono = mono;
+                continue;
+            }
             let packet = match self.reader.next_packet() {
                 Ok(Some(packet)) => packet,
                 Ok(None) => {
@@ -420,14 +471,22 @@ impl Sound {
                 let gap = at - self.fed as f64;
                 // a hundredth of a second is within what a time
                 // base rounds to
-                if gap > f64::from(rate) / 100.0 && gap < GAP * f64::from(rate) {
-                    let silence = vec![0.0f32; gap as usize];
-                    self.feed(&silence, out);
+                if gap >= GAP * f64::from(rate) {
+                    self.cut = Some(format!(
+                        "after {} seconds its sound goes on at {}, and a time without sound of a day or more is not read",
+                        self.fed / u64::from(rate),
+                        time.as_secs_f64() as u64
+                    ));
+                    self.end(out);
+                    break;
+                }
+                if gap > f64::from(rate) / 100.0 {
+                    self.silence = gap as u64;
                 }
             }
-            let mono = std::mem::take(&mut self.mono);
-            self.feed(&mono, out);
-            self.mono = mono;
+            // the silence and then the packet, as the next turns
+            // of the loop and the next calls ask for them
+            self.waits = true;
         }
         !self.ended || out.len() >= wanted
     }

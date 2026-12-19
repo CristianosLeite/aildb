@@ -24,6 +24,10 @@ run -c:a flac "$out/words.flac"
 run -c:a aac -b:a 32k "$out/words.m4a"
 run -c:a libvorbis -q:a 0 "$out/words.ogg"
 run -c:a libopus -b:a 16k "$out/opus.ogg"
+# and in Matroska with FLAC, where the file says that its sound
+# begins three hours into it, and 25 hours, which is not read
+run -c:a flac -output_ts_offset 10800 "$out/late.mkv"
+run -c:a flac -output_ts_offset 90000 "$out/day.mkv"
 
 # The videos: six seconds of 64 by 48 points at ten frames a second,
 # two seconds red, two green and two blue, with the sound above in

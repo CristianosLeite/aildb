@@ -230,6 +230,21 @@ the decisions and what was tried before them.
   points it can read it adds the name of the nearest of nine
   colours, so that a test finds the red scene by the word.
 
+- **Silence is a number, not samples** (2026-12-18). The time
+  between the samples that came and a packet that says a later
+  time was made as one vector of silence and sampled again in one
+  call: a track that began three hours into its file had those hours
+  made before the first minute was heard, 908 MiB of them at
+  22,050 samples a second, and a time of a day or more
+  was dropped, which moved everything after it. The reader now
+  holds how much silence is left and the packet that follows it,
+  gives a second of it in a turn, and the sampler moves its place
+  on without a sum once what it holds is silence. A part of silence
+  alone is not given to the engine of speech. A day or more ends
+  the reading with why. Rejected: seeking past the silence, which
+  a container does not always allow and which would leave the time
+  of what follows to the reader of each container.
+
 ## What was tried on 2026-12-18
 
 On Linux x86-64, with programs that are not in the repository, on
