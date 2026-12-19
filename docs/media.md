@@ -219,7 +219,11 @@ a passage that is all in brackets is left out
   neither the recording nor the text; a third, which reads no
   file; the same in an index that sees and does not hear; and a
   run without the decoders after it, which leaves the scenes, and
-  one with them, after which each scene is there once.
+  one with them, after which each scene is there once; and a video
+  with a sound of Opus that the first run says is not read, which
+  the next has the scenes of and says the sound of, in its summary
+  and in its list as a run on a new index does, as a run after it
+  that reads nothing does too.
 - `tests/index_late.rs`: a file of Matroska whose sound begins
   three hours into it, read a second at a time with no call that
   gives three seconds, its 10,804 seconds of samples and its first

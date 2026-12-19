@@ -268,7 +268,10 @@ the decisions and what was tried before them.
   for their scenes. One whose bytes are those the index has keeps
   what is said in it: the records of its scenes alone leave and
   come, by their field `modality`, and its sound is not opened.
-  Rejected: reading such a video whole, which hears hours again
+  A video that the index says is not read at all is read whole, in
+  an index that hears: its reason was one of both tracks, and the
+  sound is to be said beside the scenes as a first run says it.
+  Rejected: reading every such video whole, which hears hours again
   for nothing; and a number of `media` that depends on the build,
   which would have every recording heard again too. The test says
   that a run decodes no video by the point `no-video` of

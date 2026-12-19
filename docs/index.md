@@ -638,7 +638,10 @@ reads every file named as a video for its scenes, though its
 length, its time and its sum are those the index has. A video whose
 bytes the index has keeps the records of what is said in it, which
 is not heard again, and is counted in `changed`; no other file is
-read for it. A run that is ended before the scenes of such a video
+read for it. A video of which the index says that nothing could be
+read, in an index that hears, is read whole, its sound with its
+pictures: what the index then says of it is what a first run of
+that executable says. A run that is ended before the scenes of such a video
 are published reads the video whole the next time, its sound too.
 An executable without the decoders that refreshes the index leaves
 the scenes it has, and after it they are read once more.

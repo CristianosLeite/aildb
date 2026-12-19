@@ -1431,13 +1431,21 @@ pub fn run_with(
                         // the bytes the index has, of which it has
                         // not the scenes: what is said in them is
                         // not heard again
-                        seen_only = shown
+                        let again = shown
                             && !stale
                             && see_again.contains(&entry.path)
                             && known.is_some_and(|k| k.sha256 == filed.sha256);
-                        if seen_only {
+                        // but one of which the index says that
+                        // nothing could be read, in an index that
+                        // hears: its sound is tried with its
+                        // pictures, so that what is said of the
+                        // file is what a first run would say
+                        seen_only =
+                            again && !(config.speech() && rules.skipped.contains_key(&entry.path));
+                        if again {
                             // until its scenes are published, also
                             // if the run is ended before
+                            stale |= !seen_only;
                             rules.stale.insert(entry.path.clone());
                         }
                     }

@@ -38,6 +38,59 @@ fn index(dir: &Path) -> (Vec<String>, Vec<String>) {
     (out, rules.readers.into_keys().collect())
 }
 
+/// What the list of the index says of the files that are not read
+/// whole.
+fn said(dir: &Path) -> Rules {
+    let index = Index::open(&dir.join(".aildb")).unwrap();
+    let rules = Rules::decode(&index.root().sections["manifest"]).unwrap();
+    assert!(rules.stale.is_empty(), "{:?}", rules.stale);
+    rules
+}
+
+/// A video whose sound is not read, which an executable without
+/// the decoders says is not read at all: with them it has its
+/// scenes, and its sound is said as a run on a new index says it,
+/// by the summary and by the list, and by a run that reads nothing.
+fn a_video_that_was_not_read_at_all(top: &Path, both: &Options) {
+    let alone = |name: &str| {
+        let dir = top.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(kept("unheard.webm"), dir.join("unheard.webm")).unwrap();
+        dir
+    };
+    let (before, new) = (alone("before"), alone("new"));
+    aildb::hook::fail(Some("no-video"));
+    let first = run(&before, both, &mut |_| {}).unwrap();
+    aildb::hook::fail(None);
+    assert_eq!((first.records, first.incomplete.len()), (0, 0));
+    assert_eq!(
+        first.skipped[0].reason,
+        "its sound is of a codec that is not read: opus"
+    );
+
+    let second = run(&before, both, &mut |_| {}).unwrap();
+    let fresh = run(&new, both, &mut |_| {}).unwrap();
+    assert_eq!((second.records, second.embedded), (3, 3));
+    assert_eq!(second.skipped, []);
+    assert_eq!(second.incomplete.len(), 1);
+    assert_eq!(second.incomplete[0].track, "sound");
+    assert_eq!(
+        (&second.skipped, &second.incomplete),
+        (&fresh.skipped, &fresh.incomplete)
+    );
+    assert_eq!(index(&before), index(&new));
+    let (upgraded, made) = (said(&before), said(&new));
+    assert_eq!(
+        (&upgraded.skipped, &upgraded.incomplete, &upgraded.readers),
+        (&made.skipped, &made.incomplete, &made.readers)
+    );
+
+    let third = run(&before, both, &mut |_| {}).unwrap();
+    assert_eq!((third.unchanged, third.embedded), (1, 0));
+    assert_eq!(third.incomplete, fresh.incomplete);
+    assert_eq!(said(&before).incomplete, made.incomplete);
+}
+
 fn directory(top: &Path, name: &str) -> PathBuf {
     let dir = top.join(name);
     std::fs::create_dir_all(&dir).unwrap();
@@ -131,4 +184,6 @@ fn the_videos_of_an_index_that_was_written_without_the_decoders() {
     assert_eq!((fourth.records, fourth.embedded), (9, 6));
     assert_eq!(fourth.transcribed_ms, 0);
     assert_eq!(index(&heard).0, names);
+
+    a_video_that_was_not_read_at_all(top.path(), &both);
 }
